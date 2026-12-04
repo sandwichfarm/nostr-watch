@@ -1,7 +1,7 @@
 export function isBrowser(): boolean {
     try {
         // Check if we're in Deno
-        if (typeof Deno !== 'undefined') {
+        if (typeof (globalThis as { Deno?: unknown }).Deno !== 'undefined') {
             return false;
         }
         

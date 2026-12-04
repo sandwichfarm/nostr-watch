@@ -17,7 +17,7 @@ declare global {
 let yaml: typeof import('js-yaml') | null = null;
 let isYamlAvailable = false;
 
-if (typeof window === 'undefined') {
+if (typeof (globalThis as { window?: unknown }).window === 'undefined') {
   try {
     const { createRequire } = require('module');
     const requireModule = createRequire(import.meta.url);

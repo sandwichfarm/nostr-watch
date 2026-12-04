@@ -1,0 +1,18 @@
+{
+  "name": "@nostrwatch/utils",
+  "version": "0.4.2",
+  "license": "MIT",
+  "exports": "./src/index.ts",
+  "publish": {
+    "include": [
+      "src/**/*.ts",
+      "README.md",
+      "LICENSE"
+    ],
+    "exclude": [
+      "src/**/*.test.ts",
+      "src/**/*.spec.ts",
+      "src/**/__tests__/**"
+    ]
+  }
+}

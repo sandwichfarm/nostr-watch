@@ -37,7 +37,7 @@ jobs:
         id: changesets
         uses: changesets/action@v1
         with:
-          version: pnpm changeset version
+          version: pnpm run version-packages
           publish: pnpm changeset publish
           title: "chore: version packages"
           commit: "chore: version packages"
@@ -63,6 +63,39 @@ jobs:
               echo "Creating release: $TAG"
               gh release create "$TAG" --title "$TAG" --generate-notes --latest=false || echo "Release $TAG already exists"
             done
+
+  jsr:
+    name: Publish to JSR
+    # Independent of the npm release job: versions already on JSR are skipped,
+    # so this only publishes after a "version packages" PR bumps package.json.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC auth; each JSR package must be linked to this repo
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.15.0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      # node_modules are needed so Deno can resolve npm dependencies' types.
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Publish to JSR
+        run: node scripts/jsr/publish.mjs
 
   deploy-gui:
     name: Deploy GUI

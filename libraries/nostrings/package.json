@@ -4,7 +4,11 @@
   "version": "0.6.4",
   "description": "library of functions for sanitizing and normalizing relay urls",
   "main": "dist/index.js",
-  "repository": "https://github.com/sandwichfarm/nostr-watch",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/nostrings"
+  },
   "author": "sandwich.farm",
   "license": "MIT",
   "scripts": {

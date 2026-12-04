@@ -14,6 +14,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      id-token: write # npm trusted publishing (OIDC); no NPM_TOKEN
     steps:
       - uses: actions/checkout@v4
 
@@ -43,7 +44,8 @@ jobs:
           commit: "chore: version packages"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # No NPM_TOKEN: changesets/action then skips writing an .npmrc token and
+          # pnpm publish exchanges the GitHub OIDC token with npm (trusted publishing).
 
       - name: Create GitHub Releases
         if: steps.changesets.outputs.published == 'true'

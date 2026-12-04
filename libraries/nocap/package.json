@@ -75,5 +75,10 @@
     "vitest": "3.2.6",
     "vitest-nostr": "0.4.1",
     "vitest-websocket-mock": "0.2.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/nocap"
   }
 }

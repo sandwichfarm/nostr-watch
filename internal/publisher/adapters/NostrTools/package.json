@@ -42,5 +42,10 @@
   ],
   "engines": {
     "node": ">=14.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "internal/publisher/adapters/NostrTools"
   }
 }

@@ -10,5 +10,10 @@
     "esbuild": "^0.28.1",
     "typescript": "^5.6.3",
     "vitest": "^3.2.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/negentropy"
   }
 }

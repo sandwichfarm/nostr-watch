@@ -1,22 +1,9 @@
 {
-  "$comment": "Workspace packages published to JSR (scope @nostrwatch) alongside npm. Each listed directory needs a jsr.json (or a deno.json with a name). Versions are synced from package.json by scripts/jsr/publish.mjs. Canary rollout: 'packages' are published; move entries from 'pending' into 'packages' once the canary looks right on jsr.io.",
+  "$comment": "Workspace packages published to JSR (scope @nostrwatch) alongside npm. Each listed directory needs a jsr.json (or a deno.json with a name). Versions are synced from package.json by scripts/jsr/publish.mjs.",
   "packages": [
     "internal/logger",
     "internal/utils",
-    "libraries/nostrings"
-  ],
-  "scopedImports": {
-    "libraries/auditor": {
-      "#src/": "src/",
-      "#utils/": "src/utils/",
-      "#base/": "src/base/",
-      "#protocol/": "src/protocol/",
-      "#types/": "src/types/",
-      "#interfaces/": "src/interfaces/",
-      "#nips/": "src/nips/"
-    }
-  },
-  "pending": [
+    "libraries/nostrings",
     "internal/publisher/adapters/NostrTools",
     "libraries/auditor",
     "libraries/negentropy",
@@ -33,5 +20,16 @@
     "libraries/schemata-js-ajv",
     "libraries/uptime-kuma-monitor",
     "libraries/websocket"
-  ]
+  ],
+  "scopedImports": {
+    "libraries/auditor": {
+      "#src/": "src/",
+      "#utils/": "src/utils/",
+      "#base/": "src/base/",
+      "#protocol/": "src/protocol/",
+      "#types/": "src/types/",
+      "#interfaces/": "src/interfaces/",
+      "#nips/": "src/nips/"
+    }
+  }
 }

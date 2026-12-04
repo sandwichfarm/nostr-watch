@@ -28,8 +28,3 @@ consumers: `route66`, `route66-cacheadapter-nostrsqlite`, `route66-wsadapter-nos
 `memory-relay` (depends on route66), `worker-relay` (Vite `?url` wasm import).
 `schemata` publishes generated JSON-schema bundles rather than TS source and isn't covered either.
 
-## Rollout
-
-The first release publishes only `logger`, `utils` and `nostrings`. That checks that internal dependencies
-come out as `jsr:` specifiers and are published in dependency order. After that, move the entries under
-`pending` in `packages.json` into `packages`. All of them pass `deno publish --dry-run`.

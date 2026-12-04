@@ -1,12 +1,6 @@
 import { Buffer } from 'buffer';
 import { UniversalWebSocket as WebSocket} from '@nostrwatch/websocket';
 
-declare global {
-  interface GlobalThis {
-    Deno?: any;
-  }
-}
-
 import {
   AbstractAdapter,
   type Nocap as Base, 

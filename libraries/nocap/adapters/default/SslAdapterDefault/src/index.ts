@@ -1,4 +1,3 @@
-/// <reference path="./types/global.d.ts" />
 import { AbstractAdapter, type IResultData, type IAdapter, type Nocap as Base, AdapterType } from '@nostrwatch/nocap';
 import { isBrowser } from '@nostrwatch/utils';
 

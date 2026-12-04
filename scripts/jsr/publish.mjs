@@ -61,12 +61,19 @@ for (const { dir } of members) {
   }
 }
 const imports = Object.fromEntries(members.map((m) => [m.name, `jsr:${m.name}@^${m.version}`]));
-const scopes = Object.fromEntries(
-  Object.entries(scopedImports).map(([dir, map]) => [
-    `./${dir}/`,
-    Object.fromEntries(Object.entries(map).map(([k, v]) => [k, `./${dir}/${v}`])),
-  ]),
-);
+const scopes = {};
+for (const { dir } of members) {
+  const scope = {};
+  // Deno maps `dependencies`/`devDependencies` to npm: specifiers, but not a peer that is
+  // listed in neither; on JSR that falls through to a sloppy relative import ('ajv' -> './ajv').
+  const { peerDependencies = {}, dependencies = {}, devDependencies = {} } = readJson(path.join(root, dir, 'package.json'));
+  for (const [name, range] of Object.entries(peerDependencies)) {
+    if (String(range).startsWith('workspace:') || name in dependencies || name in devDependencies) continue;
+    scope[name] = `npm:${name}@${range}`;
+  }
+  for (const [k, v] of Object.entries(scopedImports[dir] ?? {})) scope[k] = `./${dir}/${v}`;
+  if (Object.keys(scope).length) scopes[`./${dir}/`] = scope;
+}
 const denoJson = path.join(root, 'deno.json');
 if (fs.existsSync(denoJson)) throw new Error('refusing to overwrite an existing root deno.json');
 writeJson(denoJson, { workspace: [...workspace].sort(), imports, scopes });

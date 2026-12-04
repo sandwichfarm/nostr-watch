@@ -71,7 +71,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sandwichfarm/nostrwatch.git"
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/route66/adapters/websocket/NostrToolsAdapter"
   },
   "bugs": {
     "url": "https://github.com/sandwichfarm/nostrwatch/issues"

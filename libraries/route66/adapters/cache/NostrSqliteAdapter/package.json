@@ -43,5 +43,10 @@
     "clean": "rm -rf dist",
     "clean:source": "find src -name \"*.d.ts\" -type f -delete && find src -name \"*.d.ts.map\" -type f -delete",
     "test": "echo \"No tests specified\" && exit 0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/route66/adapters/cache/NostrSqliteAdapter"
   }
 }

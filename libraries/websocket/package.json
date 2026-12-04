@@ -32,5 +32,10 @@
   "scripts": {
     "build": "node build.js && tsc && tsc-alias",
     "dev": "tsc --watch & tsc-alias -w & node build.js --watch"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/websocket"
   }
 }

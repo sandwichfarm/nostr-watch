@@ -61,5 +61,10 @@
     "vitest-websocket-mock": "^0.4.0",
     "webpack": "^5.95.0",
     "webpack-cli": "^5.1.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/nocap/adapters/default/ZEveryAdapterDefault"
   }
 }

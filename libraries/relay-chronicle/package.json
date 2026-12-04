@@ -43,7 +43,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/nostr-watch/relaymon.git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
     "directory": "libraries/relay-chronicle"
   },
   "devDependencies": {

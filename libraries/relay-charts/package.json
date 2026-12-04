@@ -77,6 +77,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/sandwichfarm/nostr-watch"
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/relay-charts"
   }
 }

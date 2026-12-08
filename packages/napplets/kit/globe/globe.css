@@ -1,0 +1,13 @@
+/* globe overlays: the controls panel, side lists, prompts */
+.globe-stage { position: absolute; inset: 0; }
+.overlay { position: absolute; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.params { display: grid; gap: 4px; font-size: 11px; }
+.param { display: grid; grid-template-columns: 84px minmax(60px, 1fr) 44px; gap: 6px; align-items: center; }
+.param.check { grid-template-columns: auto 1fr; }
+.param input[type='range'] { width: 100%; accent-color: var(--primary); height: 14px; }
+.param input[type='checkbox'] { accent-color: var(--primary); margin: 0; }
+.readout { text-align: right; font-variant-numeric: tabular-nums; }
+.prompt { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 55%, transparent); padding: 8px; }
+.prompt .card { border: 1px solid var(--primary); box-shadow: var(--glow); background: var(--bg); border-radius: 6px; padding: 12px; width: min(320px, 100%); max-height: 100%; overflow: auto; }
+.prompt .acts { display: grid; gap: 6px; margin-top: 10px; }
+.feed div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }

@@ -1,0 +1,38 @@
+# Publishing settings for `napplet deploy --all` (README.md, "Publishing").
+version: 1
+sourceDir: dist
+relays:
+  - wss://relay.nostr.watch
+  - wss://relay.napplet.soy
+  - wss://relay.damus.io
+  - wss://nos.lol
+blossomServers:
+  - https://blossom.primal.net
+  - https://cdn.hzrd149.com
+  - https://nostr.download
+  - https://blssm.us
+defaultTarget: named
+named:
+  - relay-policy
+discover:
+  enabled: true
+  roots:
+    - .
+bunkerPubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+signing:
+  mode: interactive
+  pubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+metadata:
+  name: relay-policy
+  title: Relay Policy
+  description: Access requirements relays announce (auth, payment, restricted
+    writes, proof of work) as stacked bars grouped by software, network or
+    country. Click a segment to list those relays.
+  topics:
+    - nostr-watch
+    - nip66
+    - relays
+    - policy
+    - stats
+    - charts
+  source: https://github.com/sandwichfarm/nostr-watch

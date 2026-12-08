@@ -1,0 +1,37 @@
+# Publishing settings for `napplet deploy --all` (README.md, "Publishing").
+version: 1
+sourceDir: dist
+relays:
+  - wss://relay.nostr.watch
+  - wss://relay.napplet.soy
+  - wss://relay.damus.io
+  - wss://nos.lol
+blossomServers:
+  - https://blossom.primal.net
+  - https://cdn.hzrd149.com
+  - https://nostr.download
+  - https://blssm.us
+defaultTarget: named
+named:
+  - relay-hosting
+discover:
+  enabled: true
+  roots:
+    - .
+bunkerPubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+signing:
+  mode: interactive
+  pubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+metadata:
+  name: relay-hosting
+  title: Relay Hosting
+  description: "How concentrated relay hosting is: a treemap of relays per ISP,
+    ASN or country, with the HHI index, top-1 and top-3 share, and how many
+    providers hold half the relays."
+  topics:
+    - nostr-watch
+    - nip66
+    - relays
+    - hosting
+    - stats
+  source: https://github.com/sandwichfarm/nostr-watch

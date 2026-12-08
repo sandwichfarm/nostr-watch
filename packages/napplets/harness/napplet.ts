@@ -1,0 +1,58 @@
+// What every napplet's tests use: open a built napplet in the test shell
+// with the domains, theme and frame size a test asks for.
+//
+//   const n = await open(page, 'relay-list', { domains: ['outbox', 'theme'], size: [320, 560] });
+//   await expect(n.frame.getByTestId('table')).toBeVisible();
+
+import type { FrameLocator, Page } from '@playwright/test';
+
+export interface OpenOptions {
+  /** Domains the shell gives; default every domain the manifest declares. */
+  domains?: string[];
+  scheme?: 'dark' | 'light';
+  size?: [number, number];
+  /** Leave the mock relays empty. */
+  empty?: boolean;
+}
+
+export interface Opened {
+  page: Page;
+  frame: FrameLocator;
+  /** NAP envelopes the napplet sent, in order. */
+  sent(type?: string): Promise<{ type: string; [key: string]: unknown }[]>;
+  /** Deliver an intent to the napplet, as the runtime would after accepting one. */
+  deliver(convention: string, payload: Record<string, string>): Promise<void>;
+}
+
+export const SIZES: Record<string, [number, number]> = { tiny: [200, 160], compact: [320, 560], regular: [900, 600], wide: [1600, 1000] };
+
+export async function open(page: Page, name: string, options: OpenOptions = {}): Promise<Opened> {
+  if (options.size) await page.setViewportSize({ width: options.size[0], height: options.size[1] });
+  const query = new URLSearchParams({ napplet: name });
+  if (options.domains) query.set('domains', options.domains.join(','));
+  if (options.scheme) query.set('scheme', options.scheme);
+  if (options.empty) query.set('fixtures', 'none');
+  await page.emulateMedia({ colorScheme: options.scheme ?? 'dark' });
+  await page.goto(`/shell.html?${query}`);
+  await page.waitForFunction(() => window.harness !== undefined || window.harnessError !== undefined);
+  const error = await page.evaluate(() => window.harnessError);
+  if (error) throw new Error(error);
+  const frame = page.frameLocator('iframe[data-testid="napplet"]');
+  await frame.locator('html[data-ready="true"]').waitFor({ state: 'attached', timeout: 15_000 });
+  return {
+    page,
+    frame,
+    sent: (type) => page.evaluate((t) => window.harness!.sent.filter((m) => !t || m.type === t), type ?? null),
+    deliver: (convention, payload) =>
+      page.evaluate(
+        ({ convention, payload }) => {
+          // over the napplet's shell port: the runtime ignores envelopes posted to the window
+          const [, archetype, action] = /^napplet:([^/]+)\/(.+)$/.exec(convention)!;
+          if (!window.harness!.post({ type: 'intent.deliver', delivery: { sender: 'harness', archetype, action, convention, payload } })) throw new Error('No shell port to the napplet');
+        },
+        { convention, payload },
+      ),
+  };
+}
+
+import type {} from './shell.ts';

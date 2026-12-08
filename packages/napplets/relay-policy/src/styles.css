@@ -1,0 +1,20 @@
+.policy { height: 100%; overflow: auto; padding: 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.legend .key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.legend i { display: inline-block; width: 8px; height: 8px; }
+.rows { display: grid; grid-template-columns: minmax(48px, 140px) 1fr auto; gap: 5px 8px; align-items: center; }
+.rows .row { display: contents; }
+.rows .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .n { text-align: right; min-width: 2.5ch; }
+.bar { display: flex; height: 12px; min-width: 0; gap: 0; }
+.bar .segm { flex-basis: 0; min-width: 2px; height: 100%; padding: 0; margin: 0; border: 0; border-radius: 0; opacity: 0.88; }
+.bar button.segm { cursor: pointer; }
+.bar button.segm:hover, .bar button.segm:focus-visible { opacity: 1; outline: 1px solid var(--fg); outline-offset: -1px; }
+.chips { display: inline-flex; gap: 4px; min-width: 0; }
+@media (max-width: 239px) {
+  .seg button { padding: 0 4px; }
+  .tb .count { display: none; }
+  .rows { grid-template-columns: minmax(40px, 70px) 1fr auto; gap: 4px 6px; }
+  .policy { padding: 4px; }
+}
+@media (min-width: 900px) { .bar { height: 14px; } .rows { grid-template-columns: minmax(80px, 200px) 1fr auto; } }

@@ -1,0 +1,42 @@
+{
+  "name": "@nostrwatch/napplets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "nostr.watch as napplets (NIP-5D): globes, data tables and charts over NIP-66 monitor data. Every folder here with a .napplet/config.yaml is one napplet.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "new": "node kit/scripts/new.ts",
+    "icons": "node kit/scripts/icons.ts",
+    "order": "node kit/scripts/build.ts --order",
+    "build": "node kit/scripts/build.ts",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test -c harness/playwright.config.ts",
+    "conformance": "node harness/conformance.ts",
+    "frames": "playwright test -c harness/playwright.config.ts harness/tests/frames.spec.ts"
+  },
+  "dependencies": {
+    "@napplet/sdk": "0.39.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@kehto/mocks": "0.2.0",
+    "@kehto/services": "0.36.0",
+    "@kehto/shell": "0.36.0",
+    "@napplet/conformance-cli": "0.7.9",
+    "@napplet/core": "0.46.0",
+    "@napplet/nap": "0.45.1",
+    "@napplet/vite-plugin": "0.19.0",
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.10.1",
+    "@types/three": "0.187.0",
+    "nostr-tools": "2.26.1",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.2",
+    "yaml": "2.8.1"
+  }
+}

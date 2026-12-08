@@ -88,6 +88,16 @@ function v3([x, y, z]: [number, number, number], r = R): Vector3 {
   return new Vector3(x * r, y * r, z * r);
 }
 
+/** `a` mixed toward `b` by `t`, in sRGB (3- or 6-digit hex). */
+function mixHex(a: string, b: string, t: number): string {
+  const rgb = (hex: string) => {
+    const full = hex.length === 4 ? [...hex.slice(1)].map((ch) => ch + ch).join('') : hex.slice(1);
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  };
+  const [x, y] = [rgb(a), rgb(b)];
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Whether this browser can give a WebGL context at all. */
 export function webglAvailable(): boolean {
   try {
@@ -209,7 +219,8 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     c.bg.set(next.background);
     c.accent.set(css('--accent', '#3ee8ff').startsWith('#') ? css('--accent', '#3ee8ff') : '#3ee8ff');
     c.warn.set(css('--warn', '#ffb000'));
-    sphereMaterial.color.copy(c.bg).lerp(new Color(next.text), 0.04);
+    // mix in sRGB: a 4% lerp in linear space lifts the sphere to a washed grey
+    sphereMaterial.color.set(mixHex(next.background, next.text, 0.04));
     meshMaterial.color.copy(c.primary);
     bordersMaterial.color.copy(c.primary);
     (glowMaterial.uniforms.tint.value as Color).copy(c.primary);

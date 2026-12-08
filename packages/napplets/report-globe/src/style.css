@@ -1,0 +1,26 @@
+/* report-globe: the globe fills the body; the controls panel, the feed and
+   the prompt sit over it. */
+.body > .status { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; }
+.rg-panel { right: 8px; top: 8px; width: 230px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; }
+.rg-panel[hidden] { display: none; }
+.rg-panel .sec { margin-top: 8px; }
+.rg-panel .sec:first-child { margin-top: 0; }
+.rg-mons { display: grid; gap: 2px; font-size: 11px; }
+.rg-mons label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; cursor: pointer; }
+.rg-mons input { accent-color: var(--primary); margin: 0; }
+.rg-mons .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rg-mons-acts { display: flex; gap: 6px; margin-top: 4px; }
+.rg-mons-acts button { font-size: 11px; }
+.rg-feed { left: 8px; bottom: 8px; width: 240px; max-width: calc(100% - 16px); display: grid; gap: 1px; padding: 6px 8px; }
+.rg-feed:empty { display: none; }
+.rg-feed div { display: flex; gap: 6px; align-items: baseline; }
+.rg-feed .lnk { flex: 0 1 auto; min-width: 0; color: var(--fg); }
+.rg-feed .lnk[data-link]::after { content: ''; }
+.rg-feed .lnk:hover { color: var(--accent); }
+.rg-feed .dot { margin-right: 0; flex: none; }
+.tb .mons { cursor: pointer; }
+.prompt .card .list { margin: 6px 0; font-size: 11.5px; }
+.prompt .card .list div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prompt .acts .btn { width: 100%; }
+@container (max-width: 480px) { .rg-feed { width: auto; right: 8px; } .rg-feed div:nth-child(n + 6) { display: none; } }
+@media (max-height: 300px) { .rg-feed { display: none; } }

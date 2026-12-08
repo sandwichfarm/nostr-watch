@@ -116,7 +116,8 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (!paused && !held && !still) rot -= params.rotation * dt;
-    const pri = palette.primary;
+    // theme colours may be 3-digit hex; the alpha suffixes below need 6 digits
+    const pri = palette.primary.length === 4 ? `#${[...palette.primary.slice(1)].map((ch) => ch + ch).join('')}` : palette.primary;
     const acc = css('--accent', '#3ee8ff');
     const warn = css('--warn', '#ffb000');
     const pick = (c: string) => (c === 'primary' ? pri : c === 'accent' ? acc : c === 'warn' ? warn : c);

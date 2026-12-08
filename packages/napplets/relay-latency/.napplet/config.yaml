@@ -1,0 +1,38 @@
+# Publishing settings for `napplet deploy --all` (README.md, "Publishing").
+version: 1
+sourceDir: dist
+relays:
+  - wss://relay.nostr.watch
+  - wss://relay.napplet.soy
+  - wss://relay.damus.io
+  - wss://nos.lol
+blossomServers:
+  - https://blossom.primal.net
+  - https://cdn.hzrd149.com
+  - https://nostr.download
+  - https://blssm.us
+defaultTarget: named
+named:
+  - relay-latency
+discover:
+  enabled: true
+  roots:
+    - .
+bunkerPubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+signing:
+  mode: interactive
+  pubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+metadata:
+  name: relay-latency
+  title: Relay Latency
+  description: "Round-trip times of relays as reported by NIP-66 monitors: a
+    histogram and cumulative curve for open, read and write, across all monitors
+    or split by monitor region."
+  topics:
+    - nostr-watch
+    - nip66
+    - relays
+    - latency
+    - stats
+    - charts
+  source: https://github.com/sandwichfarm/nostr-watch

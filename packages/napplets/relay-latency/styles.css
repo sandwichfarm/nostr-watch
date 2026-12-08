@@ -1,0 +1,16 @@
+:root { --lat-read: #3ee8ff; --lat-write: #b48cff; --lat-as: #ff6fae; --lat-oc: #e8e85a; }
+:root[data-scheme='light'] { --lat-read: #0083a8; --lat-write: #6a3fd0; --lat-as: #c2186b; --lat-oc: #8a8a00; }
+.body { display: grid; grid-template-rows: 1fr auto; }
+.plot { min-height: 0; min-width: 0; overflow: hidden; padding: 4px 8px 0; }
+.plot svg.chart { height: 100%; }
+.readout { padding: 4px 8px 6px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.readout b { color: var(--fg); font-weight: 500; }
+.chips { display: inline-flex; gap: 4px; min-width: 0; overflow: hidden; }
+.legend { display: inline-flex; gap: 10px; color: var(--muted); white-space: nowrap; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; }
+.legend i { width: 8px; height: 8px; display: inline-block; }
+.legend i.line { height: 2px; width: 10px; }
+.status { position: absolute; top: 0; left: 0; right: 0; }
+@media (max-width: 239px), (max-height: 200px) {
+  .readout .sep, .readout [data-series]:not(:first-child), .tb [aria-label="Group by"] { display: none; }
+}

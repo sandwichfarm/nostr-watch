@@ -74,10 +74,8 @@ const GLOW_FRAGMENT = /* glsl */ `
   uniform float strength;
   varying vec3 vNormal;
   void main() {
-    // back faces of the outer shell: 0 at its rim, 1 where it meets the
-    // globe's limb (normal z about -0.53 at radius 1.18), never above 1
-    float t = clamp(-vNormal.z / 0.53, 0.0, 1.0);
-    gl_FragColor = vec4(tint, pow(t, 2.0) * 0.85 * strength);
+    float i = pow(max(0.0, 0.72 - dot(vNormal, vec3(0.0, 0.0, 1.0))), 2.4);
+    gl_FragColor = vec4(tint, i * strength);
   }
 `;
 

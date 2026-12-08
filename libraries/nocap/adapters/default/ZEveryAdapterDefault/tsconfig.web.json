@@ -19,6 +19,6 @@
       "@nostrwatch/*": ["node_modules/@nostrwatch/*/src"],
     }
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "../SslAdapterDefault/src/types/global.d.ts"],
   "exclude": ["node_modules", "dist", "tests", "./adapters"]
 }

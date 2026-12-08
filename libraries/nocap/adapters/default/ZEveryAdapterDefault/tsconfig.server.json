@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES6",
     "module": "esnext",
-    "lib": ["ES6"],
+    "lib": ["ES6", "DOM"],
     "outDir": "./dist/server",
     "sourceMap": true,
     "declaration": true,
@@ -18,7 +18,7 @@
       "@nostrwatch/*": ["node_modules/@nostrwatch/*/src"],
     }
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "../SslAdapterDefault/src/types/global.d.ts"],
   "exclude": ["node_modules", "dist"],
   "tsc-alias": {
     "resolveFullPaths": true,

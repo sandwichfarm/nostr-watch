@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES6",
     "module": "esnext",
-    "lib": ["ES6"],
+    "lib": ["ES6", "DOM"],
     "outDir": "./dist/server",
     "sourceMap": true,
     "declaration": true,

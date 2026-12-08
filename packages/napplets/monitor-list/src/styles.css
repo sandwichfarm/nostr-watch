@@ -1,0 +1,13 @@
+/* tiny tier: dot, monitor, relays and seen; the network picker gives way to the filter */
+@container (max-width: 240px) {
+  .dt th[data-key='freq'], .dt td:nth-child(4) { display: none; }
+  .tb .seg { display: none; }
+}
+
+/* wide tier: the whole npub, and room for every check */
+.np-full { display: none; }
+@container (min-width: 1200px) {
+  .np-short { display: none; }
+  .np-full { display: inline; }
+  .dt th[data-key='checks'] { width: 340px !important; }
+}

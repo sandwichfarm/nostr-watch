@@ -94,8 +94,14 @@ export async function bindParams(storageKey: string, defs: ParamDef[], onChange:
   }
   const refresh = () => defs.forEach(show);
   refresh();
+  // A push carries every key, changed or not. Apply only what the shell
+  // changed: a key that differs from its last push, or on the first push from
+  // its default. Otherwise the shell's snapshot of untouched defaults would
+  // overwrite what the user set in the panel and was remembered.
+  const lastPush: Values = defaultsOf(defs);
   const close = await followConfig(schemaOf(defs), (pushed) => {
-    const next = sanitize(defs, pushed);
+    const next = Object.fromEntries(Object.entries(sanitize(defs, pushed)).filter(([key, value]) => value !== lastPush[key]));
+    Object.assign(lastPush, next);
     if (Object.keys(next).length === 0) return;
     Object.assign(values, next);
     savePrefs(storageKey, values);

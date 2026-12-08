@@ -74,8 +74,10 @@ const GLOW_FRAGMENT = /* glsl */ `
   uniform float strength;
   varying vec3 vNormal;
   void main() {
-    float i = pow(max(0.0, 0.72 - dot(vNormal, vec3(0.0, 0.0, 1.0))), 2.4);
-    gl_FragColor = vec4(tint, i * strength);
+    // back faces of the outer shell: 0 at its rim, 1 where it meets the
+    // globe's limb (normal z about -0.53 at radius 1.18), never above 1
+    float t = clamp(-vNormal.z / 0.53, 0.0, 1.0);
+    gl_FragColor = vec4(tint, pow(t, 2.0) * 0.85 * strength);
   }
 `;
 
@@ -84,6 +86,16 @@ const MAX_POINTS = 6000;
 
 function v3([x, y, z]: [number, number, number], r = R): Vector3 {
   return new Vector3(x * r, y * r, z * r);
+}
+
+/** `a` mixed toward `b` by `t`, in sRGB (3- or 6-digit hex). */
+function mixHex(a: string, b: string, t: number): string {
+  const rgb = (hex: string) => {
+    const full = hex.length === 4 ? [...hex.slice(1)].map((ch) => ch + ch).join('') : hex.slice(1);
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  };
+  const [x, y] = [rgb(a), rgb(b)];
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** Whether this browser can give a WebGL context at all. */
@@ -207,7 +219,8 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     c.bg.set(next.background);
     c.accent.set(css('--accent', '#3ee8ff').startsWith('#') ? css('--accent', '#3ee8ff') : '#3ee8ff');
     c.warn.set(css('--warn', '#ffb000'));
-    sphereMaterial.color.copy(c.bg).lerp(new Color(next.text), 0.04);
+    // mix in sRGB: a 4% lerp in linear space lifts the sphere to a washed grey
+    sphereMaterial.color.set(mixHex(next.background, next.text, 0.04));
     meshMaterial.color.copy(c.primary);
     bordersMaterial.color.copy(c.primary);
     (glowMaterial.uniforms.tint.value as Color).copy(c.primary);

@@ -149,3 +149,16 @@ test('a live report flashes and tops the feed', async ({ page }) => {
   await expect(n.frame.locator('[data-testid="feed"] [data-relay]').first()).toHaveAttribute('data-relay', url);
   await expect(n.frame.getByTestId('rate')).toHaveText('1 report/min');
 });
+
+test('a list sent while it is still booting is applied once monitors load', async ({ page }) => {
+  const first = await open(page, 'report-globe');
+  const geo = await geoMonitors(first);
+  await page.goto('/shell.html?napplet=report-globe');
+  await page.waitForFunction(() => window.harness !== undefined);
+  const delivery = { sender: 'harness', archetype: 'report-globe', action: 'open', convention: 'napplet:report-globe/open', payload: { monitors: `${geo[4]},${geo[5]}` } };
+  await page.waitForFunction((d) => window.harness!.post({ type: 'intent.deliver', delivery: d }), delivery);
+  const frame = page.frameLocator('iframe[data-testid="napplet"]');
+  await frame.locator('html[data-ready="true"]').waitFor({ state: 'attached' });
+  await expect(frame.getByTestId('monitor-count')).toHaveText('2');
+  await expect(frame.getByTestId('prompt')).toHaveCount(0);
+});

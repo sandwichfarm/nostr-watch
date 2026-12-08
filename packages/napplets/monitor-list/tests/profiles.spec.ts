@@ -79,3 +79,21 @@ test('inactive monitors hide behind a remembered toggle', async ({ page }) => {
   await expect(n.frame.getByTestId('inactive')).toHaveAttribute('aria-pressed', 'true');
   await expect(n.frame.getByTestId('count')).toHaveText('46 monitors');
 });
+
+for (const name of ['monitor-list', 'monitor-globe']) {
+  test(`${name}: the shell's settings (NAP-CONFIG) accept the indexers key and a change re-queries`, async ({ page }) => {
+    const n = await open(page, name);
+    const windowId = await page.evaluate(async () => {
+      const config = window.harness!.env.get('config') as unknown as { mock: { state(): { schemas: Map<string, { schema: { properties: Record<string, unknown> } }> } } };
+      for (let i = 0; i < 50 && config.mock.state().schemas.size === 0; i++) await new Promise((r) => setTimeout(r, 50));
+      const [[id, entry]] = [...config.mock.state().schemas];
+      if (!('indexers' in entry.schema.properties)) throw new Error('no indexers in the accepted schema');
+      return id;
+    });
+    await page.evaluate((id) => {
+      const config = window.harness!.env.get('config') as unknown as { commit(id: string, values: Record<string, unknown>): unknown };
+      config.commit(id, { indexers: ['wss://shell.example'] });
+    }, windowId);
+    await expect.poll(() => profileRelays(n)).toContain('wss://shell.example');
+  });
+}

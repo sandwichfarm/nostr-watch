@@ -34,7 +34,7 @@ onColours(() => repaint());
 
 function clear(): void {
   app.toolbar.replaceChildren();
-  for (const el of [...app.body.children]) if (!el.classList.contains('status')) el.remove();
+  for (const el of [...app.body.children]) if (!el.classList.contains('status') && !el.classList.contains('ix-panel')) el.remove();
 }
 
 function picker(filter = ''): void {
@@ -159,10 +159,14 @@ onOpen('monitor', ({ params }) => {
 try {
   app.status('Loading monitors…');
   monitors = (await loadMonitors()).items;
-  active = await loadActivity(monitors);
+  // activity is for the picker only: a monitor named by intent or remembered opens without waiting for it
+  const activity = loadActivity(monitors).then((set) => {
+    active = set;
+    if (current === null) picker((app.toolbar.querySelector('input') as HTMLInputElement | null)?.value ?? '');
+  });
   const start = opened ?? parsePubkey(prefs.pubkey);
   if (start) await show(start);
-  else picker();
+  else await activity;
 } catch (error) {
   app.status(error instanceof NoOutbox ? error.message : `Could not read monitor data: ${String(error)}`, 'error');
 }

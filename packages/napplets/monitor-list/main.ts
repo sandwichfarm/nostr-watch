@@ -138,7 +138,10 @@ function paint(): void {
   const hidden = all.length - rows.length;
   counter.textContent = `${rows.length} monitor${rows.length === 1 ? '' : 's'}`;
   counter.title = hidden ? `${hidden} inactive hidden` : '';
-  inactiveChip.textContent = hidden ? `inactive ${hidden}` : 'inactive';
+  const inactive = all.filter((r) => activityKnown && !active.has(r.monitor.pubkey)).length;
+  // the word goes in the compact tier (.tb .label); the count stays
+  inactiveChip.replaceChildren('⊘', h('span', { class: 'label' }, ' inactive'), inactive ? ` ${inactive}` : '');
+  inactiveChip.setAttribute('aria-label', `Show inactive monitors${inactive ? ` (${inactive})` : ''}`);
 }
 // a name arriving changes what the filter matches
 onProfiles(() => schedulePaint());

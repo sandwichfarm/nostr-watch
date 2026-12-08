@@ -46,9 +46,9 @@ export async function open(page: Page, name: string, options: OpenOptions = {}):
     deliver: (convention, payload) =>
       page.evaluate(
         ({ convention, payload }) => {
-          const frame = document.querySelector<HTMLIFrameElement>('iframe[data-testid="napplet"]')!;
+          // over the napplet's bound port, as the shell does: a bare postMessage is not a shell message
           const [, archetype, action] = /^napplet:([^/]+)\/(.+)$/.exec(convention)!;
-          frame.contentWindow!.postMessage({ type: 'intent.deliver', delivery: { sender: 'harness', archetype, action, convention, payload } }, '*');
+          if (!window.harness!.post({ type: 'intent.deliver', delivery: { sender: 'harness', archetype, action, convention, payload } })) throw new Error('the napplet has no bound port');
         },
         { convention, payload },
       ),

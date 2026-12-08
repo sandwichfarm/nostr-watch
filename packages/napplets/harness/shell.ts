@@ -47,6 +47,8 @@ export interface Harness {
   /** Every NAP envelope the napplet sent, in order. */
   sent: { type: string; [key: string]: unknown }[];
   env: MockNapEnvironment;
+  /** Post a shell envelope to the napplet over its bound port (e.g. `intent.deliver`). */
+  post(message: unknown): boolean;
   /** Change the shell's theme (pushed as `theme.changed`). */
   setTheme(colors: { background: string; text: string; primary: string }): void;
 }
@@ -135,6 +137,8 @@ async function start(): Promise<void> {
     hotkeys: { executeHotkeyFromForward: nothing },
     workerRelay: { getWorkerRelay: none },
     crypto: { verifyEvent: async (event) => verifyEvent(event as NostrEvent) },
+    // NAP-INTENT is advertised only when the host says it can dispatch: the mock intent service can
+    intent: { isAvailable: () => given.includes('intent') && 'intent' in env.services },
     services: env.services,
     onNappletMessage: (_windowId, message) => {
       sent.push(JSON.parse(JSON.stringify(message)) as Harness['sent'][number]);
@@ -175,6 +179,7 @@ async function start(): Promise<void> {
     napplet: name,
     manifest,
     granted: domains.filter((domain) => domain !== 'shell'),
+    post: (message) => originRegistry.postToNapplet(windowId, message),
     signed,
     sent,
     env,

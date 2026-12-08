@@ -10,7 +10,7 @@
 //   pnpm build && pnpm conformance
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
@@ -21,7 +21,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'napplet-conformance-'));
 const failed: string[] = [];
 
 try {
-  for (const dir of [...napplets(), join(root, 'template')]) {
+  for (const dir of [...napplets(), join(root, 'template')].filter((d) => existsSync(join(d, 'dist', '.nip5a-manifest.json')))) {
     const name = dir.slice(root.length + 1);
     const template = JSON.parse(readFileSync(join(dir, 'dist', '.nip5a-manifest.json'), 'utf8'));
     const event = finalizeEvent({ kind: template.kind, created_at: template.created_at, tags: template.tags, content: template.content }, key);

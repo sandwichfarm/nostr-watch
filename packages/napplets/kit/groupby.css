@@ -1,0 +1,5 @@
+/* group-by tables: below the compact tier the bar goes and the count column narrows, so the name keeps the room */
+@container (max-width: 480px) {
+  .dt th[data-key='count'] { width: 66px !important; }
+  .dt td .bar { display: none; }
+}

@@ -125,6 +125,10 @@ onColours(() => paintFixed());
 
 function paintMonitors(): void {
   const on = new Set(effective(selection, geo));
+  globe.setBeacons(monitors.filter((m) => on.has(m.pubkey)).flatMap((m) => {
+    const at = decodeGeohash(m.geohash);
+    return at ? [{ id: m.pubkey, at }] : [];
+  }));
   monCount.textContent = String(on.size);
   monitorHead.textContent = `monitors (${on.size} of ${geo.length} with geo)`;
   monitorList.replaceChildren(
@@ -251,21 +255,10 @@ function ask(incoming: string[], sender: string): void {
   prompt.querySelector<HTMLButtonElement>('[data-choice="replace"]')?.focus();
 }
 
-let loaded: Promise<void> = Promise.resolve();
-onOpen(NAME, async ({ params: p, sender }) => {
-  await loaded;
-  const incoming = cleanIncoming(listParam(p.monitors), geo);
-  if (listParam(p.monitors).length > 0 && incoming.length === 0) {
-    app.status('The monitors sent here publish no location, so they cannot be shown.');
-    return;
-  }
-  const { prompt: asking, next } = onIncoming(selection, incoming);
-  if (asking) ask(incoming, sender);
-  else if (next !== selection) setSelection(next);
-});
-
 // ---- first paint: monitors, where relays are, the latest reports; then live
-loaded = (async () => {
+// assigned before onOpen: the shell may hand over an intent that arrived
+// during boot as soon as the handler is registered
+const loaded = (async () => {
   app.status('Reading monitors…');
   try {
     monitors = (await loadMonitors()).items;
@@ -304,6 +297,20 @@ loaded = (async () => {
     app.status(error instanceof NoOutbox ? error.message : `Could not read monitor data: ${String(error)}`, 'error');
   }
 })();
+
+// ---- an incoming list (handled once the monitors are known)
+onOpen(NAME, async ({ params: p, sender }) => {
+  await loaded;
+  const incoming = cleanIncoming(listParam(p.monitors), geo);
+  if (listParam(p.monitors).length > 0 && incoming.length === 0) {
+    app.status('The monitors sent here publish no location, so they cannot be shown.');
+    return;
+  }
+  const { prompt: asking, next } = onIncoming(selection, incoming);
+  if (asking) ask(incoming, sender);
+  else if (next !== selection) setSelection(next);
+});
+
 await loaded;
 tickRate();
 app.ready();

@@ -49,6 +49,8 @@ export interface Harness {
   env: MockNapEnvironment;
   /** Change the shell's theme (pushed as `theme.changed`). */
   setTheme(colors: { background: string; text: string; primary: string }): void;
+  /** Deliver an intent to the napplet through the runtime's channel, as the shell does after accepting one. */
+  deliver(delivery: { sender: string; archetype: string; action: string; convention: string; payload?: unknown }): boolean;
 }
 
 declare global {
@@ -114,6 +116,8 @@ async function start(): Promise<void> {
   const none = () => null;
   const empty = () => [];
   const adapter: ShellAdapter = {
+    // the shell advertises intent only when the host says its resolver is wired (here: the mock intent service)
+    intent: { isAvailable: () => given.includes('intent') },
     relayPool: {
       getRelayPool: none,
       trackSubscription: nothing,
@@ -180,6 +184,7 @@ async function start(): Promise<void> {
     env,
     // no onBroadcast: the runtime fans `theme.changed` out to the napplets it exposes `theme` to
     setTheme: (colors) => theme.publishTheme({ title: 'changed', colors }),
+    deliver: (delivery) => originRegistry.postToNapplet(windowId, { type: 'intent.deliver', delivery }),
   };
 }
 

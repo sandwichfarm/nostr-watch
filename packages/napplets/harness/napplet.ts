@@ -43,15 +43,11 @@ export async function open(page: Page, name: string, options: OpenOptions = {}):
     page,
     frame,
     sent: (type) => page.evaluate((t) => window.harness!.sent.filter((m) => !t || m.type === t), type ?? null),
-    deliver: (convention, payload) =>
-      page.evaluate(
-        ({ convention, payload }) => {
-          const frame = document.querySelector<HTMLIFrameElement>('iframe[data-testid="napplet"]')!;
-          const [, archetype, action] = /^napplet:([^/]+)\/(.+)$/.exec(convention)!;
-          frame.contentWindow!.postMessage({ type: 'intent.deliver', delivery: { sender: 'harness', archetype, action, convention, payload } }, '*');
-        },
-        { convention, payload },
-      ),
+    deliver: async (convention, payload) => {
+      const [, archetype, action] = /^napplet:([^/]+)\/(.+)$/.exec(convention)!;
+      const delivered = await page.evaluate((delivery) => window.harness!.deliver(delivery), { sender: 'harness', archetype, action, convention, payload });
+      if (!delivered) throw new Error('The runtime did not deliver the intent');
+    },
   };
 }
 

@@ -11,3 +11,9 @@
 .pick .grow, .tb .grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .s.pri { color: var(--primary); } .s.bad { color: var(--bad); }
 @container (max-width: 240px) { .mon-left .tiles { grid-template-columns: 1fr 1fr; } .mon-left .tile { padding: 6px; min-height: 0; } .mon-left .tile .v { font-size: 18px; } }
+/* the single-monitor header: big avatar, coloured name, one line under it */
+.mon-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; min-width: 0; padding-top: 2px; }
+.mon-head > .who { grid-column: 1 / -1; }
+.mon-sub { grid-column: 1 / -1; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick .key { min-width: 0; overflow: hidden; display: inline-flex; }
+.tb [data-testid='pubkey'] .who-name { color: var(--who); }

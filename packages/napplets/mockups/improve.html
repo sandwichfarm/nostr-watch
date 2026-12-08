@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-scheme="dark">
+<head>
+<meta charset="utf-8">
+<title>napplets: improvements, mockups</title>
+<style>
+  :root { --bg:#05090b; --fg:#c9f5d9; --primary:#39ff88; --accent:#3ee8ff; --warn:#ffb000; --dim:color-mix(in srgb,var(--fg) 55%,transparent); --line:color-mix(in srgb,var(--primary) 22%,transparent); --err:#ff5470; }
+  [data-scheme=light] { --bg:#f3f6f2; --fg:#10241a; --primary:#0a8a45; --accent:#0a7fa0; --warn:#a86a00; --err:#c0223e; }
+  * { box-sizing:border-box }
+  body { margin:0; background:color-mix(in srgb,var(--bg) 80%,#888); color:var(--fg); font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; padding:16px }
+  h2 { font-size:13px; margin:22px 0 6px; color:var(--primary) } h2:first-of-type{margin-top:0}
+  p.note { margin:0 0 10px; color:var(--dim); max-width:980px }
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start }
+  .card { display:flex; flex-direction:column; gap:4px }
+  .card > b { font-size:11px; color:var(--accent) }
+  .card > i { font-style:normal; color:var(--dim); font-size:11px; max-width:300px }
+  .frame { position:relative; background:var(--bg); border:1px solid var(--line); overflow:hidden }
+  .tb { display:flex; gap:6px; padding:4px 6px; border-bottom:1px solid var(--line); font-size:11px }
+  table { border-collapse:collapse; width:100% } td { padding:3px 6px; border-bottom:1px solid color-mix(in srgb,var(--primary) 8%,transparent); white-space:nowrap }
+  .lnk { all:unset; cursor:pointer; color:var(--primary); position:relative }
+  .lnk:hover { text-decoration:underline }
+  .toggle { position:fixed; top:10px; right:12px; z-index:9 }
+  button.t { background:var(--bg); color:var(--fg); border:1px solid var(--line); font:inherit; padding:3px 8px; cursor:pointer }
+
+  /* ---- monitor identity ---- */
+  .who { display:inline-flex; align-items:center; gap:6px }
+  .av { width:16px; height:16px; border-radius:3px; flex:none; image-rendering:pixelated }
+  .av.big { width:40px; height:40px; border-radius:6px }
+
+  /* ---- A: inline ---- */
+  .lnk.pending { color:var(--dim); cursor:progress }
+  .lnk.pending::after { content:''; position:absolute; left:0; right:0; bottom:-2px; height:1px; background:linear-gradient(90deg,transparent,var(--primary),transparent); background-size:200% 100%; animation:scan 0.9s linear infinite }
+  .lnk.sent { color:var(--accent) }
+  .badge { font-size:10px; margin-left:6px; padding:0 4px; border:1px solid currentColor; border-radius:2px }
+  .badge.wait { color:var(--dim) } .badge.ok { color:var(--accent) } .badge.err { color:var(--err) }
+  @keyframes scan { from { background-position:200% 0 } to { background-position:-200% 0 } }
+  tr.flash td { animation:rowflash 1.2s ease-out }
+  @keyframes rowflash { from { background:color-mix(in srgb,var(--primary) 25%,transparent) } to { background:transparent } }
+
+  /* ---- B: dock ---- */
+  .dock { position:absolute; left:6px; right:6px; bottom:6px; border:1px solid var(--line); background:color-mix(in srgb,var(--bg) 92%,var(--primary)); padding:4px 8px; display:flex; gap:8px; align-items:center; font-size:11px }
+  .dock .bar { position:absolute; left:0; bottom:0; height:2px; background:var(--primary); animation:fill 4s linear infinite }
+  @keyframes fill { from { width:0 } to { width:100% } }
+  .dock .x2 { color:var(--warn) }
+  .dock .spin { width:9px; height:9px; border:1.5px solid var(--primary); border-right-color:transparent; border-radius:50%; animation:rot .8s linear infinite }
+  @keyframes rot { to { transform:rotate(360deg) } }
+
+  /* ---- C: beam ---- */
+  .beam { position:absolute; left:0; right:0; top:0; height:2px; overflow:hidden }
+  .beam::before { content:''; position:absolute; top:0; bottom:0; width:30%; background:linear-gradient(90deg,transparent,var(--primary),transparent); animation:beam 1.1s ease-in-out infinite }
+  @keyframes beam { from { left:-30% } to { left:100% } }
+
+  /* ---- loaders ---- */
+  canvas.ld { display:block; width:100%; height:100% }
+  .ldcap { position:absolute; left:8px; bottom:6px; font-size:10px; color:var(--dim); letter-spacing:.06em }
+</style>
+</head>
+<body>
+<div class="toggle"><button class="t" onclick="document.documentElement.dataset.scheme = document.documentElement.dataset.scheme==='dark'?'light':'dark'">dark / light</button> <button class="t" onclick="replay()">replay clicks</button></div>
+
+<h2>1 · Monitor identity: name, photo, deterministic colour</h2>
+<p class="note">A NAP-RELAY kind 0 query fetches profiles, and NAP-RESOURCE fetches the photo bytes. In the fixture data only 7 of 46 monitors publish a profile and 2 have a photo, so the fallback matters most: a 5×5 identicon and a hue derived from the hex pubkey. The colour is the same everywhere a monitor appears, and its lightness changes per scheme so it stays readable.</p>
+<div class="row">
+  <div class="card"><b>monitor-list rows</b><div class="frame" style="width:420px"><table id="ids"></table></div><i>Rows: with a photo, with a name but no photo, and with no profile (short npub).</i></div>
+  <div class="card"><b>monitor header</b><div class="frame" style="width:300px;padding:10px"><div id="hdr" class="who"></div></div><i>The monitor napplet's single-monitor header.</i></div>
+</div>
+
+<h2>3 · Feedback when a link is clicked (intent)</h2>
+<p class="note">NAP-INTENT answers <code>ok:true</code> once the shell has <em>accepted</em> the request. The target may open much later, or not at all. Every option has three states: <b>sending</b> (waiting for the result), <b>sent, opening</b> (accepted, held for 20s or until this napplet is hidden) and <b>failed</b> (the shell's error). A second click on the same link in either of the first two states is swallowed and sends nothing. The whole thing lives in kit/links.ts, so all 16 napplets get it. Click a link in each frame.</p>
+<div class="row">
+  <div class="card"><b>A · inline</b><div class="frame" style="width:330px;height:150px"><div class="tb">relay-list</div><table id="ta"></table></div><i>The clicked link dims and gets a scanning underline, then a badge: "opening…" → "sent ✓", or "failed". Quiet, and it stays where the user is looking.</i></div>
+  <div class="card"><b>B · dock</b><div class="frame" style="width:330px;height:150px"><div class="tb">relay-list</div><table id="tb"></table><div class="dock" id="dock" hidden></div></div><i>A strip along the bottom: "opening relay.damus.io · waiting for shell", with a draining bar. A repeat click shows ×2 there instead of sending again.</i></div>
+  <div class="card"><b>C · inline + beam (recommended)</b><div class="frame" style="width:330px;height:150px"><div class="beam" id="beam" hidden></div><div class="tb">relay-list</div><table id="tc"></table></div><i>A's inline states, plus a thin beam across the top while any request is waiting. It shows up even when the clicked element is a globe point or a tile with no room for a badge.</i></div>
+</div>
+
+<h2>4 · Loading: edge to edge, about relays being watched</h2>
+<p class="note">This fills the napplet's empty body until the first data paints, at any size from 200×160 to full screen. The status line underneath stays the source of truth ("loading monitors…", or the error). It uses CSS and requestAnimationFrame only. Under reduced motion it draws one still frame.</p>
+<div class="row">
+  <div class="card"><b>L1 · radar sweep</b><div class="frame" style="width:360px;height:240px"><canvas class="ld" data-kind="radar"></canvas><div class="ldcap">LOADING MONITORS · 46</div></div><i>Rings and a sweeping beam. Relays blip where the beam passes and fade: a monitor scanning the network.</i></div>
+  <div class="card"><b>L2 · ping field</b><div class="frame" style="width:360px;height:240px"><canvas class="ld" data-kind="field"></canvas><div class="ldcap">PINGING RELAYS</div></div><i>A dot grid fills the frame. Pings ripple out from a few monitors, and each dot flashes green, amber or red as the wave reaches it, like an RTT heat field.</i></div>
+  <div class="card"><b>L3 · mesh</b><div class="frame" style="width:360px;height:240px"><canvas class="ld" data-kind="mesh"></canvas><div class="ldcap">CONNECTING</div></div><i>Drifting relay nodes. Monitor hubs fire packets along links to them, and links glow as the packets land.</i></div>
+</div>
+<div class="row" style="margin-top:10px">
+  <div class="card"><b>L1 tiny (200×160)</b><div class="frame" style="width:200px;height:160px"><canvas class="ld" data-kind="radar"></canvas></div></div>
+  <div class="card"><b>L2 tiny</b><div class="frame" style="width:200px;height:160px"><canvas class="ld" data-kind="field"></canvas></div></div>
+  <div class="card"><b>L3 tiny</b><div class="frame" style="width:200px;height:160px"><canvas class="ld" data-kind="mesh"></canvas></div></div>
+  <div class="card"><b>L1 wide strip (900×120)</b><div class="frame" style="width:700px;height:160px"><canvas class="ld" data-kind="radar"></canvas></div></div>
+</div>
+
+<script>
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const light = () => document.documentElement.dataset.scheme === 'light';
+// ---- identity ----
+function hue(hex) { let h = 0; for (let i = 0; i < 8; i++) h = (h * 31 + parseInt(hex.slice(i * 2, i * 2 + 2), 16)) % 360; return h; }
+function nameColour(hex) { const h = hue(hex); return light() ? `hsl(${h} 70% 32%)` : `hsl(${h} 85% 66%)`; }
+function identicon(hex, size = 40) {
+  const c = document.createElement('canvas'); c.width = c.height = 5; const x = c.getContext('2d');
+  x.fillStyle = light() ? '#e6ece5' : '#0c1417'; x.fillRect(0, 0, 5, 5); x.fillStyle = nameColour(hex);
+  for (let i = 0; i < 15; i++) { if (parseInt(hex[i + 8], 16) % 2) { const col = Math.floor(i / 5), row = i % 5; x.fillRect(col, row, 1, 1); x.fillRect(4 - col, row, 1, 1); } }
+  const img = document.createElement('img'); img.src = c.toDataURL(); img.className = 'av'; return img;
+}
+const photo = (hex) => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const g = x.createLinearGradient(0,0,32,32); g.addColorStop(0, `hsl(${hue(hex)} 70% 45%)`); g.addColorStop(1, '#222'); x.fillStyle = g; x.fillRect(0,0,32,32); x.fillStyle='#fff8'; x.beginPath(); x.arc(16,13,6,0,7); x.fill(); x.beginPath(); x.arc(16,32,12,0,7); x.fill(); const i = document.createElement('img'); i.src = c.toDataURL(); i.className='av'; return i; };
+const MONS = [
+  ['b2c949c0f6c2a6f4b4d1b9cd94d3a2b7e93ad0b1c0d1e2f3a4b5c6d7e8f9a0b1', 'monitorlizard', true, 'DE', '1h'],
+  ['8bdd1aff3a5c90e1b7f4d2c6a9e8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0', 'Argus', true, 'US', '15m'],
+  ['6e1a40cf57e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a', 'anchorman.lol monitor', false, 'NL', '1h'],
+  ['3e3cf4f9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c', 'gittr relaymon', false, 'FI', '30m'],
+  ['00bd2fde7ae7b83c1cc249a7f29e7336aca5171f2dd7430f38de57150c3fa6f2', null, false, 'SG', '1h'],
+  ['086cdebca2a38e8aeb919d0a8630e53a4bafdb5d6350ed659748d3aa1678eb42', null, false, '—', '6h'],
+];
+function who([hex, name, hasPhoto]) {
+  const s = document.createElement('span'); s.className = 'who';
+  s.append(hasPhoto ? photo(hex) : identicon(hex));
+  const n = document.createElement('span'); n.textContent = name ?? `npub1${hex.slice(0, 6)}…${hex.slice(-4)}`; n.style.color = nameColour(hex); if (!name) n.style.opacity = .85;
+  s.append(n); return s;
+}
+function paintIds() {
+  const t = document.getElementById('ids'); t.replaceChildren();
+  for (const m of MONS) { const tr = t.insertRow(); tr.insertCell().append(who(m)); tr.insertCell().textContent = m[3]; tr.insertCell().textContent = m[4]; const c = tr.insertCell(); c.textContent = 'active'; c.style.color = css('--primary'); }
+  const hd = document.getElementById('hdr'); hd.replaceChildren(); const w = who(MONS[1]); w.firstChild.classList.add('big'); w.lastChild.style.fontSize = '15px'; hd.append(w);
+  const sub = document.createElement('div'); sub.style.cssText = 'color:var(--dim);font-size:11px'; sub.textContent = 'npub18hk…f1a0 · every 15m · last report 2m ago'; w.append(sub); w.style.flexWrap = 'wrap';
+}
+// ---- intents ----
+const RELAYS = ['relay.damus.io', 'nos.lol', 'relay.primal.net', 'nostr.wine'];
+function table(id, mode) {
+  const t = document.getElementById(id);
+  for (const r of RELAYS) { const tr = t.insertRow(); const a = document.createElement('button'); a.className = 'lnk'; a.textContent = r; tr.insertCell().append(a); tr.insertCell().textContent = `${40 + r.length * 7}ms`; a.onclick = () => click(mode, a, tr, r); }
+}
+const state = new Map();
+function click(mode, a, tr, r) {
+  const key = mode + r; const s = state.get(key);
+  if (s) { s.count++; if (mode === 'B') dock(r, 'wait', s.count); else { a.animate([{ transform: 'translateX(-2px)' }, { transform: 'translateX(2px)' }, { transform: 'none' }], 180); } return; }
+  state.set(key, { count: 1 });
+  const fail = r === 'nostr.wine';
+  if (mode !== 'B') { a.classList.add('pending'); badge(a, 'wait', 'opening…'); }
+  if (mode === 'C') document.getElementById('beam').hidden = false;
+  if (mode === 'B') dock(r, 'wait', 1);
+  setTimeout(() => {
+    a.classList.remove('pending');
+    if (mode === 'C') document.getElementById('beam').hidden = true;
+    if (fail) { if (mode === 'B') dock(r, 'err'); else badge(a, 'err', 'no handler'); }
+    else { a.classList.add('sent'); tr.classList.add('flash'); if (mode === 'B') dock(r, 'ok'); else badge(a, 'ok', 'sent ✓'); }
+    setTimeout(() => { state.delete(key); a.classList.remove('sent'); tr.classList.remove('flash'); a.parentElement.querySelector('.badge')?.remove(); if (mode === 'B') document.getElementById('dock').hidden = true; }, fail ? 3000 : 4000);
+  }, 1400);
+}
+function badge(a, kind, text) { a.parentElement.querySelector('.badge')?.remove(); const b = document.createElement('span'); b.className = `badge ${kind}`; b.textContent = text; a.after(b); }
+function dock(r, kind, n = 1) {
+  const d = document.getElementById('dock'); d.hidden = false; d.replaceChildren();
+  if (kind === 'wait') { d.innerHTML = `<span class="spin"></span><span>opening <b>${r}</b> · waiting for shell</span>${n > 1 ? `<span class="x2">×${n} · sent once</span>` : ''}<span class="bar"></span>`; }
+  else if (kind === 'ok') d.innerHTML = `<span style="color:var(--accent)">✓ sent to shell · ${r}</span>`;
+  else d.innerHTML = `<span style="color:var(--err)">✕ shell has no handler for relay</span>`;
+}
+function replay() { document.querySelector('#ta .lnk').click(); document.querySelector('#tb .lnk').click(); setTimeout(() => document.querySelector('#tb .lnk').click(), 400); document.querySelector('#tc .lnk').click(); }
+table('ta', 'A'); table('tb', 'B'); table('tc', 'C');
+// ---- loaders ----
+function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
+for (const cv of document.querySelectorAll('canvas.ld')) {
+  const x = cv.getContext('2d'); const kind = cv.dataset.kind; const R = rng(cv.offsetWidth + 7);
+  const dots = Array.from({ length: 260 }, () => ({ a: R() * Math.PI * 2, r: Math.sqrt(R()), lit: -9, q: R() }));
+  const nodes = Array.from({ length: 70 }, () => ({ x: R(), y: R(), vx: (R() - .5) * .02, vy: (R() - .5) * .02 }));
+  const hubs = nodes.slice(0, 4); const packets = [];
+  function frame(t) {
+    const W = cv.width = cv.clientWidth * 2, H = cv.height = cv.clientHeight * 2; const s = t / 1000;
+    const P = css('--primary'), A = css('--accent'), WN = css('--warn'), E = css('--err');
+    x.clearRect(0, 0, W, H); const cx = W / 2, cy = H / 2, M = Math.hypot(W, H) / 2;
+    if (kind === 'radar') {
+      x.strokeStyle = P; x.globalAlpha = .18; x.lineWidth = 1.5;
+      for (let r = M / 6; r < M; r += M / 6) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); }
+      x.beginPath(); x.moveTo(0, cy); x.lineTo(W, cy); x.moveTo(cx, 0); x.lineTo(cx, H); x.stroke();
+      const ang = (s * 1.4) % (Math.PI * 2);
+      const g = x.createConicGradient(ang - 0.9, cx, cy); g.addColorStop(0, 'transparent'); g.addColorStop(0.143, P + '55'); g.addColorStop(0.144, 'transparent');
+      x.globalAlpha = 1; x.fillStyle = g; x.fillRect(0, 0, W, H);
+      for (const d of dots) { const da = (ang - d.a + Math.PI * 4) % (Math.PI * 2); if (da < 0.05) d.lit = s; const age = s - d.lit; if (age > 3) continue; x.globalAlpha = Math.max(0, 1 - age / 3); x.fillStyle = d.q > .85 ? WN : d.q > .97 ? E : P; x.beginPath(); x.arc(cx + Math.cos(d.a) * d.r * M, cy + Math.sin(d.a) * d.r * M, 3, 0, 7); x.fill(); }
+    } else if (kind === 'field') {
+      const step = 18; const srcs = [[.2, .3], [.75, .65], [.5, .1]];
+      for (let yy = step / 2; yy < H; yy += step) for (let xx = step / 2; xx < W; xx += step) {
+        let v = 0, which = 0; srcs.forEach(([a, b], i) => { const d = Math.hypot(xx - a * W, yy - b * H); const ph = ((s * 260 + i * 300) % (M * 1.6)) - d; const w = ph > 0 && ph < 60 ? 1 - ph / 60 : 0; if (w > v) { v = w; which = (Math.floor(xx * 7 + yy * 13) % 10); } });
+        x.globalAlpha = .12 + v * .88; x.fillStyle = v > .05 ? (which > 8 ? E : which > 6 ? WN : P) : P; x.fillRect(xx - 2, yy - 2, 4, 4);
+      }
+    } else {
+      for (const n of nodes) { n.x = (n.x + n.vx * .016 + 1) % 1; n.y = (n.y + n.vy * .016 + 1) % 1; }
+      x.lineWidth = 1;
+      for (const h of hubs) for (const n of nodes) { const d = Math.hypot((h.x - n.x) * W, (h.y - n.y) * H); if (d < M * .55 && n !== h) { x.globalAlpha = .1; x.strokeStyle = P; x.beginPath(); x.moveTo(h.x * W, h.y * H); x.lineTo(n.x * W, n.y * H); x.stroke(); if (R() < .004) packets.push({ h, n, t: s }); } }
+      for (let i = packets.length - 1; i >= 0; i--) { const p = packets[i]; const k = (s - p.t) / 1.2; if (k > 1.6) { packets.splice(i, 1); continue; } const kk = Math.min(1, k); x.globalAlpha = 1; x.fillStyle = A; x.beginPath(); x.arc((p.h.x + (p.n.x - p.h.x) * kk) * W, (p.h.y + (p.n.y - p.h.y) * kk) * H, 3, 0, 7); x.fill(); if (k > 1) { x.globalAlpha = 1.6 - k; x.strokeStyle = P; x.beginPath(); x.arc(p.n.x * W, p.n.y * H, 4 + (k - 1) * 30, 0, 7); x.stroke(); } }
+      for (const n of nodes) { x.globalAlpha = hubs.includes(n) ? 1 : .5; x.fillStyle = hubs.includes(n) ? A : P; x.beginPath(); x.arc(n.x * W, n.y * H, hubs.includes(n) ? 5 : 2.5, 0, 7); x.fill(); }
+    }
+    x.globalAlpha = 1; requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+paintIds();
+new MutationObserver(paintIds).observe(document.documentElement, { attributes: true });
+</script>
+</body>
+</html>

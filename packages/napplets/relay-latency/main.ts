@@ -11,7 +11,9 @@ import { chip, spacer } from '../kit/toolbar.ts';
 import { link, onOpen, openNapplet } from '../kit/links.ts';
 import { loadPrefs, savePrefs } from '../kit/prefs.ts';
 import { decodeGeohash, regionOf, REGIONS, type Region } from '../kit/geo.ts';
-import { fmt, h, shortKey } from '../kit/dom.ts';
+import { fmt, h } from '../kit/dom.ts';
+import { who } from '../kit/identity.ts';
+import { indexerButton, startIndexers } from '../kit/indexers.ts';
 import { binRange, bins, cdf, histogram, METRICS, samples, type Metric } from './src/hist.ts';
 
 const PREFS = 'relay-latency/view';
@@ -22,6 +24,7 @@ let group: 'all' | 'region' = prefs.group === 'region' ? 'region' : 'all';
 const filters: { network: string; monitor: string } = { network: '', monitor: '' };
 
 const app = await boot();
+const indexers = await startIndexers();
 const save = () => savePrefs(PREFS, { metrics: METRICS.filter((m) => metrics.has(m)), group });
 
 // Toolbar: metric toggles (several at once), grouping, the open intent's chips, the legend.
@@ -52,7 +55,7 @@ const groupButtons = (['all', 'region'] as const).map((g) => {
 });
 const chips = h('span', { class: 'chips' });
 const legend = h('span', { class: 'legend hide-compact', 'data-testid': 'legend' });
-app.toolbar.append(metricSeg, groupSeg, chips, spacer(), legend);
+app.toolbar.append(metricSeg, groupSeg, chips, spacer(), legend, indexerButton(indexers, app.body));
 
 const plot = h('div', { class: 'plot', 'data-testid': 'chart' });
 const readout = h('div', { class: 'readout', 'data-testid': 'readout' });
@@ -82,11 +85,13 @@ function renderChips(): void {
   for (const name of ['network', 'monitor'] as const) {
     const value = filters[name];
     if (!value) continue;
-    chips.append(chip(name, name === 'monitor' ? shortKey(value) : value, () => {
+    const el = chip(name, value, () => {
       filters[name] = '';
       renderChips();
       load();
-    }));
+    });
+    if (name === 'monitor') el.querySelector('b')?.replaceChildren(who(value));
+    chips.append(el);
   }
 }
 

@@ -5,7 +5,9 @@
 
 import { boot } from '../kit/app.ts';
 import { loadObservations, NoOutbox } from '../kit/data.ts';
-import { fmt, h, shortKey } from '../kit/dom.ts';
+import { fmt, h } from '../kit/dom.ts';
+import { who } from '../kit/identity.ts';
+import { indexerButton, startIndexers } from '../kit/indexers.ts';
 import { has } from '../kit/domains.ts';
 import { link, onOpen, openNapplet } from '../kit/links.ts';
 import { foldRelays, shortUrl, softwareName, type Relay } from '../kit/nip66.ts';
@@ -71,22 +73,26 @@ const picker = networkPicker(filters.network, (network) => {
 picker.el.classList.add('hide-tiny');
 const total = count();
 total.classList.add('hide-tiny');
-app.toolbar.append(search, picker.el, total);
+const indexers = await startIndexers();
+app.toolbar.append(search, picker.el, total, indexerButton(indexers, app.body));
 const chipRow = h('div', { class: 'chips', 'data-testid': 'chips' });
 app.body.prepend(h('div', { class: 'rl' }, chipRow, table.el));
 
-function chipText(name: string, value: string): string {
-  return name === 'monitor' ? value.split(',').map((v) => (/^[0-9a-f]{64}$/i.test(v.trim()) ? shortKey(v.trim()) : v.trim())).join(',') : value;
+/** A monitor chip shows each monitor's avatar and name. */
+function monitorValue(value: string): (Node | string)[] {
+  return value.split(',').map((v) => v.trim()).filter(Boolean).flatMap((v, i) => [...(i ? [', '] : []), /^[0-9a-f]{64}$/i.test(v) ? who(v.toLowerCase()) : v]);
 }
 
 function paintChips(): void {
   chipRow.replaceChildren(
-    ...CHIPS.filter((name) => filters.chips[name]).map((name) =>
-      chip(name, chipText(name, filters.chips[name]!), () => {
+    ...CHIPS.filter((name) => filters.chips[name]).map((name) => {
+      const el = chip(name, filters.chips[name]!, () => {
         delete filters.chips[name];
         apply();
-      }),
-    ),
+      });
+      if (name === 'monitor') el.querySelector('b')?.replaceChildren(...monitorValue(filters.chips[name]!));
+      return el;
+    }),
   );
 }
 

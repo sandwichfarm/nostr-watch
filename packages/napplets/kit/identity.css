@@ -1,0 +1,36 @@
+/* Monitor identity (identity.ts): avatar + name in the pubkey's hue; the
+   lightness follows the scheme, so a theme change needs no repaint. */
+.who { --who: hsl(var(--who-h, 140) 85% 66%); display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; vertical-align: middle; }
+:root[data-scheme='light'] .who, :root[data-scheme='light'] .who-icon { --who: hsl(var(--who-h, 140) 70% 32%); }
+.who-icon { --who: hsl(var(--who-h, 140) 85% 66%); }
+.who-av { width: 16px; height: 16px; border-radius: 3px; flex: none; display: block; object-fit: cover; }
+.who-icon { shape-rendering: crispEdges; }
+.who-icon .bg { fill: color-mix(in srgb, var(--fg) 7%, var(--bg)); }
+.who-icon .on { fill: var(--who); }
+.who-name { color: var(--who); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.who[data-named='false'] .who-name { opacity: .85; }
+.who.lg { gap: 8px; }
+.who.lg .who-av { width: 40px; height: 40px; border-radius: 6px; }
+.who.lg .who-name { font-size: 15px; }
+@container (max-width: 240px) { .who.lg .who-av { width: 22px; height: 22px; border-radius: 4px; } .who.lg .who-name { font-size: 12.5px; } }
+.lnk .who { vertical-align: bottom; }
+.lnk:hover .who-name { text-decoration: underline; }
+
+/* monitors that stopped reporting (activity.ts) */
+.inactive, tr.inactive td { opacity: .5; }
+
+/* indexer relays (indexers.ts): a small panel over the napplet's body */
+.ix-panel { position: absolute; top: 4px; right: 4px; z-index: 30; width: min(320px, calc(100% - 8px)); max-height: calc(100% - 8px); overflow: auto; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.ix-panel[hidden] { display: none; }
+.ix { display: grid; gap: 6px; min-width: 0; }
+.ix-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ix-list li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ix-list .u { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ix-list .x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 4px; }
+.ix-list .x:hover { color: var(--bad); }
+.ix-add { display: flex; gap: 4px; min-width: 0; }
+.ix-add .in { flex: 1; min-width: 0; }
+.ix-err:empty { display: none; }
+.ix-reset { justify-self: start; }
+.ix-btn { padding: 0 6px; }
+#app > .ix-panel { top: 38px; max-height: calc(100% - 42px); }

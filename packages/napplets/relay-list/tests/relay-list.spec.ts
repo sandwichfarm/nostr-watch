@@ -48,7 +48,7 @@ test('nip, monitor and requires params filter too', async ({ page }) => {
   const events: { kind: number; pubkey: string }[] = JSON.parse(readFileSync(join(import.meta.dirname, '../../harness/fixtures/nip66.json'), 'utf8'));
   const monitor = events.find((e) => e.kind === 30166 && e.pubkey.startsWith('0bffd9b5'))!.pubkey;
   await n.deliver('napplet:relay-list/open', { monitor });
-  await expect(n.frame.locator('[data-chip="monitor"]')).toContainText('0bffd9b5…');
+  await expect(n.frame.locator(`[data-chip="monitor"] [data-who="${monitor}"]`)).toBeVisible();
   await expect(n.frame.getByTestId('count')).toHaveText('144 relays');
 });
 

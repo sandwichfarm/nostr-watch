@@ -4,10 +4,18 @@
   .tb .seg { display: none; }
 }
 
-/* wide tier: the whole npub, and room for every check */
-.np-full { display: none; }
+/* wide tier: room for every check */
 @container (min-width: 1200px) {
-  .np-short { display: none; }
-  .np-full { display: inline; }
   .dt th[data-key='checks'] { width: 340px !important; }
+}
+
+/* the "inactive" toggle chip */
+.chip.toggle { cursor: pointer; background: none; color: var(--muted); font: inherit; flex: none; }
+.chip.toggle[aria-pressed='true'] { color: var(--primary); border-color: var(--primary); }
+@container (max-width: 240px) { .chip.toggle { display: none; } }
+/* compact tier: the toolbar takes a second row rather than clip the chip and the indexer button */
+@container (max-width: 480px) and (min-width: 241px) {
+  .tb { flex-wrap: wrap; row-gap: 4px; }
+  .tb .search { flex: 1 1 100%; }
+  .tb .chip.toggle { gap: 0; }
 }

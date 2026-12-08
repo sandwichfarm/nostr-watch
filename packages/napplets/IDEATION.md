@@ -9,6 +9,20 @@ The napplets read only NIP-66 events, through NAP-OUTBOX (`outbox.query` / `outb
 nostr.watch NIP-66 relays (`wss://relay.nostr.watch`, `wss://relaypag.es`, `wss://monitorlizard.nostr1.com`)
 as `relays` hints. None of them opens a relay directly.
 
+Monitor profiles are the one exception (added after the first round, at the user's request). A monitor's kind 0
+does not live on the NIP-66 relays: it lives on indexer relays, and the user chooses which ones (the `indexers`
+setting, default `wss://purplepag.es`, `wss://relay.primal.net`, `wss://relay.damus.io`). NAP-OUTBOX cannot be
+told to ask a particular relay (its `relays` are hints the shell may ignore), so profiles use the NAP-RELAY escape
+hatch: one `relay.subscribe` for kind 0 per indexer, each named with `options.relay` and closed on EOSE or after
+6s (kit/profiles.ts). Pubkeys the indexers don't resolve, and every pubkey in a shell that gives `common` but not
+`relay`, are then looked up with NAP-COMMON's `common.getProfile`, which uses the shell's own relays. Photos come
+through NAP-RESOURCE as bytes. All three are optional: without them a monitor shows its short npub and an identicon.
+
+A monitor is *active* when its newest event of any kind (10166, 30166, 1066) is within twice its announced
+frequency (an hour when it announces none). The globes and the monitor picker offer only active monitors;
+monitor-list hides the rest behind an "inactive" chip (kit/activity.ts). In the fixtures 11 of 46 monitors are
+active, 9 of them with geo.
+
 A sample pulled from `wss://relay.nostr.watch` on 2026-12-08 shows what the events carry:
 
 | Kind | Sample | Fields the napplets use |
@@ -24,10 +38,12 @@ Only monitors that publish `g` appear on the globes. Relays are placed by their 
 
 | Domain | Globes | Tables | Vis | Why |
 | --- | --- | --- | --- | --- |
-| `outbox` | R | R | R | The data. The user's brief leaves it out, but the globes can't show anything without it. `relay` is only a wire dependency (it defines `RelayEventResult`) and is never called. |
+| `outbox` | R | R | R | The data. The user's brief leaves it out, but the globes can't show anything without it. |
+| `relay` | O | O | O | Only in the napplets that show monitors: their profiles (kind 0) from the user's indexer relays, each named with `options.relay`. Never used for NIP-66 data. |
+| `resource` | O | O | O | Only in the napplets that show monitors: profile photo bytes, shown as `blob:` images. |
 | `storage` | R | O | O | The globes keep their selections and parameters (required by the brief). Tables and charts keep sort order and filters. |
 | `intent` | R | O | O | The globes are required to have it (brief). Tables and charts link out with it, and their links hide when it is absent. |
-| `config` | O | O | O | Globe parameters set from the shell, mirroring the in-napplet controls. |
+| `config` | O | O | O | Globe parameters set from the shell, mirroring the in-napplet controls, and the `indexers` list in every napplet that shows monitors (merged into the globes' schema). |
 | `theme` | O | O | O | The whole surface follows the shell's theme, falling back to a cypherpunk dark/light palette. |
 
 ## Napplets

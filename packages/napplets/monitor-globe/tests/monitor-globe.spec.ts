@@ -5,9 +5,13 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { open } from '../../harness/napplet.ts';
 
-type Ev = { kind: number; pubkey: string; tags: string[][] };
+type Ev = { kind: number; pubkey: string; created_at: number; tags: string[][] };
 const events = JSON.parse(readFileSync(new URL('../../harness/fixtures/nip66.json', import.meta.url), 'utf8')) as Ev[];
-const geo = [...new Set(events.filter((e) => e.kind === 10166 && e.tags.some((t) => t[0] === 'g' && t[1])).map((e) => e.pubkey))];
+// active (kit/activity.ts): the newest event of any kind within twice the announced frequency of now (the harness rebases the newest to now - 60s)
+const now = Math.max(...events.map((e) => e.created_at)) + 60;
+const frequency = (pk: string) => Number(events.find((e) => e.kind === 10166 && e.pubkey === pk)?.tags.find((t) => t[0] === 'frequency')?.[1] ?? 3600) || 3600;
+const active = (pk: string) => now - Math.max(...events.filter((e) => e.pubkey === pk).map((e) => e.created_at)) <= 2 * frequency(pk);
+const geo = [...new Set(events.filter((e) => e.kind === 10166 && e.tags.some((t) => t[0] === 'g' && t[1])).map((e) => e.pubkey))].filter(active);
 const counts = new Map(geo.map((pk) => [pk, new Set(events.filter((e) => e.kind === 30166 && e.pubkey === pk).map((e) => e.tags.find((t) => t[0] === 'd')?.[1])).size]));
 const busiest = [...counts].sort((a, b) => b[1] - a[1])[0][0];
 const other = [...counts].filter(([pk, n]) => pk !== busiest && n > 0).sort((a, b) => b[1] - a[1])[0][0];
@@ -18,7 +22,8 @@ test('a globe canvas renders with the busiest geo monitor selected and its repor
   const n = await open(page, 'monitor-globe');
   await expect(n.frame.getByTestId('globe')).toBeVisible();
   await expect(n.frame.getByTestId('selected')).toHaveAttribute('data-monitor', busiest);
-  await expect(n.frame.getByTestId('hint')).toContainText(`${geo.length} monitors with geo`);
+  await expect(n.frame.getByTestId('hint')).toContainText(`${geo.length} active monitors with geo`);
+  expect(geo.length).toBe(9);
   await expect(n.frame.locator('.side-row').first()).toBeVisible();
   expect(await n.frame.locator('.side-row').count()).toBeGreaterThan(0);
 });
@@ -76,4 +81,15 @@ test('it runs without the optional domains (theme, config)', async ({ page }) =>
   const n = await open(page, 'monitor-globe', { domains: ['storage', 'intent', 'outbox'] });
   await expect(n.frame.getByTestId('globe')).toBeVisible();
   await expect(n.frame.getByTestId('selected')).toHaveAttribute('data-monitor', busiest);
+});
+
+test('the indexer relays join the globe controls in one NAP-CONFIG schema, and in the panel', async ({ page }) => {
+  const n = await open(page, 'monitor-globe');
+  await expect.poll(async () => (await n.sent()).filter((m) => m.type.startsWith('config.register')).length).toBe(1);
+  const [registration] = (await n.sent()).filter((m) => m.type.startsWith('config.register'));
+  const properties = (registration.schema as { properties: Record<string, { type: string }> }).properties;
+  expect(properties.indexers.type).toBe('array');
+  expect(Object.keys(properties).length).toBeGreaterThan(1);
+  await n.frame.getByTestId('gear').click();
+  await expect(n.frame.getByTestId('indexer-editor').locator('[data-indexer]')).toHaveCount(3);
 });

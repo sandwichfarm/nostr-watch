@@ -56,7 +56,13 @@ export interface Bound {
  * Load remembered values, follow the shell's config, and build the panel.
  * `onChange` hears every change, from either side.
  */
-export async function bindParams(storageKey: string, defs: ParamDef[], onChange: (values: Values) => void): Promise<Bound> {
+export async function bindParams(
+  storageKey: string,
+  defs: ParamDef[],
+  onChange: (values: Values) => void,
+  /** More settings in the same NAP-CONFIG schema (one registration per napplet), e.g. kit/indexers.ts. */
+  extra?: { properties: Record<string, unknown>; onValues(values: Record<string, unknown>): void },
+): Promise<Bound> {
   const values: Values = { ...defaultsOf(defs), ...sanitize(defs, await loadPrefs(storageKey, defaultsOf(defs))) };
   const inputs = new Map<string, HTMLInputElement>();
   const readouts = new Map<string, HTMLElement>();
@@ -99,7 +105,10 @@ export async function bindParams(storageKey: string, defs: ParamDef[], onChange:
   // its default. Otherwise the shell's snapshot of untouched defaults would
   // overwrite what the user set in the panel and was remembered.
   const lastPush: Values = defaultsOf(defs);
-  const close = await followConfig(schemaOf(defs), (pushed) => {
+  const schema = schemaOf(defs);
+  if (extra) schema.properties = { ...(schema.properties as Record<string, unknown>), ...extra.properties };
+  const close = await followConfig(schema, (pushed) => {
+    extra?.onValues(pushed);
     const next = Object.fromEntries(Object.entries(sanitize(defs, pushed)).filter(([key, value]) => value !== lastPush[key]));
     Object.assign(lastPush, next);
     if (Object.keys(next).length === 0) return;

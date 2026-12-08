@@ -21,8 +21,8 @@ test('a globe canvas renders, seeded with monitors, relays and recent reports', 
   expect(['webgl', '2d']).toContain(await canvas.getAttribute('data-renderer'));
   const box = await canvas.boundingBox();
   expect(box!.width).toBeGreaterThan(200);
-  await expect(n.frame.getByTestId('monitor-count')).toHaveText('20');
-  await expect(n.frame.locator('[data-monitor]')).toHaveCount(20);
+  await expect(n.frame.getByTestId('monitor-count')).toHaveText('9');
+  await expect(n.frame.locator('[data-monitor]')).toHaveCount(9); // the 9 active of the fixtures' 20 geo monitors
   await expect(n.frame.locator('[data-testid="feed"] [data-relay]').first()).toBeVisible();
   const queries = await n.sent('outbox.query');
   expect(queries.length).toBeGreaterThan(0);
@@ -32,7 +32,7 @@ test('the selection, controls and pause survive a reload', async ({ page }) => {
   let n = await open(page, 'report-globe');
   const [first] = await geoMonitors(n);
   await n.frame.locator(`[data-monitor="${first}"]`).uncheck();
-  await expect(n.frame.getByTestId('monitor-count')).toHaveText('19');
+  await expect(n.frame.getByTestId('monitor-count')).toHaveText('8');
   await n.frame.locator('[data-param="cooldown"]').evaluate((el: HTMLInputElement) => {
     el.value = '45';
     el.dispatchEvent(new Event('input'));
@@ -40,7 +40,7 @@ test('the selection, controls and pause survive a reload', async ({ page }) => {
   await n.frame.getByTestId('pause').click();
   await page.waitForTimeout(800);
   n = await reopen(page);
-  await expect(n.frame.getByTestId('monitor-count')).toHaveText('19');
+  await expect(n.frame.getByTestId('monitor-count')).toHaveText('8');
   await expect(n.frame.locator(`[data-monitor="${first}"]`)).not.toBeChecked();
   await expect(n.frame.locator('[data-param="cooldown"]')).toHaveValue('45');
   await expect(n.frame.getByTestId('pause')).toHaveAttribute('aria-pressed', 'true');

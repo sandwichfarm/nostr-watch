@@ -1,14 +1,18 @@
 // monitor: one NIP-66 monitor's profile. Cadence, freshness (last report
 // against 2x its frequency), location, networks, checks, timeouts, client, the
 // open-RTT distribution of its reports and its latest reports (-> relay).
-// Without a pubkey it shows a compact picker of monitors.
+// Without a pubkey it shows a compact picker of the active monitors
+// (kit/activity.ts). Monitors show their profile name and photo (kit/identity.ts).
 
 import './src/styles.css';
 import { boot } from '../kit/app.ts';
 import { loadDeltas, loadMonitors, loadObservations, NoOutbox } from '../kit/data.ts';
 import { isFresh, shortUrl, type Monitor, type Observation } from '../kit/nip66.ts';
 import { columns, tile } from '../kit/charts.ts';
-import { h, shortKey } from '../kit/dom.ts';
+import { loadActivity } from '../kit/activity.ts';
+import { h } from '../kit/dom.ts';
+import { npubOf, searchText, shortNpub, who } from '../kit/identity.ts';
+import { indexerButton, startIndexers } from '../kit/indexers.ts';
 import { link, onOpen } from '../kit/links.ts';
 import { loadPrefs, savePrefs } from '../kit/prefs.ts';
 import { searchBox, spacer } from '../kit/toolbar.ts';
@@ -18,7 +22,11 @@ import { ago } from '../kit/nip66.ts';
 
 const app = await boot();
 const prefs = await loadPrefs('monitor', { pubkey: '' });
+const indexers = await startIndexers();
+const ixButton = indexerButton(indexers, app.body);
 let monitors: Monitor[] = [];
+/** Active monitors; null until known (the picker waits for it). */
+let active: Set<string> | null = null;
 let current: string | null = null;
 let token = 0;
 let repaint: () => void = () => {};
@@ -26,7 +34,7 @@ onColours(() => repaint());
 
 function clear(): void {
   app.toolbar.replaceChildren();
-  for (const el of [...app.body.children]) if (!el.classList.contains('status')) el.remove();
+  for (const el of [...app.body.children]) if (!el.classList.contains('status') && !el.classList.contains('ix-panel')) el.remove();
 }
 
 function picker(filter = ''): void {
@@ -37,13 +45,14 @@ function picker(filter = ''): void {
   const paint = (text: string) => {
     const q = text.trim().toLowerCase();
     const rows = monitors
-      .filter((m) => !q || m.pubkey.includes(q) || place(m).toLowerCase().includes(q) || (m.client ?? '').toLowerCase().includes(q))
+      .filter((m) => !active || active.has(m.pubkey))
+      .filter((m) => !q || searchText(m.pubkey).toLowerCase().includes(q) || place(m).toLowerCase().includes(q) || (m.client ?? '').toLowerCase().includes(q))
       .sort((a, b) => b.seen - a.seen);
     list.replaceChildren(
       ...rows.map((m) => {
-        const button = h('button', { type: 'button', 'data-pubkey': m.pubkey, title: m.pubkey },
+        const button = h('button', { type: 'button', 'data-pubkey': m.pubkey, title: npubOf(m.pubkey) },
           h('span', { class: `dot ${isFresh(m, m.seen) ? '' : 'stale'}` }),
-          h('span', { class: 'key' }, shortKey(m.pubkey)),
+          h('span', { class: 'key' }, who(m.pubkey)),
           h('span', { class: 'grow muted' }, place(m)),
           h('span', { class: 'muted hide-tiny' }, duration(m.frequency)));
         button.addEventListener('click', () => void show(m.pubkey));
@@ -54,7 +63,9 @@ function picker(filter = ''): void {
   };
   const search = searchBox(paint, 'pick a monitor…');
   search.value = filter;
-  app.toolbar.append(search, spacer(), h('span', { class: 'muted hide-compact' }, `${monitors.length} monitors`));
+  const shown = active ? active.size : monitors.length;
+  const hidden = monitors.length - shown;
+  app.toolbar.append(search, spacer(), h('span', { class: 'muted hide-compact', 'data-testid': 'picker-count', title: hidden ? `${hidden} inactive monitors (nothing within twice their frequency) are not listed` : '' }, `${shown} active monitor${shown === 1 ? '' : 's'}`), ixButton);
   app.body.prepend(list);
   paint(filter);
 }
@@ -69,14 +80,14 @@ async function show(pubkey: string): Promise<void> {
   const back = h('button', { type: 'button', class: 'btn hide-tiny', title: 'Pick another monitor', 'data-testid': 'change' }, '⇄');
   back.addEventListener('click', () => picker());
   const dot = h('span', { class: 'dot stale', 'data-testid': 'fresh' });
-  app.toolbar.append(dot, h('span', { class: 'in grow', 'data-testid': 'pubkey', title: pubkey, style: 'color:var(--fg)' }, shortKey(pubkey)), back, spacer());
+  app.toolbar.append(dot, h('span', { class: 'in grow', 'data-testid': 'pubkey', title: pubkey, style: 'color:var(--fg)' }, who(pubkey)), back, spacer());
   if (monitor?.geohash) {
     app.toolbar.append(
       link('monitor', 'report-globe', { monitors: pubkey }, 'report-globe', { className: 'hide-compact' }),
       link('monitor', 'monitor-globe', { monitor: pubkey }, 'monitor-globe', { className: 'hide-compact' }),
     );
   }
-  app.toolbar.append(link('monitor', 'relay-list', { monitor: pubkey }, 'relay-list'));
+  app.toolbar.append(link('monitor', 'relay-list', { monitor: pubkey }, 'relay-list'), ixButton);
   app.status('Loading reports…');
 
   let reports: Observation[] = [];
@@ -100,7 +111,10 @@ async function show(pubkey: string): Promise<void> {
   dot.className = `dot ${last === null ? 'off' : fresh ? '' : 'stale'}`;
   dot.title = last === null ? 'no reports' : fresh ? 'reporting on time' : 'late: no report within 2× its frequency';
 
+  const head = h('div', { class: 'mon-head hide-short', 'data-testid': 'header' }, who(pubkey, { size: 'lg' }),
+    h('div', { class: 'muted mon-sub', title: npubOf(pubkey) }, [shortNpub(pubkey), monitor?.frequency ? `every ${duration(monitor.frequency)}` : null, last === null ? 'no reports' : `last report ${ago(last)} ago`].filter(Boolean).join(' · ')));
   const left = h('div', { class: 'mon-left' },
+    head,
     h('div', { class: 'tiles' },
       tile('cadence', duration(monitor?.frequency), undefined, 'cadence'),
       tile('last report', last === null ? '—' : ago(last), h('span', { class: `s ${fresh ? 'pri' : 'bad'}` }, last === null ? 'no reports' : fresh ? 'on time' : 'late'), 'last-report'),
@@ -145,9 +159,14 @@ onOpen('monitor', ({ params }) => {
 try {
   app.status('Loading monitors…');
   monitors = (await loadMonitors()).items;
+  // activity is for the picker only: a monitor named by intent or remembered opens without waiting for it
+  const activity = loadActivity(monitors).then((set) => {
+    active = set;
+    if (current === null) picker((app.toolbar.querySelector('input') as HTMLInputElement | null)?.value ?? '');
+  });
   const start = opened ?? parsePubkey(prefs.pubkey);
   if (start) await show(start);
-  else picker();
+  else await activity;
 } catch (error) {
   app.status(error instanceof NoOutbox ? error.message : `Could not read monitor data: ${String(error)}`, 'error');
 }

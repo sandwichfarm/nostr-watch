@@ -28,6 +28,8 @@ export interface TableOptions<T> {
   onSort?: (sort: { key: string; dir: 'asc' | 'desc' }) => void;
   onActivate?: (row: T) => void;
   empty?: string;
+  /** Extra class for a row (e.g. `inactive`, dimmed). */
+  rowClass?: (row: T) => string | null;
 }
 
 export class DataTable<T> {
@@ -146,7 +148,7 @@ export class DataTable<T> {
 
   private row(row: T, index: number): HTMLTableRowElement {
     const key = this.options.rowKey(row);
-    const tr = h('tr', { 'data-key': key, 'aria-rowindex': index + 1, 'aria-selected': key === this.selected ? 'true' : 'false' });
+    const tr = h('tr', { 'data-key': key, class: this.options.rowClass?.(row) ?? null, 'aria-rowindex': index + 1, 'aria-selected': key === this.selected ? 'true' : 'false' });
     for (const column of this.options.columns) {
       const content = column.render ? column.render(row) : String(column.value(row) ?? '—');
       const td = h('td', { class: [column.numeric ? 'num' : '', column.compact ? 'hide-compact' : ''].join(' ').trim() || null, title: column.title?.(row) ?? (typeof content === 'string' ? content : null) }, content);

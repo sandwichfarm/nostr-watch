@@ -5,7 +5,10 @@
 import { boot } from '../kit/app.ts';
 import { heatGrid } from '../kit/charts.ts';
 import { loadDeltas, loadMonitors, loadObservations, NoOutbox } from '../kit/data.ts';
-import { h, shortKey } from '../kit/dom.ts';
+import { h } from '../kit/dom.ts';
+import { displayName, identicon, npubOf, who } from '../kit/identity.ts';
+import { indexerButton, startIndexers } from '../kit/indexers.ts';
+import { onProfiles } from '../kit/profiles.ts';
 import { link, onOpen } from '../kit/links.ts';
 import { shortUrl } from '../kit/nip66.ts';
 import { loadPrefs, savePrefs } from '../kit/prefs.ts';
@@ -15,10 +18,11 @@ import { agreement, monitorRegions, regionGrid, relayRegions, shared, verdicts, 
 const NAME = 'monitor-consensus' as const;
 const prefs = await loadPrefs(NAME, { network: 'clearnet', cell: '' });
 const app = await boot();
+const indexers = await startIndexers();
 
 const picker = networkPicker(prefs.network, (network) => setNetwork(network));
 const counter = count();
-app.toolbar.append(picker.el, spacer(), counter);
+app.toolbar.append(picker.el, spacer(), counter, indexerButton(indexers, app.body));
 
 const heatPane = h('div', { 'data-testid': 'heat' });
 const agreePane = h('div', { 'data-testid': 'agreement' });
@@ -59,7 +63,7 @@ function renderDetail(): void {
   } else if (kind === 'agree' && agree?.disputed[i]?.[j]) {
     const urls = agree.disputed[i][j];
     detail.replaceChildren(
-      h('div', { class: 'sec' }, `disputed by ${shortKey(agree.monitors[i])} × ${shortKey(agree.monitors[j])}: ${urls.length} of ${agree.common[i][j]}`),
+      h('div', { class: 'sec' }, `disputed by ${displayName(agree.monitors[i])} × ${displayName(agree.monitors[j])}: ${urls.length} of ${agree.common[i][j]}`),
       urls.length ? relayList(urls) : h('div', { class: 'muted' }, 'they agree on every relay they share'),
     );
   } else {
@@ -69,9 +73,12 @@ function renderDetail(): void {
 
 function agreementTable(m: Agreement): HTMLTableElement {
   const table = h('table', { class: 'heat', style: 'border-collapse:collapse;font-size:11px' });
-  table.append(h('tr', {}, h('td', {}), ...m.monitors.map((p) => h('td', { class: 'muted', style: 'padding:2px 4px;text-align:center', title: p }, p.slice(0, 4)))));
+  // column heads: each monitor's identicon in its colour (the row label carries the name)
+  table.append(h('tr', {}, h('td', {}), ...m.monitors.map((p) => h('td', { class: 'muted', style: 'padding:2px 4px;text-align:center', title: npubOf(p), 'data-who-head': p }, h('span', { style: 'display:inline-block' }, identicon(p))))));
   m.monitors.forEach((p, i) => {
-    const tr = h('tr', {}, h('td', { style: 'padding-right:6px' }, link(NAME, 'monitor', { pubkey: p }, shortKey(p), { title: p })));
+    const label = link(NAME, 'monitor', { pubkey: p }, '', { title: `Open ${npubOf(p)} in monitor` });
+    label.append(who(p));
+    const tr = h('tr', {}, h('td', { style: 'padding-right:6px;max-width:180px;overflow:hidden' }, label));
     m.monitors.forEach((_, j) => {
       const v = m.values[i][j];
       const td = h('td', {
@@ -118,6 +125,11 @@ async function load(): Promise<void> {
   }
   app.ready();
 }
+
+// a name arriving changes the detail line
+onProfiles(() => {
+  if (prefs.cell.startsWith('agree')) renderDetail();
+});
 
 onOpen(NAME, ({ params }) => {
   if (params.network !== undefined) setNetwork(params.network === 'all' ? '' : params.network);

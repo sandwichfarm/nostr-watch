@@ -5,9 +5,11 @@ nostr.watch as [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) napple
 | Domain | Used for |
 | --- | --- |
 | `outbox` | Reading kinds 10166, 30166 and 1066, with the nostr.watch NIP-66 relays passed as hints. No napplet opens a relay itself. |
-| `storage` | Remembering sort order, filters, and a globe's monitors and controls. |
+| `storage` | Remembering sort order, filters, a globe's monitors and controls, the indexer relays, and cached profiles. |
 | `intent` | Links between napplets (`napplet:<archetype>/open?…`), with a handler hint pointing at the nostr.watch napplet. |
-| `config` | Globe controls that the shell's settings can set. |
+| `config` | Globe controls, and the indexer relays for monitor profiles, that the shell's settings can set. |
+| `relay` | Only for monitor profiles (kind 0), asked of each indexer relay the user picked with `options.relay` (default purplepag.es, relay.primal.net, relay.damus.io). Optional: without it a monitor shows its short npub and an identicon. Never used for NIP-66 data. |
+| `resource` | Monitor profile photos, as bytes. Optional: without it, the identicon. |
 | `theme` | The shell's colours over the whole surface. Without it, the house phosphor palette is used. |
 
 See [IDEATION.md](IDEATION.md) for the suite and [mockups/](mockups/) for the approved mockups.
@@ -16,7 +18,8 @@ See [IDEATION.md](IDEATION.md) for the suite and [mockups/](mockups/) for the ap
 
 ```
 kit/          shared code: data (nip66.ts, data.ts), table.ts, aggregate.ts, charts.ts, globe/, links.ts, prefs.ts,
-              settings.ts, theme.ts, base.css, vite.ts, registry.ts (archetypes and the link graph), scripts/
+              settings.ts, theme.ts, base.css, vite.ts, registry.ts (archetypes and the link graph), scripts/,
+              monitor identity (profiles.ts, identity.ts, indexers.ts) and activity.ts (which monitors still report)
 harness/      the test shell (Kehto + @kehto/mocks, seeded with real NIP-66 events), conformance, frame checks
 template/     what `pnpm new` copies
 <name>/       one napplet: .napplet/config.yaml, index.html, main.ts, vite.config.ts, icon.svg/png, tests/, screenshots/

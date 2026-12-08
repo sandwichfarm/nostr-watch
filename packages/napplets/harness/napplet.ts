@@ -13,6 +13,8 @@ export interface OpenOptions {
   size?: [number, number];
   /** Leave the mock relays empty. */
   empty?: boolean;
+  /** How `intent.invoke` is answered: the Kehto mock (default), `accept` (ok: true), or `hold` until `harness.intent.release()`. */
+  intent?: 'accept' | 'hold';
 }
 
 export interface Opened {
@@ -32,6 +34,7 @@ export async function open(page: Page, name: string, options: OpenOptions = {}):
   if (options.domains) query.set('domains', options.domains.join(','));
   if (options.scheme) query.set('scheme', options.scheme);
   if (options.empty) query.set('fixtures', 'none');
+  if (options.intent) query.set('intent', options.intent);
   await page.emulateMedia({ colorScheme: options.scheme ?? 'dark' });
   await page.goto(`/shell.html?${query}`);
   await page.waitForFunction(() => window.harness !== undefined || window.harnessError !== undefined);

@@ -1,10 +1,15 @@
 // Monitor globe: monitors that publish a geohash are beacons. The selected
 // monitor's 30166 reports leave it on great-circle arcs and land where that
 // monitor places each relay. A side list shows the reports and links to `relay`.
+// Only active monitors (kit/activity.ts) are beacons or the default; one opened
+// by intent is shown anyway. Monitors show their profile name (kit/identity.ts).
 
 import { boot } from '../kit/app.ts';
 import { loadMonitors, loadObservations, NoOutbox, subscribeReports } from '../kit/data.ts';
-import { h, shortKey } from '../kit/dom.ts';
+import { loadActivity } from '../kit/activity.ts';
+import { h } from '../kit/dom.ts';
+import { displayName, npubOf, who } from '../kit/identity.ts';
+import { indexerEditor, startIndexers } from '../kit/indexers.ts';
 import { decodeGeohash, type LonLat } from '../kit/geo.ts';
 import { createGlobe, GLOBE_PARAMS, type GlobeParams } from '../kit/globe/index.ts';
 import { bindParams } from '../kit/globe/params.ts';
@@ -37,9 +42,11 @@ const wrap = h('div', { class: 'mg-wrap' }, h('div', { class: 'mg-globe' }, stag
 app.body.prepend(wrap);
 
 const globe = createGlobe(stage);
-const bound = await bindParams(PARAMS, GLOBE_PARAMS, (values) => globe.setParams(values as Partial<GlobeParams>));
+// one NAP-CONFIG schema: the globe controls and the indexer relays
+const indexers = await startIndexers({ config: false });
+const bound = await bindParams(PARAMS, GLOBE_PARAMS, (values) => globe.setParams(values as Partial<GlobeParams>), indexers.config);
 globe.setParams(bound.values as Partial<GlobeParams>);
-const panel = h('div', { class: 'overlay mg-panel', hidden: true }, bound.panel);
+const panel = h('div', { class: 'overlay mg-panel', hidden: true }, bound.panel, indexerEditor(indexers));
 stage.parentElement!.append(panel);
 gear.addEventListener('click', () => {
   panel.hidden = !panel.hidden;
@@ -62,7 +69,10 @@ pause.addEventListener('click', () => {
 showPaused();
 
 let monitors: Monitor[] = [];
+/** Active monitors with a place: the beacons. */
 let geo = new Map<string, LonLat>();
+/** Every monitor with a place (an intent may open an inactive one). */
+let geoAll = new Map<string, LonLat>();
 let reports = new Map<string, Observation[]>();
 let selected = '';
 let rows = new Map<string, HTMLElement>();
@@ -78,7 +88,7 @@ function flightMs(): number {
 function volley(): void {
   clearTimeout(timer);
   if (paused || !selected) return;
-  const from = geo.get(selected);
+  const from = geoAll.get(selected);
   const mine = placed(reports.get(selected) ?? []);
   if (!from || mine.length === 0) return;
   if (queue.length === 0) queue = [...mine];
@@ -126,11 +136,13 @@ function select(pubkey: string, remember = true): void {
   selected = pubkey;
   if (remember) savePrefs(SELECTION, { monitor: pubkey }, 0);
   const m = monitors.find((x) => x.pubkey === pubkey);
-  chosen.textContent = `◎ ${shortKey(pubkey)}${m?.country ? ` ${m.country}` : ''}`;
-  chosen.title = pubkey;
+  chosen.replaceChildren('◎ ', who(pubkey), m?.country ? ` ${m.country}` : '');
+  chosen.title = npubOf(pubkey);
   chosen.dataset.monitor = pubkey;
-  globe.setBeacons([...geo].map(([id, at]) => ({ id, at, selected: id === pubkey })));
-  const at = geo.get(pubkey);
+  const at = geoAll.get(pubkey);
+  const beacons = new Map(geo);
+  if (at) beacons.set(pubkey, at);
+  globe.setBeacons([...beacons].map(([id, where]) => ({ id, at: where, selected: id === pubkey })));
   if (at) globe.focus(at);
   paintList();
   queue = [];
@@ -143,7 +155,7 @@ function select(pubkey: string, remember = true): void {
       const mine = reports.get(selected) ?? [];
       reports.set(selected, [o, ...mine.filter((x) => x.url !== o.url)]);
       paintList();
-      const from = geo.get(selected);
+      const from = geoAll.get(selected);
       if (from && !paused) shoot(from, o);
     });
   } catch {
@@ -160,27 +172,30 @@ onOpen('monitor-globe', ({ params }) => {
   const want = (params.monitor ?? '').toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(want)) return;
   if (monitors.length === 0) pending = want;
-  else if (geo.has(want)) select(want);
-  else app.status(`monitor ${shortKey(want)} publishes no location, so it has no beacon`);
+  else if (geoAll.has(want)) select(want);
+  else app.status(`monitor ${displayName(want)} publishes no location, so it has no beacon`);
 });
 
 try {
   app.status('reading monitors…');
   const loaded = await loadMonitors();
   monitors = loaded.items;
-  geo = new Map(monitors.flatMap((m) => {
+  geoAll = new Map(monitors.flatMap((m) => {
     const at = decodeGeohash(m.geohash);
     return at ? [[m.pubkey, at] as [string, LonLat]] : [];
   }));
-  hint.textContent = `${geo.size} monitors with geo · click a beacon`;
-  if (geo.size === 0) {
+  if (geoAll.size === 0) {
     app.status('no monitor publishes a location (g tag)');
   } else {
-    globe.setBeacons([...geo].map(([id, at]) => ({ id, at })));
-    const observed = await loadObservations({ monitors: [...geo.keys()] });
+    const observed = await loadObservations({ monitors: [...geoAll.keys()] });
     reports = reportsBy(observed.items);
+    const active = await loadActivity(monitors.filter((m) => geoAll.has(m.pubkey)), observed.items);
+    geo = new Map([...geoAll].filter(([pubkey]) => active.has(pubkey)));
+    hint.textContent = `${geo.size} active monitors with geo · click a beacon`;
+    hint.title = `${geoAll.size - geo.size} inactive monitors (nothing within twice their frequency) are not shown`;
+    globe.setBeacons([...geo].map(([id, at]) => ({ id, at })));
     const stored = (await loadPrefs(SELECTION, { monitor: '' })).monitor;
-    const first = [pending, stored].find((k): k is string => !!k && geo.has(k)) ?? pickDefault([...geo.keys()], reports);
+    const first = [pending && geoAll.has(pending) ? pending : null, stored && geo.has(stored) ? stored : null].find((k): k is string => !!k) ?? pickDefault([...geo.keys()], reports);
     select(first, first === pending);
     app.status(observed.incomplete && (reports.get(first)?.length ?? 0) === 0 ? 'some monitor data did not arrive' : '');
   }

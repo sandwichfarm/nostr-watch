@@ -1,8 +1,11 @@
 // What every napplet does first: the shared look, the theme, a status line,
-// and `data-ready` once it has painted (the harness waits for it).
+// and `data-ready` once it has painted (the harness waits for it). Until
+// then a loader (kit/loader.ts) fills the body under the status line; `ready()`
+// or an error status stops it.
 
 import './base.css';
 import { h } from './dom.ts';
+import { startLoader } from './loader.ts';
 import { followTheme } from './theme.ts';
 
 export interface App {
@@ -24,6 +27,7 @@ export async function boot(options: { toolbar?: boolean } = {}): Promise<App> {
   else root.append(toolbar);
   root.append(body);
   body.append(line);
+  const stopLoader = startLoader(body);
   return {
     root,
     toolbar,
@@ -33,8 +37,10 @@ export async function boot(options: { toolbar?: boolean } = {}): Promise<App> {
       line.classList.toggle('error', kind === 'error');
       line.hidden = text === '';
       body.append(line);
+      if (kind === 'error') stopLoader();
     },
     ready() {
+      stopLoader();
       document.documentElement.dataset.ready = 'true';
     },
   };

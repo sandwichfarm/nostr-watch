@@ -74,7 +74,9 @@ const GLOW_FRAGMENT = /* glsl */ `
   uniform float strength;
   varying vec3 vNormal;
   void main() {
-    float i = pow(max(0.0, 0.72 - dot(vNormal, vec3(0.0, 0.0, 1.0))), 2.4);
+    // back faces of a 1.18R shell: 0 at its outer silhouette, 1 at the globe's limb (~0.53), so the halo fades out
+    float rim = clamp(-dot(vNormal, vec3(0.0, 0.0, 1.0)) / 0.53, 0.0, 1.0);
+    float i = pow(rim, 2.2) * 0.55;
     gl_FragColor = vec4(tint, i * strength);
   }
 `;

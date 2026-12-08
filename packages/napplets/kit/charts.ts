@@ -14,13 +14,16 @@ export interface Bar {
   title?: string;
 }
 
-/** Horizontal bars, one row each. */
-export function hbars(bars: Bar[], options: { labelWidth?: number; rowHeight?: number; color?: string } = {}): SVGSVGElement {
-  const width = 600;
+/**
+ * Horizontal bars, one row each. `width` is the viewBox width (pass the
+ * container's pixel width for 1:1 text); `max` shares one scale across charts.
+ */
+export function hbars(bars: Bar[], options: { labelWidth?: number; rowHeight?: number; color?: string; width?: number; max?: number } = {}): SVGSVGElement {
+  const width = options.width ?? 600;
   const labelWidth = options.labelWidth ?? 110;
   const rowHeight = options.rowHeight ?? 18;
   const height = Math.max(rowHeight, bars.length * rowHeight);
-  const max = Math.max(1, ...bars.map((b) => b.value));
+  const max = options.max ?? Math.max(1, ...bars.map((b) => b.value));
   const room = width - labelWidth - 60;
   const svg = s('svg', { class: 'chart', viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'xMinYMin meet', role: 'img' });
   bars.forEach((bar, i) => {

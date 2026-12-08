@@ -131,9 +131,10 @@ export class DataTable<T> {
     const count = Math.ceil(viewport / this.rowHeight) + 20;
     const last = Math.min(total, first + count);
     const rows: HTMLTableRowElement[] = [];
-    if (first > 0) rows.push(h('tr', { class: 'spacer', 'aria-hidden': 'true' }, h('td', { colspan: columns.length, style: `height:${first * this.rowHeight}px` })));
+    // spacers are one cell: a colspan across columns that .hide-compact hides makes table-layout:fixed give those columns width
+    if (first > 0) rows.push(h('tr', { class: 'spacer', 'aria-hidden': 'true' }, h('td', { style: `height:${first * this.rowHeight}px` })));
     for (let i = first; i < last; i++) rows.push(this.row(this.shown[i], i));
-    if (last < total) rows.push(h('tr', { class: 'spacer', 'aria-hidden': 'true' }, h('td', { colspan: columns.length, style: `height:${(total - last) * this.rowHeight}px` })));
+    if (last < total) rows.push(h('tr', { class: 'spacer', 'aria-hidden': 'true' }, h('td', { style: `height:${(total - last) * this.rowHeight}px` })));
     this.tbody.replaceChildren(...rows);
     const sample = rows.find((row) => !row.classList.contains('spacer'));
     const measured = sample?.getBoundingClientRect().height;

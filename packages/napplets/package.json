@@ -23,9 +23,9 @@
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@kehto/mocks": "0.3.0",
-    "@kehto/services": "0.36.1",
-    "@kehto/shell": "0.37.1",
+    "@kehto/mocks": "0.2.0",
+    "@kehto/services": "0.36.0",
+    "@kehto/shell": "0.36.0",
     "@napplet/conformance-cli": "0.7.9",
     "@napplet/core": "0.46.0",
     "@napplet/nap": "0.45.1",
@@ -35,7 +35,7 @@
     "@types/three": "0.187.0",
     "nostr-tools": "2.26.1",
     "typescript": "5.9.3",
-    "vite": "8.4.2",
+    "vite": "8.3.8",
     "vitest": "5.1.2",
     "yaml": "2.8.1"
   }

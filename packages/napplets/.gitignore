@@ -1,0 +1,4 @@
+node_modules/
+*/dist/
+harness/test-results/
+harness/.vite/

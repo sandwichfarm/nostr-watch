@@ -11,6 +11,7 @@ packages:
   - "libraries/adapters/**/*"
   - "libraries/validators/**/*"
   - "libraries/schemata/*"
+  - "packages/napplets"
 
   #skip
   - '!internal/controlflow'

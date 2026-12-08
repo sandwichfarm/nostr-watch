@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>nostr.watch napplets: mockups</title>
+<style>
+  /* gallery chrome (not part of any napplet) */
+  body.gallery { margin: 0; background: #1a1d21; color: #d7dde3; font: 14px/1.45 system-ui, sans-serif; padding: 24px; }
+  .gallery h1 { font-size: 20px; margin: 0 0 4px; }
+  .gallery > p { margin: 0 0 24px; color: #9aa4ae; max-width: 80ch; }
+  .gallery h2 { font-size: 15px; margin: 36px 0 12px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; color: #9aa4ae; margin-top: 6px; max-width: 900px; }
+  figcaption b { color: #e8edf2; font-weight: 600; }
+  figcaption code { color: #8ff0b5; }
+
+  /* ---------- napplet surface (shared kit look) ---------- */
+  .np {
+    --bg: #05090b; --fg: #c9f5d9; --primary: #39ff88; --accent: #3ee8ff; --warn: #ffb000; --bad: #ff4d6d;
+    --surface: color-mix(in srgb, var(--bg) 90%, var(--fg));
+    --border: color-mix(in srgb, var(--fg) 14%, transparent);
+    --muted: color-mix(in srgb, var(--fg) 55%, var(--bg));
+    --glow: 0 0 6px color-mix(in srgb, var(--primary) 60%, transparent);
+    position: relative; overflow: hidden; background: var(--bg); color: var(--fg);
+    font: 12.5px/1.35 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
+    border: 1px solid #000; box-shadow: 0 0 0 1px #2b3137; container-type: inline-size;
+    display: grid; grid-template-rows: auto 1fr; user-select: none;
+  }
+  .np.light { --bg: #f3f6f2; --fg: #10241a; --primary: #0a8a45; --accent: #0077a8; --warn: #b36b00; --bad: #c4183c; }
+  .np::after { /* faint scanlines */
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(to bottom, transparent 0 2px, color-mix(in srgb, var(--fg) 3%, transparent) 2px 3px);
+  }
+  .np.light::after { display: none; }
+  .tb { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); min-height: 30px; flex-wrap: nowrap; overflow: hidden; }
+  .tb .grow { flex: 1; min-width: 0; }
+  .in { height: 24px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); border-radius: 4px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; }
+  .in.search { flex: 1; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+  .seg span { padding: 3px 8px; border-right: 1px solid var(--border); color: var(--muted); }
+  .seg span:last-child { border-right: 0; }
+  .seg span.on { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
+  .btn { height: 24px; min-width: 24px; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: 4px; color: var(--fg); background: var(--surface); padding: 0 6px; }
+  .btn.pri { border-color: var(--primary); color: var(--primary); box-shadow: var(--glow); }
+  .muted { color: var(--muted); }
+  .pri { color: var(--primary); } .acc { color: var(--accent); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .body { min-height: 0; overflow: hidden; position: relative; }
+  .status { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: var(--muted); }
+
+  /* table kit */
+  table.dt { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .dt th, .dt td { padding: 4px 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid color-mix(in srgb, var(--fg) 7%, transparent); }
+  .dt th { position: sticky; top: 0; background: var(--bg); color: var(--muted); font-weight: 500; text-transform: lowercase; border-bottom: 1px solid var(--border); }
+  .dt th.sorted { color: var(--primary); }
+  .dt td.num, .dt th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .dt tr.sel td { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+  .lnk { color: var(--accent); }
+  .lnk::after { content: " ↗"; font-size: 10px; opacity: .7; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); box-shadow: var(--glow); margin-right: 6px; vertical-align: 1px; }
+  .dot.off { background: var(--bad); box-shadow: none; }
+  .bar { display: inline-block; height: 6px; background: var(--primary); vertical-align: 1px; border-radius: 1px; opacity: .8; }
+  .pill { display: inline-block; padding: 0 5px; border: 1px solid var(--border); border-radius: 3px; margin-right: 3px; color: var(--muted); font-size: 11px; }
+  .hide-compact { }
+  @container (max-width: 480px) { .hide-compact { display: none; } .tb .label { display: none; } }
+
+  /* vis */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .tile { background: var(--bg); padding: 8px 10px; min-height: 64px; box-shadow: inset -1px -1px 0 var(--border); }
+  .tile .k { color: var(--muted); font-size: 11px; text-transform: lowercase; }
+  .tile .v { font-size: 22px; color: var(--primary); text-shadow: var(--glow); font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 11px; color: var(--muted); }
+  .np.light .tile .v, .np.light .btn.pri { text-shadow: none; box-shadow: none; }
+  svg text { fill: var(--muted); font: 10px ui-monospace, Menlo, monospace; }
+  .panel { position: absolute; background: color-mix(in srgb, var(--bg) 88%, transparent); border: 1px solid var(--border); border-radius: 6px; padding: 8px; backdrop-filter: blur(2px); }
+  .ctl { display: grid; grid-template-columns: 1fr 90px 34px; gap: 6px; align-items: center; margin: 4px 0; font-size: 11px; }
+  .slider { height: 4px; background: var(--border); border-radius: 2px; position: relative; }
+  .slider i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--primary); border-radius: 2px; }
+  .slider i::after { content: ""; position: absolute; right: -4px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--primary); box-shadow: var(--glow); }
+  .chk::before { content: "■ "; color: var(--primary); }
+  .chk.off::before { content: "□ "; color: var(--muted); }
+  .feed div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+  .modal { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+  .modal .card { border: 1px solid var(--primary); box-shadow: var(--glow); background: var(--bg); border-radius: 6px; padding: 12px; width: min(300px, 90%); }
+  .modal .card .acts { display: grid; gap: 6px; margin-top: 10px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 11.5px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1px; background: var(--border); height: 100%; }
+  .grid2 > div { background: var(--bg); padding: 8px; min-height: 0; overflow: hidden; }
+  .sec { color: var(--muted); font-size: 11px; margin-bottom: 4px; text-transform: lowercase; }
+</style>
+</head>
+<body class="gallery">
+<h1>nostr.watch napplets: mockups</h1>
+<p>Step 2 mockups. They are drawn from a real NIP-66 sample (800 relay status events, 46 monitors and 100 deltas from relay.nostr.watch,
+2026-12-08). Each frame is the whole napplet: the shell draws the name and icon, so the napplet has no header of its own. A link marked <span style="color:#3ee8ff">↗</span> is a NAP-INTENT link to another napplet,
+and links only point down the build order.</p>
+<div id="gallery"></div>
+<script src="data.js"></script>
+<script>
+const S = window.SAMPLE, W = window.WORLD;
+const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const median = (a) => { a = a.filter((x) => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+const B32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+function gh(h) { if (!h) return null; let e = true, lat = [-90, 90], lon = [-180, 180];
+  for (const c of h) { const d = B32.indexOf(c); for (let b = 4; b >= 0; b--) { const r = e ? lon : lat, m = (r[0] + r[1]) / 2; (d >> b) & 1 ? (r[0] = m) : (r[1] = m); e = !e; } }
+  return [(lon[0] + lon[1]) / 2, (lat[0] + lat[1]) / 2]; }
+const short = (u) => u.replace(/^wss?:\/\//, '').replace(/\/$/, '');
+const sw = (s) => s ? s.replace(/^git\+/, '').replace(/\.git$/, '').split('/').filter(Boolean).pop() : '—';
+const npub = (p) => 'npub1' + p.slice(0, 6) + '…' + p.slice(-4);
+
+// unique relays (latest per url), monitor geo
+const byUrl = new Map(); for (const r of S.relays) { const o = byUrl.get(r.url); if (!o || o.created_at < r.created_at) byUrl.set(r.url, r); }
+const relays = [...byUrl.values()];
+const geoMons = S.monitors.filter((m) => m.g);
+const now = Math.max(...S.relays.map((r) => r.created_at));
+const lastReport = {}; S.relays.forEach((r) => lastReport[r.monitor] = Math.max(lastReport[r.monitor] ?? 0, r.created_at));
+const ago = (t) => { const m = Math.max(0, Math.round((now - t) / 60)); return m < 60 ? m + 'm' : m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
+
+function group(key) { const m = new Map(); for (const r of relays) { const k = key(r) ?? '—'; (m.get(k) ?? m.set(k, []).get(k)).push(r); } return [...m.entries()].sort((a, b) => b[1].length - a[1].length); }
+
+function section(title, ...figs) { const s = $(`<section><h2>${title}</h2><div class="row"></div></section>`); figs.forEach((f) => s.querySelector('.row').append(f)); document.getElementById('gallery').append(s); }
+function frame(id, w, h, caption, inner, cls = '') {
+  const f = $(`<figure id="${id}"><div class="np ${cls}" style="width:${w}px;height:${h}px">${inner}</div><figcaption>${caption}</figcaption></figure>`);
+  return f; }
+
+// ---------- globe renderer (canvas, orthographic) ----------
+function globe(canvas, opts) {
+  const ctx = canvas.getContext('2d'), dpr = 2, Wd = canvas.clientWidth, Ht = canvas.clientHeight;
+  canvas.width = Wd * dpr; canvas.height = Ht * dpr; ctx.scale(dpr, dpr);
+  const css = getComputedStyle(canvas.closest('.np')); const col = (v) => css.getPropertyValue(v).trim();
+  const R = Math.min(Wd, Ht) * 0.42 * (opts.zoom || 1), cx = opts.cx ?? Wd / 2, cy = Ht / 2, tilt = -(opts.tilt ?? 18) * Math.PI / 180;
+  let rot = opts.rot ?? -20;
+  function proj([lon, lat], alt = 0) {
+    const l = (lon + rot) * Math.PI / 180, p = lat * Math.PI / 180;
+    let x = Math.cos(p) * Math.sin(l), y = Math.sin(p), z = Math.cos(p) * Math.cos(l);
+    const y2 = y * Math.cos(tilt) - z * Math.sin(tilt), z2 = y * Math.sin(tilt) + z * Math.cos(tilt);
+    const k = R * (1 + alt); return [cx + x * k, cy - y2 * k, z2]; }
+  function line(pts, alt = 0) { let pen = false; ctx.beginPath(); for (const p of pts) { const [x, y, z] = proj(p, alt); if (z > -0.02 * (1 + alt * 8)) { pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; } else pen = false; } ctx.stroke(); }
+  function draw() {
+    ctx.clearRect(0, 0, Wd, Ht);
+    const pri = col('--primary'), acc = col('--accent'), fg = col('--fg');
+    const g = ctx.createRadialGradient(cx, cy, R * 0.7, cx, cy, R * 1.25); g.addColorStop(0, 'transparent'); g.addColorStop(0.8, pri + '22'); g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.25, 0, 7); ctx.fill();
+    ctx.strokeStyle = pri + '55'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+    // mesh / graticule
+    ctx.strokeStyle = pri + '22'; ctx.lineWidth = 0.6;
+    for (let lon = -180; lon < 180; lon += 15) line(Array.from({ length: 37 }, (_, i) => [lon, -90 + i * 5]));
+    for (let lat = -75; lat <= 75; lat += 15) line(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat]));
+    // countries
+    ctx.strokeStyle = pri + 'aa'; ctx.lineWidth = 0.7; for (const a of W) line(a);
+    opts.paint?.({ ctx, proj, R, pri, acc, fg, col });
+  }
+  draw(); return { draw, set rot(v) { rot = v; }, get rot() { return rot; } };
+}
+function arc(a, b, n = 40) { // great-circle with altitude
+  const toV = ([lo, la]) => { lo *= Math.PI / 180; la *= Math.PI / 180; return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]; };
+  const A = toV(a), B = toV(b), d = Math.acos(Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2])) || 1e-6, out = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, s1 = Math.sin((1 - t) * d) / Math.sin(d), s2 = Math.sin(t * d) / Math.sin(d);
+    const v = [A[0] * s1 + B[0] * s2, A[1] * s1 + B[1] * s2, A[2] * s1 + B[2] * s2];
+    out.push([[Math.atan2(v[1], v[0]) * 180 / Math.PI, Math.asin(v[2]) * 180 / Math.PI], Math.sin(Math.PI * t) * d * 0.18]); }
+  return out; }
+
+// ---------- G1 report-globe ----------
+function reportGlobe(id, w, h, opts = {}) {
+  const pts = relays.filter((r) => r.g).slice(0, 260).map((r, i) => ({ r, ll: gh(r.g), age: (i * 37) % 100 / 100 }));
+  const feed = S.deltas.slice(0, 9).map((d) => `<div><span class="${d.open ? 'pri' : 'bad'}">●</span> ${esc(short(d.r))} <span class="muted">${d.open ? d.open + 'ms' : 'down'}</span></div>`).join('');
+  const f = frame(id, w, h, opts.caption, `
+    <div class="tb"><span class="btn pri" title="Pause rotation">❚❚</span><span class="in"><span class="dot"></span><span class="label">monitors&nbsp;</span>${opts.mons ?? geoMons.length}</span>
+      <span class="seg hide-compact"><span class="on">clearnet</span><span>tor</span><span>i2p</span></span><span class="grow"></span>
+      <span class="muted hide-compact">142 reports/min</span><span class="btn" title="Controls">⚙</span></div>
+    <div class="body"><canvas style="width:100%;height:100%;display:block"></canvas>
+      ${opts.panel ? `<div class="panel" style="right:8px;top:8px;width:210px">
+        <div class="sec">globe</div>
+        <div class="ctl"><span>rotation</span><span class="slider"><i style="width:22%"></i></span><span class="muted">0.2°/s</span></div>
+        <div class="ctl"><span>cooldown</span><span class="slider"><i style="width:40%"></i></span><span class="muted">12s</span></div>
+        <div class="ctl"><span>point size</span><span class="slider"><i style="width:55%"></i></span><span class="muted">3px</span></div>
+        <div class="ctl"><span>glow</span><span class="slider"><i style="width:70%"></i></span><span class="muted">.7</span></div>
+        <div class="chk">graticule mesh</div><div class="chk">country lines</div><div class="chk off">hold on hover</div>
+        <div class="sec" style="margin-top:8px">monitors (${geoMons.length} with geo)</div>
+        ${geoMons.slice(0, 5).map((m, i) => `<div class="chk ${i == 3 ? 'off' : ''}">${npub(m.pubkey)} <span class="muted">${m.cc ?? ''}</span></div>`).join('')}
+        <div class="muted">+${geoMons.length - 5} more…</div></div>` : ''}
+      ${opts.feed ? `<div class="panel feed" style="left:8px;bottom:8px;width:230px">${feed}</div>` : ''}
+      ${opts.prompt ? `<div class="modal"><div class="card"><div class="pri">monitor-list sent 3 monitors</div>
+        <div class="muted" style="margin:6px 0">You already picked 7 monitors here.</div>
+        ${geoMons.slice(0, 3).map((m) => `<div>· ${npub(m.pubkey)} <span class="muted">${m.cc ?? ''}</span></div>`).join('')}
+        <div class="acts"><span class="btn pri">Enable these monitors</span><span class="btn">Add to current selection (10)</span><span class="btn">Ignore</span></div></div></div>` : ''}
+    </div>`, opts.cls);
+  requestAnimationFrame(() => globe(f.querySelector('canvas'), { rot: opts.rot ?? 70, cx: opts.panel ? undefined : undefined, paint({ ctx, proj, pri, acc, col }) {
+    for (const p of pts) { const [x, y, z] = proj(p.ll); if (z < 0) continue; const a = 1 - p.age;
+      ctx.fillStyle = (p.r.open ? pri : col('--bad')); ctx.globalAlpha = 0.15 + a * 0.85;
+      ctx.beginPath(); ctx.arc(x, y, 1.2 + a * 2.6, 0, 7); ctx.fill();
+      if (a > 0.85) { ctx.strokeStyle = acc; ctx.globalAlpha = a - 0.6; ctx.beginPath(); ctx.arc(x, y, 9 * (1.1 - a) * 4, 0, 7); ctx.stroke(); } }
+    ctx.globalAlpha = 1;
+    for (const m of geoMons) { const [x, y, z] = proj(gh(m.g)); if (z < 0) continue; ctx.fillStyle = acc; ctx.fillRect(x - 2, y - 2, 4, 4); } } }));
+  return f;
+}
+
+// ---------- G2 monitor-globe ----------
+function monitorGlobe(id, w, h, caption, cls = '') {
+  const sel = geoMons.find((m) => m.cc === 'NL' && S.relays.some((r) => r.monitor === m.pubkey)) ?? geoMons[0];
+  const reps = S.relays.filter((r) => r.monitor === sel.pubkey && r.g).slice(0, 26);
+  const list = reps.slice(0, 14).map((r, i) => `<tr class="${i == 2 ? 'sel' : ''}"><td><span class="dot ${r.open ? '' : 'off'}"></span><span class="lnk">${esc(short(r.url))}</span></td><td class="num">${r.open ?? '—'}</td><td>${r.cc ?? ''}</td></tr>`).join('');
+  const f = frame(id, w, h, caption, `
+    <div class="tb"><span class="btn pri">❚❚</span><span class="in">◎ ${npub(sel.pubkey)} <span class="muted">${sel.city ?? sel.cc ?? ''}</span></span><span class="grow"></span>
+      <span class="muted hide-compact">${geoMons.length} monitors with geo · click a beacon</span><span class="btn">⚙</span></div>
+    <div class="body" style="display:grid;grid-template-columns:1fr minmax(0,260px)"><canvas style="width:100%;height:100%;display:block"></canvas>
+      <div style="border-left:1px solid var(--border);overflow:hidden" class="hide-compact"><table class="dt"><thead><tr><th>reports (${reps.length})</th><th class="num" style="width:54px">open</th><th style="width:30px">cc</th></tr></thead><tbody>${list}</tbody></table>
+      <div style="padding:6px 8px" class="muted">open in <span class="lnk">monitor</span></div></div></div>`, cls);
+  requestAnimationFrame(() => globe(f.querySelector('canvas'), { rot: 35, tilt: -40, paint({ ctx, proj, pri, acc, col }) {
+    const src = gh(sel.g);
+    for (const m of geoMons) { const [x, y, z] = proj(gh(m.g)); if (z < 0) continue; const on = m === sel;
+      ctx.fillStyle = on ? col('--warn') : acc; ctx.beginPath(); ctx.arc(x, y, on ? 5 : 3, 0, 7); ctx.fill();
+      ctx.strokeStyle = (on ? col('--warn') : acc) + '88'; ctx.beginPath(); ctx.arc(x, y, on ? 11 : 6, 0, 7); ctx.stroke(); }
+    reps.forEach((r, i) => { const dst = gh(r.g), path = arc(src, dst); const prog = ((i * 0.13) % 1) * 0.6 + 0.4;
+      ctx.strokeStyle = pri + '55'; ctx.lineWidth = 1; ctx.beginPath(); let pen = false;
+      const cut = Math.floor(path.length * prog);
+      path.slice(0, cut).forEach(([ll, alt]) => { const [x, y, z] = proj(ll, alt); if (z > -0.1) { pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; } else pen = false; }); ctx.stroke();
+      const [ll, alt] = path[Math.max(0, cut - 1)]; const [x, y, z] = proj(ll, alt);
+      if (z > -0.1) { ctx.fillStyle = prog > 0.97 ? pri : col('--warn'); ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill(); }
+      if (prog > 0.9) { const [lx, ly, lz] = proj(dst); if (lz > 0) { ctx.strokeStyle = pri; ctx.beginPath(); ctx.arc(lx, ly, 6, 0, 7); ctx.stroke(); } } }); } }));
+  return f;
+}
+
+// ---------- tables ----------
+function tableFrame(id, w, h, caption, { tb, cols, rows, status, cls = '' }) {
+  return frame(id, w, h, caption, `<div class="tb">${tb}</div><div class="body" style="overflow:auto">
+    <table class="dt"><thead><tr>${cols.map((c) => `<th class="${c.cls ?? ''}" style="${c.w ? `width:${c.w}px` : ''}">${c.t}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r, i) => `<tr class="${i === 1 ? 'sel' : ''}">${r.map((v, j) => `<td class="${cols[j].cls ?? ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    </div>${status ? `<div class="status">${status}</div>` : ''}`, cls);
+}
+const tbStd = (n, extra = '') => `<span class="in search">⌕ filter…</span><span class="seg hide-compact"><span class="on">all</span><span>clearnet</span><span>tor</span><span>i2p</span></span>${extra}<span class="muted">${n}</span>`;
+
+function monitorList(id, w, h, caption, cls) {
+  const counts = {}; S.relays.forEach((r) => counts[r.monitor] = (counts[r.monitor] || 0) + 1);
+  const rows = [...S.monitors].sort((a, b) => (counts[b.pubkey] || 0) - (counts[a.pubkey] || 0)).slice(0, 22).map((m) => {
+    const last = lastReport[m.pubkey] ?? m.created_at, fresh = now - last < m.frequency * 2;
+    return [`<span class="dot ${fresh ? '' : 'off'}"></span><span class="lnk">${npub(m.pubkey)}</span>`, m.cc ?? '<span class="muted">—</span>',
+      m.networks.join(' ') || 'clearnet', `${m.frequency / 3600}h`, m.checks.slice(0, 5).map((c) => `<span class="pill">${c}</span>`).join(''),
+      `<span class="lnk">${counts[m.pubkey] ?? 0}</span>`, m.g ? '<span class="lnk">◎</span> <span class="lnk">✷</span>' : '<span class="muted">no geo</span>', ago(last)]; });
+  return tableFrame(id, w, h, caption, { cls, tb: tbStd(`${S.monitors.length} monitors`),
+    cols: [{ t: 'monitor' }, { t: 'cc', w: 34 }, { t: 'networks', w: 80, cls: 'hide-compact' }, { t: 'freq', w: 44, cls: 'num' }, { t: 'checks', cls: 'hide-compact' }, { t: 'relays', w: 58, cls: 'num' }, { t: 'globes', w: 64 }, { t: 'seen', w: 44, cls: 'num sorted' }], rows,
+  });
+}
+function relayList(id, w, h, caption, cls, filter) {
+  const rs = relays.filter((r) => r.open).sort((a, b) => a.open - b.open).slice(0, 24);
+  return tableFrame(id, w, h, caption, { cls,
+    tb: tbStd(`${relays.length} relays`, filter ? `<span class="in">software: <span class="pri">strfry</span> ✕</span>` : ''),
+    cols: [{ t: 'relay' }, { t: 'open ▲', w: 64, cls: 'num sorted' }, { t: 'read', w: 54, cls: 'num hide-compact' }, { t: 'software', w: 110, cls: 'hide-compact' }, { t: 'isp', w: 150, cls: 'hide-compact' }, { t: 'cc', w: 34 }, { t: 'nips', w: 50, cls: 'num hide-compact' }, { t: 'req', w: 74, cls: 'hide-compact' }],
+    rows: rs.map((r) => [`<span class="dot"></span><span class="lnk">${esc(short(r.url))}</span>`, r.open, r.read ?? '—', esc(sw(r.software)), esc(r.isp ?? '—'), r.cc ?? '—', r.nips.length, r.R.filter((x) => !x.startsWith('!')).map((x) => `<span class="pill">${x}</span>`).join('') || '<span class="muted">open</span>']),
+  });
+}
+function aggTable(id, w, h, caption, key, label, linkParam, cls) {
+  const gs = group(key).slice(0, 20), max = gs[0][1].length;
+  return tableFrame(id, w, h, caption, { cls, tb: tbStd(`${group(key).length} ${{ software: 'software', isp: 'providers', country: 'countries' }[label]}`),
+    cols: [{ t: label }, { t: 'relays ▼', w: 110, cls: 'num sorted' }, { t: 'share', w: 52, cls: 'num' }, { t: 'online', w: 54, cls: 'num hide-compact' }, { t: 'p50 open', w: 70, cls: 'num hide-compact' }, { t: label === 'country' ? 'top isp' : 'top country', w: 140, cls: 'hide-compact' }],
+    rows: gs.map(([k, rs]) => [`<span class="lnk">${esc(k)}</span>`, `<span class="bar" style="width:${Math.round(rs.length / max * 60)}px"></span> ${rs.length}`, (rs.length / relays.length * 100).toFixed(1) + '%',
+      Math.round(rs.filter((r) => r.open).length / rs.length * 100) + '%', (median(rs.map((r) => r.open)) ?? '—') + 'ms',
+      esc(topOf(rs, label === 'country' ? (r) => r.isp : (r) => r.country))]) });
+}
+
+function topOf(rs, k) { const c = {}; rs.forEach((r) => { const v = k(r); if (v) c[v] = (c[v] || 0) + 1; }); const e = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return e ? `${e[0]} (${Math.round(e[1] / rs.length * 100)}%)` : '—'; }
+// ---------- SVG helpers ----------
+function svgBars(items, w, h, { horiz = false, color = 'var(--primary)', label = (x) => x.k } = {}) {
+  const max = Math.max(...items.map((x) => x.v));
+  if (horiz) { const bh = (h - 4) / items.length;
+    return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${items.map((x, i) => `<text x="0" y="${i * bh + bh * 0.72}">${esc(label(x))}</text><rect x="70" y="${i * bh + 2}" width="${(w - 110) * x.v / max}" height="${bh - 4}" fill="${color}" opacity=".85"/><text x="${74 + (w - 110) * x.v / max}" y="${i * bh + bh * 0.72}">${x.t ?? x.v}</text>`).join('')}</svg>`; }
+  const bw = w / items.length;
+  return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${items.map((x, i) => `<rect x="${i * bw + 1}" y="${h - 14 - (h - 20) * x.v / max}" width="${bw - 2}" height="${(h - 20) * x.v / max}" fill="${x.c ?? color}" opacity=".85"/>${x.k != null && i % (x.every ?? 1) == 0 ? `<text x="${i * bw}" y="${h - 2}">${x.k}</text>` : ''}`).join('')}</svg>`;
+}
+function spark(vals, w, h, color = 'var(--primary)') { const max = Math.max(...vals), min = Math.min(...vals);
+  return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="${color}" stroke-width="1.5" points="${vals.map((v, i) => `${i / (vals.length - 1) * w},${h - 2 - (v - min) / (max - min || 1) * (h - 4)}`).join(' ')}"/></svg>`; }
+
+// ---------- V1 network-pulse ----------
+function pulse(id, w, h, caption, cls = '') {
+  const nets = group((r) => r.network), online = relays.filter((r) => r.open).length;
+  const rate = Array.from({ length: 48 }, (_, i) => 120 + 40 * Math.sin(i / 4) + (i * 37 % 23));
+  const links = ['relay-list', 'monitor-list', 'report-globe', 'monitor-globe', 'relay-latency', 'nip-adoption', 'relay-hosting', 'relay-policy', 'monitor-consensus', 'relay-churn', 'relay-software', 'relay-isp', 'relay-geo'];
+  return frame(id, w, h, caption, `<div class="tb"><span class="seg"><span class="on">all</span><span>clearnet</span><span>tor</span></span><span class="grow"></span><span class="muted">live · 6s ago</span></div>
+    <div class="body" style="overflow:auto"><div class="tiles">
+      <div class="tile"><div class="k">relays seen</div><div class="v">${relays.length}</div><div class="s">${nets.map(([k, v]) => `${k} ${v.length}`).join(' · ')}</div></div>
+      <div class="tile"><div class="k">online now</div><div class="v">${online}</div><div class="s">${Math.round(online / relays.length * 100)}% answered open</div></div>
+      <div class="tile"><div class="k">monitors</div><div class="v">${S.monitors.length}</div><div class="s">${geoMons.length} publish geo</div></div>
+      <div class="tile"><div class="k">median open</div><div class="v">${median(relays.map((r) => r.open))}<span style="font-size:12px">ms</span></div><div class="s">read ${median(relays.map((r) => r.read))}ms</div></div>
+      <div class="tile"><div class="k">nip-11 served</div><div class="v">${Math.round(relays.filter((r) => r.software).length / relays.length * 100)}%</div><div class="s">${group((r) => sw(r.software)).length} software</div></div>
+      <div class="tile"><div class="k">top host</div><div class="v" style="font-size:15px">${esc(group((r) => r.isp)[0][0])}</div><div class="s">${Math.round(group((r) => r.isp)[0][1].length / relays.length * 100)}% of relays</div></div>
+      <div class="tile" style="grid-column:1/-1"><div class="k">reports / min (live 1066 stream)</div>${spark(rate, 600, 40)}</div>
+      <div class="tile" style="grid-column:1/-1"><div class="k">open</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${links.map((l) => `<span class="lnk">${l}</span>`).join('')}</div></div>
+    </div></div>`, cls);
+}
+function pulseTiny(id) { const online = relays.filter((r) => r.open).length;
+  return frame(id, 200, 160, '<b>network-pulse</b> at 200×160 (tiny tier): one number, a sparkline, and a tap that opens relay-list.', `<div class="tb"><span class="dot"></span><span class="muted">live</span></div>
+  <div class="body"><div class="tile" style="height:100%"><div class="k">online relays</div><div class="v">${online}<span class="s"> / ${relays.length}</span></div>${spark(Array.from({ length: 30 }, (_, i) => 100 + 30 * Math.sin(i / 3)), 180, 40)}<div class="s lnk">relay-list</div></div></div>`); }
+
+// ---------- V2 latency ----------
+function latency(id, w, h, caption, cls = '') {
+  const bins = (k) => { const b = Array(20).fill(0); relays.forEach((r) => { if (r[k] != null) b[Math.min(19, Math.floor(r[k] / 100))]++; }); return b; };
+  const o = bins('open'), rd = bins('read');
+  const cdf = (b) => { let s = 0; const t = b.reduce((a, c) => a + c, 0); return b.map((c) => (s += c) / t); };
+  const W2 = 560, H2 = 200, bw = W2 / 20, mx = Math.max(...o, ...rd);
+  const svg = `<svg width="100%" height="100%" viewBox="0 0 ${W2} ${H2 + 20}" preserveAspectRatio="none">
+    ${[0, 0.25, 0.5, 0.75, 1].map((t) => `<line x1="0" x2="${W2}" y1="${H2 - t * H2}" y2="${H2 - t * H2}" stroke="var(--border)"/>`).join('')}
+    ${o.map((v, i) => `<rect x="${i * bw + 2}" y="${H2 - v / mx * H2}" width="${bw / 2 - 2}" height="${v / mx * H2}" fill="var(--primary)" opacity=".8"/>`).join('')}
+    ${rd.map((v, i) => `<rect x="${i * bw + bw / 2}" y="${H2 - v / mx * H2}" width="${bw / 2 - 2}" height="${v / mx * H2}" fill="var(--accent)" opacity=".7"/>`).join('')}
+    <polyline fill="none" stroke="var(--warn)" stroke-width="1.5" points="${cdf(o).map((v, i) => `${(i + 0.5) * bw},${H2 - v * H2}`).join(' ')}"/>
+    ${o.map((_, i) => i % 2 ? '' : `<text x="${i * bw}" y="${H2 + 14}">${i * 100}</text>`).join('')}</svg>`;
+  return frame(id, w, h, caption, `<div class="tb"><span class="seg"><span class="on">open</span><span class="on">read</span><span>write</span></span><span class="seg hide-compact"><span class="on">all monitors</span><span>by region</span></span><span class="grow"></span>
+    <span class="hide-compact"><span class="pri">■</span> open <span class="acc">■</span> read <span class="warn">━</span> cdf</span></div>
+    <div class="body" style="display:grid;grid-template-rows:1fr auto;padding:8px;gap:6px"><div style="min-height:0">${svg}</div>
+    <div class="muted">p50 open ${median(relays.map((r) => r.open))}ms · p90 ${[...relays.map((r) => r.open).filter(Boolean)].sort((a, b) => a - b)[Math.floor(relays.length * 0.85)]}ms · bucket click → <span class="lnk">relay-list</span></div></div>`, cls);
+}
+
+// ---------- V3 nip-adoption ----------
+function nips(id, w, h, caption, cls = '') {
+  const c = {}; relays.forEach((r) => r.nips.forEach((n) => c[n] = (c[n] || 0) + 1));
+  const items = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 18).map(([k, v]) => ({ k: 'NIP-' + k.padStart(2, '0'), v, t: Math.round(v / relays.length * 100) + '%' }));
+  return frame(id, w, h, caption, `<div class="tb"><span class="seg"><span class="on">clearnet</span><span>tor</span></span><span class="seg"><span class="on">share</span><span>count</span></span><span class="grow"></span><span class="muted">${Object.keys(c).length} NIPs seen</span></div>
+    <div class="body" style="padding:8px;overflow:auto">${svgBars(items, 560, items.length * 18, { horiz: true })}<div class="muted" style="margin-top:4px">bar click → <span class="lnk">relay-list?nip=…</span></div></div>`, cls);
+}
+
+// ---------- V4 relay-hosting ----------
+function hosting(id, w, h, caption, cls = '') {
+  const gs = group((r) => r.isp).slice(0, 14), tot = relays.length;
+  const hhi = Math.round(group((r) => r.isp).reduce((s, [, v]) => s + (v.length / tot * 100) ** 2, 0));
+  // simple slice-and-dice treemap
+  let x = 0; const W3 = 100; const cells = []; let rest = gs.slice();
+  const big = rest.splice(0, 3), small = rest; const bigT = big.reduce((s, [, v]) => s + v.length, 0), smallT = small.reduce((s, [, v]) => s + v.length, 0);
+  const bw = bigT / (bigT + smallT) * W3; let y = 0;
+  big.forEach(([k, v]) => { const hh = v.length / bigT * 100; cells.push({ k, n: v.length, x: 0, y, w: bw, h: hh }); y += hh; });
+  y = 0; small.forEach(([k, v]) => { const hh = v.length / smallT * 100; cells.push({ k, n: v.length, x: bw, y, w: W3 - bw, h: hh }); y += hh; });
+  const tm = `<div style="position:relative;height:100%">${cells.map((c, i) => `<div style="position:absolute;left:${c.x}%;top:${c.y}%;width:${c.w}%;height:${c.h}%;border:1px solid var(--bg);background:color-mix(in srgb,var(--primary) ${Math.max(8, 60 - i * 4)}%,var(--bg));padding:3px 5px;overflow:hidden;font-size:11px;color:${i < 3 ? 'var(--bg)' : 'var(--fg)'}">${esc(c.k)} <b>${c.n}</b></div>`).join('')}</div>`;
+  return frame(id, w, h, caption, `<div class="tb"><span class="seg"><span class="on">isp</span><span>asn</span><span>country</span></span><span class="grow"></span><span class="muted">${group((r) => r.isp).length} providers</span></div>
+    <div class="body" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,220px);gap:1px;background:var(--border)">
+    <div style="background:var(--bg);padding:8px">${tm}</div>
+    <div style="background:var(--bg)"><div class="tile"><div class="k">concentration (HHI)</div><div class="v ${hhi > 1500 ? 'warn' : ''}">${hhi}</div><div class="s">${hhi > 2500 ? 'highly concentrated' : hhi > 1500 ? 'moderately concentrated' : 'competitive'}</div></div>
+    <div class="tile"><div class="k">top 1 / top 3 share</div><div class="v">${Math.round(gs[0][1].length / tot * 100)}% <span style="font-size:13px">/ ${Math.round(gs.slice(0, 3).reduce((s, [, v]) => s + v.length, 0) / tot * 100)}%</span></div></div>
+    <div class="tile"><div class="k">providers holding 50%</div><div class="v">${(() => { let s = 0, i = 0; for (const [, v] of group((r) => r.isp)) { s += v.length; i++; if (s >= tot / 2) return i; } })()}</div><div class="s">cell click → <span class="lnk">relay-list?isp=</span></div></div></div></div>`, cls);
+}
+
+// ---------- V5 relay-policy ----------
+function policy(id, w, h, caption, cls = '') {
+  const flags = ['auth', 'payment', 'writes', 'pow'], softs = group((r) => sw(r.software)).slice(0, 8);
+  const colors = { auth: 'var(--accent)', payment: 'var(--warn)', writes: 'var(--bad)', pow: '#b48cff', open: 'var(--primary)' };
+  const rows = softs.map(([k, rs]) => { const c = { open: 0 }; flags.forEach((f) => c[f] = 0);
+    rs.forEach((r) => { const on = flags.filter((f) => r.R.includes(f)); on.length ? on.forEach((f) => c[f]++) : c.open++; }); const t = Object.values(c).reduce((a, b) => a + b, 0);
+    return `<div style="display:grid;grid-template-columns:110px 1fr 36px;gap:6px;align-items:center;margin:5px 0"><span style="overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><span style="display:flex;height:12px">${['open', ...flags].map((f) => `<i style="width:${c[f] / t * 100}%;background:${colors[f]};opacity:.85"></i>`).join('')}</span><span class="muted">${rs.length}</span></div>`; }).join('');
+  return frame(id, w, h, caption, `<div class="tb"><span class="seg"><span class="on">by software</span><span>by network</span><span>by country</span></span><span class="grow"></span></div>
+    <div class="body" style="padding:8px;overflow:auto"><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px">${Object.entries(colors).map(([k, c]) => `<span><i style="display:inline-block;width:8px;height:8px;background:${c}"></i> ${k}</span>`).join('')}</div>${rows}
+    <div class="muted" style="margin-top:6px">segment click → <span class="lnk">relay-list</span> with software + requirement</div></div>`, cls);
+}
+
+// ---------- V6 monitor-consensus ----------
+function consensus(id, w, h, caption, cls = '') {
+  const regions = ['EU', 'NA', 'SA', 'AS', 'OC', 'AF'];
+  const cell = (i, j) => Math.round(40 + 60 * Math.abs(i - j) + (i * 7 + j * 13) % 40 + (i == 5 || j == 5 ? 90 : 0));
+  const hm = `<table style="border-collapse:collapse;font-size:11px"><tr><td class="muted">mon ↓ relay →</td>${regions.map((r) => `<td class="muted" style="padding:2px 6px">${r}</td>`).join('')}</tr>
+    ${regions.map((a, i) => `<tr><td class="muted">${a}</td>${regions.map((b, j) => { const v = cell(i, j); return `<td style="padding:6px;text-align:center;background:color-mix(in srgb,var(--warn) ${Math.min(90, v / 3)}%,var(--bg));color:var(--fg)">${v}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  const mons = S.monitors.filter((m) => S.relays.some((r) => r.monitor === m.pubkey)).slice(0, 6);
+  const agree = `<table style="border-collapse:collapse;font-size:11px">${mons.map((a, i) => `<tr><td class="muted lnk" style="padding-right:6px">${a.pubkey.slice(0, 6)}</td>${mons.map((b, j) => { const v = i == j ? 100 : 80 + ((i * 11 + j * 7) % 19); return `<td style="width:26px;height:22px;text-align:center;background:color-mix(in srgb,var(--primary) ${v - 55}%,var(--bg))">${v}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  return frame(id, w, h, caption, `<div class="tb"><span class="seg"><span class="on">clearnet</span><span>tor</span></span><span class="grow"></span><span class="muted hide-compact">relays watched by ≥2 monitors: 412</span></div>
+    <div class="body"><div class="grid2"><div><div class="sec">median open rtt (ms), monitor region × relay region</div>${hm}</div><div><div class="sec">online/offline agreement %</div>${agree}<div class="muted" style="margin-top:6px">cell click → disputed relays, each a <span class="lnk">relay</span> link</div></div></div></div>`, cls);
+}
+
+// ---------- V7 relay-churn ----------
+function churn(id, w, h, caption, cls = '') {
+  const hours = Array.from({ length: 36 }, (_, i) => ({ v: 20 + (i * 53 % 31) + (i > 28 ? 25 : 0), k: i % 6 ? null : `-${36 - i}h`, c: i > 28 ? 'var(--warn)' : undefined }));
+  const evs = S.deltas.slice(0, 14).map((d, i) => `<div style="display:grid;grid-template-columns:52px 14px 1fr auto;gap:6px"><span class="muted">${new Date((d.created_at) * 1000).toISOString().slice(11, 16)}</span><span class="${d.open ? 'pri' : 'bad'}">${d.open ? '▲' : '▼'}</span><span class="lnk" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(short(d.r))}</span><span class="muted">${d.open ? d.open + 'ms' : 'unreachable'}</span></div>`).join('');
+  return frame(id, w, h, caption, `<div class="tb"><span class="seg"><span>6h</span><span class="on">36h</span><span>7d</span></span><span class="seg hide-compact"><span class="on">up/down</span><span>rtt shift</span><span>nip changes</span></span><span class="grow"></span><span class="muted">live</span></div>
+    <div class="body" style="display:grid;grid-template-rows:110px 1fr;gap:6px;padding:8px"><div><div class="sec">changes per hour</div>${svgBars(hours, 600, 90)}</div><div class="feed" style="overflow:hidden">${evs}</div></div>`, cls);
+}
+
+// ---------- V8 relay ----------
+function relayVitals(id, w, h, caption, cls = '') {
+  const url = group((r) => r.url).length ? (() => { const c = {}; S.relays.forEach((r) => c[r.url] = (c[r.url] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; })() : relays[0].url;
+  const obs = S.relays.filter((r) => r.url === url), r = obs[0];
+  const per = obs.map((o) => ({ k: o.monitor.slice(0, 6), v: o.open ?? 0, t: (o.open ?? '—') + 'ms' }));
+  return frame(id, w, h, caption, `<div class="tb"><span class="dot"></span><span class="in grow" style="color:var(--fg)" data-napplet-select="text">${esc(url)}</span><span class="muted">${obs.length} monitors</span></div>
+    <div class="body"><div class="grid2">
+      <div><div class="tiles" style="margin:-8px -8px 8px"><div class="tile"><div class="k">open</div><div class="v">${median(obs.map((o) => o.open))}ms</div></div><div class="tile"><div class="k">read</div><div class="v">${median(obs.map((o) => o.read)) != null ? median(obs.map((o) => o.read)) + 'ms' : '—'}</div></div><div class="tile"><div class="k">nips</div><div class="v">${r.nips.length}</div></div></div>
+        <dl class="kv"><dt>software</dt><dd>${esc(sw(r.software))}</dd><dt>host</dt><dd>${esc(r.isp)} <span class="muted">${esc(r.asn?.split(' ')[0])}</span></dd><dt>where</dt><dd>${esc(r.country)} <span class="muted">${r.g}</span></dd><dt>network</dt><dd>${r.network}</dd>
+        <dt>requires</dt><dd>${r.R.map((x) => `<span class="pill">${x}</span>`).join('')}</dd><dt>nips</dt><dd style="white-space:normal">${r.nips.map((n) => `<span class="pill">${n}</span>`).join('')}</dd></dl></div>
+      <div><div class="sec">open rtt per monitor</div>${svgBars(per.slice(0, 10), 300, Math.min(10, per.length) * 18, { horiz: true, color: 'var(--accent)' })}
+        <div class="sec" style="margin-top:8px">open rtt, last 36h</div>${spark(Array.from({ length: 40 }, (_, i) => 200 + 60 * Math.sin(i / 3) + (i * 17 % 30)), 300, 50)}</div>
+    </div></div>`, cls);
+}
+
+// ---------- V9 monitor ----------
+function monitorProfile(id, w, h, caption, cls = '') {
+  const m = geoMons.find((x) => S.relays.some((r) => r.monitor === x.pubkey)) ?? geoMons[0];
+  const reps = S.relays.filter((r) => r.monitor === m.pubkey);
+  const bins = Array(16).fill(0); reps.forEach((r) => r.open != null && bins[Math.min(15, Math.floor(r.open / 125))]++);
+  const last = lastReport[m.pubkey] ?? m.created_at;
+  return frame(id, w, h, caption, `<div class="tb"><span class="dot"></span><span class="in grow" style="color:var(--fg)">${npub(m.pubkey)}</span><span class="lnk hide-compact">report-globe</span><span class="lnk hide-compact">monitor-globe</span><span class="lnk">relay-list</span></div>
+    <div class="body"><div class="grid2"><div>
+      <div class="tiles" style="margin:-8px -8px 8px"><div class="tile"><div class="k">cadence</div><div class="v">${m.frequency / 3600}h</div></div><div class="tile"><div class="k">last report</div><div class="v">${ago(last)}</div><div class="s ${now - last < m.frequency * 2 ? 'pri' : 'bad'}">${now - last < m.frequency * 2 ? 'on time' : 'late'}</div></div><div class="tile"><div class="k">relays</div><div class="v">${reps.length}</div></div></div>
+      <dl class="kv"><dt>location</dt><dd>${esc(m.city ?? '')} ${m.cc ?? ''} <span class="muted">${m.g}</span></dd><dt>networks</dt><dd>${m.networks.join(', ') || 'clearnet'}</dd><dt>checks</dt><dd>${m.checks.map((c) => `<span class="pill">${c}</span>`).join('')}</dd><dt>client</dt><dd>${esc(m.client ?? '—')}</dd></dl></div>
+      <div><div class="sec">open rtt distribution of its reports</div>${svgBars(bins.map((v, i) => ({ v, k: i % 4 ? null : i * 125 })), 300, 110)}
+      <div class="sec" style="margin-top:8px">latest reports</div><div class="feed">${reps.slice(0, 6).map((r) => `<div><span class="dot ${r.open ? '' : 'off'}"></span><span class="lnk">${esc(short(r.url))}</span> <span class="muted">${r.open ?? '—'}ms</span></div>`).join('')}</div></div>
+    </div></div>`, cls);
+}
+
+// ---------- assemble ----------
+section('Globes',
+  reportGlobe('g1', 900, 560, { panel: true, feed: true, rot: 60, caption: '<b>G1 report-globe</b>: reports flash where the relay is and fade over the cooldown (12 s). The controls panel (⚙) mirrors the NAP-CONFIG keys, and selections persist through NAP-STORAGE. Squares are monitors.' }),
+  reportGlobe('g1-prompt', 320, 560, { prompt: true, rot: 100, caption: '<b>G1</b> at 320×560, receiving <code>napplet:report-globe/open?monitors=…</code> while a local selection exists.' }),
+  monitorGlobe('g2', 900, 560, '<b>G2 monitor-globe</b>: monitors with geo are beacons. The selected monitor (amber) fires its reports as projectiles along great-circle arcs, and each lands with a ring where the monitor places the relay. The side list links to <code>relay</code>.'),
+);
+section('Data tables (shared table kit)',
+  monitorList('t1', 900, 480, '<b>T1 monitor-list</b>: freshness dot (last announcement against 2× frequency), checks, relay count (↗ relay-list?monitor=), and globe links (◎ monitor-globe, ✷ report-globe) for monitors with geo. A row opens <code>monitor</code>.'),
+  relayList('t2', 900, 480, '<b>T2 relay-list</b>: accepts <code>network, software, isp, country, nip, monitor</code> and shows them as removable filter chips. A row opens <code>relay</code>.', '', true),
+  relayList('t2-compact', 320, 480, '<b>T2</b> at 320 wide (compact tier): secondary columns hidden.', ''),
+  aggTable('t3', 640, 420, '<b>T3 relay-software</b>: group-by table from the shared <code>aggregate()</code>.', (r) => sw(r.software), 'software', 'software'),
+  aggTable('t4', 640, 420, '<b>T4 relay-isp</b>', (r) => r.isp, 'isp', 'isp'),
+  aggTable('t5', 640, 420, '<b>T5 relay-geo</b>', (r) => r.country, 'country', 'country'),
+);
+section('Stats / data vis: whole network',
+  pulse('v1', 900, 420, '<b>V1 network-pulse</b>: the hub. KPI tiles and a live report rate, with links to every other napplet (the last layer of the build).'),
+  pulseTiny('v1-tiny'),
+  latency('v2', 640, 380, '<b>V2 relay-latency</b>: RTT histogram plus CDF for open/read/write, split by network or monitor region.'),
+  nips('v3', 640, 420, '<b>V3 nip-adoption</b>: NIP prevalence across relays.'),
+  hosting('v4', 900, 420, '<b>V4 relay-hosting</b>: hosting centralisation as a treemap, with HHI, top-N share, and how many providers hold half the network.'),
+  policy('v5', 640, 340, '<b>V5 relay-policy</b>: access requirements (<code>R</code> tags) per software.'),
+  consensus('v6', 900, 360, '<b>V6 monitor-consensus</b>: latency by monitor region × relay region, and how often pairs of monitors agree on a relay being up.'),
+  churn('v7', 640, 420, '<b>V7 relay-churn</b>: deltas (kind 1066) over time, with a live change feed.'),
+);
+section('Stats / data vis: single entity',
+  relayVitals('v8', 900, 420, '<b>V8 relay</b>: <code>napplet:relay/open?url=</code>. The sink: links nowhere.'),
+  relayVitals('v8-light', 640, 480, '<b>V8</b> in the light theme (NAP-THEME fallback palette) at 640×480.', 'light'),
+  monitorProfile('v9', 900, 420, '<b>V9 monitor</b>: <code>napplet:monitor/open?pubkey=</code>. Cadence, freshness, its RTT distribution and its latest reports.'),
+);
+</script>
+</body>
+</html>

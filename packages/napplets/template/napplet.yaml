@@ -1,0 +1,36 @@
+# Copied to <name>/.napplet/config.yaml by `pnpm new <name>`. The template is
+# not a napplet itself (it has no .napplet/ folder) and is never published.
+version: 1
+sourceDir: dist
+relays:
+  - wss://relay.nostr.watch
+  - wss://relay.napplet.soy
+  - wss://relay.damus.io
+  - wss://nos.lol
+blossomServers:
+  - https://blossom.primal.net
+  - https://cdn.hzrd149.com
+  - https://nostr.download
+  - https://blssm.us
+defaultTarget: named
+named:
+  - template
+discover:
+  enabled: true
+  roots:
+    - .
+# Every nostr.watch napplet is signed by the nostr.watch bunker; the session
+# is connected when publishing (`napplet keys connect`), never kept here.
+bunkerPubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+signing:
+  mode: interactive
+  pubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+metadata:
+  name: template
+  title: Template
+  description: "The starting point of a nostr.watch napplet: the shared look, the shell's theme, and a count of relays from NIP-66 monitors."
+  topics:
+    - nostr-watch
+    - nip66
+    - relays
+  source: https://github.com/sandwichfarm/nostr-watch

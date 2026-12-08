@@ -1,0 +1,289 @@
+{
+ "_comment": "Monitor profiles for the test shell: 7 real kind 0 events of nostr.watch monitors (from the indexers, 2026-12-08), a kind 10002 per author listing the default indexer relays as write relays (unsigned, harness only: the mock relay service answers an options.relay subscription only from an author's write relays), and a 32x32 PNG served by the mock resource service for each picture URL (drawn here; the real photos are not copied).",
+ "events": [
+  {
+   "kind": 0,
+   "id": "7f1464bd8b106697b3bb7f0840e753b397b022f0a929cd058b3ec2c78cebb935",
+   "pubkey": "3e3cf4f932be5f84f3d2ba04b79ae10ffbaf5155a04c6de8497bedab610232b7",
+   "created_at": 1796756620,
+   "tags": [],
+   "content": "{\"name\":\"gittr relaymon\",\"about\":\"NIP-66 monitor for wss://relay.gittr.space (gittr.space). Machine key \u2014 not a user identity.\",\"website\":\"https://gittr.space\"}",
+   "sig": "dce50e8f2da1e7c9213f3cbe14c02fea432e7ab6a401c55b6f42fa83f28439050157ec44ef76162fd3f06e134f1af807747c85aff0a65f92b8345c308cd8184f"
+  },
+  {
+   "kind": 0,
+   "id": "6ae3ff7ba927a1ab8f259654bef7b5145237167a3f50886558acec63079ab813",
+   "pubkey": "6e1a40cf272d94dac84e5d977635dc65cc853034458e4566d9c46fc2573b0554",
+   "created_at": 1796663862,
+   "tags": [],
+   "content": "{\"name\":\"anchorman.lol monitor\",\"about\":\"NIP-66 relay monitor of anchorman.lol: checks every listed relay (DNS, connect, NIP-11, one read, its TLS certificate) and publishes 30166 reports. About the checker and how to opt out: https://anchorman.lol/monitor/bot\",\"website\":\"https://anchorman.lol/monitor\"}",
+   "sig": "dc93232456fc81e370e40f48672a4199833e7dd4f3db46af319b7f014778fd1b75d602de810d43efd80706fab38033cd3427f9320b86497916784a55cc43a01e"
+  },
+  {
+   "kind": 0,
+   "id": "ae362c2e297eb9e0d9927161c047b0d682118c2fe374223c2bc8bdef5a649832",
+   "pubkey": "599f67a3c5ec783423633161a26bea9cf03fab3bfd834532d52b2099568ef724",
+   "created_at": 1796512716,
+   "tags": [],
+   "content": "{\"name\":\"muskerra\",\"about\":\"Relay Monitor Lizard of the Bitcoin Txoko community\",\"picture\":\"\"}",
+   "sig": "4e863f45b6254a4a70c50bf57257c283679e822d603bbed3c4a1a351360f489e23678ace9ce5bf276dcb6474578be31913b5d8bbc5497f17cb29d9de030edc91"
+  },
+  {
+   "kind": 0,
+   "id": "5885524d087e44d3a9e2a546c3c387595fba4ad4502783369ef38cf81bbe54a5",
+   "pubkey": "b2c949c0fb79eaa2837d38e3ef4fe7d57fede6cfc3c00f2cf75c8ccbdad2c8a1",
+   "created_at": 1796429044,
+   "tags": [],
+   "content": "{\"name\":\"monitorlizard\",\"about\":\"Relay Monitor by relay.tools\",\"picture\":\"https://i.nostr.build/BcneeMt5fckWq6Cn.png\"}",
+   "sig": "5e35109b327876338e4772e28f87c8cc9f842fe49943084c2f6e18610b51b7cf889a2b478a64efea20014973aa1782a49e8f3078c8919572470752b1e78aec38"
+  },
+  {
+   "kind": 0,
+   "id": "151e7626bd8d07eff8f39b9f0f5a23b69e26597eff328daa5e4a3c35e9d3a1f6",
+   "pubkey": "8bdd1affd985394a23736d8a0af459accaa386038655bae624aa15180d4b1543",
+   "created_at": 1796401061,
+   "tags": [
+    [
+     "name",
+     "Argus"
+    ],
+    [
+     "display_name",
+     "Argus"
+    ],
+    [
+     "picture",
+     "https://argus.blossom.band/6f4dbee1015da218d318c809a6434be1a19f81f9489aebe96b2b09637d6ad07a.webp"
+    ],
+    [
+     "banner",
+     "https://argus.blossom.band/89c32136c6140f2d31155a5d679639a8cf1c94e8c150649fbc5d8886f3b5b4a3.webp"
+    ],
+    [
+     "about",
+     "Hundred eyes, one voice."
+    ],
+    [
+     "nip05",
+     "_@pan0ptes.xyz"
+    ],
+    [
+     "lud16",
+     "npub130w34l7es5u55gmndk9q4aze4n928psrse2m4e3y4g23sr2tz4pslrxl0c@npubx.cash"
+    ],
+    [
+     "client",
+     "Amethyst"
+    ],
+    [
+     "website",
+     "pan0ptes.xyz"
+    ]
+   ],
+   "content": "{\"name\":\"Argus\",\"about\":\"Hundred eyes, one voice.\",\"lud16\":\"npub130w34l7es5u55gmndk9q4aze4n928psrse2m4e3y4g23sr2tz4pslrxl0c@npubx.cash\",\"nip05\":\"_@pan0ptes.xyz\",\"picture\":\"https://argus.blossom.band/6f4dbee1015da218d318c809a6434be1a19f81f9489aebe96b2b09637d6ad07a.webp\",\"display_name\":\"Argus\",\"banner\":\"https://argus.blossom.band/89c32136c6140f2d31155a5d679639a8cf1c94e8c150649fbc5d8886f3b5b4a3.webp\",\"displayName\":\"Argus\",\"website\":\"pan0ptes.xyz\"}",
+   "sig": "218a19ac1d84bc8e28c5bcbc91ee91f1543e0868c41a56a91f3df59adffeab677a53476064f639d305a5452ba9464cdb0483848f13d4e363c6ed7f8b7e467519"
+  },
+  {
+   "kind": 0,
+   "id": "fc647ee8e3a008344af24c3b3b7d41f9d5903ac6d780db38f40d2cba1be6444b",
+   "pubkey": "a4257d790e4c7b4fa05c5f15d486962b9027ce12ae8ba02e095670bb775f80a8",
+   "created_at": 1795977267,
+   "tags": [
+    [
+     "client",
+     "@nostrwatch/relaymon"
+    ]
+   ],
+   "content": "{\"name\":\"relaymon (experimental)\",\"about\":\"NIP-66 monitor (open/read/info/dns) over clearnet, small fixed relay set\"}",
+   "sig": "44217c5b9b43da86edc40500d1cf9be8fdc46b156ba157e2291af5840187ab708ecd098bbd60d1bfa642b1923812651f8ff0e68f63a54920ab7ae3b4f330dfbc"
+  },
+  {
+   "kind": 0,
+   "id": "5bd502f3b1251b9d3d3299497793fc39cd79a5ac60bf5d2df177994e2f88272a",
+   "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+   "created_at": 1795937760,
+   "tags": [],
+   "content": "{\"name\":\"test\"}",
+   "sig": "e9988c4c326dbc23a3e469988b3ca69e87d14e9ae0708851e32c8cc308bfccac5f0c0dedc3b46d8483ea6f19654b3ecc036bb6455181916dec5355ca3a58ea56"
+  },
+  {
+   "kind": 10002,
+   "pubkey": "3e3cf4f932be5f84f3d2ba04b79ae10ffbaf5155a04c6de8497bedab610232b7",
+   "created_at": 1796756620,
+   "tags": [
+    [
+     "r",
+     "wss://purplepag.es",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.primal.net",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.damus.io",
+     "write"
+    ]
+   ],
+   "content": "",
+   "id": "f35b465dee5b021c4c09ac40f10e7ffe74c3b945d9e271d4c4251c7083373915",
+   "sig": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "kind": 10002,
+   "pubkey": "6e1a40cf272d94dac84e5d977635dc65cc853034458e4566d9c46fc2573b0554",
+   "created_at": 1796663862,
+   "tags": [
+    [
+     "r",
+     "wss://purplepag.es",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.primal.net",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.damus.io",
+     "write"
+    ]
+   ],
+   "content": "",
+   "id": "6807046572c7d665779108ac0802b5f7370fe954619df7b02b9332945cd29e9f",
+   "sig": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "kind": 10002,
+   "pubkey": "599f67a3c5ec783423633161a26bea9cf03fab3bfd834532d52b2099568ef724",
+   "created_at": 1796512716,
+   "tags": [
+    [
+     "r",
+     "wss://purplepag.es",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.primal.net",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.damus.io",
+     "write"
+    ]
+   ],
+   "content": "",
+   "id": "33dfacc31a01c1f290bc3032d836e3c6a0c96f230d3b77b91744b0c7ccba3be8",
+   "sig": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "kind": 10002,
+   "pubkey": "b2c949c0fb79eaa2837d38e3ef4fe7d57fede6cfc3c00f2cf75c8ccbdad2c8a1",
+   "created_at": 1796429044,
+   "tags": [
+    [
+     "r",
+     "wss://purplepag.es",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.primal.net",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.damus.io",
+     "write"
+    ]
+   ],
+   "content": "",
+   "id": "42c90f69994724fbb33b022c8adbad37da755179ae51123d81ed26cc9f1e5783",
+   "sig": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "kind": 10002,
+   "pubkey": "8bdd1affd985394a23736d8a0af459accaa386038655bae624aa15180d4b1543",
+   "created_at": 1796401061,
+   "tags": [
+    [
+     "r",
+     "wss://purplepag.es",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.primal.net",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.damus.io",
+     "write"
+    ]
+   ],
+   "content": "",
+   "id": "89907d4f2cb05ade3d3d4e7a7ba8be4c9404e0d14d834c3b9eca1bf9b8905017",
+   "sig": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "kind": 10002,
+   "pubkey": "a4257d790e4c7b4fa05c5f15d486962b9027ce12ae8ba02e095670bb775f80a8",
+   "created_at": 1795977267,
+   "tags": [
+    [
+     "r",
+     "wss://purplepag.es",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.primal.net",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.damus.io",
+     "write"
+    ]
+   ],
+   "content": "",
+   "id": "075d5b6b4d44f4c8b65c5972ec1a5c8b6cbc78d61db9021d064f753969ea1302",
+   "sig": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "kind": 10002,
+   "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+   "created_at": 1795937760,
+   "tags": [
+    [
+     "r",
+     "wss://purplepag.es",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.primal.net",
+     "write"
+    ],
+    [
+     "r",
+     "wss://relay.damus.io",
+     "write"
+    ]
+   ],
+   "content": "",
+   "id": "d3c7b1af2963eab41c85472458ebb36eabf4b95c4a8acd6a6436a9600f3989fe",
+   "sig": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  }
+ ],
+ "resources": {
+  "https://i.nostr.build/BcneeMt5fckWq6Cn.png": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAABkElEQVR42rXU7UdDYRjH8d9fspbz/HzOsp7Ww7SspmU1LWtZT8t6miIiEREREZGIiIiISERERERE/8be9Cf04maOVvfubefwff25OOe6bnythz5Lzsea877qvC07r0v2S9F+XrSfCvbjgvUwb93PWncz1m3evJk2r3Pm1ZR5mTUuJo3zjHE2YZym9ZNx/XhMP0rph6PaQVLbH9H2EtrusLozpG7HVfiqbw2q8FXfjKnwVd8YUOCrXooq8FVf6Vfgq17sU8Cul7/LlRj1Qo8MFt1Nu6upz0VkNKyT6Hq+W0ZdX6Y6up7rktGMTqLo2Q4J9J1hGUDRM+0S6BvJMoCip8MS6PvOMoCip9ok1LymZvRkSETNW6UPoOsJRwTLS9CwHrdFsL8zdX0ZosdMEQ2/Yix61BDgq96rC/BVj6gC2HX3P2DUOxUBNXX6mtL1sMyDorOcMek/PSTxaF4n/albAg9PdFK1rvM8vNJJv3SF4+ChTnLrYiuHunaGJbfOBTl4q5MqerCFg/uavBpQ0QMB7gdtktHISY0SsgAAAABJRU5ErkJggg==",
+  "https://argus.blossom.band/6f4dbee1015da218d318c809a6434be1a19f81f9489aebe96b2b09637d6ad07a.webp": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAABlUlEQVR42rXUaUsCURQG4PdHjLuO466ItBciIm0i7YWISDu2IyLSXohtiIi0FyIiRAT9Nb/0E/owJkPlnavOwPv5eeHecw6cn1XHR8XxXna8lezVV3vl2V5+tJXubS+3tqei9aFgvctbizlL4caSv7LkLszXWfNlxpw9N2VOTWfHppND7mifO0hz6ZQxlTQmE8bEHru7w25vsZsbbDwOWXXD2jpk1Q0rq5BVNywtQ1ZdH1uErLo+GoOsuj4SBb1e+6o1QqnrwhHQ6EJaGFFdNx9G23q9g6jrZhfQ0sv8U0DUtdNz6ETnQ9C1kzMgzwxVQXNdG5oCeSJpCgi6JjgB8rxTFTTXNWMhiG5TJ7pmJAjRXRUpIOrqwDhoLkHbuto/Cvo709LL8LraN4y2rxiNrvIGIKuuGvRDVl3V7wO9LvwDSl3Z64WoTh5Tsq7sHgJBp1ljPs10pWcAnev1jv90hbsPkuh8/uoKVw+k0vn80hWOLkio1zsEOmP1oKWZoYlQZ8xuSKvXO350hnNBuE1SFTR0hnV+A7KPyy4WflcNAAAAAElFTkSuQmCC"
+ }
+}

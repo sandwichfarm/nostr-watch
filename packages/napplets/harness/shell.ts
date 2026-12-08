@@ -31,6 +31,7 @@ import {
 } from '@kehto/shell';
 import { finalizeEvent, getPublicKey, verifyEvent, type EventTemplate, type NostrEvent } from 'nostr-tools/pure';
 import FIXTURES from './fixtures/nip66.json';
+import PROFILES from './fixtures/profiles.json';
 
 /** The reader's key in every scenario: a test key, never a real one. */
 export const SECRET = Uint8Array.from({ length: 32 }, (_, i) => (i === 31 ? 7 : 0));
@@ -111,12 +112,16 @@ async function start(): Promise<void> {
 
   // theme is the real theme service; the rest are mocks
   const mocked = given.filter((domain) => domain !== 'theme' && domain !== 'storage');
-  const env = createMockNapEnvironment({ seed: 7, user, only: mocked });
+  // monitor profiles (kind 0, their 10002) and the bytes of their pictures (fixtures/profiles.json)
+  const resources = Object.fromEntries(Object.entries(PROFILES.resources).map(([url, base64]) => [url, { bytes: Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)), mime: 'image/png' }]));
+  const env = createMockNapEnvironment({ seed: 7, user, only: mocked, overrides: { resource: { resources } as never } });
   // the monitors' events, rebased so the newest one happened just now
   const fixtures = query.get('fixtures') === 'none' ? [] : (FIXTURES as NostrEvent[]);
   const newest = Math.max(0, ...fixtures.map((event) => event.created_at));
   const shift = Math.floor(Date.now() / 1000) - 60 - newest;
   for (const event of fixtures) env.store.add({ ...event, created_at: event.created_at + shift });
+  // not rebased: their times stay out of the NIP-66 shift above
+  if (query.get('fixtures') !== 'none') for (const event of PROFILES.events as NostrEvent[]) env.store.add(event);
   for (const event of window.harnessSeed ?? []) env.store.add(event);
   const theme = createThemeService({
     initialTheme: query.get('scheme') === 'light'

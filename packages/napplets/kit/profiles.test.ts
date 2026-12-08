@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { httpsPicture, newer, parseProfile, readCache } from './profiles.ts';
+import { httpsPicture, newer, parseProfile, profileFromCommon, readCache } from './profiles.ts';
 
 const PK = '8bdd1aff3a5c90e1b7f4d2c6a9e8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0';
 const event = (content: string, created_at = 100, extra: Record<string, unknown> = {}) => ({ kind: 0, pubkey: PK, created_at, content, ...extra });
@@ -37,4 +37,18 @@ test('the cache is re-checked on load', () => {
   ]);
   expect(readCache(null)).toEqual([]);
   expect(readCache([1])).toEqual([]);
+});
+
+test('a NAP-COMMON getProfile result: the raw kind 0 first, else the profile data dated 0', () => {
+  const raw = event(JSON.stringify({ display_name: 'Argus', picture: 'https://x.example/a.png' }), 300);
+  expect(profileFromCommon(PK, { ok: true, pubkey: PK, profile: { name: 'other' }, result: { event: raw } })).toEqual({ pubkey: PK, at: 300, name: 'Argus', picture: 'https://x.example/a.png' });
+  expect(profileFromCommon(PK, { ok: true, pubkey: PK, profile: { displayName: 'Argus', picture: 'http://x.example/a.png' } })).toEqual({ pubkey: PK, at: 0, name: 'Argus', picture: null });
+  // a kind 0 of someone else is not this pubkey's profile
+  expect(profileFromCommon(PK, { ok: true, pubkey: PK, profile: null, result: { event: { ...raw, pubkey: 'a'.repeat(64) } } })).toBeNull();
+  expect(profileFromCommon(PK, { ok: true, pubkey: PK, profile: null })).toBeNull();
+  expect(profileFromCommon(PK, { ok: true, pubkey: PK, profile: {} })).toBeNull();
+  expect(profileFromCommon(PK, { ok: false, pubkey: PK, error: 'no' })).toBeNull();
+  expect(profileFromCommon(PK, null)).toBeNull();
+  // any indexer kind 0 replaces a dated-0 fallback
+  expect(newer(profileFromCommon(PK, { ok: true, pubkey: PK, profile: { name: 'a' } })!, { pubkey: PK, at: 1, name: 'b', picture: null }).name).toBe('b');
 });

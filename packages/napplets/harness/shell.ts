@@ -180,6 +180,8 @@ async function start(): Promise<void> {
     crypto: { verifyEvent: async (event) => verifyEvent(event as NostrEvent) },
     services,
     // service-only domain: the shell advertises intent only when this says the resolver is wired
+    // service-only like intent: the shell advertises common (NAP-COMMON) only when this says so
+    common: { isAvailable: () => given.includes('common') },
     intent: { isAvailable: () => given.includes('intent') },
     onNappletMessage: (_windowId, message) => {
       sent.push(JSON.parse(JSON.stringify(message)) as Harness['sent'][number]);

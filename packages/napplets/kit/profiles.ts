@@ -11,11 +11,16 @@
 // when it is an https URL. Photo bytes come through NAP-RESOURCE when the shell
 // gives it, as a blob: URL; without it there is no photo, only the identicon.
 //
-// `relay` and `resource` are optional domains. Without `relay` nothing is
-// asked and the names stay short npubs. Profiles are cached in storage so a
+// Fallback (NAP-COMMON, draft, napplet/naps PR #67 @ 8cd0eae): once every
+// indexer has answered or timed out, any pubkey still without a profile is
+// asked of `common.getProfile`, which looks it up through the shell's own
+// relays. A shell that gives `common` but not `relay` is asked directly.
+//
+// `relay`, `common` and `resource` are optional domains. Without `relay` and
+// `common` nothing is asked and the names stay short npubs. Profiles are cached in storage so a
 // reload paints names at once.
 
-import { relaySubscribe, resourceBytes } from '@napplet/sdk';
+import { commonGetProfile, relaySubscribe, resourceBytes } from '@napplet/sdk';
 import { has } from './domains.ts';
 import { loadPrefs, savePrefs } from './prefs.ts';
 
@@ -33,6 +38,13 @@ const PICTURE_MAX = 2048;
 /** How long one indexer may take before it is given up on. */
 export const RELAY_TIMEOUT_MS = 6000;
 const HEX = /^[0-9a-f]{64}$/;
+/** How many `common.getProfile` lookups run at once. */
+const COMMON_PARALLEL = 4;
+
+/** Whether profiles can be looked up at all. */
+function lookups(): boolean {
+  return has('relay') || has('common');
+}
 
 /** The display name: `display_name`, else `name`, trimmed, control characters dropped, at most 64 characters. */
 function nameOf(value: Record<string, unknown>): string | null {
@@ -69,6 +81,25 @@ export function parseProfile(event: { kind?: unknown; pubkey?: unknown; created_
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   return { pubkey: event.pubkey, at: event.created_at, name: nameOf(record), picture: httpsPicture(record.picture) };
+}
+
+/**
+ * A `common.getProfile` result as a profile: the raw kind 0 when the shell
+ * returns it, else its parsed profile data (dated 0, so any kind 0 from an
+ * indexer replaces it). Null when there is nothing usable.
+ */
+export function profileFromCommon(pubkey: string, result: unknown): Profile | null {
+  if (!HEX.test(pubkey) || !result || typeof result !== 'object') return null;
+  const r = result as { ok?: unknown; profile?: unknown; result?: { event?: unknown } };
+  if (r.ok !== true) return null;
+  const event = r.result?.event as Parameters<typeof parseProfile>[0] | undefined;
+  const parsed = event ? parseProfile(event) : null;
+  if (parsed && parsed.pubkey === pubkey) return parsed;
+  if (!r.profile || typeof r.profile !== 'object' || Array.isArray(r.profile)) return null;
+  const data = r.profile as Record<string, unknown>;
+  const name = nameOf({ display_name: data.displayName, name: data.name });
+  const picture = httpsPicture(data.picture);
+  return name || picture ? { pubkey, at: 0, name, picture } : null;
 }
 
 /** The newer of two profiles of one pubkey (`known` wins a tie). */
@@ -132,7 +163,7 @@ function saveCache(): void {
 
 function init(): Promise<void> {
   ready ??= (async () => {
-    if (!has('relay')) return;
+    if (!lookups()) return;
     const cached = readCache((await loadPrefs(CACHE, { items: {} as Record<string, unknown> })).items);
     for (const profile of cached) take(profile);
     emit(cached.map((p) => p.pubkey));
@@ -146,7 +177,7 @@ function init(): Promise<void> {
  * again. A no-op without `relay`.
  */
 export function wantProfiles(pubkeys: Iterable<string>): void {
-  if (!has('relay')) return;
+  if (!lookups()) return;
   let added = false;
   for (const pubkey of pubkeys) {
     if (!HEX.test(pubkey) || wanted.has(pubkey)) continue;
@@ -174,14 +205,44 @@ export function setProfileRelays(next: string[]): void {
 async function ask(): Promise<void> {
   await init();
   const authors = [...wanted].filter((pubkey) => !asked.has(pubkey));
-  if (authors.length === 0 || relays.length === 0) return;
-  for (const pubkey of authors) asked.add(pubkey);
+  if (authors.length === 0) return;
   const mine = generation;
-  for (const relay of relays) queryRelay(relay, authors, mine);
+  const indexers = has('relay') ? relays : [];
+  if (indexers.length === 0 && !has('common')) return;
+  for (const pubkey of authors) asked.add(pubkey);
+  if (indexers.length === 0) return void askCommon(authors, mine);
+  let open = indexers.length;
+  const done = () => {
+    if (--open === 0) void askCommon(authors, mine);
+  };
+  for (const relay of indexers) queryRelay(relay, authors, mine, done);
+}
+
+/** NAP-COMMON fallback for the pubkeys the indexers did not resolve. */
+async function askCommon(authors: string[], mine: number): Promise<void> {
+  if (!has('common') || mine !== generation) return;
+  const queue = authors.filter((pubkey) => !profiles.has(pubkey));
+  const worker = async () => {
+    for (let pubkey = queue.shift(); pubkey; pubkey = queue.shift()) {
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const result = await Promise.race([
+        commonGetProfile(pubkey).catch(() => null),
+        new Promise<null>((resolve) => (timeout = setTimeout(() => resolve(null), RELAY_TIMEOUT_MS))),
+      ]);
+      clearTimeout(timeout);
+      if (mine !== generation) return;
+      const profile = profileFromCommon(pubkey, result);
+      if (profile && take(profile)) {
+        saveCache();
+        emit([pubkey]);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(COMMON_PARALLEL, queue.length) }, worker));
 }
 
 /** One indexer, on its own clock: closed on EOSE or after RELAY_TIMEOUT_MS. */
-function queryRelay(relay: string, authors: string[], mine: number): void {
+function queryRelay(relay: string, authors: string[], mine: number, done: () => void): void {
   const want = new Set(authors);
   let closed = false;
   let subscription: { close(): void } | undefined;
@@ -189,6 +250,7 @@ function queryRelay(relay: string, authors: string[], mine: number): void {
     if (closed) return;
     closed = true;
     clearTimeout(timeout);
+    done();
     try {
       subscription?.close();
     } catch {

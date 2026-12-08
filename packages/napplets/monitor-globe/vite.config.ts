@@ -4,4 +4,4 @@
 // and config (the indexer list in the shell's settings) are optional.
 import { napplet } from '../kit/vite.ts';
 
-export default napplet(import.meta.dirname, { requires: ['storage', 'intent', 'outbox'], optional: ['theme', 'config', 'relay', 'resource'] });
+export default napplet(import.meta.dirname, { requires: ['storage', 'intent', 'outbox'], optional: ['theme', 'config', 'relay', 'common', 'resource'] });

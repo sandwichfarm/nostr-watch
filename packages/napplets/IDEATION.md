@@ -14,8 +14,9 @@ does not live on the NIP-66 relays: it lives on indexer relays, and the user cho
 setting, default `wss://purplepag.es`, `wss://relay.primal.net`, `wss://relay.damus.io`). NAP-OUTBOX cannot be
 told to ask a particular relay (its `relays` are hints the shell may ignore), so profiles use the NAP-RELAY escape
 hatch: one `relay.subscribe` for kind 0 per indexer, each named with `options.relay` and closed on EOSE or after
-6s (kit/profiles.ts). Photos come through NAP-RESOURCE as bytes. Both are optional: without them a monitor shows its
-short npub and an identicon.
+6s (kit/profiles.ts). Pubkeys the indexers don't resolve, and every pubkey in a shell that gives `common` but not
+`relay`, are then looked up with NAP-COMMON's `common.getProfile`, which uses the shell's own relays. Photos come
+through NAP-RESOURCE as bytes. All three are optional: without them a monitor shows its short npub and an identicon.
 
 A monitor is *active* when its newest event of any kind (10166, 30166, 1066) is within twice its announced
 frequency (an hour when it announces none). The globes and the monitor picker offer only active monitors;

@@ -43,6 +43,32 @@ test('without relay, names fall back to the short npub', async ({ page }) => {
   expect(await profileRelays(n)).toEqual([]);
 });
 
+test('without relay, NAP-COMMON resolves the names', async ({ page }) => {
+  const n = await open(page, 'monitor-list', { domains: ['outbox', 'storage', 'intent', 'resource', 'common'] });
+  await n.frame.getByTestId('inactive').click();
+  await expect(n.frame.locator(`[data-who^="${ARGUS}"] .who-name`)).toHaveText('Argus');
+  await expect.poll(() => n.frame.locator('.who[data-named="true"]').count()).toBe(7);
+  expect(await profileRelays(n)).toEqual([]);
+  expect((await n.sent('common.getProfile')).length).toBeGreaterThan(0);
+});
+
+test('when the indexers find nothing, NAP-COMMON fills in', async ({ page }) => {
+  const n = await open(page, 'monitor-list');
+  await n.frame.getByTestId('indexers-button').click();
+  const editor = n.frame.getByTestId('indexer-editor');
+  // an indexer that holds none of these profiles
+  await editor.getByTestId('indexer-input').fill('wss://empty.example');
+  await editor.getByTestId('indexer-add').click();
+  for (const url of ['wss://purplepag.es', 'wss://relay.primal.net', 'wss://relay.damus.io']) await editor.locator(`[data-indexer="${url}"] button`).click();
+  await expect(editor.locator('[data-indexer]')).toHaveCount(1);
+  await page.waitForTimeout(400);
+  const m = await open(page, 'monitor-list');
+  await m.frame.getByTestId('inactive').click();
+  await expect.poll(async () => [...new Set(await profileRelays(m))]).toEqual(['wss://empty.example']);
+  await expect.poll(() => m.frame.locator('.who[data-named="true"]').count(), { timeout: 15_000 }).toBe(7);
+  expect((await m.sent('common.getProfile')).length).toBeGreaterThan(0);
+});
+
 test('the indexer setting is remembered and sent as options.relay', async ({ page }) => {
   let n = await open(page, 'monitor-list');
   await n.frame.getByTestId('indexers-button').click();

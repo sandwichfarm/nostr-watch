@@ -46,9 +46,9 @@ export async function open(page: Page, name: string, options: OpenOptions = {}):
     deliver: (convention, payload) =>
       page.evaluate(
         ({ convention, payload }) => {
-          const frame = document.querySelector<HTMLIFrameElement>('iframe[data-testid="napplet"]')!;
+          // over the napplet's shell port: the runtime ignores envelopes posted to the window
           const [, archetype, action] = /^napplet:([^/]+)\/(.+)$/.exec(convention)!;
-          frame.contentWindow!.postMessage({ type: 'intent.deliver', delivery: { sender: 'harness', archetype, action, convention, payload } }, '*');
+          if (!window.harness!.post({ type: 'intent.deliver', delivery: { sender: 'harness', archetype, action, convention, payload } })) throw new Error('No shell port to the napplet');
         },
         { convention, payload },
       ),

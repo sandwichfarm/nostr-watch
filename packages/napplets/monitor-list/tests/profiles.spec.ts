@@ -23,7 +23,7 @@ test('names and photos arrive from the indexers', async ({ page }) => {
   await n.frame.getByTestId('inactive').click();
   await expect(n.frame.locator(`[data-who^="${ARGUS}"] .who-name`)).toHaveText('Argus');
   await expect(n.frame.locator(`[data-who^="${LIZARD}"] .who-name`)).toHaveText('monitorlizard');
-  expect(await n.frame.locator('.who[data-named="true"]').count()).toBe(7);
+  await expect.poll(() => n.frame.locator('.who[data-named="true"]').count()).toBe(29);
   // photos: blob: URLs that decode under the napplet's CSP
   const photo = n.frame.locator(`[data-who^="${ARGUS}"] img.who-photo`);
   await expect(photo).toHaveAttribute('src', /^blob:/);
@@ -47,7 +47,7 @@ test('without relay, NAP-COMMON resolves the names', async ({ page }) => {
   const n = await open(page, 'monitor-list', { domains: ['outbox', 'storage', 'intent', 'resource', 'common'] });
   await n.frame.getByTestId('inactive').click();
   await expect(n.frame.locator(`[data-who^="${ARGUS}"] .who-name`)).toHaveText('Argus');
-  await expect.poll(() => n.frame.locator('.who[data-named="true"]').count()).toBe(7);
+  await expect.poll(() => n.frame.locator('.who[data-named="true"]').count()).toBe(29);
   expect(await profileRelays(n)).toEqual([]);
   expect((await n.sent('common.getProfile')).length).toBeGreaterThan(0);
 });
@@ -65,7 +65,7 @@ test('when the indexers find nothing, NAP-COMMON fills in', async ({ page }) => 
   const m = await open(page, 'monitor-list');
   await m.frame.getByTestId('inactive').click();
   await expect.poll(async () => [...new Set(await profileRelays(m))]).toEqual(['wss://empty.example']);
-  await expect.poll(() => m.frame.locator('.who[data-named="true"]').count(), { timeout: 15_000 }).toBe(7);
+  await expect.poll(() => m.frame.locator('.who[data-named="true"]').count(), { timeout: 15_000 }).toBe(29);
   expect((await m.sent('common.getProfile')).length).toBeGreaterThan(0);
 });
 

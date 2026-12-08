@@ -1,0 +1,16 @@
+/* relay-list: chips get their own wrapping row so every ✕ stays reachable at any width. */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+.chips:empty { display: none; }
+.chips .chip { max-width: 100%; overflow: hidden; }
+.chips .chip b { overflow: hidden; text-overflow: ellipsis; }
+#app > .body { display: flex; flex-direction: column; }
+.rl { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.rl > .table-wrap { flex: 1; min-height: 0; height: auto; }
+.dt td .dot { margin-right: 6px; }
+/* tiny: relay and open only */
+@container (max-width: 240px) {
+  .dt th:nth-child(6), .dt td:nth-child(6) { display: none; }
+  .dt th:nth-child(2) { width: 52px !important; }
+}
+/* compact: the count gives way to the filter box */
+@container (max-width: 480px) { .tb .count { display: none; } }

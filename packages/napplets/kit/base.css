@@ -99,6 +99,8 @@ svg.chart .grid { stroke: var(--rule); }
 .panes > * { padding: 8px; min-width: 0; box-shadow: inset -1px -1px 0 var(--border); }
 
 /* tiers keyed on the frame (napplet-ui) */
-@container (max-width: 480px) { .hide-compact { display: none !important; } .tb .label { display: none; } }
+/* spacer rows span every column, hidden ones too, so a fixed layout would still share width with hidden columns:
+   lay out by content there and let the first (flexible) column take the rest */
+@container (max-width: 480px) { .hide-compact { display: none !important; } .tb .label { display: none; } table.dt { table-layout: auto; } .dt tr:not(.spacer, .empty) > :first-child { width: 100%; max-width: 0; } }
 @container (max-width: 240px) { .hide-tiny { display: none !important; } .tb { padding: 4px; gap: 4px; } }
 @media (max-height: 200px) { .hide-short { display: none !important; } }

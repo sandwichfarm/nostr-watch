@@ -3,11 +3,17 @@
 // otherwise; the relay count opens relay-list?monitor=, the globe links open
 // monitor-globe and report-globe for monitors that publish a geohash, and a
 // row opens the monitor napplet. Accepts napplet:monitor-list/open?network=.
+// Monitors show their profile name and photo (kit/identity.ts). Inactive
+// monitors (kit/activity.ts) are hidden until the "inactive" chip shows them,
+// dimmed; the chip is remembered.
 
-import { npubEncode } from 'nostr-tools/nip19';
 import { boot } from '../kit/app.ts';
+import { loadActivity } from '../kit/activity.ts';
 import { loadMonitors, loadObservations, NoOutbox, subscribeReports } from '../kit/data.ts';
 import { h } from '../kit/dom.ts';
+import { npubOf, searchText, who } from '../kit/identity.ts';
+import { indexerButton, startIndexers } from '../kit/indexers.ts';
+import { onProfiles } from '../kit/profiles.ts';
 import { link, onOpen, openNapplet } from '../kit/links.ts';
 import { ago, type Monitor, type Observation } from '../kit/nip66.ts';
 import { loadPrefs, savePrefs } from '../kit/prefs.ts';
@@ -17,32 +23,15 @@ import { buildRows, frequency, type Row } from './src/rows.ts';
 import './src/styles.css';
 
 const ME = 'monitor-list';
-const prefs = await loadPrefs('monitor-list', { sort: 'relays', dir: 'desc', network: '', filter: '' });
+const prefs = await loadPrefs('monitor-list', { sort: 'relays', dir: 'desc', network: '', filter: '', inactive: false });
 const app = await boot();
+const indexers = await startIndexers();
+const npub = npubOf;
 
-const npubs = new Map<string, string>();
-function npub(hex: string): string {
-  let value = npubs.get(hex);
-  if (!value) {
-    try {
-      value = npubEncode(hex);
-    } catch {
-      value = hex;
-    }
-    npubs.set(hex, value);
-  }
-  return value;
-}
-const shortNpub = (hex: string) => {
-  const n = npub(hex);
-  return `${n.slice(0, 12)}…${n.slice(-4)}`;
-};
-
-/** The short npub, and the full one for wide frames (styles.css swaps them). */
-function withFull(el: HTMLElement, full: string): HTMLElement {
-  const short = el.textContent ?? '';
-  el.textContent = '';
-  el.append(h('span', { class: 'np-short' }, short), h('span', { class: 'np-full' }, full));
+/** A link to the monitor napplet showing the monitor's avatar and name. */
+function monitorLink(hex: string): HTMLElement {
+  const el = link(ME, 'monitor', { pubkey: hex }, '', { title: 'Open this monitor' });
+  el.append(who(hex));
   return el;
 }
 
@@ -56,16 +45,17 @@ const table = new DataTable<Row>({
   },
   onActivate: (r) => void openNapplet(ME, 'monitor', { pubkey: r.monitor.pubkey }).catch(() => {}),
   empty: 'No monitors match.',
+  rowClass: (r) => (active.has(r.monitor.pubkey) || !activityKnown ? null : 'inactive'),
   columns: [
     {
       key: 'monitor',
       label: 'monitor',
-      value: (r) => `${npub(r.monitor.pubkey)} ${r.monitor.pubkey} ${r.monitor.country ?? ''} ${r.monitor.city ?? ''}`,
-      title: (r) => `${npub(r.monitor.pubkey)}\n${r.fresh ? 'reporting on schedule' : r.lastReport ? 'behind schedule' : 'no reports seen'}`,
+      value: (r) => `${searchText(r.monitor.pubkey)} ${r.monitor.country ?? ''} ${r.monitor.city ?? ''}`,
+      title: (r) => `${npub(r.monitor.pubkey)}\n${!active.has(r.monitor.pubkey) ? 'inactive: nothing within twice its frequency' : r.fresh ? 'reporting on schedule' : r.lastReport ? 'behind schedule' : 'no reports seen'}`,
       render: (r) =>
-        h('span', { style: 'display:inline-flex;align-items:center;max-width:100%' },
+        h('span', { 'data-active': String(active.has(r.monitor.pubkey)), style: 'display:inline-flex;align-items:center;max-width:100%;min-width:0' },
           h('span', { class: r.fresh ? 'dot' : 'dot off', 'data-fresh': String(r.fresh), 'aria-label': r.fresh ? 'on schedule' : 'behind schedule' }),
-          withFull(link(ME, 'monitor', { pubkey: r.monitor.pubkey }, shortNpub(r.monitor.pubkey), { title: 'Open this monitor' }), npub(r.monitor.pubkey))),
+          monitorLink(r.monitor.pubkey)),
     },
     { key: 'cc', label: 'cc', width: 40, compact: true, value: (r) => r.monitor.country, render: (r) => r.monitor.country ?? h('span', { class: 'muted' }, '—'), title: (r) => r.monitor.city ?? r.monitor.country ?? '' },
     { key: 'networks', label: 'networks', width: 90, compact: true, value: (r) => r.networks.join(' '), title: (r) => r.networks.join(', ') },
@@ -107,6 +97,9 @@ const table = new DataTable<Row>({
 
 let network = prefs.network;
 let monitors: Monitor[] = [];
+/** Active monitors (kit/activity.ts); until known, every monitor counts as active. */
+let active = new Set<string>();
+let activityKnown = false;
 const observations: Observation[] = [];
 const counter = count();
 counter.classList.add('hide-compact');
@@ -118,7 +111,14 @@ const search = searchBox((text) => {
 });
 search.value = prefs.filter;
 table.setFilter(prefs.filter);
-app.toolbar.append(search, picker.el, counter);
+const inactiveChip = h('button', { type: 'button', class: 'chip toggle', 'data-testid': 'inactive', 'aria-pressed': String(prefs.inactive), title: 'Show monitors that published nothing within twice their frequency' }, 'inactive');
+inactiveChip.addEventListener('click', () => {
+  prefs.inactive = !prefs.inactive;
+  inactiveChip.setAttribute('aria-pressed', String(prefs.inactive));
+  savePrefs('monitor-list', prefs);
+  paint();
+});
+app.toolbar.append(search, picker.el, inactiveChip, counter, indexerButton(indexers, app.body));
 app.body.prepend(table.el);
 
 let pending = false;
@@ -132,10 +132,16 @@ function schedulePaint(): void {
 }
 
 function paint(): void {
-  const rows = buildRows(monitors, observations, network);
+  const all = buildRows(monitors, observations, network);
+  const rows = prefs.inactive || !activityKnown ? all : all.filter((r) => active.has(r.monitor.pubkey));
   table.setRows(rows);
+  const hidden = all.length - rows.length;
   counter.textContent = `${rows.length} monitor${rows.length === 1 ? '' : 's'}`;
+  counter.title = hidden ? `${hidden} inactive hidden` : '';
+  inactiveChip.textContent = hidden ? `inactive ${hidden}` : 'inactive';
 }
+// a name arriving changes what the filter matches
+onProfiles(() => schedulePaint());
 
 function setNetwork(value: string): void {
   network = value;
@@ -153,6 +159,8 @@ try {
   const [m, o] = await Promise.all([loadMonitors(), loadObservations({ limit: 5000 })]);
   monitors = m.items;
   observations.push(...o.items);
+  active = await loadActivity(monitors, observations);
+  activityKnown = true;
   paint();
   app.status(monitors.length ? (m.incomplete || o.incomplete ? 'Some monitor relays did not answer; the list may be partial.' : '') : 'No monitor announcements found.');
   try {

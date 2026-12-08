@@ -2,6 +2,7 @@
 
 import { sparkline } from '../../kit/charts.ts';
 import { h, s } from '../../kit/dom.ts';
+import { npubOf, who } from '../../kit/identity.ts';
 import { decodeGeohash, REGIONS, WORLD_LINES } from '../../kit/geo.ts';
 import { ago, softwareName, type Monitor, type Relay } from '../../kit/nip66.ts';
 import { limitations, REGION_COLORS, rttPerMonitor, UNKNOWN_COLOR, type Series } from './vitals.ts';
@@ -68,8 +69,8 @@ export function vitals(relay: Relay, monitors: Monitor[], series: Series): HTMLE
   // HTML rows, not the kit's SVG bars: the labels stay legible at every frame width
   const max = Math.max(1, ...rows.map((r) => r.open ?? 0));
   const bars = h('div', { class: 'rtt-bars', 'data-testid': 'per-monitor' }, ...rows.map((r) =>
-    h('div', { class: 'rtt-row', title: `${r.monitor}${r.region ? ` (${r.region})` : ''}: ${ms(r.open)}, ${ago(r.seen)} ago` },
-      h('span', { class: 'k' }, r.monitor.slice(0, 8)),
+    h('div', { class: 'rtt-row', 'data-monitor': r.monitor, title: `${npubOf(r.monitor)}${r.region ? ` (${r.region})` : ''}: ${ms(r.open)}, ${ago(r.seen)} ago` },
+      h('span', { class: 'k' }, who(r.monitor)),
       h('span', { class: 'track' }, h('i', { style: `width:${r.open === null ? 0 : Math.max(1, (r.open / max) * 100)}%;background:${r.region ? REGION_COLORS[r.region] : UNKNOWN_COLOR}` })),
       h('span', { class: 'v' }, ms(r.open)))));
 

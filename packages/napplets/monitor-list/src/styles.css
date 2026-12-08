@@ -4,10 +4,12 @@
   .tb .seg { display: none; }
 }
 
-/* wide tier: the whole npub, and room for every check */
-.np-full { display: none; }
+/* wide tier: room for every check */
 @container (min-width: 1200px) {
-  .np-short { display: none; }
-  .np-full { display: inline; }
   .dt th[data-key='checks'] { width: 340px !important; }
 }
+
+/* the "inactive" toggle chip */
+.chip.toggle { cursor: pointer; background: none; color: var(--muted); font: inherit; flex: none; }
+.chip.toggle[aria-pressed='true'] { color: var(--primary); border-color: var(--primary); }
+@container (max-width: 240px) { .chip.toggle { display: none; } }

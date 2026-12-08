@@ -1,12 +1,16 @@
 // Report globe: live NIP-66 reports (30166 and 1066) from geo monitors flash
 // where the relay is (its 30166 `g`) and fade over the cooldown. The monitors
-// it listens to default to every geo monitor; a picked selection, the globe
+// it listens to default to every active geo monitor (kit/activity.ts: inactive
+// ones are not offered at all); a picked selection, the globe
 // controls and the panel state are remembered (NAP-STORAGE). Another napplet
 // can send `napplet:report-globe/open?monitors=<hex>,<hex>`.
 
 import { boot } from '../kit/app.ts';
 import { loadDeltas, loadMonitors, loadObservations, NoOutbox, subscribeReports, type Report } from '../kit/data.ts';
-import { h, shortKey } from '../kit/dom.ts';
+import { loadActivity } from '../kit/activity.ts';
+import { h } from '../kit/dom.ts';
+import { npubOf, who } from '../kit/identity.ts';
+import { indexerEditor, startIndexers } from '../kit/indexers.ts';
 import { decodeGeohash, type LonLat } from '../kit/geo.ts';
 import { createGlobe, GLOBE_PARAMS, type Globe } from '../kit/globe/index.ts';
 import { bindParams } from '../kit/globe/params.ts';
@@ -31,7 +35,9 @@ const remember = () => savePrefs(PREFS, { ...selection, network: prefs.network, 
 const stage = h('div', { class: 'globe-stage' });
 app.body.prepend(stage);
 let target: Globe | undefined;
-const params = await bindParams(`${PREFS}.globe`, GLOBE_PARAMS.filter((d) => d.key !== 'flight'), (values) => target?.setParams(values));
+// one NAP-CONFIG schema: the globe controls and the indexer relays
+const indexers = await startIndexers({ config: false });
+const params = await bindParams(`${PREFS}.globe`, GLOBE_PARAMS.filter((d) => d.key !== 'flight'), (values) => target?.setParams(values), indexers.config);
 const globe: Globe = createGlobe(stage, params.values);
 target = globe;
 globe.setPaused(prefs.paused);
@@ -51,6 +57,7 @@ const panel = h(
     h('button', { type: 'button', class: 'btn', onclick: () => setSelection({ picked: false, monitors: [] }) }, 'all'),
     h('button', { type: 'button', class: 'btn', onclick: () => setSelection({ picked: true, monitors: [] }) }, 'none'),
   ),
+  indexerEditor(indexers),
 );
 const feed = h('div', { class: 'overlay rg-feed', 'data-testid': 'feed', 'aria-live': 'off' });
 app.body.append(panel, feed);
@@ -99,6 +106,7 @@ showPanel();
 
 // ---- data
 let monitors: Monitor[] = [];
+/** Active monitors with a place: the ones offered and listened to. */
 let geo: string[] = [];
 /** Where each relay is (its 30166 `g`), and its network. */
 const relays = new Map<string, { at: LonLat; network: string }>();
@@ -130,15 +138,16 @@ function paintMonitors(): void {
     return at ? [{ id: m.pubkey, at }] : [];
   }));
   monCount.textContent = String(on.size);
-  monitorHead.textContent = `monitors (${on.size} of ${geo.length} with geo)`;
+  monitorHead.textContent = `monitors (${on.size} of ${geo.length} active with geo)`;
+  const offered = new Set(geo);
   monitorList.replaceChildren(
     ...monitors
-      .filter((m) => m.geohash)
+      .filter((m) => offered.has(m.pubkey))
       .map((m) => {
         const box = h('input', { type: 'checkbox', 'data-monitor': m.pubkey, 'aria-label': `Monitor ${m.pubkey}` });
         box.checked = on.has(m.pubkey);
         box.addEventListener('change', () => setSelection(toggle(selection, geo, m.pubkey, box.checked)));
-        return h('label', { title: m.pubkey }, box, h('span', { class: 'k' }, shortKey(m.pubkey)), h('span', { class: 'muted' }, m.country ?? m.city ?? ''));
+        return h('label', { title: npubOf(m.pubkey) }, box, h('span', { class: 'k' }, who(m.pubkey)), h('span', { class: 'muted' }, m.country ?? m.city ?? ''));
       }),
   );
 }
@@ -239,7 +248,7 @@ function ask(incoming: string[], sender: string): void {
       h(
         'div',
         { class: 'list' },
-        ...incoming.slice(0, 6).map((m) => h('div', { title: m }, `· ${shortKey(m)} `, h('span', { class: 'muted' }, byKey.get(m)?.country ?? ''))),
+        ...incoming.slice(0, 6).map((m) => h('div', { title: npubOf(m) }, '· ', who(m), ' ', h('span', { class: 'muted' }, byKey.get(m)?.country ?? ''))),
         incoming.length > 6 ? h('div', { class: 'muted' }, `+${incoming.length - 6} more`) : null,
       ),
       h(
@@ -262,17 +271,21 @@ const loaded = (async () => {
   app.status('Reading monitors…');
   try {
     monitors = (await loadMonitors()).items;
-    geo = monitors.filter((m) => m.geohash).map((m) => m.pubkey);
-    paintMonitors();
-    if (geo.length === 0) {
+    const located = monitors.filter((m) => m.geohash);
+    if (located.length === 0) {
+      paintMonitors();
       app.status('No monitor publishes a location (g tag), so there is nothing to place.');
       return;
     }
     app.status('Reading relay locations…');
+    const all = located.map((m) => m.pubkey);
     const [observations, deltas] = await Promise.all([
-      loadObservations({ monitors: geo }),
-      loadDeltas({ monitors: geo, limit: 200 }).catch(() => ({ items: [], incomplete: true })),
+      loadObservations({ monitors: all }),
+      loadDeltas({ monitors: all, limit: 200 }).catch(() => ({ items: [], incomplete: true })),
     ]);
+    const active = await loadActivity(located, [...observations.items, ...deltas.items]);
+    geo = all.filter((pubkey) => active.has(pubkey));
+    paintMonitors();
     const newest = [...observations.items].sort((a, b) => a.seen - b.seen);
     for (const o of newest) {
       const at = decodeGeohash(o.geohash);
@@ -303,7 +316,7 @@ onOpen(NAME, async ({ params: p, sender }) => {
   await loaded;
   const incoming = cleanIncoming(listParam(p.monitors), geo);
   if (listParam(p.monitors).length > 0 && incoming.length === 0) {
-    app.status('The monitors sent here publish no location, so they cannot be shown.');
+    app.status('The monitors sent here are inactive or publish no location, so they cannot be shown.');
     return;
   }
   const { prompt: asking, next } = onIncoming(selection, incoming);

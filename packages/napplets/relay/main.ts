@@ -6,6 +6,7 @@
 import { boot } from '../kit/app.ts';
 import { loadDeltas, loadMonitors, loadObservations, NoOutbox } from '../kit/data.ts';
 import { h } from '../kit/dom.ts';
+import { indexerButton, startIndexers } from '../kit/indexers.ts';
 import { onOpen } from '../kit/links.ts';
 import { foldRelays, normalizeUrl, shortUrl, type Delta, type Monitor, type Relay } from '../kit/nip66.ts';
 import { loadPrefs, savePrefs } from '../kit/prefs.ts';
@@ -15,6 +16,7 @@ import { asRelayUrl, pickable, rttSeries } from './src/vitals.ts';
 import { vitals } from './src/view.ts';
 
 const app = await boot();
+const indexers = await startIndexers();
 const prefs = await loadPrefs('relay', { url: '' });
 
 const dot = h('span', { class: 'dot stale', 'data-testid': 'dot' });
@@ -22,7 +24,7 @@ const input = h('input', { class: 'in grow', type: 'text', list: 'relays', place
 const options = h('datalist', { id: 'relays' });
 const monitorCount = count();
 monitorCount.classList.add('hide-tiny');
-app.toolbar.append(dot, input, options, monitorCount);
+app.toolbar.append(dot, input, options, monitorCount, indexerButton(indexers, app.root));
 
 let relays = new Map<string, Relay>();
 let monitors: Monitor[] = [];

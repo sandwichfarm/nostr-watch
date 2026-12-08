@@ -24,3 +24,6 @@
 .prompt .acts .btn { width: 100%; }
 @container (max-width: 480px) { .rg-feed { width: auto; right: 8px; } .rg-feed div:nth-child(n + 6) { display: none; } }
 @media (max-height: 300px) { .rg-feed { display: none; } }
+.rg-mons .k { display: flex; min-width: 0; }
+.rg-panel .ix { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.prompt .list .who { vertical-align: -3px; }

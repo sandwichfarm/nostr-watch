@@ -27,8 +27,8 @@ svg.chart.mini-map { max-height: 160px; overflow: hidden; }
 .vitals .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container (max-width: 380px) { .vitals .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rtt-bars { display: grid; gap: 3px; }
-.rtt-row { display: grid; grid-template-columns: 8ch minmax(0, 1fr) 7ch; gap: 8px; align-items: center; font-size: 11.5px; }
-.rtt-row .k { color: var(--muted); overflow: hidden; }
+.rtt-row { display: grid; grid-template-columns: minmax(8ch, 18ch) minmax(0, 1fr) 7ch; gap: 8px; align-items: center; font-size: 11.5px; }
+.rtt-row .k { color: var(--muted); overflow: hidden; min-width: 0; display: flex; }
 .rtt-row .track { height: 12px; }
 .rtt-row .track i { display: block; height: 100%; border-radius: 1px; opacity: .85; }
 .rtt-row .v { text-align: right; font-variant-numeric: tabular-nums; }

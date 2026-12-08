@@ -15,3 +15,5 @@
 @keyframes mg-hit { from { background: color-mix(in srgb, var(--primary) 22%, transparent); } to { background: transparent; } }
 @container (max-width: 480px) { .mg-wrap { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .side-row.hit { animation: none; } }
+.mg [data-testid='selected'] .who { vertical-align: -3px; }
+.mg-panel .ix { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }

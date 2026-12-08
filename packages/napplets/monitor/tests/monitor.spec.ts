@@ -26,7 +26,9 @@ async function pickWithReports(n: Awaited<ReturnType<typeof open>>, page: Page):
 test('without a pubkey it lists monitors, and a pick shows the profile', async ({ page }) => {
   const n = await open(page, 'monitor');
   await expect(n.frame.locator('[data-testid=picker] button')).not.toHaveCount(0);
-  expect((await pubkeys(n)).length).toBeGreaterThan(20);
+  // only the active monitors: 11 of the fixtures' 46 published within twice their frequency
+  expect((await pubkeys(n)).length).toBe(11);
+  await expect(n.frame.getByTestId('picker-count')).toHaveText('11 active monitors');
   await pickWithReports(n, page);
   await expect(n.frame.getByTestId('cadence')).toContainText(/\d/);
   await expect(n.frame.getByTestId('rtt').locator('rect').first()).toBeAttached();
@@ -92,7 +94,29 @@ for (const [frame, size] of Object.entries(SIZES)) {
       await n.deliver('napplet:monitor/open', { pubkey: key });
       await expect(n.frame.getByTestId('profile')).toBeVisible();
       await expect(n.frame.getByTestId('status')).toBeHidden();
+      await page.waitForTimeout(300);
       await page.screenshot({ path: join(import.meta.dirname, '..', 'screenshots', `${frame}-${scheme}-profile.png`) });
     });
   }
 }
+
+test('the header shows the monitor\'s name and photo from its profile', async ({ page }) => {
+  const n = await open(page, 'monitor', { size: SIZES.regular });
+  const keys = await pubkeys(n);
+  const key = keys.find((k) => k.startsWith('3e3cf4f9'))!;
+  await n.frame.locator(`[data-pubkey="${key}"]`).click();
+  await expect(n.frame.getByTestId('header').locator('.who-name')).toHaveText('gittr relaymon');
+  await expect(n.frame.getByTestId('pubkey').locator('.who-name')).toHaveText('gittr relaymon');
+});
+
+test('an inactive monitor with a photo still opens by intent, photo and all', async ({ page }) => {
+  const n = await open(page, 'monitor', { size: SIZES.regular });
+  const argus = '8bdd1aff';
+  await n.frame.getByTestId('picker').waitFor();
+  expect((await pubkeys(n)).some((k) => k.startsWith(argus))).toBe(false);
+  const full = await page.evaluate((prefix) => window.harness!.env.store.events().find((e) => e.kind === 0 && e.pubkey.startsWith(prefix))?.pubkey, argus);
+  await n.deliver('napplet:monitor/open', { pubkey: full! });
+  await expect(n.frame.getByTestId('header').locator('.who-name')).toHaveText('Argus');
+  await expect(n.frame.getByTestId('header').locator('img.who-photo')).toHaveAttribute('src', /^blob:/);
+  await page.screenshot({ path: join(import.meta.dirname, '..', 'screenshots', 'regular-dark-header.png') });
+});

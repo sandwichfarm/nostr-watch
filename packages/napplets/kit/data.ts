@@ -2,8 +2,10 @@
 //
 // The napplet names no relay of its own: it asks the shell for monitor events
 // and passes the nostr.watch NIP-66 relays as hints (`options.relays`), which
-// the shell may use, replace or ignore under its policy. No NAP-RELAY escape
-// hatch is used anywhere in the suite.
+// the shell may use, replace or ignore under its policy. Monitor data never
+// goes through NAP-RELAY. The suite's one NAP-RELAY use is monitor profiles
+// (kit/profiles.ts): kind 0 lives on indexer relays the user picks, not on
+// the NIP-66 relays, so those relays are named there with `options.relay`.
 
 import { outboxQuery, outboxSubscribe } from '@napplet/sdk';
 import { has } from './domains.ts';
@@ -46,6 +48,16 @@ async function query(filter: Filter, limit: number, timeoutMs = 10_000): Promise
 export async function loadMonitors(): Promise<Loaded<Monitor>> {
   const { items, incomplete } = await query({ kinds: [10166] }, 500);
   return { items: foldMonitors(items.map(parseMonitor).filter((m): m is Monitor => m !== null)), incomplete };
+}
+
+/**
+ * The created_at of a monitor's newest report (30166 or 1066) since `since`,
+ * or null when it has none (kit/activity.ts). One event, a short budget.
+ */
+export async function loadLatest(monitor: string, since: number): Promise<number | null> {
+  const { items } = await query({ kinds: [30166, 1066], authors: [monitor], since, limit: 1 }, 1, 6000);
+  const times = items.filter((e) => e.pubkey === monitor).map((e) => e.created_at);
+  return times.length ? Math.max(...times) : null;
 }
 
 export interface ObservationQuery {

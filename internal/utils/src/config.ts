@@ -1,23 +1,19 @@
 import { isBrowser } from './browser';
 
-// Type declaration for Deno runtime
-declare global {
-  interface Window {
-    Deno?: any;
-  }
-  
-  const Deno: {
-    env: {
-      get: (key: string) => string | undefined;
-    };
-    readTextFile: (path: string) => Promise<string>;
-  } | undefined;
-}
+// Deno runtime, when present. Read from globalThis rather than declared as a
+// global type: JSR rejects packages that modify global types.
+type DenoRuntime = {
+  env: {
+    get: (key: string) => string | undefined;
+  };
+  readTextFile: (path: string) => Promise<string>;
+};
+const Deno = (globalThis as { Deno?: DenoRuntime }).Deno;
 
 let yaml: typeof import('js-yaml') | null = null;
 let isYamlAvailable = false;
 
-if (typeof window === 'undefined') {
+if (typeof (globalThis as { window?: unknown }).window === 'undefined') {
   try {
     const { createRequire } = require('module');
     const requireModule = createRequire(import.meta.url);

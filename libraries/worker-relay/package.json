@@ -6,7 +6,11 @@
   "types": "dist/index.d.ts",
   "type": "module",
   "module": "src/index.ts",
-  "repository": "https://git.v0l.io/Kieran/snort",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/worker-relay"
+  },
   "author": "Kieran",
   "license": "MIT",
   "scripts": {

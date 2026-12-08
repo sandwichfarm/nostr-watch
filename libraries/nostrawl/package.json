@@ -46,5 +46,10 @@
     "tsx": "4.19.3",
     "typescript": "^5.3.3",
     "vitest": "^3.2.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/nostrawl"
   }
 }

@@ -51,5 +51,10 @@
     "vitest-nostr": "0.4.1",
     "vitest-websocket-mock": "^0.4.0",
     "webpack": "^5.104.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/nocap/adapters/default/InfoAdapterDefault"
   }
 }

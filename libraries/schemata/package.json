@@ -64,4 +64,10 @@
   },
   "peerDependencies": {
     "typescript": "^4.5.2"
-  }}
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandwichfarm/nostr-watch.git",
+    "directory": "libraries/schemata"
+  }
+}

@@ -81,7 +81,7 @@ export function toVector([lon, lat]: LonLat): [number, number, number] {
 
 /**
  * Points along the great circle from `a` to `b`, lifted into an arc whose
- * height grows with the distance: [x, y, z] at radius 1 + lift.
+ * height grows with the distance (capped): [x, y, z] at radius 1 + lift.
  */
 export function arcPoints(a: LonLat, b: LonLat, segments = 48, height = 0.22): [number, number, number][] {
   const A = toVector(a);
@@ -98,7 +98,8 @@ export function arcPoints(a: LonLat, b: LonLat, segments = 48, height = 0.22): [
       const s2 = Math.sin(t * d) / Math.sin(d);
       v = [A[0] * s1 + B[0] * s2, A[1] * s1 + B[1] * s2, A[2] * s1 + B[2] * s2];
     }
-    const r = 1 + Math.sin(Math.PI * t) * d * height;
+    // the lift grows with distance but is capped, so long arcs hug the globe instead of shooting off-canvas
+    const r = 1 + Math.sin(Math.PI * t) * Math.min(d * height, 0.28);
     out.push([v[0] * r, v[1] * r, v[2] * r]);
   }
   return out;

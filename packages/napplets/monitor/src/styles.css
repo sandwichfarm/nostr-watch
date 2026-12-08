@@ -1,0 +1,13 @@
+.mon-left { display: flex; flex-direction: column; gap: 8px; }
+.mon-left .tiles { margin: -8px -8px 0; }
+.mon-right { display: flex; flex-direction: column; min-height: 0; }
+.feed { overflow: auto; min-height: 0; font-size: 11.5px; }
+.feed > div, .pick > button { display: flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; }
+.feed .muted { flex: none; }
+.pick { overflow: auto; height: 100%; padding: 4px 8px; }
+.pick > button { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--rule); color: inherit; font: inherit; font-size: 11.5px; padding: 4px 0; cursor: pointer; text-align: left; }
+.pick > button:hover { background: var(--rule); }
+.pick .key { color: var(--accent); }
+.pick .grow, .tb .grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.s.pri { color: var(--primary); } .s.bad { color: var(--bad); }
+@container (max-width: 240px) { .mon-left .tiles { grid-template-columns: 1fr 1fr; } .mon-left .tile { padding: 6px; min-height: 0; } .mon-left .tile .v { font-size: 18px; } }

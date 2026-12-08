@@ -1,0 +1,37 @@
+# Publishing settings for `napplet deploy --all` (README.md, "Publishing").
+version: 1
+sourceDir: dist
+relays:
+  - wss://relay.nostr.watch
+  - wss://relay.napplet.soy
+  - wss://relay.damus.io
+  - wss://nos.lol
+blossomServers:
+  - https://blossom.primal.net
+  - https://cdn.hzrd149.com
+  - https://nostr.download
+  - https://blssm.us
+defaultTarget: named
+named:
+  - relay-geo
+discover:
+  enabled: true
+  roots:
+    - .
+bunkerPubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+signing:
+  mode: interactive
+  pubkey: npub1nwatch3k99ak7lg4m5smjrhctvh3ewqwzhphlnqv0akqtt8aqqvssjjdsq
+metadata:
+  name: relay-geo
+  title: Relay Geo
+  description: "Relays grouped by the country they are hosted in: how many, their
+    share, how many answer, median open time and the most common provider. A row
+    opens the relay list for that country."
+  topics:
+    - nostr-watch
+    - nip66
+    - relays
+    - table
+    - geo
+  source: https://github.com/sandwichfarm/nostr-watch

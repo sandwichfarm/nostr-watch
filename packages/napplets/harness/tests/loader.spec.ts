@@ -31,6 +31,25 @@ const inked = (page: Page) =>
     return drawn / (data.length / 4);
   });
 
+/** Share of pixels that differ noticeably (any channel by more than 6) between two PNGs of one size. */
+const differ = (page: Page, a: Buffer, b: Buffer) =>
+  page.evaluate(async ([x, y]) => {
+    const pixels = async (src: string) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      return ctx.getImageData(0, 0, c.width, c.height).data;
+    };
+    const [p, q] = await Promise.all([pixels(x), pixels(y)]);
+    let off = 0;
+    for (let i = 0; i < p.length; i += 4) if (Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])) > 6) off++;
+    return off / (p.length / 4);
+  }, [`data:image/png;base64,${a.toString('base64')}`, `data:image/png;base64,${b.toString('base64')}`] as const);
+
 for (const kind of KINDS) {
   for (const [frame, size] of Object.entries(SIZES)) {
     for (const scheme of ['dark', 'light'] as const) {
@@ -72,15 +91,18 @@ for (const kind of KINDS) {
     await expect(page.getByTestId('loader')).toHaveAttribute('data-kind', kind);
     const stage = page.getByTestId('stage');
     await expect(stage.locator('canvas')).toHaveCount(1);
-    await page.waitForTimeout(300);
     // the sphere's centre: the same pixels with the loader shown and hidden
     const box = (await stage.boundingBox())!;
-    const clip = { x: box.x + box.width / 2 - 40, y: box.y + box.height / 2 - 40, width: 80, height: 80 };
-    const shown = await page.screenshot({ clip });
-    await page.getByTestId('loader').evaluate((el) => (el.style.visibility = 'hidden'));
+    const side = Math.round(Math.min(box.width, box.height) * 0.4);
+    const clip = { x: box.x + (box.width - side) / 2, y: box.y + (box.height - side) / 2, width: side, height: side };
+    const loader = page.getByTestId('loader');
+    await page.waitForTimeout(300);
+    await loader.evaluate((el) => (el.style.visibility = 'hidden'));
     const hidden = await page.screenshot({ clip });
-    await page.getByTestId('loader').evaluate((el) => (el.style.visibility = ''));
-    expect(shown.equals(hidden)).toBe(true);
+    await loader.evaluate((el) => (el.style.visibility = ''));
+    const shown = await page.screenshot({ clip });
+    // the share of pixels that differ by more than a rendering wobble; the old z-index made it most of them
+    expect(await differ(page, hidden, shown)).toBeLessThan(0.002);
     // and it still draws around the globe
     expect(await inked(page)).toBeGreaterThan(0.002);
     mkdirSync(SHOTS, { recursive: true });

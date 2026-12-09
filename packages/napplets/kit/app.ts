@@ -1,6 +1,7 @@
 // What every napplet does first: the shared look, the theme, a status line,
 // and `data-ready` once it has painted (the harness waits for it). Until
-// then a loader (kit/loader.ts) fills the body under the status line; `ready()`
+// then a loader (kit/loader.ts) is the body's backdrop, under whatever the napplet
+// has already mounted and under the status line; `ready()`
 // or an error status stops it.
 
 import './base.css';

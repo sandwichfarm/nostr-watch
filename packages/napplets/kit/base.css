@@ -123,7 +123,10 @@ svg.chart .grid { stroke: var(--rule); }
   .dt tbody tr.link-flash td, .link-flash[data-link-host] { animation: none; background: color-mix(in srgb, var(--primary) 18%, transparent); }
 }
 
-/* the loader (kit/loader.ts): under the status line until the first data paints */
-canvas.kit-loader { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 1; transition: opacity .25s ease-out; }
+/* the loader (kit/loader.ts): the backdrop of the body until the first data paints. The body is its own
+   stacking context while loading, so the loader sits over its background and under everything in it:
+   a globe, a table or a panel already mounted draws on top, and the loader shows through where they are clear */
+.body.loading { isolation: isolate; }
+canvas.kit-loader { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: -1; transition: opacity .25s ease-out; }
 canvas.kit-loader.out { opacity: 0; }
 .body.loading > .status { position: relative; z-index: 2; width: fit-content; max-width: 100%; background: color-mix(in srgb, var(--bg) 78%, transparent); }

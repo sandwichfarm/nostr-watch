@@ -2,7 +2,7 @@
 // scene at the four napplet-ui frames, dark and light, saved to
 // harness/screenshots/loader-<kind>-<frame>-<scheme>.png. The suite runs with
 // reduced motion, so these are the still frames; one test checks it animates
-// without it. Then: ready() fades it out, an error stops it, and a real
+// without it. A globe mounted before the data draws over it. Then: ready() fades it out, an error stops it, and a real
 // napplet carries none once ready.
 
 import { mkdirSync } from 'node:fs';
@@ -63,6 +63,30 @@ test.describe('with motion', () => {
     });
   }
 });
+
+for (const kind of KINDS) {
+  test(`loader ${kind} stays behind a globe mounted before the data`, async ({ page }) => {
+    await page.setViewportSize({ width: SIZES.regular[0], height: SIZES.regular[1] });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(`/loader.html?kind=${kind}&globe=1`);
+    await expect(page.getByTestId('loader')).toHaveAttribute('data-kind', kind);
+    const stage = page.getByTestId('stage');
+    await expect(stage.locator('canvas')).toHaveCount(1);
+    await page.waitForTimeout(300);
+    // the sphere's centre: the same pixels with the loader shown and hidden
+    const box = (await stage.boundingBox())!;
+    const clip = { x: box.x + box.width / 2 - 40, y: box.y + box.height / 2 - 40, width: 80, height: 80 };
+    const shown = await page.screenshot({ clip });
+    await page.getByTestId('loader').evaluate((el) => (el.style.visibility = 'hidden'));
+    const hidden = await page.screenshot({ clip });
+    await page.getByTestId('loader').evaluate((el) => (el.style.visibility = ''));
+    expect(shown.equals(hidden)).toBe(true);
+    // and it still draws around the globe
+    expect(await inked(page)).toBeGreaterThan(0.002);
+    mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: join(SHOTS, `loader-${kind}-globe-dark.png`) });
+  });
+}
 
 test('ready() fades the loader out and removes it', async ({ page }) => {
   await load(page, 'radar');

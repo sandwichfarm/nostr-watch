@@ -7,7 +7,8 @@
 //   mesh   drifting relay nodes; monitor hubs fire packets along their links
 // Colours come from the theme (--primary, --accent, --warn, --bad) and follow
 // it. requestAnimationFrame only; under reduced motion one still frame.
-// The status line stays on top and stays the source of truth.
+// It is a backdrop: anything the napplet mounts before its data (a globe, a
+// panel) draws over it. The status line stays on top and stays the source of truth.
 
 import { onColours } from './theme.ts';
 
@@ -193,8 +194,8 @@ function scene(kind: LoaderKind, seed: number, w: number, h: number): Scene {
 }
 
 /**
- * Draw a loader over `container` (absolutely positioned, under the status
- * line, deaf to the pointer). Returns `stop()`: it fades out over ~250ms and
+ * Draw a loader as the backdrop of `container` (absolutely positioned, under
+ * its other content and the status line, deaf to the pointer). Returns `stop()`: it fades out over ~250ms and
  * removes the canvas; calling it again does nothing.
  */
 export function startLoader(container: HTMLElement, options: LoaderOptions = {}): () => void {

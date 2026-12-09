@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>nostr.watch napplets: mesh loader variants</title>
+<style>
+  body { margin: 0; background: #1a1d21; color: #d7dde3; font: 14px/1.45 system-ui, sans-serif; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  body > p { margin: 0 0 20px; color: #9aa4ae; max-width: 90ch; }
+  h2 { font-size: 15px; margin: 32px 0 10px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h2 small { color: #9aa4ae; font-weight: 400; }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; color: #9aa4ae; margin-top: 4px; }
+  .frame { position: relative; overflow: hidden; border: 1px solid #000; box-shadow: 0 0 0 1px #2b3137; }
+  .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .frame .status { position: absolute; left: 0; top: 0; padding: 6px 8px; font: 12.5px/1.35 ui-monospace, Menlo, monospace; }
+  .dark { background: #05090b; } .dark .status { color: #78937f; }
+  .light { background: #f3f6f2; } .light .status { color: #6d7b72; }
+  .note { max-width: 900px; font-size: 13px; color: #b9c2ca; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<h1>Mesh loader: variants</h1>
+<p>The mesh scene of <code>kit/loader.ts</code>, redrawn. Today it is four hubs firing at every node in range, which reads as overlapping hub and spoke. Each variant below builds one graph between neighbouring relays and moves traffic over it hop by hop. Each is a real loader scene (seeded, drawn from the clock alone, theme coloured), so the chosen one drops straight into the kit. Shown at regular (900×600) and tiny (200×160), dark and light. Live: open this file; <code>?s=</code> freezes the clock.</p>
+<div id="out"></div>
+<script type="module">
+import { VARIANTS } from './mesh-variants.js';
+
+const DARK = { primary: [57, 255, 136], accent: [60, 239, 219], warn: [255, 176, 0], bad: [255, 77, 109] };
+const LIGHT = { primary: [10, 138, 69], accent: [3, 115, 133], warn: [168, 99, 0], bad: [196, 24, 60] };
+const NOTES = {
+  current: 'Today: four hubs, spokes to everything in range, nodes drifting and wrapping. Hub and spoke.',
+  gossip: 'A · Gossip. Delaunay mesh. A relay publishes; the event floods out hop by hop, each link lighting as the wave crosses it, each relay ringing as it is reached: green, amber when late, red never (and it passes nothing on).',
+  plexus: 'B · Plexus. Every pair of nearby relays is linked, links fade with distance, and the relays drift a little so the mesh breathes. Packets hop relay to relay with a short trail.',
+  lattice: 'C · Lattice. A jittered triangular net: calm and regular. Packets walk it with trails; each relay pulses as a packet lands on it.',
+  routes: 'D · Routes. Triangulated mesh with faint shimmering faces. A request finds a multi-hop route across the mesh, lights it end to end, the answer runs back, and both ends ring.',
+};
+const params = new URLSearchParams(location.search);
+const frozen = params.has('s') ? Number(params.get('s')) : null;
+const only = params.get('only');
+const frames = [];
+const out = document.getElementById('out');
+for (const [name, make] of Object.entries(VARIANTS)) {
+  if (only && only !== name) continue;
+  const sec = document.createElement('section');
+  sec.dataset.variant = name;
+  sec.innerHTML = `<h2>${name}</h2><p class="note">${NOTES[name]}</p><div class="row"></div>`;
+  out.append(sec);
+  const row = sec.querySelector('.row');
+  for (const [label, w, h, scheme] of [['regular · dark', 900, 600, 'dark'], ['tiny · dark', 200, 160, 'dark'], ['regular · light', 900, 600, 'light']]) {
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<div class="frame ${scheme}" style="width:${w}px;height:${h}px"><canvas></canvas><div class="status">loading monitors…</div></div><figcaption>${label}</figcaption>`;
+    row.append(fig);
+    const canvas = fig.querySelector('canvas');
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d');
+    frames.push({ ctx, w, h, dpr, scene: make(7, w, h), colours: scheme === 'dark' ? DARK : LIGHT });
+  }
+}
+const start = performance.now();
+const draw = () => {
+  const s = frozen ?? 2.4 + (performance.now() - start) / 1000;
+  for (const f of frames) {
+    f.ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+    f.ctx.clearRect(0, 0, f.w, f.h);
+    f.scene.draw(f.ctx, f.w, f.h, s, f.colours);
+  }
+  if (frozen === null) requestAnimationFrame(draw);
+};
+draw();
+document.documentElement.dataset.ready = 'true';
+</script>
+</body>
+</html>

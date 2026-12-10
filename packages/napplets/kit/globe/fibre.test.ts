@@ -28,7 +28,7 @@ describe('fibre network', () => {
     const r = fibreRoute(NEW_YORK, LONDON);
     expect(r.line[0]).toEqual(NEW_YORK);
     expect(r.line[r.line.length - 1]).toEqual(LONDON);
-    expect(r.routes.some((name) => ['Grace Hopper', 'AEConnect', 'Hibernia Express'].includes(name))).toBe(true);
+    expect(r.routes.some((name) => ['Grace Hopper', 'AEConnect', 'EXA Express'].includes(name))).toBe(true);
     // longer than the great circle, but not absurdly
     const direct = angularDistance(NEW_YORK, LONDON);
     expect(r.length).toBeGreaterThan(direct);

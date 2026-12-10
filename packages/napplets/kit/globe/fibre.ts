@@ -1,13 +1,19 @@
 // The long-haul fibre a ping rides: the major intercontinental submarine
 // systems and the terrestrial backbone corridors the Tier 1 carriers run
 // between the cities they land in. It is a small hand-drawn graph, bundled
-// (a napplet fetches nothing): nodes are landing and hub cities, and routes
-// pass through them, with sea waypoints that keep a cable offshore. Paths are
-// approximate. Landing points follow each cable's Wikipedia article
-// (MAREA, Dunant, Grace Hopper, AEConnect, Havfrue, EllaLink, SACS, Monet,
-// Curie, FASTER, Unity, JUPITER, PLCN, TPE, AAG, Southern Cross, Hawaiki, AJC,
-// Indigo, SEA-ME-WE 5/6, AAE-1, PEACE, SEACOM, 2Africa, WACS, Equiano). No
-// cable geometry is traced from a licensed map.
+// (a napplet fetches nothing): nodes are landing and hub cities (a node may
+// stand for nearby landing stations, e.g. `bude` for Bude and Brean), and
+// routes pass through them, with sea waypoints that keep a cable offshore.
+// Paths are approximate: no cable geometry is traced from a licensed map.
+//
+// Landing points are from each system's Wikipedia article: MAREA, Dunant,
+// Grace Hopper, AEConnect, Havfrue, EXA (Hibernia) Express, EllaLink, SACS,
+// Monet, SAm-1, ARCOS-1, Curie, FASTER, Unity, PLCN, Trans-Pacific Express,
+// AAG, Southern Cross, Hawaiki, Australia-Japan Cable, APG, Indigo,
+// SEA-ME-WE 5 and 6, AAE-1, PEACE, SEACOM, 2Africa, WACS and Equiano.
+// Unsourced, drawn from general knowledge: JUPITER, Medusa (through
+// Gibraltar), Korea–Russia, and every terrestrial corridor (`kind: 'land'`),
+// which runs city to city between the hubs the carriers interconnect at.
 //
 // `fibreRoute(from, to)` snaps each end to its nearest city, takes the
 // shortest path over the graph, and returns the polyline with the two ends
@@ -83,12 +89,12 @@ export const FIBRE_ROUTES: FibreRoute[] = [
   { name: 'AEConnect', kind: 'sea', via: ['nyc', W.nova, W.nwatl, [-12.5, 54.5], 'killala'] },
   { name: 'Havfrue', kind: 'sea', via: ['nj', W.nova, [-35, 52], [-11, 56], [-9, 58.8], W.scotland, W.fairisle, 'bu_havfrue', 'blaa'] },
   { name: 'Havfrue (Kristiansand)', kind: 'sea', via: ['bu_havfrue', 'krs'] },
-  { name: 'Hibernia Express', kind: 'sea', via: ['hfx', [-40, 48], [-12, 50.5], 'bude'] },
+  { name: 'EXA Express', kind: 'sea', via: ['hfx', [-40, 48], [-12, 50.5], 'bude'] },
   { name: 'EllaLink', kind: 'sea', via: ['lis', [-17, 32.6], 'rai', 'for'] },
   { name: 'SACS', kind: 'sea', via: ['lad', 'for'] },
   { name: 'Monet', kind: 'sea', via: ['boca', W.bahamas, W.antilles, 'for', W.recife, W.bahia, W.abrolhos, 'rio', 'santos'] },
-  { name: 'Malbec', kind: 'sea', via: ['santos', W.uruguay, W.plata, 'bue'] },
-  { name: 'ARCOS', kind: 'sea', via: ['mia', W.florida, W.yucatan, W.carib, 'pan'] },
+  { name: 'SAm-1', kind: 'sea', via: ['santos', W.uruguay, W.plata, 'bue'] },
+  { name: 'ARCOS-1', kind: 'sea', via: ['mia', W.florida, W.yucatan, W.carib, 'pan'] },
   // Pacific, Americas
   { name: 'Curie', kind: 'sea', via: ['lax', W.mexico_w, 'bu_curie', W.atacama, 'vap'] },
   { name: 'Curie (Panama)', kind: 'sea', via: ['bu_curie', 'pan'] },
@@ -109,8 +115,7 @@ export const FIBRE_ROUTES: FibreRoute[] = [
   { name: 'Australia-Japan Cable', kind: 'sea', via: ['tyo', 'gum', W.png, W.coral, [155, -28], 'syd'] },
   // Intra-Asia (APG, SJC)
   { name: 'APG', kind: 'sea', via: ['tyo', W.izu, W.kyushu, 'sha', 'tpe', 'hkg'] },
-    { name: 'SJC', kind: 'sea', via: ['hkg', 'mnl'] },
-  { name: 'APG (Thailand)', kind: 'sea', via: ['bkk', W.gulf_thai, W.tioman, 'sin'] },
+    { name: 'APG (Thailand)', kind: 'sea', via: ['bkk', W.gulf_thai, W.tioman, 'sin'] },
   { name: 'Indigo West', kind: 'sea', via: ['sin', [105.3, -2.3], 'cgk', [106.2, -5.7], [105.6, -6.1], [104.5, -7.5], W.wa, 'per'] },
   { name: 'Indigo Central', kind: 'sea', via: ['per', [114, -35.5], W.bight, W.bass, W.tasman, 'syd'] },
   // Europe – Asia, Africa (SEA-ME-WE 5/6, AAE-1, PEACE, SEACOM, 2Africa)
@@ -127,13 +132,14 @@ export const FIBRE_ROUTES: FibreRoute[] = [
   { name: 'SEA-ME-WE 5 (Turkey)', kind: 'sea', via: ['crete', 'marm'] },
   { name: '2Africa (Genoa)', kind: 'sea', via: ['mrs', 'goa'] },
   { name: '2Africa (Barcelona)', kind: 'sea', via: ['mrs', 'bcn'] },
-  { name: 'Gibraltar', kind: 'sea', via: ['bcn', W.alboran, W.gibraltar, [-9.6, 36.8], 'lis'] },
+  { name: 'Medusa', kind: 'sea', via: ['bcn', W.alboran, W.gibraltar, [-9.6, 36.8], 'lis'] },
   { name: 'PEACE', kind: 'sea', via: ['bu_aden', [52.6, 10.0], W.somalia, 'mgq', 'mba'] },
   { name: 'SEACOM', kind: 'sea', via: ['bom', [58, 2], 'mba'] },
   // Africa around the coast (2Africa, WACS, Equiano, EASSy)
   { name: '2Africa (east)', kind: 'sea', via: ['mba', 'dar', W.mozch, [36, -24.5], 'mpm', 'dur', [27, -34.5], W.agulhas, 'cpt'] },
-  { name: 'WACS', kind: 'sea', via: ['cpt', [15.5, -30], 'swk', W.benguela, 'lad', 'pnr', W.guinea, 'los', 'lfw', 'acc', 'abj', W.liberia, W.sierra, 'dkr', 'lpa', [-11, 34], 'lis'] },
-  { name: 'WACS (Cape Verde)', kind: 'sea', via: ['dkr', 'rai'] },
+  { name: 'WACS', kind: 'sea', via: ['cpt', [15.5, -30], 'swk', W.benguela, 'lad', 'pnr', W.guinea, 'los', 'lfw', 'acc', 'abj', W.liberia, W.sierra, [-20, 11], 'rai', 'lpa', [-11, 34], 'lis'] },
+  { name: '2Africa (west)', kind: 'sea', via: ['lpa', [-18.5, 21], 'dkr', [-17.8, 11], W.sierra, W.liberia, 'abj'] },
+  { name: 'Equiano', kind: 'sea', via: ['lis', [-14, 30], [-20, 16], [-12, 3], [-1, 4.5], 'lfw', 'los', [4, 0], [-5.7, -15.9], 'swk', [15.5, -30], 'cpt'] },
   { name: 'WACS (UK)', kind: 'sea', via: ['lis', W.galicia, W.brittany, 'bude'] },
   // North America backbone
   { name: 'US east coast', kind: 'land', via: ['mtl', 'nyc', 'nj', 'wdc', 'vab'] },

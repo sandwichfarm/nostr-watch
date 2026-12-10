@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Observation } from '../../kit/nip66.ts';
-import { pickDefault, placed, reportsBy } from '../src/model.ts';
+import { pickDefault, pingMs, placed, reportsBy } from '../src/model.ts';
 
 const o = (monitor: string, url: string, seen: number, geohash: string | null = 'u0'): Observation =>
   ({ monitor, url, seen, geohash }) as Observation;
@@ -18,5 +18,14 @@ describe('monitor-globe model', () => {
   });
   it('fires only reports with a geohash', () => {
     expect(placed([o('a', 'wss://x', 1, null), o('a', 'wss://y', 1)]).map((x) => x.url)).toEqual(['wss://y']);
+  });
+});
+
+describe('ping length', () => {
+  const report = (open: number | null) => ({ rtt: { open, read: null, write: null } }) as Observation;
+  it('is the open RTT, or the fallback without one', () => {
+    expect(pingMs(report(143), 2400)).toBe(143);
+    expect(pingMs(report(null), 2400)).toBe(2400);
+    expect(pingMs(report(0), 2400)).toBe(2400);
   });
 });

@@ -154,8 +154,8 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     }
     if (params.animation === 'fibre') {
       ctx.strokeStyle = acc;
-      ctx.globalAlpha = 0.3;
-      ctx.lineWidth = 0.8;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 0.9;
       for (const line of network) polyline(line.map((v) => project(v, 1)));
       ctx.globalAlpha = 1;
     }

@@ -101,10 +101,15 @@ test('the animation defaults to projectile; fibre is chosen in the panel and rem
   await expect(stage).toHaveAttribute('data-animation', 'projectile');
   await n.frame.getByTestId('gear').click();
   await expect(mode).toHaveValue('projectile');
+  // pause and let what is in flight land, so every hit after the switch is a fibre ping
+  await n.frame.getByTestId('pause').click();
+  await page.waitForTimeout(3500);
+  const before = await n.frame.locator('.side-row.hit').count();
   await mode.selectOption('fibre');
   await expect(stage).toHaveAttribute('data-animation', 'fibre');
-  // pings still land: a report row lights when its pulse reaches the relay
-  await expect(n.frame.locator('.side-row.hit').first()).toBeAttached({ timeout: 10_000 });
+  await n.frame.getByTestId('pause').click();
+  // pings land: a report row lights when its pulse reaches the relay
+  await expect.poll(() => n.frame.locator('.side-row.hit').count(), { timeout: 10_000 }).toBeGreaterThan(before);
   await page.waitForTimeout(500);
   await page.reload();
   const again = page.frameLocator('iframe[data-testid="napplet"]');

@@ -17,9 +17,13 @@ export interface GlobeParams {
   borders: boolean;
   /** Seconds a projectile takes to land. */
   flight: number;
+  /** How a report travels: an arc through the air, or a pulse along the fibre network (kit/globe/fibre.ts). */
+  animation: Animation;
 }
 
-export const DEFAULT_GLOBE: GlobeParams = { rotation: 2, cooldown: 20, pointSize: 3, glow: 0.7, mesh: true, borders: true, flight: 2.4 };
+export type Animation = 'projectile' | 'fibre';
+
+export const DEFAULT_GLOBE: GlobeParams = { rotation: 2, cooldown: 20, pointSize: 3, glow: 0.7, mesh: true, borders: true, flight: 2.4, animation: 'projectile' };
 
 export interface GlobePoint {
   id: string;
@@ -45,6 +49,22 @@ export interface Projectile {
   duration: number;
   landed?: boolean;
   onLand?: () => void;
+  /** A fibre pulse: the surface path it rides out and back (ms `duration` for the round trip). */
+  path?: SurfacePath;
+}
+
+export interface FireOptions {
+  /** Ride this polyline of [lon, lat] on the surface, out and back, instead of an arc through the air. */
+  path?: LonLat[];
+  /** ms: for a path, the whole round trip; default: the `flight` setting. */
+  duration?: number;
+}
+
+/** A polyline on the sphere, sampled every ~0.6°, with the distance travelled at each point. */
+export interface SurfacePath {
+  points: [number, number, number][];
+  /** cumulative great-circle length (radians) at each point; the last is the total */
+  along: number[];
 }
 
 export interface Ring {
@@ -61,8 +81,14 @@ export interface Globe {
   /** Points that stay (replaces the previous set). */
   setPoints(points: GlobePoint[]): void;
   setBeacons(beacons: Beacon[]): void;
-  /** A projectile on a great-circle arc; `onLand` when it hits. */
-  fire(from: LonLat, to: LonLat, color: string, onLand?: () => void): void;
+  /**
+   * A projectile on a great-circle arc; `onLand` when it hits. With `options.path`
+   * a pulse rides that path on the surface out to `to` and back in
+   * `options.duration` ms, and `onLand` is when it reaches `to`.
+   */
+  fire(from: LonLat, to: LonLat, color: string, onLand?: () => void, options?: FireOptions): void;
+  /** The cable network drawn faintly under fibre pulses: polylines of [lon, lat]. */
+  setNetwork(lines: LonLat[][]): void;
   /** Clicks on a beacon (its id) or on nothing (null). */
   onPick(handler: (id: string | null) => void): void;
   /** Turn the globe so `at` faces the viewer. */
@@ -103,6 +129,62 @@ export function arcPoints(a: LonLat, b: LonLat, segments = 48, height = 0.22): [
     out.push([v[0] * r, v[1] * r, v[2] * r]);
   }
   return out;
+}
+
+/** Sample a [lon, lat] polyline along great circles, every `step` radians or closer, at `radius`. */
+export function surfacePath(line: LonLat[], step = 0.01, radius = 1.003): SurfacePath {
+  const points: [number, number, number][] = [];
+  const along: number[] = [];
+  if (line.length === 0) return { points, along };
+  const first = toVector(line[0]);
+  points.push(first.map((x) => x * radius) as [number, number, number]);
+  along.push(0);
+  let total = 0;
+  for (let i = 1; i < line.length; i++) {
+    const A = toVector(line[i - 1]);
+    const B = toVector(line[i]);
+    const d = Math.acos(Math.min(1, Math.max(-1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2])));
+    if (d < 1e-9) continue;
+    const n = Math.max(1, Math.ceil(d / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const s1 = Math.sin((1 - t) * d) / Math.sin(d);
+      const s2 = Math.sin(t * d) / Math.sin(d);
+      points.push([(A[0] * s1 + B[0] * s2) * radius, (A[1] * s1 + B[1] * s2) * radius, (A[2] * s1 + B[2] * s2) * radius]);
+      along.push(total + d * t);
+    }
+    total += d;
+  }
+  return { points, along };
+}
+
+/**
+ * Where a round-trip pulse is at `t` (0–1 of its duration): the index of the
+ * last path point reached, the head between it and the next, how much of the
+ * path is lit, and whether it is on the way back. Paced by distance, not by
+ * point count.
+ */
+export function pulseAt(path: SurfacePath, t: number): { index: number; head: [number, number, number]; lit: number; back: boolean } {
+  const n = path.points.length;
+  if (n === 0) return { index: 0, head: [0, 0, 0], lit: 0, back: false };
+  const total = path.along[n - 1];
+  const clamped = Math.min(1, Math.max(0, t));
+  const back = clamped > 0.5;
+  // out over the first half, back over the second
+  const distance = total * (back ? 2 - clamped * 2 : clamped * 2);
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (path.along[mid] <= distance) lo = mid;
+    else hi = mid - 1;
+  }
+  const next = Math.min(n - 1, lo + 1);
+  const span = path.along[next] - path.along[lo];
+  const f = span > 0 ? (distance - path.along[lo]) / span : 0;
+  const [a, b] = [path.points[lo], path.points[next]];
+  const head: [number, number, number] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  return { index: lo, head, lit: back ? n : Math.min(n, lo + 2), back };
 }
 
 /** 0 at birth, 1 when it is gone. */

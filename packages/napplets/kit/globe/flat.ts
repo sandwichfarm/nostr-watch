@@ -3,7 +3,7 @@
 
 import { WORLD_LINES, type LonLat } from '../geo.ts';
 import { colours, onColours } from '../theme.ts';
-import { age, arcPoints, DEFAULT_GLOBE, reducedMotion, toVector, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
+import { age, arcPoints, DEFAULT_GLOBE, pulseAt, reducedMotion, surfacePath, toVector, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
 
 export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobeParams> = {}): Globe {
   let params: GlobeParams = { ...DEFAULT_GLOBE, ...initial };
@@ -24,7 +24,8 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
   let fading: GlobePoint[] = [];
   let fixed: GlobePoint[] = [];
   let beacons: Beacon[] = [];
-  const flights: Projectile[] = [];
+  const flights: (Projectile & { arc?: [number, number, number][] })[] = [];
+  let network: [number, number, number][][] = [];
   let landed: Ring[] = [];
   let pickHandler: ((id: string | null) => void) | null = null;
   let palette = colours();
@@ -151,6 +152,13 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
       ctx.lineWidth = 0.7;
       for (const line of WORLD_LINES) polyline(line.map((p) => ll(p)));
     }
+    if (params.animation === 'fibre') {
+      ctx.strokeStyle = acc;
+      ctx.globalAlpha = 0.3;
+      ctx.lineWidth = 0.8;
+      for (const line of network) polyline(line.map((v) => project(v, 1)));
+      ctx.globalAlpha = 1;
+    }
     const life = params.cooldown * 1000;
     fading = fading.filter((p) => age(p.born, now, life) < 1);
     for (const p of fixed) {
@@ -187,15 +195,32 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     for (let i = flights.length - 1; i >= 0; i--) {
       const f = flights[i];
       const t = Math.min(1, (now - f.fired) / f.duration);
-      const path = arcPoints(f.from, f.to);
-      const shown = path.slice(0, Math.max(2, Math.ceil(t * path.length)));
-      const fade = t < 1 ? 1 : Math.max(0, 1 - (now - f.fired - f.duration) / 2500);
-      ctx.strokeStyle = pick(f.color);
-      ctx.globalAlpha = 0.85 * fade;
-      ctx.lineWidth = 1.2;
-      polyline(shown.map((v) => project(v as [number, number, number], 1)));
+      let fade: number;
+      ctx.strokeStyle = ctx.fillStyle = pick(f.color);
+      if (f.path) {
+        // a pulse out along the fibre and back, paced by distance; it lands half way
+        const pulse = pulseAt(f.path, t);
+        fade = t < 1 ? 1 : Math.max(0, 1 - (now - f.fired - f.duration) / 1500);
+        ctx.globalAlpha = 0.9 * fade;
+        ctx.lineWidth = 1.4;
+        polyline(f.path.points.slice(0, Math.max(2, pulse.lit)).map((v) => project(v, 1)));
+        const [hx, hy, hz] = project(pulse.head, 1);
+        if (t < 1 && hz > 0) {
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(hx, hy, params.pointSize * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        const path = (f.arc ??= arcPoints(f.from, f.to));
+        const shown = path.slice(0, Math.max(2, Math.ceil(t * path.length)));
+        fade = t < 1 ? 1 : Math.max(0, 1 - (now - f.fired - f.duration) / 2500);
+        ctx.globalAlpha = 0.85 * fade;
+        ctx.lineWidth = 1.2;
+        polyline(shown.map((v) => project(v as [number, number, number], 1)));
+      }
       ctx.globalAlpha = 1;
-      if (t >= 1 && !f.landed) {
+      if ((f.path ? t >= 0.5 : t >= 1) && !f.landed) {
         f.landed = true;
         landed.push({ at: f.to, color: f.color, born: now });
         fading.push({ id: `land-${now}`, at: f.to, color: f.color, born: now });
@@ -233,8 +258,12 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     setBeacons(next) {
       beacons = next;
     },
-    fire(from, to, color, onLand) {
-      flights.push({ from, to, color, fired: performance.now(), duration: still ? 1 : params.flight * 1000, onLand });
+    fire(from, to, color, onLand, options = {}) {
+      const path = options.path ? surfacePath(options.path, 0.01, 1) : undefined;
+      flights.push({ from, to, color, fired: performance.now(), duration: still ? 1 : Math.max(1, options.duration ?? params.flight * 1000), onLand, path });
+    },
+    setNetwork(lines) {
+      network = lines.map((line) => surfacePath(line, 0.02, 1).points);
     },
     onPick(handler) {
       pickHandler = handler;

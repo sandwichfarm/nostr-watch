@@ -3,6 +3,9 @@
 // monitor places each relay. A side list shows the reports and links to `relay`.
 // Only active monitors (kit/activity.ts) are beacons or the default; one opened
 // by intent is shown anyway. Monitors show their profile name (kit/identity.ts).
+// Two animations: `projectile` (the default) flies each report on an arc in the
+// flight time; `fibre` sends it as a ping along the long-haul fibre network
+// (kit/globe/fibre.ts), out to the relay and back in its measured open RTT.
 
 import { boot } from '../kit/app.ts';
 import { loadMonitors, loadObservations, NoOutbox, subscribeReports } from '../kit/data.ts';
@@ -12,12 +15,13 @@ import { displayName, npubOf, who } from '../kit/identity.ts';
 import { indexerEditor, startIndexers } from '../kit/indexers.ts';
 import { decodeGeohash, type LonLat } from '../kit/geo.ts';
 import { createGlobe, GLOBE_PARAMS, type GlobeParams } from '../kit/globe/index.ts';
+import { FIBRE_EDGES, fibreRoute } from '../kit/globe/fibre.ts';
 import { bindParams } from '../kit/globe/params.ts';
 import { link, onOpen } from '../kit/links.ts';
 import { shortUrl, type Monitor, type Observation } from '../kit/nip66.ts';
 import { loadPrefs, savePrefs } from '../kit/prefs.ts';
 import { spacer } from '../kit/toolbar.ts';
-import { pickDefault, placed, reportsBy } from './src/model.ts';
+import { pickDefault, pingMs, placed, reportsBy } from './src/model.ts';
 import './styles.css';
 
 const SELECTION = 'monitor-globe:selection';
@@ -44,8 +48,13 @@ app.body.prepend(wrap);
 const globe = createGlobe(stage);
 // one NAP-CONFIG schema: the globe controls and the indexer relays
 const indexers = await startIndexers({ config: false });
-const bound = await bindParams(PARAMS, GLOBE_PARAMS, (values) => globe.setParams(values as Partial<GlobeParams>), indexers.config);
-globe.setParams(bound.values as Partial<GlobeParams>);
+const applyParams = (values: Partial<GlobeParams>) => {
+  globe.setParams(values);
+  stage.dataset.animation = values.animation ?? 'projectile';
+};
+const bound = await bindParams(PARAMS, GLOBE_PARAMS, (values) => applyParams(values as Partial<GlobeParams>), indexers.config);
+applyParams(bound.values as Partial<GlobeParams>);
+globe.setNetwork(FIBRE_EDGES.map((edge) => edge.line));
 const panel = h('div', { class: 'overlay mg-panel', hidden: true }, bound.panel, indexerEditor(indexers));
 stage.parentElement!.append(panel);
 gear.addEventListener('click', () => {
@@ -98,16 +107,27 @@ function volley(): void {
   timer = setTimeout(volley, queue.length === 0 ? gap + flightMs() : gap);
 }
 
+/** Fibre paths by monitor and relay place: the network does not change. */
+const routes = new Map<string, LonLat[]>();
+function fibrePath(from: LonLat, to: LonLat): LonLat[] {
+  const key = `${from}|${to}`;
+  let line = routes.get(key);
+  if (!line) routes.set(key, (line = fibreRoute(from, to).line));
+  return line;
+}
+
 function shoot(from: LonLat, report: Observation): void {
   const to = decodeGeohash(report.geohash);
   if (!to) return;
-  globe.fire(from, to, 'warn', () => {
+  const land = () => {
     const row = rows.get(report.url);
     if (!row) return;
     row.classList.remove('hit');
     void row.offsetWidth;
     row.classList.add('hit');
-  });
+  };
+  if (bound.values.animation === 'fibre') globe.fire(from, to, 'warn', land, { path: fibrePath(from, to), duration: pingMs(report, flightMs()) });
+  else globe.fire(from, to, 'warn', land);
 }
 
 function paintList(): void {

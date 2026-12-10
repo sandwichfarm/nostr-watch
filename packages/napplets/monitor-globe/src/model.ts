@@ -31,3 +31,9 @@ export function pickDefault(candidates: string[], reports: Map<string, Observati
 export function placed(reports: Observation[]): Observation[] {
   return reports.filter((o) => !!o.geohash);
 }
+
+/** How long a fibre ping takes, out and back: the report's open RTT in ms, or `fallback` when it has none. */
+export function pingMs(report: Observation, fallback: number): number {
+  const rtt = report.rtt?.open;
+  return typeof rtt === 'number' && Number.isFinite(rtt) && rtt > 0 ? rtt : fallback;
+}

@@ -25,7 +25,7 @@ import {
 } from 'three';
 import { WORLD_LINES, type LonLat } from '../geo.ts';
 import { colours, onColours, type Colours } from '../theme.ts';
-import { age, arcPoints, DEFAULT_GLOBE, reducedMotion, toVector, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
+import { age, arcPoints, DEFAULT_GLOBE, pulseAt, reducedMotion, surfacePath, toVector, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
 
 const POINTS_VERTEX = /* glsl */ `
   attribute float size;
@@ -210,6 +210,14 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
   const arcs = new Group();
   spin.add(arcs);
 
+  // the fibre network, faint, under fibre pulses (shown in fibre mode)
+  const networkMaterial = new LineBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false });
+  const networkLines = new LineSegments(new BufferGeometry(), networkMaterial);
+  networkLines.visible = false;
+  spin.add(networkLines);
+  const heads = new PointLayer(DOT_FRAGMENT, pixelRatio, true);
+  spin.add(heads.object);
+
   let theme: Colours = colours();
   const c = { primary: new Color(), accent: new Color(), warn: new Color(0xffb000), bg: new Color() };
   const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -222,6 +230,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     // mix in sRGB: a 4% lerp in linear space lifts the sphere to a washed grey
     sphereMaterial.color.set(mixHex(next.background, next.text, 0.04));
     meshMaterial.color.copy(c.primary);
+    networkMaterial.color.copy(c.accent);
     bordersMaterial.color.copy(c.primary);
     (glowMaterial.uniforms.tint.value as Color).copy(c.primary);
   };
@@ -323,6 +332,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     spin.rotation.y = angle;
     meshLines.visible = params.mesh;
     borderLines.visible = params.borders;
+    networkLines.visible = params.animation === 'fibre';
     glowMaterial.uniforms.strength.value = params.glow;
 
     const life = params.cooldown * 1000;
@@ -354,13 +364,22 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     beaconLayer.write(beacons.map((b) => ({ at: toVector(b.at).map((x) => x * 1.008) as [number, number, number], size: b.selected ? 26 : 15, alpha: 0.9, color: b.selected ? c.warn : c.accent })));
     beaconCores.write(beacons.map((b) => ({ at: toVector(b.at).map((x) => x * 1.008) as [number, number, number], size: b.selected ? 9 : 6, alpha: 1, color: b.selected ? c.warn : c.accent })));
 
+    const headItems: { at: [number, number, number]; size: number; alpha: number; color: Color }[] = [];
     for (let i = flights.length - 1; i >= 0; i--) {
       const f = flights[i];
       const t = Math.min(1, (now - f.fired) / f.duration);
-      const shown = Math.max(2, Math.ceil(t * f.total));
-      f.line.geometry.setDrawRange(0, shown);
-      (f.line.material as LineBasicMaterial).opacity = t < 1 ? 0.85 : Math.max(0, 0.85 - (now - f.fired - f.duration) / 2500);
-      if (t >= 1 && !f.landed) {
+      if (f.path) {
+        // a pulse out along the fibre and back, paced by distance; it lands half way
+        const pulse = pulseAt(f.path, t);
+        f.line.geometry.setDrawRange(0, Math.max(2, pulse.lit));
+        (f.line.material as LineBasicMaterial).opacity = t < 1 ? 0.9 : Math.max(0, 0.9 - (now - f.fired - f.duration) / 1500);
+        if (t < 1) headItems.push({ at: pulse.head, size: params.pointSize * 2.6, alpha: 1, color: colourOf(f.color) });
+      } else {
+        const shown = Math.max(2, Math.ceil(t * f.total));
+        f.line.geometry.setDrawRange(0, shown);
+        (f.line.material as LineBasicMaterial).opacity = t < 1 ? 0.85 : Math.max(0, 0.85 - (now - f.fired - f.duration) / 2500);
+      }
+      if ((f.path ? t >= 0.5 : t >= 1) && !f.landed) {
         f.landed = true;
         landed.push({ at: f.to, color: f.color, born: now });
         fading.push({ id: `land-${now}-${i}`, at: f.to, color: f.color, born: now });
@@ -373,6 +392,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
         flights.splice(i, 1);
       }
     }
+    heads.write(headItems);
     renderer.render(scene, camera);
   }
   resize();
@@ -393,16 +413,27 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     setBeacons(next) {
       beacons = next;
     },
-    fire(from, to, color, onLand) {
-      const points = arcPoints(from, to);
+    fire(from, to, color, onLand, options = {}) {
+      const path = options.path ? surfacePath(options.path) : undefined;
+      const points = path ? path.points : arcPoints(from, to);
       const positions = new Float32Array(points.flat());
       const geometry = new BufferGeometry();
       geometry.setAttribute('position', new BufferAttribute(positions, 3));
       geometry.setDrawRange(0, 2);
       const line = new Line(geometry, new LineBasicMaterial({ color: colourOf(color), transparent: true, opacity: 0.85 }));
       arcs.add(line);
-      const duration = still ? 1 : params.flight * 1000;
-      flights.push({ from, to, color, fired: performance.now(), duration, line, positions, total: points.length, onLand });
+      const duration = still ? 1 : Math.max(1, options.duration ?? params.flight * 1000);
+      flights.push({ from, to, color, fired: performance.now(), duration, line, positions, total: points.length, onLand, path });
+    },
+    setNetwork(lines) {
+      const segments: number[] = [];
+      for (const line of lines) {
+        const { points } = surfacePath(line, 0.02, 1.0025);
+        for (let i = 1; i < points.length; i++) segments.push(...points[i - 1], ...points[i]);
+      }
+      networkLines.geometry.dispose();
+      networkLines.geometry = new BufferGeometry();
+      networkLines.geometry.setAttribute('position', new BufferAttribute(new Float32Array(segments), 3));
     },
     onPick(handler) {
       pickHandler = handler;

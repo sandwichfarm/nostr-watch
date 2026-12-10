@@ -10,9 +10,10 @@ import { followConfig } from '../settings.ts';
 
 export type ParamDef =
   | { key: string; label: string; type: 'number'; min: number; max: number; step: number; unit?: string; default: number; description?: string }
-  | { key: string; label: string; type: 'boolean'; default: boolean; description?: string };
+  | { key: string; label: string; type: 'boolean'; default: boolean; description?: string }
+  | { key: string; label: string; type: 'select'; options: { value: string; label: string }[]; default: string; description?: string };
 
-export type Values = Record<string, number | boolean>;
+export type Values = Record<string, number | boolean | string>;
 
 export function defaultsOf(defs: ParamDef[]): Values {
   return Object.fromEntries(defs.map((d) => [d.key, d.default]));
@@ -27,7 +28,9 @@ export function schemaOf(defs: ParamDef[], section = 'globe'): Record<string, un
         d.key,
         d.type === 'number'
           ? { type: 'number', title: d.label, description: d.description, minimum: d.min, maximum: d.max, default: d.default, 'x-napplet-section': section }
-          : { type: 'boolean', title: d.label, description: d.description, default: d.default, 'x-napplet-section': section },
+          : d.type === 'boolean'
+            ? { type: 'boolean', title: d.label, description: d.description, default: d.default, 'x-napplet-section': section }
+            : { type: 'string', title: d.label, description: d.description, enum: d.options.map((o) => o.value), default: d.default, 'x-napplet-section': section },
       ]),
     ),
   };
@@ -40,6 +43,7 @@ export function sanitize(defs: ParamDef[], input: Record<string, unknown>): Valu
     const v = input[d.key];
     if (d.type === 'number' && typeof v === 'number' && Number.isFinite(v)) out[d.key] = Math.min(d.max, Math.max(d.min, v));
     if (d.type === 'boolean' && typeof v === 'boolean') out[d.key] = v;
+    if (d.type === 'select' && typeof v === 'string' && d.options.some((o) => o.value === v)) out[d.key] = v;
   }
   return out;
 }
@@ -64,14 +68,15 @@ export async function bindParams(
   extra?: { properties: Record<string, unknown>; onValues(values: Record<string, unknown>): void },
 ): Promise<Bound> {
   const values: Values = { ...defaultsOf(defs), ...sanitize(defs, await loadPrefs(storageKey, defaultsOf(defs))) };
-  const inputs = new Map<string, HTMLInputElement>();
+  const inputs = new Map<string, HTMLInputElement | HTMLSelectElement>();
   const readouts = new Map<string, HTMLElement>();
   const show = (d: ParamDef) => {
     const input = inputs.get(d.key)!;
     if (d.type === 'number') {
       input.value = String(values[d.key]);
       readouts.get(d.key)!.textContent = `${values[d.key]}${d.unit ?? ''}`;
-    } else input.checked = Boolean(values[d.key]);
+    } else if (d.type === 'select') input.value = String(values[d.key]);
+    else (input as HTMLInputElement).checked = Boolean(values[d.key]);
   };
   const panel = h('div', { class: 'params', 'data-testid': 'params' });
   for (const d of defs) {
@@ -87,6 +92,15 @@ export async function bindParams(
       inputs.set(d.key, input);
       readouts.set(d.key, readout);
       panel.append(h('label', { class: 'param' }, h('span', {}, d.label), input, readout));
+    } else if (d.type === 'select') {
+      const input = h('select', { 'aria-label': d.label, 'data-param': d.key, title: d.description ?? d.label }, ...d.options.map((o) => h('option', { value: o.value }, o.label)));
+      input.addEventListener('change', () => {
+        values[d.key] = input.value;
+        savePrefs(storageKey, values);
+        onChange({ ...values });
+      });
+      inputs.set(d.key, input);
+      panel.append(h('label', { class: 'param' }, h('span', {}, d.label), input));
     } else {
       const input = h('input', { type: 'checkbox', 'data-param': d.key });
       input.addEventListener('change', () => {

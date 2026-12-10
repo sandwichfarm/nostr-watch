@@ -37,7 +37,7 @@ app.body.prepend(stage);
 let target: Globe | undefined;
 // one NAP-CONFIG schema: the globe controls and the indexer relays
 const indexers = await startIndexers({ config: false });
-const params = await bindParams(`${PREFS}.globe`, GLOBE_PARAMS.filter((d) => d.key !== 'flight'), (values) => target?.setParams(values), indexers.config);
+const params = await bindParams(`${PREFS}.globe`, GLOBE_PARAMS.filter((d) => d.key !== 'flight' && d.key !== 'animation'), (values) => target?.setParams(values), indexers.config);
 const globe: Globe = createGlobe(stage, params.values);
 target = globe;
 globe.setPaused(prefs.paused);

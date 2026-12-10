@@ -93,3 +93,52 @@ test('the indexer relays join the globe controls in one NAP-CONFIG schema, and i
   await n.frame.getByTestId('gear').click();
   await expect(n.frame.getByTestId('indexer-editor').locator('[data-indexer]')).toHaveCount(3);
 });
+
+test('the animation defaults to projectile; fibre is chosen in the panel and remembered', async ({ page }) => {
+  const n = await open(page, 'monitor-globe');
+  const stage = n.frame.getByTestId('stage');
+  const mode = n.frame.locator('select[data-param="animation"]');
+  await expect(stage).toHaveAttribute('data-animation', 'projectile');
+  await n.frame.getByTestId('gear').click();
+  await expect(mode).toHaveValue('projectile');
+  // pause and let what is in flight land, so every hit after the switch is a fibre ping
+  await n.frame.getByTestId('pause').click();
+  await page.waitForTimeout(3500);
+  const before = await n.frame.locator('.side-row.hit').count();
+  await mode.selectOption('fibre');
+  await expect(stage).toHaveAttribute('data-animation', 'fibre');
+  await n.frame.getByTestId('pause').click();
+  // pings land: a report row lights when its pulse reaches the relay
+  await expect.poll(() => n.frame.locator('.side-row.hit').count(), { timeout: 10_000 }).toBeGreaterThan(before);
+  await page.waitForTimeout(500);
+  await page.reload();
+  const again = page.frameLocator('iframe[data-testid="napplet"]');
+  await again.locator('html[data-ready="true"]').waitFor({ state: 'attached', timeout: 15_000 });
+  await expect(again.getByTestId('stage')).toHaveAttribute('data-animation', 'fibre');
+  await expect(again.locator('select[data-param="animation"]')).toHaveValue('fibre');
+});
+
+test('the animation is a string enum in the NAP-CONFIG schema', async ({ page }) => {
+  const n = await open(page, 'monitor-globe');
+  await expect.poll(async () => (await n.sent()).filter((m) => m.type.startsWith('config.register')).length).toBe(1);
+  const [registration] = (await n.sent()).filter((m) => m.type.startsWith('config.register'));
+  const properties = (registration.schema as { properties: Record<string, { type: string; enum?: string[]; default?: unknown }> }).properties;
+  expect(properties.animation).toMatchObject({ type: 'string', enum: ['projectile', 'fibre'], default: 'projectile' });
+});
+
+// Fibre mode for the PR: the faint network and the pings riding it, saved to
+// monitor-globe/screenshots/fibre-<frame>-<scheme>.png as harness/tests/frames.spec.ts does.
+for (const [frame, size] of [['regular', [900, 600]], ['wide', [1600, 1000]]] as const) {
+  for (const scheme of ['dark', 'light'] as const) {
+    test(`fibre mode at ${frame}, ${scheme}`, async ({ page }) => {
+      const n = await open(page, 'monitor-globe', { size: [...size], scheme });
+      await n.frame.getByTestId('gear').click();
+      await n.frame.locator('select[data-param="animation"]').selectOption('fibre');
+      // regular keeps the controls open, to show the switch; wide shows the globe alone
+      if (frame === 'wide') await n.frame.getByTestId('gear').click();
+      await expect(n.frame.getByTestId('stage')).toHaveAttribute('data-animation', 'fibre');
+      await page.waitForTimeout(2500);
+      await page.screenshot({ path: new URL(`../screenshots/fibre-${frame}-${scheme}.png`, import.meta.url).pathname });
+    });
+  }
+}

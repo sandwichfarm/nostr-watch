@@ -2,7 +2,7 @@
 
 # @nostrwatch
 
-A TypeScript monorepo for monitoring, auditing, and describing Nostr relays. `@nostrwatch` is an [OpenSats](https://opensats.org) grant recipient.
+A TypeScript monorepo for monitoring, auditing, and describing nostr relays. `@nostrwatch` is an [OpenSats](https://opensats.org) grant recipient.
 
 ## Overview
 

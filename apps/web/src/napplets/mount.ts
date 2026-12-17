@@ -1,0 +1,31 @@
+// Mounts napplet slots into `[data-slot-mount]` placeholders on every (client-routed) page load.
+// Bundled as an external module (no inline island scripts: the CSP only hashes the head script).
+import { mount, unmount } from 'svelte'
+import NappletSlot from './NappletSlot.svelte'
+import { isNapplet, type NappletName } from './policy.ts'
+
+const mounted = new Map<Element, ReturnType<typeof mount>>()
+
+export function mountSlots(root: ParentNode = document): number {
+  for (const [el, app] of mounted) if (!el.isConnected) (unmount(app), mounted.delete(el))
+  let n = 0
+  for (const el of root.querySelectorAll<HTMLElement>('[data-slot-mount]')) {
+    if (mounted.has(el)) continue
+    const initial: NappletName = isNapplet(el.dataset.initial) ? el.dataset.initial : 'monitor-map'
+    el.replaceChildren()
+    mounted.set(
+      el,
+      mount(NappletSlot, {
+        target: el,
+        props: { id: el.dataset.slotMount || 'monitors', initial, label: el.dataset.label || 'monitors' },
+      }),
+    )
+    n++
+  }
+  return n
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('astro:page-load', () => mountSlots())
+  mountSlots()
+}

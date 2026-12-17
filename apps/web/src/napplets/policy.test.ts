@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest'
+import {
+  domainsOf,
+  grantedDomains,
+  intentToPath,
+  isNapplet,
+  isOwnPath,
+  missingDomains,
+  readSlot,
+  shellSrc,
+  themeFor,
+  toHex,
+  writeSlot,
+} from './policy.ts'
+
+const manifest = {
+  kind: 35129,
+  tags: [
+    ['d', 'monitor-map'],
+    ['R', 'intent'],
+    ['R', 'outbox'],
+    ['R', 'storage'],
+    ['O', 'theme'],
+    ['O', 'resource'],
+    ['O', 'intent'],
+  ],
+}
+const mem = () => {
+  const m = new Map<string, string>()
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }
+}
+
+describe('napplet policy', () => {
+  it('knows only the two monitor napplets', () => {
+    expect(isNapplet('monitor-map')).toBe(true)
+    expect(isNapplet('monitor-globe')).toBe(true)
+    expect(isNapplet('../x')).toBe(false)
+    expect(isNapplet(3)).toBe(false)
+  })
+  it('grants declared domains except resource, deduplicated', () => {
+    expect(domainsOf(manifest, 'R')).toEqual(['intent', 'outbox', 'storage'])
+    expect(grantedDomains(manifest)).toEqual(['intent', 'outbox', 'storage', 'theme'])
+    expect(missingDomains(manifest, ['intent', 'outbox'])).toEqual(['storage'])
+    expect(missingDomains({ kind: 1, tags: [['R', 'shell']] }, [])).toEqual([])
+  })
+  it('themes only with #rrggbb colours, else brand', () => {
+    const t = themeFor({ scheme: 'light', bg: '#ABCDEF', fg: 'red', primary: 'url(x)', skin: 'paper' })
+    expect(t.scheme).toBe('light')
+    expect(t.colors.background).toBe('#abcdef')
+    expect(t.colors.text).toMatch(/^#[0-9a-f]{6}$/)
+    expect(t.colors.primary).not.toContain('url')
+    expect(t.title).toBe('nostr.watch paper light')
+    expect(themeFor({ skin: 'BAD;x' }).title).toBe('nostr.watch dark')
+  })
+  it('converts computed colours to hex', () => {
+    expect(toHex('rgb(11, 13, 14)')).toBe('#0b0d0e')
+    expect(toHex('rgba(255,0,0,0.5)')).toBe('#ff0000')
+    expect(toHex(' #A0B1C2 ')).toBe('#a0b1c2')
+    expect(toHex('rgb(300,0,0)')).toBeUndefined()
+    expect(toHex('hsl(1 2% 3%)')).toBeUndefined()
+    expect(toHex('')).toBeUndefined()
+    expect(toHex(null)).toBeUndefined()
+  })
+  it('maps intents to our own paths only', () => {
+    expect(
+      intentToPath({ archetype: 'relay', uri: 'napplet:relay/open?url=wss%3A%2F%2Frelay.damus.io' }),
+    ).toBe('/relays/wss/relay.damus.io/')
+    expect(intentToPath({ archetype: 'relay', params: { url: 'javascript:alert(1)' } })).toBeNull()
+    expect(intentToPath({ archetype: 'monitor', params: { monitor: 'a'.repeat(64) } })).toMatch(
+      /^\/monitors\/npub1[0-9a-z]+\/$/,
+    )
+    expect(intentToPath({ archetype: 'monitor', params: { monitor: 'zz' } })).toBeNull()
+    expect(intentToPath({ archetype: 'other', uri: 'x?url=wss://a.b' })).toBeNull()
+    expect(intentToPath({})).toBeNull()
+  })
+  it('accepts only same-origin section paths', () => {
+    expect(isOwnPath('/relays/wss/relay.damus.io/')).toBe(true)
+    expect(isOwnPath('//evil.com/relays/x/')).toBe(false)
+    expect(isOwnPath('/relays//evil/')).toBe(false)
+    expect(isOwnPath('https://evil.com/')).toBe(false)
+    expect(isOwnPath(null)).toBe(false)
+  })
+  it('builds the shell URL with validated colours', () => {
+    const u = new URL(shellSrc('monitor-globe', { scheme: 'light', bg: '#010203', fg: 'nope' }), 'https://x')
+    expect(u.pathname).toBe('/napplets/shell/')
+    expect(u.searchParams.get('napplet')).toBe('monitor-globe')
+    expect(u.searchParams.get('scheme')).toBe('light')
+    expect(u.searchParams.get('bg')).toBe('#010203')
+    expect(u.searchParams.has('fg')).toBe(false)
+    expect(
+      new URL(shellSrc('monitor-map', { primary: '#00ff00' }), 'https://x').searchParams.get('primary'),
+    ).toBe('#00ff00')
+  })
+  it('remembers the slot choice and tolerates junk', () => {
+    const s = mem()
+    expect(readSlot(s, 'home', 'monitor-map')).toBe('monitor-map')
+    writeSlot(s, 'home', 'monitor-globe')
+    expect(readSlot(s, 'home', 'monitor-map')).toBe('monitor-globe')
+    s.m.set('nw.slot.v1', '{bad')
+    expect(readSlot(s, 'home', 'monitor-map')).toBe('monitor-map')
+    writeSlot(s, 'home', 'monitor-globe')
+    expect(readSlot(s, 'home', 'monitor-map')).toBe('monitor-globe')
+    s.m.set('nw.slot.v1', '[1]')
+    writeSlot(s, 'x', 'monitor-map')
+    expect(readSlot(s, 'x', 'monitor-globe')).toBe('monitor-map')
+    writeSlot(null, 'x', 'monitor-map')
+    writeSlot(
+      {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('quota')
+        },
+      },
+      'x',
+      'monitor-map',
+    )
+    expect(readSlot(null, 'x', 'monitor-globe')).toBe('monitor-globe')
+    expect(
+      readSlot(
+        {
+          getItem: () => {
+            throw new Error('denied')
+          },
+        },
+        'x',
+        'monitor-map',
+      ),
+    ).toBe('monitor-map')
+  })
+})

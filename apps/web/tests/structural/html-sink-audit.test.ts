@@ -18,6 +18,10 @@ const ALLOWED = new Set(['src/security/sanitize.ts'])
 // CSP-hashed HEAD_SCRIPT and the safeJsonLd-escaped JSON-LD. Any other sink in that file still fails.
 const EXEMPT_SNIPPETS: Record<string, string[]> = {
   'src/layouts/Base.astro': ['set:html={HEAD_SCRIPT}', 'set:html={safeJsonLd(ld)}'],
+  // The napplet shell loads a built napplet (our own same-origin artifact) into a sandbox="allow-scripts"
+  // frame (opaque origin, no same-origin access), after Kehto's assertNappletHasNoFrame and only via
+  // Kehto's prepareNappletSrcdoc, under a frame-src 'none' navigation lock.
+  'src/napplets/host.ts': ['frame.srcdoc = prepareNappletSrcdoc('],
 }
 
 export function findSinks(file: string, text: string): string[] {

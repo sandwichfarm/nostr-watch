@@ -1,0 +1,151 @@
+// Pure policy for the napplet slot host: which napplets, which domains, which theme, which intents.
+// No DOM and no Kehto imports here, so every rule is unit-tested.
+import { npubEncode } from 'applesauce-core/helpers/pointers'
+import { relayPath } from '../domain/relay-path.ts'
+
+export const NAPPLETS = ['monitor-map', 'monitor-globe'] as const
+export type NappletName = (typeof NAPPLETS)[number]
+export type Scheme = 'dark' | 'light'
+
+export interface Manifest {
+  kind: number
+  tags: string[][]
+  content?: string
+}
+
+export const isNapplet = (v: unknown): v is NappletName =>
+  typeof v === 'string' && (NAPPLETS as readonly string[]).includes(v)
+
+/** Domains a manifest declares, by tag: R = required, O = optional. */
+export const domainsOf = (m: Manifest, tag: 'R' | 'O'): string[] =>
+  m.tags.filter((t) => t[0] === tag && typeof t[1] === 'string').map((t) => t[1])
+
+/** Domains this read-only shell gives: everything declared except `resource` (no remote bytes). */
+export function grantedDomains(m: Manifest): string[] {
+  return [...new Set([...domainsOf(m, 'R'), ...domainsOf(m, 'O')])].filter((d) => d !== 'resource')
+}
+
+/** Required domains the shell can't give: a napplet with any of these is refused. */
+export const missingDomains = (m: Manifest, granted: readonly string[]): string[] =>
+  domainsOf(m, 'R').filter((d) => d !== 'shell' && !granted.includes(d))
+
+const HEX6 = /^#[0-9a-f]{6}$/i
+const BRAND: Record<Scheme, { background: string; text: string; primary: string }> = {
+  dark: { background: '#0b0d0e', text: '#d9dee0', primary: '#39ff88' },
+  light: { background: '#f4f5f4', text: '#15191b', primary: '#0a8a45' },
+}
+
+export interface ThemeInput {
+  scheme?: unknown
+  bg?: unknown
+  fg?: unknown
+  primary?: unknown
+  skin?: unknown
+}
+
+/** NAP-THEME payload. Only #rrggbb colours pass; anything else falls back to the brand theme. */
+export function themeFor(t: ThemeInput) {
+  const scheme: Scheme = t.scheme === 'light' ? 'light' : 'dark'
+  const hex = (x: unknown) => (typeof x === 'string' && HEX6.test(x) ? x.toLowerCase() : undefined)
+  const skin = typeof t.skin === 'string' && /^[a-z-]{3,24}$/.test(t.skin) ? t.skin : ''
+  const base = BRAND[scheme]
+  return {
+    scheme,
+    title: `nostr.watch ${skin ? `${skin} ` : ''}${scheme}`,
+    colors: {
+      background: hex(t.bg) ?? base.background,
+      text: hex(t.fg) ?? base.text,
+      primary: hex(t.primary) ?? base.primary,
+    },
+  }
+}
+
+/** Convert any CSS colour string the browser computed (rgb()/rgba()/#hex) to #rrggbb, or undefined. */
+export function toHex(css: string | null | undefined): string | undefined {
+  if (!css) return undefined
+  const s = css.trim()
+  if (HEX6.test(s)) return s.toLowerCase()
+  const m = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/i.exec(s)
+  if (!m) return undefined
+  const n = m.slice(1, 4).map(Number)
+  if (n.some((x) => x > 255)) return undefined
+  return `#${n.map((x) => x.toString(16).padStart(2, '0')).join('')}`
+}
+
+export interface IntentRequest {
+  archetype?: unknown
+  uri?: unknown
+  convention?: unknown
+  params?: unknown
+}
+
+/**
+ * Map a napplet intent to one of our own pages. Only two archetypes are answered, and only with
+ * same-origin absolute paths built from validated values; everything else returns null (refused).
+ */
+export function intentToPath(req: IntentRequest): string | null {
+  const uri = String(req.uri ?? req.convention ?? '')
+  const q = uri.includes('?') ? uri.slice(uri.indexOf('?') + 1) : ''
+  const params: Record<string, string> = {}
+  if (req.params && typeof req.params === 'object')
+    for (const [k, v] of Object.entries(req.params as Record<string, unknown>))
+      if (typeof v === 'string') params[k] = v
+  for (const [k, v] of new URLSearchParams(q)) params[k] = v
+  if (req.archetype === 'relay' && params.url) return relayPath(params.url)
+  if (req.archetype === 'monitor') {
+    const hex = params.monitor ?? params.pubkey ?? ''
+    if (/^[0-9a-f]{64}$/.test(hex)) return `/monitors/${npubEncode(hex)}/`
+  }
+  return null
+}
+
+/** True only for same-origin absolute paths into our own sections (defence in depth for navigation). */
+export const isOwnPath = (p: unknown): p is string =>
+  typeof p === 'string' && /^\/(relays|monitors)\/[A-Za-z0-9._~%\-/:]+\/$/.test(p) && !p.includes('//')
+
+/** URL of the shell document for a slot; colours are re-validated by the shell itself. */
+export function shellSrc(name: NappletName, t: ThemeInput = {}): string {
+  const th = themeFor(t)
+  const q = new URLSearchParams({ napplet: name, scheme: th.scheme })
+  if (HEX6.test(String(t.bg))) q.set('bg', th.colors.background)
+  if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
+  if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)
+  return `/napplets/shell/?${q}`
+}
+
+export const SLOT_KEY = 'nw.slot.v1'
+
+/** Remembered napplet per slot id; unknown values fall back to the given default. */
+export function readSlot(
+  storage: Pick<Storage, 'getItem'> | null,
+  id: string,
+  fallback: NappletName,
+): NappletName {
+  try {
+    const all = JSON.parse(storage?.getItem(SLOT_KEY) ?? '{}') as Record<string, unknown>
+    return isNapplet(all?.[id]) ? (all[id] as NappletName) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function writeSlot(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null,
+  id: string,
+  name: NappletName,
+): void {
+  if (!storage || !isNapplet(name)) return
+  let all: Record<string, unknown> = {}
+  try {
+    const parsed = JSON.parse(storage.getItem(SLOT_KEY) ?? '{}')
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) all = parsed
+  } catch {
+    /* corrupt: start over */
+  }
+  all[id] = name
+  try {
+    storage.setItem(SLOT_KEY, JSON.stringify(all))
+  } catch {
+    /* quota or privacy mode */
+  }
+}

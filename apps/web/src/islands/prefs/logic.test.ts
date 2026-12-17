@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import {
+  exportFileName,
+  groupedRegistry,
+  importSummary,
+  moveItem,
+  optionLabel,
+  sourceLabel,
+  toggleItem,
+} from './logic.ts'
+import { cycle, healthBySource, relativeAge, sourceDots } from '../shell/statusbar-logic.ts'
+import { invert, shouldMorph } from '../shell/morph-logic.ts'
+
+describe('prefs UI logic', () => {
+  it('groups the registry in display order', () => {
+    const g = groupedRegistry()
+    expect(g[0].group).toBe('appearance')
+    expect(g.flatMap((x) => x.defs).length).toBeGreaterThan(10)
+    expect(groupedRegistry([])).toEqual([])
+  })
+  it('moves and toggles list items', () => {
+    expect(moveItem(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c'])
+    expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b'])
+    expect(moveItem(['a', 'b'], 5, 1)).toEqual(['a', 'b'])
+    const opts = ['nip66', 'rest', 'cvm']
+    expect(toggleItem(['cvm'], 'nip66', opts)).toEqual(['nip66', 'cvm'])
+    expect(toggleItem(['nip66', 'cvm'], 'cvm', opts)).toEqual(['nip66'])
+    expect(toggleItem(['nip66'], 'nip66', opts, true)).toEqual(['nip66'])
+    expect(toggleItem(['nip66'], 'nip66', opts)).toEqual([])
+  })
+  it('labels and summaries', () => {
+    expect(sourceLabel('rest')).toBe('API')
+    expect(sourceLabel('x')).toBe('x')
+    expect(optionLabel('refined-graphite')).toBe('refined graphite')
+    expect(exportFileName(new Date('2026-12-17T10:00:00Z'))).toBe('nostr-watch-preferences-2026-12-17.json')
+    expect(importSummary({ applied: [], rejected: [] })).toBe('nothing to import')
+    expect(importSummary({ applied: ['a'], rejected: [] })).toBe('applied 1')
+    expect(importSummary({ applied: [], rejected: ['x', 'y'] })).toBe('applied none; ignored 2 (x, y)')
+  })
+})
+
+describe('status bar logic', () => {
+  it('formats relative ages', () => {
+    const now = 1_000_000_000_000
+    expect(relativeAge(now / 1000 - 5, now)).toBe('5s ago')
+    expect(relativeAge(now / 1000 - 120, now)).toBe('2m ago')
+    expect(relativeAge(now / 1000 - 7200, now)).toBe('2h ago')
+    expect(relativeAge(now / 1000 - 3 * 86400, now)).toBe('3d ago')
+    expect(relativeAge(now / 1000 + 50, now)).toBe('0s ago')
+  })
+  it('cycles options', () => {
+    expect(cycle(['a', 'b', 'c'], 'c')).toBe('a')
+    expect(cycle(['a', 'b'], 'zz')).toBe('a')
+  })
+  it('derives dots and worst health per source', () => {
+    const h = healthBySource({
+      'rest:relays': { source: 'rest', state: 'closed' },
+      'rest:monitors': { source: 'rest', state: 'open' },
+      'cvm:relays': { source: 'cvm', state: 'half-open' },
+      'nip66:relays': { source: 'nip66', state: 'weird' },
+    })
+    expect(h).toEqual({ rest: 'open', cvm: 'half-open', nip66: 'weird' })
+    expect(sourceDots(['nip66', 'rest', 'cvm'], ['nip66', 'rest'], h)).toEqual({
+      nip66: 'live',
+      rest: 'down',
+      cvm: 'off',
+    })
+    expect(sourceDots(['nip66'], ['nip66'])).toEqual({ nip66: 'live' })
+  })
+})
+
+describe('morph logic', () => {
+  it('inverts rects and refuses degenerate ones', () => {
+    expect(
+      invert({ left: 10, top: 20, width: 100, height: 10 }, { left: 0, top: 0, width: 200, height: 20 }),
+    ).toBe('translate(10.0px, 20.0px) scale(0.500, 0.500)')
+    expect(
+      invert({ left: 0, top: 0, width: 0, height: 1 }, { left: 0, top: 0, width: 1, height: 1 }),
+    ).toBeNull()
+    expect(
+      invert({ left: Infinity, top: 0, width: 1, height: 1 }, { left: 0, top: 0, width: 1, height: 1 }),
+    ).toBeNull()
+  })
+  it('morphs only with motion on and a safe key', () => {
+    expect(shouldMorph('full', 'cascade', 'wss://relay.x')).toBe(true)
+    expect(shouldMorph('system', undefined, 'relay.x')).toBe(true)
+    expect(shouldMorph('reduced', 'cascade', 'k')).toBe(false)
+    expect(shouldMorph('off', 'cascade', 'k')).toBe(false)
+    expect(shouldMorph('full', 'off', 'k')).toBe(false)
+    expect(shouldMorph('full', 'cascade', null)).toBe(false)
+    expect(shouldMorph('full', 'cascade', '<x>')).toBe(false)
+  })
+})

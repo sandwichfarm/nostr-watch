@@ -58,4 +58,31 @@ const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ')
       >
     </div>
   </details>
+  <script>
+    import './statusbar.ts'
+    import './morph.ts'
+  </script>
 </footer>
+<style is:global>
+  .statusbar-pop {
+    position: fixed;
+    bottom: 32px;
+    left: 8px;
+    z-index: 50;
+  }
+  .prefs-drawer {
+    position: fixed;
+    right: 0;
+    top: 40px;
+    bottom: 28px;
+    width: min(420px, 100vw);
+    overflow: auto;
+    padding: 12px;
+    background: var(--surface);
+    z-index: 40;
+    box-shadow: var(--shadow-pop, 0 8px 24px rgb(0 0 0 / 0.4));
+  }
+  .statusbar .dot.down {
+    background: var(--bad, #ff4d6d);
+  }
+</style>

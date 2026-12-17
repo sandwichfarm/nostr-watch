@@ -1,0 +1,57 @@
+---
+// The napplet slot shell document (see src/napplets/host.ts). Not a content page: noindex, no twins.
+// Its own CSP: no inline script at all, connect to self only, and frame-src 'none' (Kehto's
+// navigation lock for the napplet's srcdoc frame).
+const csp = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content={csp} />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>napplet slot · nostr.watch</title>
+    <style>
+      html,
+      body,
+      #frame {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+      }
+      #frame iframe {
+        border: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #refused {
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        padding: 12px;
+        opacity: 0.75;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="frame"></div>
+    <p id="refused" hidden></p>
+    <script>
+      import '../../../napplets/host.ts'
+    </script>
+  </body>
+</html>

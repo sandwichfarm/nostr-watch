@@ -38,18 +38,23 @@ const fastest = [...snap.relays]
       <RelayTable relays={fastest} limit={10} caption="fastest relays" />
     </Panel>
     <Panel title="monitors" surface>
-      <ul class="fill-list">
-        {
-          snap.monitors.slice(0, 12).map((m) => (
-            <li>
-              <a href={monitorPath(m)}>{text(m.name ?? m.pubkey.slice(0, 12), 60)}</a>
-              <span class="muted num">{m.relaysSeen} relays</span>
-            </li>
-          ))
-        }
-      </ul>
+      <div data-slot-mount="home" data-initial="monitor-map" data-label="monitors">
+        <ul class="fill-list">
+          {
+            snap.monitors.slice(0, 12).map((m) => (
+              <li>
+                <a href={monitorPath(m)}>{text(m.name ?? m.pubkey.slice(0, 12), 60)}</a>
+                <span class="muted num">{m.relaysSeen} relays</span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
     </Panel>
   </div>
+  <script>
+    import '../napplets/mount.ts'
+  </script>
   <nav class="entry" aria-label="sections">
     <a href="/relays/">find a relay · {n.relays.toLocaleString('en')} observed</a>
     <a href="/monitors/">monitors · {n.monitors}</a>

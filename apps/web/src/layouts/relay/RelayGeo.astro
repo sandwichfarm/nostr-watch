@@ -31,7 +31,17 @@ const facts: [string, string | null][] = [
         facts.map(([k, v]) => (
           <>
             <dt>{k}</dt>
-            <dd>{v ? text(v, 160) : <span class="faint">—</span>}</dd>
+            <dd>
+              {v ? (
+                text(v, 160)
+              ) : k === 'nip-11 countries' ? (
+                <span class="faint" title="no relay_countries in the NIP-11 fields this snapshot keeps">
+                  not published
+                </span>
+              ) : (
+                <span class="faint">—</span>
+              )}
+            </dd>
           </>
         ))
       }
@@ -53,6 +63,7 @@ const facts: [string, string | null][] = [
               data-chrome="off"
               data-look="relay"
               data-relay={r.url}
+              data-monitors={[...new Set(r.observations.map((o) => o.monitor))].join(',')}
             />
             <div class="legend">
               <span class="state online">online</span>

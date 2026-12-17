@@ -12,7 +12,7 @@ Hover for a tooltip, click a monitor to select it (remembered with NAP-STORAGE),
   `relays`: every relay a monitor places, in its own nostr.watch colour, offline ones faint, with every active
   monitor as a cyan square, on the whole world at 2:1 and without animation; or `relay`: the one relay named by
   the `relay` setting, a ws(s) url, in its colour with the located monitors that reported it, the map fitted to
-  them), and `toolbar`, `legend` and `texture` (the scanlines), all on by default. Without `config` the defaults
+  them; `monitors`, comma-separated hex pubkeys, adds monitors the host knows reported it), and `toolbar`, `legend` and `texture` (the scanlines), all on by default. Without `config` the defaults
   apply.
 - **Snapshots:** when nothing loaded is recent enough for any monitor to count as active (a shell serving an
   hours-old snapshot), activity and relay liveness are judged as of the newest event instead of now.

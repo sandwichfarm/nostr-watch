@@ -1,5 +1,5 @@
 // The napplet slot shell: a minimal Kehto host, one sandboxed napplet per document.
-//   /napplets/shell/?napplet=monitor-map|monitor-globe&scheme=dark|light[&bg=&fg=&primary=][&look=panel|relay][&relay=wss://…]
+//   /napplets/shell/?napplet=monitor-map|monitor-globe&scheme=dark|light[&bg=&fg=&primary=][&look=panel|relay][&relay=wss://…][&monitors=<hex>,…]
 // This document is embedded by a same-origin slot iframe. It owns the Kehto bridge, serves only the
 // NAP domains the napplet's manifest declares (minus `resource`), and puts the napplet in a
 // `sandbox="allow-scripts"` srcdoc frame behind this page's `frame-src 'none'` navigation lock.
@@ -23,6 +23,7 @@ import { verifyEvent, type NostrEvent } from 'applesauce-core/helpers/event'
 import {
   configFor,
   focusRelay,
+  focusMonitors,
   grantedDomains,
   isLook,
   intentToPath,
@@ -77,7 +78,12 @@ async function start(): Promise<void> {
     // NAP-CONFIG: the shell is the only writer; a slot's look sets the napplet's settings
     overrides: {
       config: {
-        values: configFor(name, isLook(look) ? look : 'default', focusRelay(query.get('relay'))),
+        values: configFor(
+          name,
+          isLook(look) ? look : 'default',
+          focusRelay(query.get('relay')),
+          focusMonitors(query.get('monitors')),
+        ),
       } as never,
     },
   })

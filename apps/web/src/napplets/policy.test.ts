@@ -3,6 +3,7 @@ import {
   configFor,
   domainsOf,
   focusRelay,
+  focusMonitors,
   overPage,
   isLook,
   grantedDomains,
@@ -165,6 +166,7 @@ describe('napplet policy', () => {
     expect(configFor('monitor-map', 'relay', 'wss://r.example/')).toEqual({
       layer: 'relay',
       relay: 'wss://r.example/',
+      monitors: '',
       toolbar: false,
       legend: false,
       texture: false,
@@ -192,5 +194,21 @@ describe('napplet policy', () => {
     expect(overPage('rgba(300, 0, 0, 1)', '#000000')).toBeUndefined()
     expect(overPage('rgba(0, 0, 0, 0.5)', 'nope')).toBe('#000000')
     expect(overPage(null, '#000000')).toBeUndefined()
+  })
+
+  it('passes the reporting monitors to the relay look only', () => {
+    const a = 'a'.repeat(64)
+    const b = 'b'.repeat(64)
+    expect(focusMonitors(`${a.toUpperCase()},${a}, ${b},x`)).toEqual([a, b])
+    expect(focusMonitors(42)).toEqual([])
+    expect(focusMonitors('a'.repeat(5000))).toEqual([])
+    expect(configFor('monitor-map', 'relay', 'wss://r.example/', [a, 'bad'])).toMatchObject({ monitors: a })
+    const src = new URL(shellSrc('monitor-map', {}, 'relay', 'wss://r.example/', [a, b]), 'https://x.example')
+    expect(src.searchParams.get('monitors')).toBe(`${a},${b}`)
+    expect(
+      new URL(shellSrc('monitor-map', {}, 'panel', null, [a]), 'https://x.example').searchParams.has(
+        'monitors',
+      ),
+    ).toBe(false)
   })
 })

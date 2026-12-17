@@ -19,6 +19,12 @@
   let vitals = $state<ReturnType<typeof fallbackVitals>>(null)
   let nips = $state(0)
 
+  // the site's form of a relay url (as the snapshot and the prerendered pages carry it): a relay at the host's
+  // root keeps its trailing slash (`wss://nos.lol/`); one with a path doesn't
+  const shown = $derived(
+    target?.ok ? (/^wss?:\/\/[^/]+$/i.test(target.url) ? `${target.url}/` : target.url) : '',
+  )
+
   const host = $derived.by(() => {
     if (!target?.ok) return ''
     try {
@@ -46,8 +52,15 @@
       phase = 'none'
       return
     }
+    let rt: ReturnType<typeof getRuntime>
+    try {
+      rt = getRuntime()
+    } catch {
+      phase = 'none' // no runtime, no live lookup: say so instead of waiting
+      return
+    }
     let alive = true
-    void lookupChecks(getRuntime(), relays, target.url).then((got) => {
+    void lookupChecks(rt, relays, target.url).then((got) => {
       if (!alive) return
       vitals = fallbackVitals(got.checks, Math.floor(Date.now() / 1000))
       nips = got.nips
@@ -92,11 +105,11 @@
   {:else}
     <div class="relay-hero">
       <div class="hero-line">
-        <RelayIdent url={target.url} cls="avatar" />
+        <RelayIdent url={shown} cls="avatar" />
         <h1 class="px-h1 ellipsis">{host}</h1>
       </div>
     </div>
-    <code class="muted url">{target.url}</code>
+    <code class="muted url">{shown}</code>
     <p class="muted" aria-live="polite">
       {phase === 'looking'
         ? 'looking this relay up live via nip-66…'
@@ -124,8 +137,8 @@
       <div class="empty panel">
         <div class="px-h2">no monitor has reported this relay</div>
         <p class="prose">
-          none of the monitors you use has published a NIP-66 observation for this address recently. it may be
-          new, private, or offline.
+          none of the monitors you use has published a NIP-66 observation for this address in the last 30
+          days. it may be new, private, or offline.
         </p>
         <div class="row">
           <a class="btn" href="/monitors/">choose more monitors</a>

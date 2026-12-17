@@ -12,6 +12,7 @@
 //            colour, every active monitor as a square, the whole world at 2:1, nothing animated) or
 //            `relay` (one relay, set by `relay`, in its colour and the monitors that reported it, fitted)
 //   relay    the relay url the `relay` layer shows
+//   monitors the monitors the host knows reported that relay (hex pubkeys, comma-separated), plotted too
 //   toolbar  the pause button and the selected-monitor chip
 //   legend   the key in the corner (a shell that draws its own turns it off)
 //   texture  the faint scanlines
@@ -31,7 +32,7 @@ import { loadPrefs, savePrefs } from '../kit/prefs.ts';
 import { spacer } from '../kit/toolbar.ts';
 import { intentOpen } from '@napplet/sdk';
 import { onOpen } from '../kit/links.ts';
-import { fitExtent, latestBy, pingDuration, project, relayPoints, sameRelay, TRIMMED, viewport, WORLD, type Extent, type RelayPoint, type View } from './src/model.ts';
+import { fitExtent, hostMonitors, latestBy, pingDuration, project, relayPoints, sameRelay, TRIMMED, viewport, WORLD, type Extent, type RelayPoint, type View } from './src/model.ts';
 import './styles.css';
 
 const SELECTION = 'monitor-map:selection';
@@ -43,12 +44,13 @@ const SETTINGS = {
   properties: {
     layer: { type: 'string', title: 'what the map shows', enum: ['monitor', 'relays', 'relay'], enumDescriptions: ['one monitor and the relays it reports, pinging', 'every placed relay in its own colour, and every monitor', 'one relay in its colour and the monitors that reported it, fitted to them'], default: 'monitor' },
     relay: { type: 'string', title: 'the relay the relay layer shows (a ws or wss url)', default: '' },
+    monitors: { type: 'string', title: 'monitors the host knows reported that relay (comma-separated hex pubkeys), plotted with those whose reports it can read', default: '' },
     toolbar: { type: 'boolean', title: 'show the toolbar', default: true },
     legend: { type: 'boolean', title: 'show the legend', default: true },
     texture: { type: 'boolean', title: 'scanlines', default: true },
   },
 };
-const settings = await readConfig<{ layer: 'monitor' | 'relays' | 'relay'; relay: string; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
+const settings = await readConfig<{ layer: 'monitor' | 'relays' | 'relay'; relay: string; monitors: string; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
 const focus = settings.layer === 'relay' && /^wss?:\/\/[^\s]{1,500}$/i.test(settings.relay) ? settings.relay : '';
 // the relay layer is the relays layer drawn for one relay and its monitors, in a box fitted to them
 const relaysLayer = settings.layer === 'relays' || !!focus;
@@ -325,7 +327,8 @@ try {
     if (focus) {
       // one relay: its newest placed report, and every located monitor that reported it (active or not)
       const mine = observed.items.filter((o) => sameRelay(o.url, focus));
-      const by = new Set(mine.map((o) => o.monitor));
+      // the reports the napplet can read, plus the monitors the host says reported it (its snapshot may hold more)
+      const by = new Set([...mine.map((o) => o.monitor), ...hostMonitors(settings.monitors)]);
       geo = new Map([...all].filter(([pk]) => by.has(pk)));
       points = relayPoints(mine, at).slice(0, 1).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, url: focus, at: ll, colour: tinted({ ...p, url: focus }) }] : [] });
       extent = fitExtent([...points.map((p) => p.at), ...geo.values()]);

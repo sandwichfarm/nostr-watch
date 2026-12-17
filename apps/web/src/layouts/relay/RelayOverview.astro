@@ -20,6 +20,12 @@ const reads = r.observations
   .map((o) => o.read)
   .filter((v): v is number => v != null)
   .sort((a, b) => a - b)
+// both rtt tiles draw the same series the snapshot has: this relay's per-monitor values, fastest first (the
+// mockup's read spark; it has no open history either, so open is drawn the same way)
+const opens = r.observations
+  .map((o) => o.open)
+  .filter((v): v is number => v != null)
+  .sort((a, b) => a - b)
 const writes = r.observations.filter((o) => o.write != null).length
 const reported = new Set(r.observations.map((o) => o.monitor))
 const perMon = monRows(r, snap, 'open')
@@ -47,13 +53,7 @@ const cols: { label: string; list: Peer[]; more: string | null }[] = [
       <dt class="px-label">open</dt>
       <dd><span class="px-kpi">{fmtN(r.rtt.open)}</span><span class="unit">ms</span></dd>
     </dl>
-    <svg
-      class="spark blank"
-      viewBox="0 0 120 26"
-      preserveAspectRatio="none"
-      role="img"
-      aria-label="no rtt history in this snapshot"><line x1="0" y1="13" x2="120" y2="13"></line></svg
-    >
+    {opens.length > 1 && <Sparkline values={opens} width={120} label="open rtt per monitor, fastest first" />}
   </div>
   <div class="tile">
     <dl>
@@ -247,12 +247,16 @@ const cols: { label: string; list: Peer[]; more: string | null }[] = [
     background: var(--surface-2);
     opacity: 1;
   }
+  /* every monitor shows whole: the mockup's .fill list is sized to its partner and clips (it had 7 rows); here the
+     list sets the pair's height and the uptime panel stretches to it */
+  .relay-body .panel.fill .fill-list.mon-rows {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    contain: none;
+  }
   .relay-body .chart.blank {
     height: 72px;
-  }
-  .relay-body .spark.blank line {
-    stroke: var(--rule);
-    stroke-dasharray: 2 3;
-    vector-effect: non-scaling-stroke;
   }
 </style>

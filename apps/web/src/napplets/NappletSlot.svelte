@@ -27,6 +27,8 @@
     look = 'default' as Look,
     // the relay a `relay` look focuses (the relay page's geo map)
     relay = null as string | null,
+    // the monitors that reported it, from the page's snapshot (all are plotted)
+    monitors = [] as string[],
     // compact: the relay geo page's 300 px monitor network slot (mockups pages.css › .napplet-slot.compact)
     compact = false,
   }: {
@@ -37,6 +39,7 @@
     fill?: boolean
     look?: Look
     relay?: string | null
+    monitors?: string[]
     compact?: boolean
   } = $props()
   const store = typeof localStorage === 'undefined' ? null : localStorage
@@ -96,11 +99,11 @@
     if (name === current) return
     current = name
     writeSlot(store, id, name)
-    src = shellSrc(name, pageTheme(), look, relay)
+    src = shellSrc(name, pageTheme(), look, relay, monitors)
   }
 
   onMount(() => {
-    src = shellSrc(current, pageTheme(), look, relay)
+    src = shellSrc(current, pageTheme(), look, relay, monitors)
     const mo = new MutationObserver(retheme)
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme', 'data-skin'] })
     return () => mo.disconnect()

@@ -205,6 +205,7 @@ describe('fallback lookup', () => {
     expect(rt.pool.request).toHaveBeenCalledWith(['wss://m.example'], {
       kinds: [30166],
       '#d': ['wss://r.example/', 'wss://r.example'],
+      since: expect.any(Number),
       limit: 50,
     })
     expect([...got.checks.keys()].sort()).toEqual([A, B])

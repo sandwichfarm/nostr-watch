@@ -165,24 +165,28 @@ export function startChecksLive(
 
 /**
  * Look a relay up in the NIP-66 relays (the /relays/_/ fallback): stored 30166 reports for `url`, newest per
- * monitor, plus the NIPs the newest report lists. Collects until every relay sent EOSE or `ms` passed; resolves
- * with what arrived (possibly nothing) and never rejects.
+ * monitor, plus the NIPs the newest report lists. Collects until every relay sent EOSE, every relay's socket
+ * failed (unreachable: no waiting out the timeout), or `ms` passed; resolves with what arrived (possibly nothing)
+ * and never rejects.
  */
 export function lookupChecks(
   rt: Runtime,
   relays: string[],
   url: string,
   ms = 2500,
+  now = () => Math.floor(Date.now() / 1000),
 ): Promise<{ checks: ReturnType<typeof checksFrom30166>; nips: number }> {
   return new Promise((done) => {
     const events = new Map<string, NostrEvent>()
     let sub: { unsubscribe(): void } | undefined
+    const watches: { unsubscribe(): void }[] = []
     let settled = false
     const finish = () => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       sub?.unsubscribe()
+      for (const w of watches) w.unsubscribe()
       const all = [...events.values()]
       const newest = all.sort((x, y) => y.created_at - x.created_at)[0]
       const nips = newest
@@ -192,14 +196,33 @@ export function lookupChecks(
     }
     const timer = setTimeout(finish, ms)
     try {
-      sub = rt.pool.request(relays, { kinds: [KIND_DISCOVERY], '#d': dVariants(url), limit: 50 }).subscribe({
-        next: (e: NostrEvent) => {
-          if (e.kind === KIND_DISCOVERY && !events.has(e.id) && verifyEvent(e)) events.set(e.id, e)
-        },
-        error: () => finish(),
-        complete: () => finish(),
-      })
+      const since = now() - 30 * 86_400 // the last 30 days, as the empty state says
+      sub = rt.pool
+        .request(relays, { kinds: [KIND_DISCOVERY], '#d': dVariants(url), since, limit: 50 })
+        .subscribe({
+          next: (e: NostrEvent) => {
+            if (e.kind === KIND_DISCOVERY && !events.has(e.id) && verifyEvent(e)) events.set(e.id, e)
+          },
+          error: () => finish(),
+          complete: () => finish(),
+        })
       if (settled) sub.unsubscribe()
+      // a socket that fails before it answers counts that relay out; when all are out there is nothing to wait for
+      const failed = new Set<string>()
+      for (const u of relays) {
+        if (settled) break
+        try {
+          const w = rt.pool.relay(u).error$.subscribe((err) => {
+            if (!err || events.size) return
+            failed.add(u)
+            if (failed.size >= relays.length) finish()
+          })
+          if (settled) w.unsubscribe()
+          else watches.push(w)
+        } catch {
+          /* no status for this relay: the EOSE or the timeout settles it */
+        }
+      }
     } catch {
       finish()
     }

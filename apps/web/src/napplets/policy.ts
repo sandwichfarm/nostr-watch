@@ -153,6 +153,17 @@ export const focusRelay = (v: unknown): string | null =>
   typeof v === 'string' && v.length <= 512 && /^wss?:\/\//i.test(v) && relayPath(v) ? v : null
 
 /**
+ * The monitors a `relay` look plots: the ones the page's snapshot says reported the relay, as hex pubkeys
+ * (comma-separated, deduped, at most 64). Anything else is dropped.
+ */
+export function focusMonitors(v: unknown): string[] {
+  if (typeof v !== 'string' || v.length > 64 * 65) return []
+  return [...new Set(v.split(',').map((x) => x.trim().toLowerCase()))]
+    .filter((x) => /^[0-9a-f]{64}$/.test(x))
+    .slice(0, 64)
+}
+
+/**
  * The NAP-CONFIG values this read-only shell holds for a napplet in a slot of this look. The shell
  * is the only writer (NAP-CONFIG, napplet/naps PR #14 @ bed9cb5); values the napplet's schema does
  * not declare are dropped by the config service, so an empty object means "the napplet's defaults".
@@ -162,11 +173,19 @@ export function configFor(
   name: NappletName,
   look: Look,
   relay: string | null = null,
+  monitors: readonly string[] = [],
 ): Record<string, unknown> {
   if (look === 'panel' && name === 'monitor-map')
     return { layer: 'relays', toolbar: false, legend: false, texture: false }
   if (look === 'relay' && name === 'monitor-map' && focusRelay(relay))
-    return { layer: 'relay', relay, toolbar: false, legend: false, texture: false }
+    return {
+      layer: 'relay',
+      relay,
+      monitors: focusMonitors(monitors.join(',')).join(','),
+      toolbar: false,
+      legend: false,
+      texture: false,
+    }
   return {}
 }
 
@@ -176,12 +195,15 @@ export function shellSrc(
   t: ThemeInput = {},
   look: Look = 'default',
   relay: string | null = null,
+  monitors: readonly string[] = [],
 ): string {
   const th = themeFor(t)
   const q = new URLSearchParams({ napplet: name, scheme: th.scheme })
   if (look !== 'default') q.set('look', look)
   const focus = look === 'relay' ? focusRelay(relay) : null
   if (focus) q.set('relay', focus)
+  const mons = focus ? focusMonitors(monitors.join(',')) : []
+  if (mons.length) q.set('monitors', mons.join(','))
   if (HEX6.test(String(t.bg))) q.set('bg', th.colors.background)
   if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
   if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)

@@ -87,3 +87,7 @@ export function pingDuration(o: Pick<Observation, 'rtt'>): number {
   const rtt = o.rtt?.open;
   return typeof rtt === 'number' && rtt > 0 ? Math.max(260, Math.min(1400, rtt)) : 700;
 }
+
+/** The `monitors` setting: hex pubkeys, comma-separated; anything else is dropped (at most 64). */
+export const hostMonitors = (v: unknown): string[] =>
+  typeof v === 'string' ? [...new Set(v.split(',').map((x) => x.trim().toLowerCase()))].filter((x) => /^[0-9a-f]{64}$/.test(x)).slice(0, 64) : [];

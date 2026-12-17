@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Observation } from '../../kit/nip66.ts';
-import { LAT_BOTTOM, LAT_TOP, latestBy, liveness, pingDuration, project, relayPoints, viewport, WORLD, fitExtent, sameRelay } from '../src/model.ts';
+import { LAT_BOTTOM, LAT_TOP, latestBy, liveness, pingDuration, project, relayPoints, viewport, WORLD, fitExtent, sameRelay, hostMonitors } from '../src/model.ts';
 
 const o = (monitor: string, url: string, seen: number): Observation => ({ monitor, url, seen }) as Observation;
 
@@ -108,6 +108,9 @@ describe('fitted relay map', () => {
   });
   it('matches relay urls however a report spells them', () => {
     expect(sameRelay('wss://A.example/', 'wss://a.example')).toBe(true);
+    const pk = 'a'.repeat(64);
+    expect(hostMonitors(`${pk.toUpperCase()}, ${pk},nope`)).toEqual([pk]);
+    expect(hostMonitors(undefined)).toEqual([]);
     expect(sameRelay('wss://a.example/', 'wss://b.example/')).toBe(false);
   });
 });

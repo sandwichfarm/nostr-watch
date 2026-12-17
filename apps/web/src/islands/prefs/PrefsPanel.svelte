@@ -92,6 +92,7 @@
               </div>
             {:else if d.type === 'enum'}
               <select
+                class="in"
                 value={values[d.key]}
                 onchange={(e) => set(d.key, e.currentTarget.value)}
                 aria-labelledby={`pl-${d.key}`}
@@ -107,6 +108,7 @@
               />
             {:else if d.type === 'number'}
               <input
+                class="in num"
                 type="number"
                 min={d.min}
                 max={d.max}

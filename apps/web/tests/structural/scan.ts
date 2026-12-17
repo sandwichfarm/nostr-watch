@@ -32,4 +32,6 @@ export function code(text: string): string {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
     .replace(/<!--[\s\S]*?-->/g, '')
+    // An unterminated `<!--` (or a stray `-->`) is dropped too, so no marker survives the strip.
+    .replace(/<!--|-->/g, '')
 }

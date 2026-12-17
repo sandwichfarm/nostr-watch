@@ -15,6 +15,10 @@ export interface OpenOptions {
   empty?: boolean;
   /** How `intent.invoke` is answered: the Kehto mock (default), `accept` (ok: true), or `hold` until `harness.intent.release()`. */
   intent?: 'accept' | 'hold';
+  /** The shell's NAP-CONFIG values for the napplet. */
+  config?: Record<string, unknown>;
+  /** Keep the fixtures' own (hours-old) times, as a snapshot shell serves them. */
+  snapshot?: boolean;
 }
 
 export interface Opened {
@@ -35,6 +39,8 @@ export async function open(page: Page, name: string, options: OpenOptions = {}):
   if (options.scheme) query.set('scheme', options.scheme);
   if (options.empty) query.set('fixtures', 'none');
   if (options.intent) query.set('intent', options.intent);
+  if (options.config) query.set('config', JSON.stringify(options.config));
+  if (options.snapshot) query.set('snapshot', '');
   await page.emulateMedia({ colorScheme: options.scheme ?? 'dark' });
   await page.goto(`/shell.html?${query}`);
   await page.waitForFunction(() => window.harness !== undefined || window.harnessError !== undefined);

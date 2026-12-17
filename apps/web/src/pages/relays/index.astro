@@ -115,13 +115,6 @@ const pool = (nw.length ? nw : snap.monitors).length
   .relays-host .dt col.chk-col {
     width: 34px;
   }
-  /* an app extra (the mockup has sources only in the status bar): below 840 px the status bar's source dots
-     carry it, so the toolbar keeps the mockup's row */
-  @media (max-width: 839px) {
-    .relays-host [data-toolbar-sources] {
-      display: none;
-    }
-  }
   .relays-host .dt .op-name {
     max-width: 150px;
     display: inline-block;

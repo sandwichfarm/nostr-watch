@@ -1,5 +1,5 @@
 // The napplet slot shell: a minimal Kehto host, one sandboxed napplet per document.
-//   /napplets/shell/?napplet=monitor-map|monitor-globe&scheme=dark|light[&bg=&fg=&primary=]
+//   /napplets/shell/?napplet=monitor-map|monitor-globe&scheme=dark|light[&bg=&fg=&primary=][&look=panel]
 // This document is embedded by a same-origin slot iframe. It owns the Kehto bridge, serves only the
 // NAP domains the napplet's manifest declares (minus `resource`), and puts the napplet in a
 // `sandbox="allow-scripts"` srcdoc frame behind this page's `frame-src 'none'` navigation lock.
@@ -21,7 +21,9 @@ import {
 } from '@kehto/shell'
 import { verifyEvent, type NostrEvent } from 'applesauce-core/helpers/event'
 import {
+  configFor,
   grantedDomains,
+  isLook,
   intentToPath,
   isNapplet,
   isOwnPath,
@@ -66,10 +68,13 @@ async function start(): Promise<void> {
     fetchText('/napplets/nip66-events.json').then((t) => JSON.parse(t) as NostrEvent[]),
   ])
   const given = grantedDomains(manifest)
+  const look = query.get('look')
   const env = createMockNapEnvironment({
     seed: 7,
     user: '',
     only: given.filter((d) => d !== 'theme' && d !== 'storage'),
+    // NAP-CONFIG: the shell is the only writer; a slot's look sets the napplet's settings
+    overrides: { config: { values: configFor(name, isLook(look) ? look : 'default') } as never },
   })
   for (const e of events) env.store.add(e)
   const themeService = createThemeService({ initialTheme: themeFor(theme) })

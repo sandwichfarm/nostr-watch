@@ -44,3 +44,21 @@ test('light and dark both render', async ({ page }) => {
     await expect(n.frame.getByTestId('map')).toBeVisible();
   }
 });
+
+test('a snapshot hours old still shows its monitors (judged as of the newest event)', async ({ page }) => {
+  const n = await open(page, 'monitor-map', { snapshot: true });
+  await expect(n.frame.getByTestId('selected')).toHaveAttribute('data-monitor', /^[0-9a-f]{64}$/);
+});
+
+test('NAP-CONFIG layer=relays: every placed relay and the monitors, no toolbar, legend or scanlines', async ({ page }) => {
+  const n = await open(page, 'monitor-map', { snapshot: true, config: { layer: 'relays', toolbar: false, legend: false, texture: false } });
+  const placed = new Set(events.filter((e) => e.kind === 30166 && e.tags.some((t) => t[0] === 'g' && t[1])).map((e) => e.tags.find((t) => t[0] === 'd')?.[1])).size;
+  const map = n.frame.getByTestId('map');
+  await expect(map).toHaveAttribute('data-relays', /^\d+$/);
+  expect(Number(await map.getAttribute('data-relays'))).toBeGreaterThan(0);
+  expect(Number(await map.getAttribute('data-relays'))).toBeLessThanOrEqual(placed);
+  expect(Number(await map.getAttribute('data-monitors'))).toBeGreaterThan(0);
+  await expect(n.frame.getByRole('toolbar')).toHaveCount(0);
+  await expect(n.frame.locator('.mm-legend')).toHaveCount(0);
+  await expect(n.frame.locator('#app.flat')).toHaveCount(1);
+});

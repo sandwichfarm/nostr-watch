@@ -52,24 +52,32 @@ test('monitors filter preset saves under its own namespace and survives navigati
   await expect(page.getByRole('button', { name: 'my monitors' })).toBeVisible()
 })
 
-test('relays toolbar source popover shares state with the status bar', async ({ page }) => {
+test('relays: sources live in the status bar popover, which shares state with the prefs store', async ({
+  page,
+}) => {
   await page.goto('/relays/')
   await expect(page.getByTestId('relays-scroll').locator('tbody tr[data-url]').first()).toBeVisible()
-  await page.locator('[data-toolbar-sources]').click()
-  const pop = page.getByTestId('toolbar-sources')
-  const rest = pop.locator('[data-src="rest"] input[type="checkbox"]')
+  // the mockup toolbar has no sources button
+  await expect(page.locator('[data-toolbar-sources]')).toHaveCount(0)
+  const stored = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('nw.prefs.v1') ?? '{}')['sources.enabled'] as string[] | undefined,
+    )
+  const trigger = page.locator('[data-source-popover]')
+  await trigger.click()
+  const rest = page.locator('.statusbar-pop [data-src="rest"] input[type="checkbox"]')
   const was = await rest.isChecked()
   await rest.click()
   await expect(rest).toBeChecked({ checked: !was })
-  const enabled = await page.evaluate(
-    () => JSON.parse(localStorage.getItem('nw.prefs.v1') ?? '{}')['sources.enabled'] as string[] | undefined,
-  )
-  expect(enabled?.includes('rest') ?? true).toBe(!was)
-  // the status-bar popover reads the same store
-  await page.locator('[data-source-popover]').click()
-  const bar = page.locator('.statusbar-pop [data-src="rest"] input[type="checkbox"]')
-  await expect(bar).toBeChecked({ checked: !was })
-  // and back: toggling in the status bar updates the toolbar popover
-  await bar.click()
+  expect((await stored())?.includes('rest') ?? true).toBe(!was)
+  // closed and opened again, the popover reads the same store
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.statusbar-pop')).toHaveCount(0)
+  await trigger.click()
+  await expect(rest).toBeChecked({ checked: !was })
+  // and back
+  await rest.click()
   await expect(rest).toBeChecked({ checked: was })
+  expect((await stored())?.includes('rest') ?? true).toBe(was)
 })

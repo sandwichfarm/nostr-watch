@@ -9,3 +9,8 @@
 .mm [data-testid='selected'] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mm [data-testid='selected'] .who { vertical-align: -3px; }
 @container (max-width: 360px) { .mm-legend { display: none; } }
+/* the relays layer's key, in the nostr.watch state colours; no scanlines when the shell asks (NAP-CONFIG `texture`) */
+.mm-legend .k.online { background: var(--primary); }
+.mm-legend .k.stale { background: var(--warn); }
+.mm-legend .k.offline { background: var(--bad); opacity: .5; }
+:root[data-scheme] #app.flat::after { content: none; }

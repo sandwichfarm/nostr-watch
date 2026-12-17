@@ -12,6 +12,8 @@ export type RelayRow = {
   nips: number[]
   rtt: { open: number | null; read: number | null; write: number | null }
   cc: string | null
+  /** [lat, lon] from the monitors' geohash (the map view's caption counts these) */
+  geo?: [number, number] | null
   requirements: { auth: boolean; payment: boolean; pow: boolean; writes: boolean }
   seenBy: number
   lastSeen: number
@@ -25,6 +27,10 @@ export type RelayRow = {
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const str = (v: unknown, max = 256): string | null => (typeof v === 'string' && v ? v.slice(0, max) : null)
+const geoOf = (v: unknown): [number, number] | null =>
+  Array.isArray(v) && v.length === 2 && Math.abs(num(v[0]) ?? 99) <= 90 && Math.abs(num(v[1]) ?? 999) <= 180
+    ? [v[0] as number, v[1] as number]
+    : null
 const STATES: RelayState[] = ['online', 'stale', 'offline']
 
 const networkOf = (host: string) =>
@@ -63,6 +69,7 @@ export function toRow(raw: unknown): RelayRow | null {
       : [],
     rtt: { open: num(rtt.open), read: num(rtt.read), write: num(rtt.write) },
     cc: str(o.cc, 4),
+    geo: geoOf(o.geo),
     requirements: {
       auth: req.auth === true,
       payment: req.payment === true,

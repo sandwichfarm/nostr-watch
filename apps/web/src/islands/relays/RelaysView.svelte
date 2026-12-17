@@ -37,8 +37,6 @@
   import UiIcon from '../../ui/UiIcon.svelte'
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
-  import SourcePopover from '../shell/SourcePopover.svelte'
-  import { healthBySource } from '../shell/statusbar-logic.ts'
   import { byKey, mergePatch, startLive } from './live.ts'
 
   let {
@@ -79,7 +77,7 @@
   let st: TableState = $state(initialState(new URLSearchParams()))
   let version = $state(0) // bumps when live data changes the rows
   let frozen: string[] | null = null // display order held while rows flash
-  let pop: 'filter' | 'cols' | 'presets' | 'sources' | null = $state(null)
+  let pop: 'filter' | 'cols' | 'presets' | null = $state(null)
   let popAt = $state({ top: 0, left: 0 })
   let presetName = $state('')
   let colSetName = $state('')
@@ -122,12 +120,6 @@
     st = { ...st, ...next }
     const q = encodeState(st).toString()
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`)
-  }
-  type HealthLike = { get(): Record<string, { source: string; state: string }> }
-  /** Same health map the status bar passes to its popover (router health, when the shell installed it). */
-  const sourceHealth = (): Record<string, string> => {
-    const h = (globalThis as { __nwHealth?: HealthLike }).__nwHealth
-    return h ? healthBySource(h.get()) : {}
   }
   const sortBy = (key: string) =>
     push({
@@ -509,14 +501,6 @@
       title={copied ? 'link copied' : 'copy link to this view'}
       onclick={share}><UiIcon name="share" /></button
     >
-    <button
-      class="btn ghost sm"
-      data-toolbar-sources
-      aria-haspopup="dialog"
-      aria-expanded={pop === 'sources'}
-      title="data sources"
-      onclick={(e) => openPop('sources', e)}><span class="lbl">sources</span></button
-    >
   </div>
 </div>
 
@@ -671,15 +655,6 @@
       <button class="btn ghost xs" onclick={() => setFilter({ ...st.filter, items: [] })}>clear</button>
       <button class="btn xs" onclick={() => (pop = null)}>done</button>
     </div>
-  </div>
-{:else if pop === 'sources'}
-  <div
-    class="popover drop"
-    data-testid="toolbar-sources"
-    style:top={`${popAt.top}px`}
-    style:left={`${popAt.left}px`}
-  >
-    <SourcePopover health={sourceHealth()} />
   </div>
 {:else if pop === 'presets'}
   <div
@@ -1100,23 +1075,33 @@
         </div>
       </div>
     </div>
-  {:else if st.view === 'map' || st.view === 'globe'}
-    <!-- map and globe are napplets (approved amendment): the real monitor-map / monitor-globe in the Kehto shell -->
-    {#key st.view}
-      <div class="napplet-pane">
-        <NappletSlot
-          id={`relays-${st.view}`}
-          initial={st.view === 'globe' ? 'monitor-globe' : 'monitor-map'}
-          label="relays"
-          chrome={false}
-          fill
-        />
-        <div class="napplet-cap muted">
-          {st.view === 'globe' ? 'monitor-globe' : 'monitor-map'} · a NIP-5D napplet in a Kehto shell · fed this
-          snapshot’s NIP-66 events · the same build runs in any NIP-5D shell
+  {:else if st.view === 'map'}
+    <!-- mockups js/pages/relays.js › map(vis, { monitors, tint }): the .map panel, here drawn by the real
+         monitor-map napplet (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
+    <div class="scrollpane pad">
+      <div class="map" data-map-panel>
+        <NappletSlot id="relays-map" initial="monitor-map" label="relays" chrome={false} look="panel" />
+        <div class="legend">
+          <span class="state online">online</span>
+          <span class="state stale">stale</span>
+          <span class="state offline">offline</span>
+          <span class="live-text">■ monitor</span>
         </div>
       </div>
-    {/key}
+      <p class="muted note">
+        {fmtN(shown.filter((r) => r.geo).length)} relays with a geohash · dots in each relay’s colour · cyan squares
+        are nostr.watch monitors
+      </p>
+    </div>
+  {:else if st.view === 'globe'}
+    <!-- the real monitor-globe napplet in the Kehto shell, as the mockup's globe view -->
+    <div class="napplet-pane">
+      <NappletSlot id="relays-globe" initial="monitor-globe" label="relays" chrome={false} fill />
+      <div class="napplet-cap muted">
+        monitor-globe · a NIP-5D napplet in a Kehto shell · fed this snapshot’s NIP-66 events · the same build
+        runs in any NIP-5D shell
+      </div>
+    </div>
   {/if}
 </div>
 

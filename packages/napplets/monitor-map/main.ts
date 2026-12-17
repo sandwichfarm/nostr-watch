@@ -6,10 +6,20 @@
 // Same data path as every nostr.watch napplet: NAP-OUTBOX reads of kinds 10166/30166 with the
 // nostr.watch NIP-66 relays as hints (kit/data.ts); kit/activity.ts decides which monitors are live.
 // Reduced motion: no pings, the selected monitor's reports are drawn as still cells.
+//
+// Settings (NAP-CONFIG, kit/config.ts), all defaulting to the map above:
+//   layer    `monitor` (one monitor's reports, pinging) or `relays` (every placed relay in its own
+//            colour, every active monitor as a square, the whole world at 2:1, nothing animated)
+//   toolbar  the pause button and the selected-monitor chip
+//   legend   the key in the corner (a shell that draws its own turns it off)
+//   texture  the faint scanlines
+// A snapshot shell (no live feed) is judged as of its newest event (kit/activity.ts › referenceTime).
 
 import { boot } from '../kit/app.ts';
 import { loadMonitors, loadObservations, NoOutbox, subscribeReports } from '../kit/data.ts';
-import { loadActivity } from '../kit/activity.ts';
+import { loadActivity, referenceTime } from '../kit/activity.ts';
+import { readConfig } from '../kit/config.ts';
+import { relayColour } from '../kit/tint.ts';
 import { h } from '../kit/dom.ts';
 import { has } from '../kit/domains.ts';
 import { who } from '../kit/identity.ts';
@@ -19,14 +29,30 @@ import { loadPrefs, savePrefs } from '../kit/prefs.ts';
 import { spacer } from '../kit/toolbar.ts';
 import { intentOpen } from '@napplet/sdk';
 import { onOpen } from '../kit/links.ts';
-import { LAT_BOTTOM, LAT_TOP, latestBy, pingDuration, project, viewport, type View } from './src/model.ts';
+import { latestBy, pingDuration, project, relayPoints, TRIMMED, viewport, WORLD, type RelayPoint, type View } from './src/model.ts';
 import './styles.css';
 
 const SELECTION = 'monitor-map:selection';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const app = await boot();
+const SETTINGS = {
+  type: 'object' as const,
+  additionalProperties: false as const,
+  properties: {
+    layer: { type: 'string', title: 'what the map shows', enum: ['monitor', 'relays'], enumDescriptions: ['one monitor and the relays it reports, pinging', 'every placed relay in its own colour, and every monitor'], default: 'monitor' },
+    toolbar: { type: 'boolean', title: 'show the toolbar', default: true },
+    legend: { type: 'boolean', title: 'show the legend', default: true },
+    texture: { type: 'boolean', title: 'scanlines', default: true },
+  },
+};
+const settings = await readConfig<{ layer: 'monitor' | 'relays'; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
+const relaysLayer = settings.layer === 'relays';
+const extent = relaysLayer ? WORLD : TRIMMED;
+
+const app = await boot({ toolbar: settings.toolbar });
 app.root.classList.add('mm');
+app.root.dataset.layer = settings.layer;
+if (!settings.texture) app.root.classList.add('flat');
 const pause = h('button', { class: 'btn pri', type: 'button', 'aria-pressed': 'false', title: 'Pause', 'aria-label': 'Pause' }, '❚❚');
 const chosen = h('span', { class: 'chip', 'data-testid': 'selected' }, '…');
 const hint = h('span', { class: 'count hide-compact' });
@@ -35,16 +61,21 @@ app.toolbar.append(pause, chosen, spacer(), hint);
 const stage = h('div', { class: 'mm-stage' });
 const canvas = h('canvas', { class: 'mm-canvas', 'data-testid': 'map', role: 'img', 'aria-label': 'map of NIP-66 monitors and the relays they report' }) as HTMLCanvasElement;
 const tip = h('div', { class: 'mm-tip', hidden: true });
-const legend = h('div', { class: 'mm-legend' }, h('span', {}, h('i', { class: 'k mon' }), 'monitor'), h('span', {}, h('i', { class: 'k sel' }), 'selected'), h('span', {}, h('i', { class: 'k rel' }), 'relay it reports'));
-stage.append(canvas, tip, legend);
+const legend = relaysLayer
+  ? h('div', { class: 'mm-legend' }, h('span', {}, h('i', { class: 'k online' }), 'online'), h('span', {}, h('i', { class: 'k stale' }), 'stale'), h('span', {}, h('i', { class: 'k offline' }), 'offline'), h('span', {}, h('i', { class: 'k mon' }), 'monitor'))
+  : h('div', { class: 'mm-legend' }, h('span', {}, h('i', { class: 'k mon' }), 'monitor'), h('span', {}, h('i', { class: 'k sel' }), 'selected'), h('span', {}, h('i', { class: 'k rel' }), 'relay it reports'));
+stage.append(canvas, tip);
+if (settings.legend) stage.append(legend);
+if (relaysLayer) canvas.setAttribute('aria-label', 'map of every relay a NIP-66 monitor places, and the monitors');
 app.body.prepend(stage);
 const ctx = canvas.getContext('2d')!;
 
-let view: View = viewport(1, 1);
+let view: View = viewport(1, 1, extent);
 let dpr = 1;
 let monitors: Monitor[] = [];
 let geo = new Map<string, LonLat>();
 let reports = new Map<string, Observation[]>();
+let points: (RelayPoint & { at: LonLat; colour: string })[] = [];
 let selected = '';
 let paused = false;
 interface Ping { from: LonLat; to: LonLat; url: string; t0: number; dur: number }
@@ -62,7 +93,7 @@ function resize(): void {
   dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   canvas.width = Math.max(1, Math.round(r.width * dpr));
   canvas.height = Math.max(1, Math.round(r.height * dpr));
-  view = viewport(r.width, r.height);
+  view = viewport(r.width, r.height, extent);
   draw(performance.now());
 }
 new ResizeObserver(resize).observe(stage);
@@ -71,7 +102,46 @@ function cell(x: number, y: number, s: number): void {
   ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
 }
 
+const scheme = (): 'dark' | 'light' => (document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark');
+const tinted = (p: RelayPoint) => relayColour(p.url, scheme());
+
+/** The relays layer: graticule, coastlines, every placed relay in its colour (offline faint), the monitors on top. */
+function drawRelays(): void {
+  const primary = css('--primary', '#39ff88'), live = css('--accent', '#3ee8ff'), rule = css('--rule', 'rgba(201,245,217,.07)');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  const k = view.mw / 360;
+  ctx.lineWidth = 0.5; ctx.strokeStyle = rule; ctx.beginPath();
+  for (let lon = -150; lon <= 150; lon += 30) { const [x] = project(view, [lon, 0]); ctx.moveTo(x, view.y0); ctx.lineTo(x, view.y0 + view.mh) }
+  for (let lat = -60; lat <= 60; lat += 30) { const [, y] = project(view, [0, lat]); ctx.moveTo(view.x0, y); ctx.lineTo(view.x0 + view.mw, y) }
+  ctx.stroke();
+  ctx.strokeStyle = primary; ctx.globalAlpha = 0.32; ctx.beginPath();
+  for (const line of WORLD_LINES) {
+    let prev: number | null = null;
+    line.forEach(([lon, lat], i) => {
+      const [x, y] = project(view, [lon, lat]);
+      if (i === 0 || (prev !== null && Math.abs(lon - prev) > 180)) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      prev = lon;
+    });
+  }
+  ctx.stroke(); ctx.globalAlpha = 1;
+  const d = 1.8 * k, dm = 3.2 * k;
+  for (const p of points) {
+    const [x, y] = project(view, p.at);
+    ctx.fillStyle = p.colour; ctx.globalAlpha = p.state === 'offline' ? 0.35 : 1;
+    ctx.fillRect(x - d / 2, y - d / 2, d, d);
+    if (hover?.kind === 'relay' && hover.id === p.url) { ctx.globalAlpha = 1; ctx.strokeStyle = p.colour; ctx.lineWidth = 1; ctx.strokeRect(x - d / 2 - 2.5, y - d / 2 - 2.5, d + 5, d + 5) }
+  }
+  ctx.globalAlpha = 1; ctx.fillStyle = live;
+  for (const [pk, at] of geo) {
+    const [x, y] = project(view, at);
+    ctx.fillRect(x - dm / 2, y - dm / 2, dm, dm);
+    if (hover?.kind === 'monitor' && hover.id === pk) { ctx.strokeStyle = live; ctx.lineWidth = 1; ctx.globalAlpha = 0.6; ctx.strokeRect(x - dm / 2 - 3.5, y - dm / 2 - 3.5, dm + 7, dm + 7); ctx.globalAlpha = 1 }
+  }
+}
+
 function draw(now: number): void {
+  if (relaysLayer) return drawRelays();
   const fg = css('--fg', '#c9f5d9'), primary = css('--primary', '#39ff88'), live = css('--accent', '#3ee8ff'), warn = css('--warn', '#ffb000'), rule = css('--rule', 'rgba(201,245,217,.07)');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, view.w, view.h);
@@ -86,7 +156,7 @@ function draw(now: number): void {
     let prev: number | null = null;
     let pen = false;
     line.forEach(([lon, lat]) => {
-      if (lat < LAT_BOTTOM || lat > LAT_TOP) { pen = false; return } // Antarctica and the far north are off the map
+      if (lat < view.bottom || lat > view.top) { pen = false; return } // Antarctica and the far north are off the map
       const [x, y] = project(view, [lon, lat]);
       if (!pen || (prev !== null && Math.abs(lon - prev) > 180)) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       pen = true; prev = lon;
@@ -188,6 +258,10 @@ function hit(ev: MouseEvent): typeof hover {
   for (const [pk, at] of geo) { const [x, y] = project(view, at); const d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; best = { kind: 'monitor', id: pk } } }
   if (best) return best;
   bd = 6;
+  if (relaysLayer) {
+    for (const p of points) { const [x, y] = project(view, p.at); const d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; best = { kind: 'relay', id: p.url } } }
+    return best;
+  }
   for (const o of reports.get(selected) ?? []) { const at = decodeGeohash(o.geohash); if (!at) continue; const [x, y] = project(view, at); const d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; best = { kind: 'relay', id: o.url } } }
   return best;
 }
@@ -207,7 +281,7 @@ canvas.addEventListener('mousemove', (ev) => {
 canvas.addEventListener('mouseleave', () => { hover = null; tip.hidden = true; draw(performance.now()) });
 canvas.addEventListener('click', (ev) => {
   const t = hit(ev);
-  if (t?.kind === 'monitor') select(t.id);
+  if (t?.kind === 'monitor' && !relaysLayer) select(t.id);
   else if (t?.kind === 'relay' && has('intent')) void intentOpen(`napplet:relay/open?url=${encodeURIComponent(t.id)}`, { behavior: { focus: true, reuse: true } });
 });
 pause.addEventListener('click', () => {
@@ -223,7 +297,7 @@ pause.addEventListener('click', () => {
 let pending: string | null = null;
 onOpen('monitor-map', ({ params }) => {
   const want = (params.monitor ?? '').toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(want)) return;
+  if (!/^[0-9a-f]{64}$/.test(want) || relaysLayer) return;
   if (geo.size === 0) pending = want;
   else if (geo.has(want)) select(want);
   else app.status('that monitor publishes no location, so it is not on the map');
@@ -233,18 +307,31 @@ try {
   app.status('reading monitors…');
   monitors = (await loadMonitors()).items;
   const all = new Map(monitors.flatMap((m) => { const at = decodeGeohash(m.geohash); return at ? [[m.pubkey, at] as [string, LonLat]] : [] }));
-  if (!all.size) app.status('no monitor publishes a location (g tag)');
+  if (!all.size && !relaysLayer) app.status('no monitor publishes a location (g tag)');
   else {
-    const observed = await loadObservations({ monitors: [...all.keys()] });
+    // the monitor layer needs only the geo monitors' reports; the relays layer places every relay
+    const observed = await loadObservations(relaysLayer ? {} : { monitors: [...all.keys()] });
     reports = latestBy(observed.items);
-    const active = await loadActivity(monitors.filter((m) => all.has(m.pubkey)), observed.items);
+    const placed = monitors.filter((m) => all.has(m.pubkey));
+    const at = referenceTime(placed, observed.items);
+    const active = await loadActivity(placed, observed.items, at);
     geo = new Map([...all].filter(([pk]) => active.has(pk)));
-    const stored = (await loadPrefs(SELECTION, { monitor: '' })).monitor;
-    const first = stored && geo.has(stored) ? stored : [...geo.keys()].sort((a, b) => (reports.get(b)?.length ?? 0) - (reports.get(a)?.length ?? 0))[0];
-    resize();
-    select(pending && geo.has(pending) ? pending : first, pending ? true : false);
-    pending = null;
-    app.status('');
+    if (relaysLayer) {
+      points = relayPoints(observed.items, at).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, at: ll, colour: tinted(p) }] : [] });
+      canvas.dataset.relays = String(points.length);
+      canvas.dataset.monitors = String(geo.size);
+      // the relay colours follow the scheme (light text on dark, dark on light)
+      new MutationObserver(() => { points = points.map((p) => ({ ...p, colour: tinted(p) })); draw(performance.now()) }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
+      resize();
+      app.status(points.length ? '' : 'no monitor places a relay (g tag)');
+    } else {
+      const stored = (await loadPrefs(SELECTION, { monitor: '' })).monitor;
+      const first = stored && geo.has(stored) ? stored : [...geo.keys()].sort((a, b) => (reports.get(b)?.length ?? 0) - (reports.get(a)?.length ?? 0))[0];
+      resize();
+      select(pending && geo.has(pending) ? pending : first, pending ? true : false);
+      pending = null;
+      app.status(geo.size ? '' : 'no monitor with a location has reported recently');
+    }
   }
 } catch (error) {
   app.status(error instanceof NoOutbox ? error.message : `Could not read monitor data: ${String(error)}`, 'error');

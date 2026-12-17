@@ -9,7 +9,7 @@
 
 import { boot } from '../kit/app.ts';
 import { loadMonitors, loadObservations, NoOutbox, subscribeReports } from '../kit/data.ts';
-import { loadActivity } from '../kit/activity.ts';
+import { loadActivity, referenceTime } from '../kit/activity.ts';
 import { h } from '../kit/dom.ts';
 import { displayName, npubOf, who } from '../kit/identity.ts';
 import { indexerEditor, startIndexers } from '../kit/indexers.ts';
@@ -209,7 +209,9 @@ try {
   } else {
     const observed = await loadObservations({ monitors: [...geoAll.keys()] });
     reports = reportsBy(observed.items);
-    const active = await loadActivity(monitors.filter((m) => geoAll.has(m.pubkey)), observed.items);
+    const placed = monitors.filter((m) => geoAll.has(m.pubkey));
+    // a snapshot shell is judged as of its newest event, not as of now (kit/activity.ts)
+    const active = await loadActivity(placed, observed.items, referenceTime(placed, observed.items));
     geo = new Map([...geoAll].filter(([pubkey]) => active.has(pubkey)));
     hint.textContent = `${geo.size} active monitors with geo · click a beacon`;
     hint.title = `${geoAll.size - geo.size} inactive monitors (nothing within twice their frequency) are not shown`;

@@ -8,6 +8,7 @@
     shellSrc,
     toHex,
     writeSlot,
+    type Look,
     type NappletName,
     type ThemeInput,
   } from './policy.ts'
@@ -20,12 +21,26 @@
     // fill: the slot fills its pane (mockups components.css › .napplet-slot.fill).
     chrome = true,
     fill = false,
-  }: { id?: string; initial?: NappletName; label?: string; chrome?: boolean; fill?: boolean } = $props()
+    // look: `panel` puts the napplet bare inside a page's own frame (the relays page's .map panel):
+    // no slot border, the surface colour as the napplet's background, and its settings (policy.ts › configFor).
+    look = 'default' as Look,
+  }: {
+    id?: string
+    initial?: NappletName
+    label?: string
+    chrome?: boolean
+    fill?: boolean
+    look?: Look
+  } = $props()
   const store = typeof localStorage === 'undefined' ? null : localStorage
   // Seeded once from the props (and the remembered choice); later switches go through choose().
   let current = $state<NappletName>(untrack(() => readSlot(store, id, initial)))
   let frame: HTMLIFrameElement | undefined = $state()
+  let host: HTMLDivElement | undefined = $state()
   let src = $state('')
+
+  // a fully transparent colour is no colour (rgba(…, 0) would read as black)
+  const opaqueHex = (css: string) => (/,\s*0(\.0*)?\)$/.test(css) ? undefined : toHex(css))
 
   function pageTheme(): ThemeInput {
     const root = document.documentElement
@@ -33,7 +48,11 @@
     return {
       scheme: root.dataset.scheme === 'light' ? 'light' : 'dark',
       skin: root.dataset.skin,
-      bg: toHex(cs.getPropertyValue('--bg')),
+      // a bare slot takes its frame's colour (the panel it sits in), so the napplet reads as that panel
+      bg:
+        (look === 'panel' && host?.parentElement
+          ? opaqueHex(getComputedStyle(host.parentElement).backgroundColor)
+          : undefined) ?? toHex(cs.getPropertyValue(look === 'panel' ? '--surface' : '--bg')),
       fg: toHex(cs.getPropertyValue('--fg')),
       // the text-safe accent: napplets set names and links in it, so it must meet text contrast on --bg
       primary: toHex(cs.getPropertyValue('--primary-text') || cs.getPropertyValue('--primary')),
@@ -54,18 +73,24 @@
     if (name === current) return
     current = name
     writeSlot(store, id, name)
-    src = shellSrc(name, pageTheme())
+    src = shellSrc(name, pageTheme(), look)
   }
 
   onMount(() => {
-    src = shellSrc(current, pageTheme())
+    src = shellSrc(current, pageTheme(), look)
     const mo = new MutationObserver(retheme)
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme', 'data-skin'] })
     return () => mo.disconnect()
   })
 </script>
 
-<div class={['napplet-slot', fill && 'fill']} data-napplet-slot={id} data-current={current}>
+<div
+  class={['napplet-slot', fill && 'fill']}
+  class:bare={look === 'panel'}
+  bind:this={host}
+  data-napplet-slot={id}
+  data-current={current}
+>
   {#if chrome}<div class="slot-switch" role="tablist" aria-label={`${label} view`}>
       {#each NAPPLETS as name (name)}
         <button
@@ -120,6 +145,19 @@
     margin-left: auto;
     font-size: 11px;
     color: var(--muted, inherit);
+  }
+  .bare {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .bare iframe {
+    min-height: 0;
   }
   iframe {
     flex: 1;

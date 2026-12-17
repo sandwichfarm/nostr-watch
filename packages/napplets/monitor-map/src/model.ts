@@ -8,19 +8,44 @@ import type { Observation } from '../../kit/nip66.ts';
 export const LAT_TOP = 84;
 export const LAT_BOTTOM = -58;
 
-export interface View { w: number; h: number; x0: number; y0: number; mw: number; mh: number }
+/** The latitudes a map shows: `trimmed` (84°N–58°S, the default) or the whole world (90°N–90°S, 2:1). */
+export interface Extent { top: number; bottom: number }
+export const TRIMMED: Extent = { top: LAT_TOP, bottom: LAT_BOTTOM };
+export const WORLD: Extent = { top: 90, bottom: -90 };
 
-export function viewport(w: number, h: number): View {
-  const ratio = 360 / (LAT_TOP - LAT_BOTTOM);
+export interface View extends Extent { w: number; h: number; x0: number; y0: number; mw: number; mh: number }
+
+export function viewport(w: number, h: number, extent: Extent = TRIMMED): View {
+  const ratio = 360 / (extent.top - extent.bottom);
   let mw = w, mh = w / ratio;
   if (mh > h) { mh = h; mw = h * ratio }
-  return { w, h, x0: (w - mw) / 2, y0: (h - mh) / 2, mw, mh };
+  return { w, h, x0: (w - mw) / 2, y0: (h - mh) / 2, mw, mh, top: extent.top, bottom: extent.bottom };
 }
 
 export function project(v: View, [lon, lat]: LonLat): [number, number] {
   const x = v.x0 + ((lon + 180) / 360) * v.mw;
-  const y = v.y0 + ((LAT_TOP - Math.max(LAT_BOTTOM, Math.min(LAT_TOP, lat))) / (LAT_TOP - LAT_BOTTOM)) * v.mh;
+  const y = v.y0 + ((v.top - Math.max(v.bottom, Math.min(v.top, lat))) / (v.top - v.bottom)) * v.mh;
   return [x, y];
+}
+
+/** Liveness of a relay by its newest report's age (the nostr.watch rule): online ≤ 2 h, stale ≤ 24 h, else offline. */
+export type Liveness = 'online' | 'stale' | 'offline';
+export function liveness(seen: number, now: number): Liveness {
+  const age = now - seen;
+  return age <= 2 * 3600 ? 'online' : age <= 24 * 3600 ? 'stale' : 'offline';
+}
+
+export interface RelayPoint { url: string; geohash: string; state: Liveness }
+
+/** Every relay that some monitor places (a geohash), once, at its newest report's place and age. */
+export function relayPoints(observations: Iterable<Observation>, now: number): RelayPoint[] {
+  const newest = new Map<string, Observation>();
+  for (const o of observations) {
+    if (!o.geohash) continue;
+    const prev = newest.get(o.url);
+    if (!prev || o.seen > prev.seen) newest.set(o.url, o);
+  }
+  return [...newest.values()].sort((a, b) => (a.url < b.url ? -1 : 1)).map((o) => ({ url: o.url, geohash: o.geohash!, state: liveness(o.seen, now) }));
 }
 
 /** Each monitor's latest report per relay, newest first. */

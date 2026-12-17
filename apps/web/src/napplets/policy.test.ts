@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  configFor,
   domainsOf,
+  isLook,
   grantedDomains,
   intentToPath,
   isNapplet,
@@ -92,6 +94,21 @@ describe('napplet policy', () => {
     expect(
       new URL(shellSrc('monitor-map', { primary: '#00ff00' }), 'https://x').searchParams.get('primary'),
     ).toBe('#00ff00')
+  })
+  it('carries a slot look, and only a known one sets napplet settings', () => {
+    const u = new URL(shellSrc('monitor-map', {}, 'panel'), 'https://x')
+    expect(u.searchParams.get('look')).toBe('panel')
+    expect(new URL(shellSrc('monitor-map'), 'https://x').searchParams.has('look')).toBe(false)
+    expect(configFor('monitor-map', 'panel')).toEqual({
+      layer: 'relays',
+      toolbar: false,
+      legend: false,
+      texture: false,
+    })
+    expect(configFor('monitor-map', 'default')).toEqual({})
+    expect(configFor('monitor-globe', 'panel')).toEqual({})
+    expect(isLook('panel')).toBe(true)
+    expect(isLook('javascript:')).toBe(false)
   })
   it('remembers the slot choice and tolerates junk', () => {
     const s = mem()

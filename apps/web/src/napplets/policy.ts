@@ -117,10 +117,30 @@ export function intentToPath(req: IntentRequest): string | null {
 export const isOwnPath = (p: unknown): p is string =>
   typeof p === 'string' && /^\/(relays|monitors)\/[A-Za-z0-9._~%\-/:]+\/$/.test(p) && !p.includes('//')
 
+/**
+ * A slot's look. `panel` is the relays page's map (mockups js/charts.js › map): monitor-map draws
+ * every placed relay in its own colour plus the monitors, on the whole world, with no toolbar,
+ * legend or scanlines (the page draws the mockup's legend and caption around it).
+ */
+export type Look = 'default' | 'panel'
+export const isLook = (v: unknown): v is Look => v === 'default' || v === 'panel'
+
+/**
+ * The NAP-CONFIG values this read-only shell holds for a napplet in a slot of this look. The shell
+ * is the only writer (NAP-CONFIG, napplet/naps PR #14 @ bed9cb5); values the napplet's schema does
+ * not declare are dropped by the config service, so an empty object means "the napplet's defaults".
+ */
+export function configFor(name: NappletName, look: Look): Record<string, unknown> {
+  if (look === 'panel' && name === 'monitor-map')
+    return { layer: 'relays', toolbar: false, legend: false, texture: false }
+  return {}
+}
+
 /** URL of the shell document for a slot; colours are re-validated by the shell itself. */
-export function shellSrc(name: NappletName, t: ThemeInput = {}): string {
+export function shellSrc(name: NappletName, t: ThemeInput = {}, look: Look = 'default'): string {
   const th = themeFor(t)
   const q = new URLSearchParams({ napplet: name, scheme: th.scheme })
+  if (look !== 'default') q.set('look', look)
   if (HEX6.test(String(t.bg))) q.set('bg', th.colors.background)
   if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
   if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)

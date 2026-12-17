@@ -20,7 +20,7 @@ const ROUTES = [
 
 // Island routes: analyze the mounted UI, not just the static fallback it replaces.
 const MOUNTED: Record<string, string> = {
-  '/relays/': '[data-toolbar-sources]',
+  '/relays/': '[data-testid="relays-scroll"] tbody tr[data-url]',
   '/monitors/': '[data-testid="monitors-scroll"] [role="row"]',
   '/operators/': '[data-testid="operators-scroll"] [role="row"]',
   '/software/': '[data-testid="software-scroll"] [role="row"]',

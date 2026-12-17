@@ -6,8 +6,14 @@ each relay; a ping takes the report's open RTT (clamped to 260–1400 ms) and la
 Hover for a tooltip, click a monitor to select it (remembered with NAP-STORAGE), click a relay to open it
 (`napplet:relay/open?url=…`). Reduced motion draws still lines.
 
-- **Domains:** requires `outbox`, `storage`; optional `theme`, `intent`, `relay`, `common`. No signer and no
-  network outside the shell.
+- **Domains:** requires `outbox`, `storage`; optional `theme`, `intent`, `relay`, `common`, `config`. No signer
+  and no network outside the shell.
+- **Settings (NAP-CONFIG, draft, napplet/naps PR #14 @ bed9cb5):** `layer` (`monitor`, the default above, or
+  `relays`: every relay a monitor places, in its own nostr.watch colour, offline ones faint, with every active
+  monitor as a cyan square, on the whole world at 2:1 and without animation), and `toolbar`, `legend` and
+  `texture` (the scanlines), all on by default. Without `config` the defaults apply.
+- **Snapshots:** when nothing loaded is recent enough for any monitor to count as active (a shell serving an
+  hours-old snapshot), activity and relay liveness are judged as of the newest event instead of now.
 - **Intent:** `napplet:monitor-map/open?monitor=<hex pubkey>` selects that monitor.
 - **Reuse:** the same artifact loads in any NIP-5D shell and in the nostr.watch site's monitors panel, where it
   can be switched with `monitor-globe`.

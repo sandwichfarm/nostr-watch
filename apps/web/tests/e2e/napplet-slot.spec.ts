@@ -53,6 +53,42 @@ test('home monitors slot hosts the map napplet in a sandboxed frame and switches
   expect(csp).toEqual([])
 })
 
+test('home map napplet shows the snapshot’s monitors, judged as of the snapshot, not as of now', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.removeItem('nw.slot.v1'))
+  await page.reload()
+  const napplet = page.frameLocator('[data-napplet-slot="home"] iframe').frameLocator('#frame iframe')
+  await expect(napplet.getByTestId('selected')).toHaveAttribute('data-monitor', /^[0-9a-f]{64}$/, {
+    timeout: 15_000,
+  })
+})
+
+test('relays map view: the monitor-map relays layer in the mockup panel, drawn from the build snapshot', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const csp = cspViolations(page)
+  await page.goto('/relays/?view=map')
+  const panel = page.locator('.scrollpane.pad > .map[data-map-panel]')
+  await expect(panel.locator('.legend .state.online')).toBeVisible()
+  await expect(page.locator('.scrollpane.pad > p.muted.note')).toContainText(/\d+ relays with a geohash/)
+  const shell = page.frameLocator('[data-napplet-slot="relays-map"] iframe')
+  await expect(shell.locator('html[data-ready="true"]')).toHaveCount(1, { timeout: 15_000 })
+  const napplet = shell.frameLocator('#frame iframe')
+  const map = napplet.getByTestId('map')
+  await expect(map).toHaveAttribute('data-relays', /^[1-9]\d*$/, { timeout: 15_000 })
+  await expect(map).toHaveAttribute('data-monitors', /^[1-9]\d*$/)
+  // the panel's look: no napplet toolbar, legend or scanlines
+  await expect(napplet.getByRole('toolbar')).toHaveCount(0)
+  await expect(napplet.locator('.mm-legend')).toHaveCount(0)
+  await expect(napplet.locator('#app.flat')).toHaveCount(1)
+  expect(errors).toEqual([])
+  expect(csp).toEqual([])
+})
+
 test('the shell refuses unknown napplets', async ({ page }) => {
   await page.goto('/napplets/shell/?napplet=../../evil')
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'refused')

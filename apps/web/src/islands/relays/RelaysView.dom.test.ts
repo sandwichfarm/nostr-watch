@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { fireEvent, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import RelaysView from './RelaysView.svelte'
@@ -19,26 +19,23 @@ const rows = toRows(
 )
 
 describe('RelaysView', () => {
-  it('opens the shared source popover from the toolbar', async () => {
-    const { prefs } = await import('../../prefs/store.ts')
-    vi.stubGlobal('__nwHealth', {
-      get: () => ({ 'rest:relays': { source: 'rest', state: 'down' } }),
-      subscribe: () => () => {},
-    })
+  it('leaves data sources to the status bar (the mockup toolbar has no sources button)', async () => {
     const ui = render(RelaysView, { relays: rows })
-    const btn = ui.container.querySelector<HTMLButtonElement>('[data-toolbar-sources]')!
-    await fireEvent.click(btn)
-    expect(btn.getAttribute('aria-expanded')).toBe('true')
-    const pop = ui.getByTestId('toolbar-sources')
-    expect(pop.querySelector('[data-source-pop]')).not.toBeNull()
-    const box = pop.querySelector<HTMLInputElement>('[data-src="rest"] input[type="checkbox"]')!
+    expect(ui.container.querySelector('[data-toolbar-sources]')).toBeNull()
+    expect(ui.queryByText(/^sources$/)).toBeNull()
+    ui.unmount()
+  })
+
+  it('the status bar source popover writes the shared source prefs', async () => {
+    const { prefs } = await import('../../prefs/store.ts')
+    const { default: SourcePopover } = await import('../shell/SourcePopover.svelte')
+    const ui = render(SourcePopover, { health: { rest: 'down' } })
+    const box = ui.container.querySelector<HTMLInputElement>('[data-src="rest"] input[type="checkbox"]')!
     const before = (prefs().get('sources.enabled') as string[]).includes('rest')
     await fireEvent.click(box)
     expect((prefs().get('sources.enabled') as string[]).includes('rest')).toBe(!before)
     await fireEvent.click(box)
-    await fireEvent.click(btn)
-    expect(ui.queryByTestId('toolbar-sources')).toBeNull()
-    vi.unstubAllGlobals()
+    expect((prefs().get('sources.enabled') as string[]).includes('rest')).toBe(before)
     ui.unmount()
   })
 
@@ -109,5 +106,27 @@ describe('RelaysView', () => {
     expect(ui.getByRole('button', { name: /^cards$/ }).getAttribute('aria-pressed')).toBe('false')
     ui.unmount()
     document.querySelector('[data-shown-n]')?.remove()
+  })
+  it('draws the map view as the mockup panel: napplet, legend and caption', async () => {
+    const geoRows = rows.map((r, i) => ({ ...r, geo: i % 2 ? ([10, 20] as [number, number]) : null }))
+    history.replaceState(null, '', '/relays/?view=map')
+    const ui = render(RelaysView, { relays: geoRows })
+    await tick()
+    const panel = ui.container.querySelector('.scrollpane.pad > .map[data-map-panel]')!
+    expect(panel).not.toBeNull()
+    expect(panel.querySelector('.napplet-slot.bare[data-napplet-slot="relays-map"]')).not.toBeNull()
+    expect([...panel.querySelectorAll('.legend > span')].map((e) => e.textContent)).toEqual([
+      'online',
+      'stale',
+      'offline',
+      '■ monitor',
+    ])
+    expect(
+      ui.container.querySelector('.scrollpane.pad > p.muted.note')!.textContent!.replace(/\s+/g, ' '),
+    ).toMatch(
+      /^\s*\d+ relays with a geohash · dots in each relay’s colour · cyan squares are nostr\.watch monitors\s*$/,
+    )
+    ui.unmount()
+    history.replaceState(null, '', '/')
   })
 })

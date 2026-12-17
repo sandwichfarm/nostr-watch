@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Observation } from '../../kit/nip66.ts';
-import { LAT_BOTTOM, LAT_TOP, latestBy, pingDuration, project, viewport } from '../src/model.ts';
+import { LAT_BOTTOM, LAT_TOP, latestBy, liveness, pingDuration, project, relayPoints, viewport, WORLD } from '../src/model.ts';
 
 const o = (monitor: string, url: string, seen: number): Observation => ({ monitor, url, seen }) as Observation;
 
@@ -58,5 +58,33 @@ describe('monitor-map ping length', () => {
     expect(pingDuration(report(null))).toBe(700);
     expect(pingDuration(report(0))).toBe(700);
     expect(pingDuration(report(undefined))).toBe(700);
+  });
+});
+
+describe('monitor-map world extent (the relays layer)', () => {
+  const v = viewport(720, 360, WORLD);
+  it('is 2:1 and maps the poles to the edges', () => {
+    expect([v.mw, v.mh]).toEqual([720, 360]);
+    expect(project(v, [-180, 90])).toEqual([0, 0]);
+    expect(project(v, [180, -90])).toEqual([720, 360]);
+    expect(project(v, [0, 0])).toEqual([360, 180]);
+  });
+});
+
+describe('monitor-map relay points', () => {
+  const g = (monitor: string, url: string, seen: number, geohash: string | null) => ({ ...o(monitor, url, seen), geohash }) as Observation;
+  it('keeps each placed relay once, at its newest report, with its liveness', () => {
+    const now = 100_000;
+    const points = relayPoints([g('m1', 'wss://b/', now - 60, 'u0'), g('m2', 'wss://b/', now - 50_000, 'dr'), g('m1', 'wss://a/', now - 30_000, 'gc'), g('m1', 'wss://c/', now, null)], now);
+    expect(points).toEqual([
+      { url: 'wss://a/', geohash: 'gc', state: 'stale' },
+      { url: 'wss://b/', geohash: 'u0', state: 'online' },
+    ]);
+  });
+  it('online within 2 h, stale within 24 h, else offline', () => {
+    expect(liveness(0, 7200)).toBe('online');
+    expect(liveness(0, 7201)).toBe('stale');
+    expect(liveness(0, 86_400)).toBe('stale');
+    expect(liveness(0, 86_401)).toBe('offline');
   });
 });

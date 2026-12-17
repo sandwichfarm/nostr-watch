@@ -49,6 +49,7 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
             software: r.software,
             nips: r.nips,
             cc: r.cc,
+            geo: r.geo,
             seenBy: r.seenBy,
             lastSeen: r.lastSeen,
             operator: opLabel(r.operator),

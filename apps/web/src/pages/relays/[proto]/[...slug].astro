@@ -2,6 +2,7 @@
 import type { GetStaticPaths } from 'astro'
 import RelaySection from '../../../layouts/RelaySection.astro'
 import Panel from '../../../ui/Panel.svelte'
+import GeoEmpty from '../../../islands/relay/GeoEmpty.svelte'
 import { getSnapshot } from '../../../data/snapshot.ts'
 import { config } from '../../../config/index.ts'
 import { RELAY_TABS, monitorPath, pagedRelays, relayParams, type RelayTab } from '../../../seo/routes.ts'
@@ -21,6 +22,7 @@ const monName = new Map(snap.monitors.map((m) => [m.pubkey, m.name ?? m.pubkey.s
 const when = (t: number) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16)
 const ms = (v: number | null) => (v == null ? '—' : String(v))
 const repo = safeHttpUrl(r.software.url ?? '')
+const geoPoint = r.geo ? { lat: r.geo[0], lon: r.geo[1] } : null
 ---
 
 <RelaySection relay={r} sub={sub}>
@@ -110,7 +112,9 @@ const repo = safeHttpUrl(r.software.url ?? '')
             {r.requirements.payment ? 'required' : 'no'} · pow {r.requirements.pow ? 'yes' : 'no'}
           </dd>
         </dl>
-        <p class="muted">Schema validation of the live NIP-11 document runs in the browser.</p>
+        <div data-nip11-island data-relay={r.url}>
+          <p class="muted">Schema validation of the live NIP-11 document runs in the browser.</p>
+        </div>
       </Panel>
     )
   }
@@ -121,7 +125,11 @@ const repo = safeHttpUrl(r.software.url ?? '')
           The NIP audit runs on demand in your browser against {text(r.url, 200)}. It needs JavaScript and is
           opt-in.
         </p>
-        <div data-audit-island data-relay={r.url} />
+        <div data-audit-island data-relay={r.url} data-nips={r.nips.join(',')}>
+          <noscript>
+            <p class="muted">The audit needs JavaScript.</p>
+          </noscript>
+        </div>
       </Panel>
     )
   }
@@ -136,8 +144,15 @@ const repo = safeHttpUrl(r.software.url ?? '')
           <dt>asn</dt>
           <dd>{text(r.asn ?? '—', 20)}</dd>
         </dl>
-        <div data-geo-island data-relay={r.url} />
+        <div data-geo-island data-relay={r.url}>
+          <GeoEmpty points={[geoPoint]} noun="relays" />
+        </div>
       </Panel>
     )
   }
 </RelaySection>
+
+<script>
+  import { installRelayIslands } from '../../../islands/relay/mount'
+  installRelayIslands()
+</script>

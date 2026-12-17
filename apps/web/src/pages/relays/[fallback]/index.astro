@@ -17,5 +17,11 @@ export const getStaticPaths = () => [{ params: { fallback: '_' } }]
       This relay isn't in the current snapshot. With JavaScript on, its live data loads here from NIP-66
       monitors.
     </p>
+    <div data-fallback-live></div>
   </div>
 </App>
+
+<script>
+  import { installRelayIslands } from '../../../islands/relay/mount'
+  installRelayIslands()
+</script>

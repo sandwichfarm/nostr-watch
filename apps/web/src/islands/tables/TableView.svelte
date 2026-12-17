@@ -119,14 +119,14 @@
       {/each}
     </div>
     <button
-      class="btn ghost tool"
+      class="btn ghost sm tool"
       onclick={() => (pop = pop === 'filter' ? null : 'filter')}
       aria-expanded={pop === 'filter'}
     >
       filter{countRules(st.filter) ? ` · ${countRules(st.filter)}` : ''}
     </button>
     <button
-      class="btn ghost tool"
+      class="btn ghost sm tool"
       onclick={() => (pop = pop === 'cols' ? null : 'cols')}
       aria-expanded={pop === 'cols'}>columns</button
     >
@@ -170,10 +170,11 @@
           </datalist>
         {/if}
       {/if}
-      <button class="btn ghost tool" onclick={addRule}>add rule</button>
+      <button class="btn ghost sm tool" onclick={addRule}>add rule</button>
       <span class="sep"></span>
       <input placeholder="preset name" aria-label="preset name" bind:value={presetName} maxlength="48" />
-      <button class="btn ghost tool" onclick={savePreset} disabled={!presetName.trim()}>save as preset</button
+      <button class="btn ghost sm tool" onclick={savePreset} disabled={!presetName.trim()}
+        >save as preset</button
       >
     </div>
   {:else if pop === 'cols'}
@@ -200,8 +201,10 @@
           bind:value={presetName}
           maxlength="48"
         />
-        <button class="btn ghost tool" onclick={saveCols} disabled={!presetName.trim()}>save columns</button>
-        <button class="btn ghost tool" onclick={() => push({ cols: null })}>reset</button>
+        <button class="btn ghost sm tool" onclick={saveCols} disabled={!presetName.trim()}
+          >save columns</button
+        >
+        <button class="btn ghost sm tool" onclick={() => push({ cols: null })}>reset</button>
       </div>
     </div>
   {/if}

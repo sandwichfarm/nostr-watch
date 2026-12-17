@@ -72,6 +72,7 @@ export function installStatusBar(doc: Document = document): () => void {
     open.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
       e.preventDefault()
+      open.closest('details')?.removeAttribute('open')
       void loadPrefs()
         .then((m) => m.togglePrefsDrawer(doc))
         .catch(quiet)

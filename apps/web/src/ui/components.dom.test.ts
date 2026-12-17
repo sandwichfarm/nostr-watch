@@ -87,6 +87,15 @@ describe('layout', () => {
     expect(screen.getByRole('link', { name: 'checks' }).getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('link', { name: 'overview' }).getAttribute('aria-current')).toBeNull()
   })
+  it('Tabs carry a badge and an end link (mockup .subnav)', () => {
+    const { container } = render(Tabs, {
+      tabs: [{ href: '/a/', label: 'audit', badge: 'opt-in', badgeTitle: 'on demand' }],
+      current: '/a/',
+      end: { href: '/op/', label: 'operator' },
+    })
+    expect(container.querySelector('nav.subnav .count')?.getAttribute('title')).toBe('on demand')
+    expect(container.querySelector('nav.subnav .spacer + a.out')?.getAttribute('href')).toBe('/op/')
+  })
 })
 
 describe('data glyphs', () => {

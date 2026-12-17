@@ -28,9 +28,9 @@ test.describe('relays island', () => {
   test('switches views and hides empty columns via the picker', async ({ page }) => {
     await page.goto('/relays/?view=cards')
     await expect(page.locator('.card').first()).toBeVisible()
-    await page.getByRole('tab', { name: 'charts' }).click()
+    await page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'charts' }).click()
     await expect(page.getByRole('img', { name: /histogram/ })).toBeVisible()
-    await page.getByRole('tab', { name: 'table' }).click()
+    await page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'table' }).click()
     await page.getByRole('button', { name: 'columns' }).click()
     await page.getByRole('checkbox', { name: /^state/ }).uncheck()
     await expect(page).toHaveURL(/cols=/)

@@ -81,10 +81,12 @@ describe('RelaysView', () => {
       await fireEvent.click(h)
     }
     for (const v of ['cards', 'charts', 'map', 'globe', 'table']) {
-      await fireEvent.click(ui.getByRole('tab', { name: v }))
+      await fireEvent.click(ui.getByRole('button', { name: new RegExp(`^${v}$`) }))
       await tick()
     }
-    expect(ui.getByRole('tab', { name: 'table' }).getAttribute('aria-selected')).toBe('true')
+    // the view switcher is the mockup's .seg-ctl: a group of pressed/unpressed buttons
+    expect(ui.getByRole('button', { name: /^table$/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(ui.getByRole('button', { name: /^cards$/ }).getAttribute('aria-pressed')).toBe('false')
   })
   it('JsonView renders text only and truncates', () => {
     const ui = render(JsonView, { value: { a: '<img src=x>' }, max: 8 })

@@ -244,28 +244,26 @@
       >
     </div>
     <button
-      class="btn ghost tool"
+      class="btn ghost sm tool"
       onclick={() => (pop = pop === 'filter' ? null : 'filter')}
       aria-expanded={pop === 'filter'}
     >
       filter{countRules(st.filter) ? ` · ${countRules(st.filter)}` : ''}
     </button>
     <button
-      class="btn ghost tool"
+      class="btn ghost sm tool"
       onclick={() => (pop = pop === 'cols' ? null : 'cols')}
       aria-expanded={pop === 'cols'}>columns</button
     >
     <button
-      class="btn ghost tool"
+      class="btn ghost sm tool"
       data-toolbar-sources
       onclick={() => (pop = pop === 'sources' ? null : 'sources')}
       aria-expanded={pop === 'sources'}>sources</button
     >
-    <div class="views seg-ctl" role="tablist" aria-label="view">
+    <div class="views seg-ctl" role="group" aria-label="view">
       {#each ['table', 'cards', 'map', 'globe', 'charts'] as const as v}
-        <button role="tab" aria-selected={st.view === v} class:on={st.view === v} onclick={() => setView(v)}
-          >{v}</button
-        >
+        <button aria-pressed={st.view === v} onclick={() => setView(v)}>{v}</button>
       {/each}
     </div>
     <span class="count" aria-live="polite">{shown.length} shown of {relays.length}</span>
@@ -320,10 +318,11 @@
           }}
         />
       {/if}
-      <button class="btn ghost tool" onclick={addRule}>add rule</button>
+      <button class="btn ghost sm tool" onclick={addRule}>add rule</button>
       <span class="sep"></span>
       <input placeholder="preset name" aria-label="preset name" bind:value={presetName} maxlength="48" />
-      <button class="btn ghost tool" onclick={savePreset} disabled={!presetName.trim()}>save as preset</button
+      <button class="btn ghost sm tool" onclick={savePreset} disabled={!presetName.trim()}
+        >save as preset</button
       >
     </div>
   {:else if pop === 'sources'}
@@ -419,8 +418,10 @@
           bind:value={presetName}
           maxlength="48"
         />
-        <button class="btn ghost tool" onclick={saveCols} disabled={!presetName.trim()}>save columns</button>
-        <button class="btn ghost tool" onclick={() => push({ cols: null })}>reset</button>
+        <button class="btn ghost sm tool" onclick={saveCols} disabled={!presetName.trim()}
+          >save columns</button
+        >
+        <button class="btn ghost sm tool" onclick={() => push({ cols: null })}>reset</button>
       </div>
     </div>
   {/if}

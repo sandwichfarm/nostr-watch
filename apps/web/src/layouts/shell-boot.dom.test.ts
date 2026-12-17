@@ -90,3 +90,37 @@ describe('shell boot before the router loads', () => {
     expect(motion.installChoreoRouter).toHaveBeenCalled()
   })
 })
+
+describe('persisted nav', () => {
+  it('marks the current section on both navs from the URL', async () => {
+    const { syncNav } = await import('./shell-boot.ts')
+    const link = (href: string) => {
+      const a = document.createElement('a')
+      a.setAttribute('href', href)
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      svg.setAttribute('class', 'glyph mono')
+      a.append(svg, 'x')
+      return a
+    }
+    const hrefs = ['/relays/', '/monitors/', '/operators/', '/software/']
+    document.body.replaceChildren()
+    const header = document.createElement('header')
+    header.className = 'shell-header'
+    const nav = document.createElement('nav')
+    nav.className = 'nav'
+    const tab = document.createElement('nav')
+    tab.className = 'tabbar'
+    for (const parent of [nav, tab]) for (const h of hrefs) parent.append(link(h))
+    header.append(nav)
+    document.body.append(header, tab)
+    history.replaceState(null, '', '/monitors/npub1abc/')
+    syncNav(document)
+    const cur = [...document.querySelectorAll('[aria-current="page"]')].map((a) => a.getAttribute('href'))
+    expect(cur).toEqual(['/monitors/', '/monitors/'])
+    expect(document.querySelectorAll('.glyph:not(.mono)')).toHaveLength(2)
+    history.replaceState(null, '', '/about/')
+    syncNav(document)
+    expect(document.querySelectorAll('[aria-current]')).toHaveLength(0)
+    expect(document.querySelectorAll('.glyph.mono')).toHaveLength(8)
+  })
+})

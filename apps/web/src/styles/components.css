@@ -28,7 +28,7 @@
 .seg-ctl { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-s); overflow: hidden; }
 .seg-ctl button, .seg-ctl a { all: unset; cursor: pointer; padding: 0 10px; height: calc(var(--control-h) - 2px); display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .seg-ctl button + button, .seg-ctl a + a { border-left: 1px solid var(--border); }
-.seg-ctl [aria-pressed='true'], .seg-ctl [aria-current='true'], .seg-ctl [aria-selected='true'] { color: var(--primary-text); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.seg-ctl [aria-pressed='true'], .seg-ctl [aria-current='true'] { color: var(--primary-text); background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .seg-ctl :focus-visible { outline: 2px solid var(--live); outline-offset: -2px; }
 
 /* toggle */
@@ -425,3 +425,14 @@ select.in { padding-right: 4px; }
 .entries .entry b { font-weight: 400; font-size: var(--fs-h2); }
 .entries .entry span { color: var(--muted); font-size: 12px; }
 .entries .entry:hover b { color: var(--primary-text); }
+
+/* sub-nav tabs (mockups pages.css › .subnav; the shared Tabs component) */
+.subnav { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border); margin: var(--sp-2) 0 var(--sp-3); overflow-x: auto; scrollbar-width: none; }
+.subnav a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; font-size: 13px; }
+.subnav a:hover { color: var(--fg); }
+.subnav a[aria-current=page] { color: var(--fg); border-bottom-color: var(--primary); }
+.subnav .count { font-size: 10.5px; padding: 0 5px; border: 1px solid var(--border); border-radius: 2px; color: var(--muted); }
+.subnav .count.bad { color: var(--bad-text); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.subnav .spacer { flex: 1; }
+.subnav .out { font-size: 12.5px; }
+@media (max-width: 559px) { .subnav .out, .subnav .spacer { display: none; } }

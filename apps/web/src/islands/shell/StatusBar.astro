@@ -85,23 +85,32 @@ const onSchedule = pool.filter(
   </script>
 </footer>
 <style is:global>
+  /* overlays clear the status bar, and the tab bar where there is one (shell.css › .popover) */
   .statusbar-pop {
     position: fixed;
-    bottom: 32px;
+    bottom: calc(var(--status-h) + 8px);
     left: 8px;
     z-index: 50;
   }
   .prefs-drawer {
     position: fixed;
     right: 0;
-    top: 40px;
-    bottom: 28px;
+    top: var(--header-h);
+    bottom: var(--status-h);
     width: min(420px, 100vw);
     overflow: auto;
     padding: 12px;
     background: var(--surface);
     z-index: 40;
     box-shadow: var(--shadow-pop, 0 8px 24px rgb(0 0 0 / 0.4));
+  }
+  @media (max-width: 839px) {
+    .app:has(> .tabbar) .statusbar-pop {
+      bottom: calc(var(--status-h) + var(--tabbar-h) + 8px);
+    }
+    .prefs-drawer {
+      bottom: calc(var(--status-h) + var(--tabbar-h));
+    }
   }
   .statusbar .dot.down {
     background: var(--bad, #ff4d6d);

@@ -30,8 +30,9 @@ const sample = (page: Page, ms = 1500) =>
     ms,
   )
 
+// a tab's text is its label, optionally followed by its badge (audit carries "opt-in")
 const tab = (page: Page, label: string) =>
-  page.locator('main:not(.choreo-ghost) nav.tabs a', { hasText: new RegExp(`^${label}$`) })
+  page.locator('main:not(.choreo-ghost) nav.tabs a', { hasText: new RegExp(`^${label}(opt-in)?$`) })
 
 test('a tab to the right slides in from the right; a tab to the left from the left; the head stays', async ({
   page,

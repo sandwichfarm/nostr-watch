@@ -45,6 +45,7 @@ export function installShell(doc: Document = document): void {
     handlers ? handlers.swap(ev) : carryRootAttrs(ev, doc.documentElement),
   )
   doc.addEventListener('astro:page-load', () => {
+    syncNav(doc)
     if (handlers) return void Promise.resolve(handlers.load()).catch(quiet)
     // what the router's own page-load does first, synchronously: <main> must not wait for the router chunk
     doc.documentElement.classList.remove('nw-pre-enter')
@@ -57,6 +58,23 @@ export function installShell(doc: Document = document): void {
     go()
     // fetch GSAP alongside the router chunk rather than after it (the enter needs both)
     void import('../motion/gsap.ts').then((m) => m.loadGsap()).catch(quiet)
+  })
+}
+
+const SECTIONS = ['relays', 'monitors', 'operators', 'software']
+
+/**
+ * The header nav and the tab bar persist across soft navigations, so their current section is set here
+ * from the URL: aria-current on the link, and the glyph in colour (mono otherwise), as on a hard load.
+ */
+export function syncNav(doc: Document = document): void {
+  const seg = doc.location.pathname.split('/')[1] ?? ''
+  const current = SECTIONS.includes(seg) ? `/${seg}/` : null
+  doc.querySelectorAll<HTMLAnchorElement>('.shell-header .nav a, .tabbar a').forEach((a) => {
+    const on = a.getAttribute('href') === current
+    if (on) a.setAttribute('aria-current', 'page')
+    else a.removeAttribute('aria-current')
+    a.querySelector('.glyph')?.classList.toggle('mono', !on)
   })
 }
 

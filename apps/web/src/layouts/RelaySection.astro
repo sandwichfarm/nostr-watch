@@ -53,7 +53,11 @@ const description =
   </header>
   <VitalsStrip items={vitals} />
   <Tabs
-    tabs={RELAY_TABS.map((t) => ({ href: relayPath(r.url, t.sub)!, label: t.label }))}
+    tabs={RELAY_TABS.map((t) => ({
+      href: relayPath(r.url, t.sub)!,
+      label: t.label,
+      ...(t.sub === 'audit' ? { badge: 'opt-in', badgeTitle: 'on demand, in your browser' } : {}),
+    }))}
     current={path}
     label="relay sections"
   />

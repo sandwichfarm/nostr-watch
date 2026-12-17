@@ -17,8 +17,10 @@ interface Props {
   pool: number
   caption: string
   limit?: number
+  /** the table's id, for a control that filters its rows (the software page's version bar) */
+  id?: string
 }
-const { relays, pool, caption, limit = 50 } = Astro.props
+const { relays, pool, caption, limit = 50, id } = Astro.props
 const STATE_ORDER = { online: 0, stale: 1, offline: 2 } as const
 const rows = relays
   .filter((r) => r.state === 'online')
@@ -39,7 +41,7 @@ const sortKey = 'open'
 ---
 
 <div class="table-wrap relay-dt" data-reveal="board" data-relay-dt>
-  <table class="dt" aria-label={caption} aria-rowcount={rows.length}>
+  <table class="dt" aria-label={caption} aria-rowcount={rows.length} id={id}>
     <colgroup><col class="chk-col" />{COLS.map((c) => <col data-col={c.key} />)}</colgroup>
     <thead>
       <tr>
@@ -76,6 +78,7 @@ const sortKey = 'open'
               class:list={[{ offline: r.state === 'offline' }]}
               tabindex="-1"
               data-url={r.url}
+              data-version={r.software.version ?? 'unknown'}
               aria-rowindex={i + 2}
               style={tint}
             >

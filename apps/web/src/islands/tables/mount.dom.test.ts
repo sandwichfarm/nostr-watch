@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { flushSync, mount } from 'svelte'
+import { flushSync } from 'svelte'
 import { mountTableIslands } from './mount.ts'
-import TableView from './TableView.svelte'
-import { monitorsSpec } from '../../table/others.ts'
 
 const pk = (c: string) => c.repeat(64)
 const monitors = [
@@ -33,114 +31,121 @@ const fake = (body: unknown) => (async () => ({ json: async () => body })) as un
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
 describe('table islands mount', () => {
-  // the generic island (operators, software), driven here with the monitors spec it was built on
-  it('TableView hides the static table, filters, sorts and keeps presets', async () => {
-    document.body.innerHTML = '<div data-static-table="monitors">static</div><div id="host"></div>'
-    const spec = monitorsSpec()
-    mount(TableView, {
-      target: document.getElementById('host')!,
-      props: { spec: spec as never, rows: spec.toRows(monitors) as never[] },
-    })
+  it('mounts the software page view from the twin: columns, share bar, sort in the URL, row open', async () => {
+    history.replaceState(null, '', '/software/')
+    const software = [
+      {
+        family: 'haven',
+        path: '/software/haven/',
+        url: null,
+        relays: 2,
+        versions: { '1': 2 },
+        online: 1,
+        operators: 1,
+        top: '1',
+        spread: [2],
+      },
+      {
+        family: 'strfry',
+        path: '/software/strfry/',
+        url: 'https://github.com/hoytech/strfry',
+        relays: 6,
+        versions: { '1.1.3': 4, '1.0.4': 2 },
+        online: 6,
+        operators: 3,
+        top: '1.1.3',
+        spread: [4, 2],
+      },
+    ]
+    document.body.innerHTML =
+      '<span data-shown-n>?</span><div data-table-island-host="software" data-total="10"><div data-static-table="software">static</div></div>'
+    expect(await mountTableIslands(document, fake({ data: software }))).toBe(1)
     flushSync()
     await tick()
-    expect(document.querySelector<HTMLElement>('[data-static-table]')!.hidden).toBe(true)
-    const links = () => [...document.querySelectorAll('[role="row"] a')].map((a) => a.textContent)
-    expect(links()).toEqual(['alpha', 'beta'])
-    const search = document.querySelector<HTMLInputElement>('input[type="search"]')!
-    search.value = 'bet'
-    search.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(document.querySelector('[data-static-table]')).toBeNull()
+    // the note: families and the HHI of their relay counts ((6/8)² + (2/8)² = 0.625)
+    expect(document.querySelector('.app-row > .muted')!.textContent).toBe('2 families · hhi 0.625')
+    const names = () => [...document.querySelectorAll('tbody .sw-link')].map((a) => a.textContent)
+    // most deployed first, as in the mockup, with no header marked
+    expect(names()).toEqual(['strfry', 'haven'])
+    expect(
+      [...document.querySelectorAll('thead th')].map((t) => [t.textContent, t.getAttribute('aria-sort')]),
+    ).toEqual([
+      ['family', null],
+      ['deployed', null],
+      ['share', null],
+      ['online', null],
+      ['versions', null],
+      ['most deployed', null],
+      ['spread', null],
+      ['operators', null],
+    ])
+    const cells = (i: number) => [...document.querySelectorAll('tbody tr')[i]!.querySelectorAll('td')]
+    // share of every relay in the snapshot (data-total), online share, versions, top version, operators
+    expect(cells(0).map((c) => c.textContent)).toEqual([
+      'strfry',
+      '6',
+      '60.0%',
+      '100%',
+      '2',
+      '1.1.3',
+      '',
+      '3',
+    ])
+    expect(cells(1).map((c) => c.textContent)).toEqual(['haven', '2', '20.0%', '50%', '1', '1', '', '1'])
+    // the spread: the top counts against the first, 2–14 px
+    expect([...cells(0)[6]!.querySelectorAll<HTMLElement>('.vspread i')].map((i) => i.style.height)).toEqual([
+      '14px',
+      '7px',
+    ])
+    expect(cells(0)[6]!.querySelector('.vspread')!.getAttribute('aria-label')).toBe('2 versions')
+    // the inline share bar: each family links to the relays table filtered to it; "other" is empty here
+    const seg = [...document.querySelectorAll<HTMLElement>('.share-inline .share > *')]
+    expect(seg.map((x) => [x.tagName, x.style.width])).toEqual([
+      ['A', '75%'],
+      ['A', '25%'],
+      ['SPAN', '0%'],
+    ])
+    const href = new URL(seg[0]!.getAttribute('href')!, 'https://x')
+    expect(href.pathname).toBe('/relays/')
+    const f = JSON.parse(atob(href.searchParams.get('f')!.replace(/-/g, '+').replace(/_/g, '/')))
+    expect(f).toEqual({ mode: 'and', items: [{ f: 'software', op: 'in', v: ['strfry'] }] })
+    expect(document.querySelector('.share-inline .share-legend')!.textContent).toBe(
+      'strfry 75.0%haven 25.0%other 0.0%',
+    )
+    // header sort: deployed ascending, then descending; the URL keeps it
+    const th = (label: string) =>
+      [...document.querySelectorAll<HTMLElement>('thead th')].find((t) => t.textContent === label)!
+    th('deployed').click()
     flushSync()
-    expect(links()).toEqual(['beta'])
-    search.value = ''
-    search.dispatchEvent(new Event('input', { bubbles: true }))
-    // sort by relays seen, twice for descending
-    const seen = [...document.querySelectorAll<HTMLButtonElement>('.sort')].find(
-      (b) => b.textContent === 'relays seen',
-    )!
-    seen.click()
+    expect(names()).toEqual(['haven', 'strfry'])
+    expect(th('deployed').getAttribute('aria-sort')).toBe('ascending')
+    expect(location.search).toContain('sort=relays%3Aasc')
+    th('deployed').click()
     flushSync()
-    seen.click()
+    expect(th('deployed').getAttribute('aria-sort')).toBe('descending')
+    expect(names()).toEqual(['strfry', 'haven'])
+    th('family').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     flushSync()
-    expect(links()).toEqual(['beta', 'alpha'])
-    expect(seen.parentElement!.getAttribute('aria-sort')).toBe('descending')
-    seen.click()
-    flushSync()
-    expect(seen.parentElement!.getAttribute('aria-sort')).toBe('ascending')
-    // preset chip
-    const official = [...document.querySelectorAll<HTMLButtonElement>('.chip')].find(
-      (b) => b.textContent === 'nostr.watch',
-    )!
-    official.click()
-    flushSync()
-    expect(links()).toEqual(['alpha'])
-    expect(location.search).toContain('preset=official')
-    // remove the rule chip, toggle mode
-    document.querySelector<HTMLButtonElement>('.mode')!.click()
-    flushSync()
-    document.querySelector<HTMLButtonElement>('[aria-label="remove filter"]')!.click()
-    flushSync()
-    expect(links()).toHaveLength(2)
-    // filter builder: add a numeric rule and save it as a preset
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tool')]
-      .find((b) => b.textContent!.startsWith('filter'))!
-      .click()
-    flushSync()
-    const field = document.querySelector<HTMLSelectElement>('select[aria-label="field"]')!
-    field.value = 'seen'
-    field.dispatchEvent(new Event('change', { bubbles: true }))
-    flushSync()
-    const op = document.querySelector<HTMLSelectElement>('select[aria-label="operator"]')!
-    op.value = 'gt'
-    op.dispatchEvent(new Event('change', { bubbles: true }))
-    const val = document.querySelector<HTMLInputElement>('input[aria-label="value"]')!
-    val.value = '5'
-    val.dispatchEvent(new Event('input', { bubbles: true }))
-    flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tool')]
-      .find((b) => b.textContent === 'add rule')!
-      .click()
-    flushSync()
-    expect(links()).toEqual(['beta'])
-    const name = document.querySelector<HTMLInputElement>('input[aria-label="preset name"]')!
-    name.value = 'busy'
-    name.dispatchEvent(new Event('input', { bubbles: true }))
-    flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tool')]
-      .find((b) => b.textContent === 'save as preset')!
-      .click()
-    flushSync()
-    expect(localStorage.getItem('nw.presets.v1')).toContain('"monitors"')
-    // bool field shows a yes/no select
-    field.value = 'official'
-    field.dispatchEvent(new Event('change', { bubbles: true }))
-    flushSync()
-    expect(document.querySelector('select[aria-label="value"]')).not.toBeNull()
-    // columns: toggle one off, apply a set, save, reset
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tool')]
-      .find((b) => b.textContent === 'columns')!
-      .click()
-    flushSync()
-    const boxes = document.querySelectorAll<HTMLInputElement>('[aria-label="columns"] input[type="checkbox"]')
-    boxes[1]!.click()
-    flushSync()
-    expect(location.search).toContain('cols=')
-    ;[...document.querySelectorAll<HTMLButtonElement>('[aria-label="columns"] .chip')]
-      .find((b) => b.textContent === 'compact')!
-      .click()
-    flushSync()
-    expect(document.querySelectorAll('[role="columnheader"]')).toHaveLength(2)
-    const cs = document.querySelector<HTMLInputElement>('input[aria-label="column set name"]')!
-    cs.value = 'mine'
-    cs.dispatchEvent(new Event('input', { bubbles: true }))
-    flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tool')]
-      .find((b) => b.textContent === 'save columns')!
-      .click()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tool')]
-      .find((b) => b.textContent === 'reset')!
-      .click()
-    flushSync()
-    expect(document.querySelectorAll('[role="columnheader"]')).toHaveLength(5)
+    expect(th('family').getAttribute('aria-sort')).toBe('ascending')
+    expect(th('deployed').getAttribute('aria-sort')).toBeNull()
+    expect(names()).toEqual(['haven', 'strfry'])
+    // share, most deployed and spread do not sort
+    for (const l of ['share', 'most deployed', 'spread']) {
+      th(l).click()
+      flushSync()
+      expect(th(l).getAttribute('aria-sort')).toBeNull()
+    }
+    expect(document.querySelector('[data-shown-n]')!.textContent).toBe('2')
+    // a row click follows its link
+    let followed = ''
+    const a = document.querySelector<HTMLAnchorElement>('tbody tr a')!
+    a.addEventListener('click', (e) => {
+      e.preventDefault()
+      followed = a.getAttribute('href')!
+    })
+    ;(document.querySelector('tbody tr td.num') as HTMLElement).click()
+    expect(followed).toBe('/software/haven/')
     history.replaceState(null, '', location.pathname)
   })
   it('mounts the monitors page view from the twin: sort, presets, the use column and the map view', async () => {

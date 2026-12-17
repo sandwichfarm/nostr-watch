@@ -1,10 +1,22 @@
 ---
+// software (mockups js/pages/software.js): the island renders the head (with the inline share bar) and the
+// families table; the same component renders here at build time, so the page is complete without JavaScript.
 import App from '../../layouts/App.astro'
-import PageHeader from '../../ui/PageHeader.svelte'
+import SoftwareView from '../../islands/tables/SoftwareView.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { softwarePath } from '../../seo/routes.ts'
-import { text } from '../../domain/format.ts'
+import { familyRelays, softwareListFields } from '../../domain/software-view.ts'
+import { toSoftwareRows } from '../../table/others.ts'
 const snap = getSnapshot()
+// the same rows as the data.json twin the island remounts from (agents/pages.ts)
+const rows = toSoftwareRows(
+  snap.software.map((s) => ({
+    ...s,
+    path: softwarePath(s),
+    ...softwareListFields(familyRelays(snap.relays, s.family)),
+  })),
+)
+const total = snap.network.relays
 ---
 
 <App
@@ -13,51 +25,55 @@ const snap = getSnapshot()
   path="/software/"
   section="software"
   fixed
+  shown={{ n: rows.length, total: rows.length, noun: 'families' }}
 >
-  <PageHeader title="software" count={`${snap.software.length} families`} />
-  <div class="table-wrap scrollpane" data-static-table="software">
-    <table class="data-table">
-      <caption class="sr-only">software</caption>
-      <thead
-        ><tr
-          ><th scope="col">software</th><th scope="col" class="num">relays</th><th scope="col" class="num"
-            >versions</th
-          ></tr
-        ></thead
-      >
-      <tbody>
-        {
-          snap.software.map((s) => (
-            <tr>
-              <>
-                <th scope="row">
-                  <a href={softwarePath(s)}>{text(s.family, 60)}</a>
-                </th>
-                <td class="num">{s.relays}</td>
-                <td class="num">{Object.keys(s.versions).length}</td>
-              </>
-            </tr>
-          ))
-        }
-      </tbody>
-    </table>
+  <div class="software-host" data-table-island-host="software" data-src="data.json" data-total={total}>
+    <SoftwareView rows={rows} total={total} ssr />
   </div>
-  <div class="table-host" data-reveal="board" data-table-island-host="software" data-src="data.json"></div>
   <script>
     import { deferIslands } from '../../layouts/idle.ts'
     deferIslands('[data-table-island-host]', () =>
       import('../../islands/tables/mount.ts').then((m) => m.installTableIslands()),
     )
   </script>
-  <style>
-    .table-host {
+  <style is:global>
+    /* the island's nodes are the host's children, so the host is the fixed viewport's flex column that the
+       shell's .app-head / .viewhost rules expect (as on the relays, monitors and operators pages) */
+    .app-main > .software-host {
       flex: 1 1 auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
     }
-    .table-host:empty {
-      display: none;
+    /* mockups pages.css and the inline styles of js/pages/software.js */
+    :where(.software-host .viewhost) {
+      min-height: 0;
+    }
+    .software-host .vspread {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+    }
+    .software-host .vspread i {
+      width: 5px;
+      background: var(--primary);
+      opacity: 0.8;
+    }
+    /* a share segment that opens the relays table is a link: the bar's span rule, and the mockup's pointer */
+    .software-host .share > a {
+      display: block;
+      height: 100%;
+      cursor: pointer;
+    }
+    .software-host .sw-dt .sw-link {
+      text-decoration: none;
+    }
+    .software-host .sw-dt .sw-top {
+      max-width: 140px;
+    }
+    .software-host .sw-dt th.sortable {
+      cursor: pointer;
     }
   </style>
 </App>

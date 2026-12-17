@@ -27,7 +27,8 @@ const MOUNTED: Record<string, string> = {
   '/monitors/': '[data-testid="monitors-scroll"]:not([data-static-table]) tbody tr',
   // the build-time render has the same rows: wait for the island's (it drops the static marker)
   '/operators/': '[data-testid="operators-scroll"]:not([data-static-table]) tbody tr',
-  '/software/': '[data-testid="software-scroll"] [role="row"]',
+  // the build-time render has the same rows: wait for the island's (it drops the static marker)
+  '/software/': '[data-testid="software-scroll"]:not([data-static-table]) tbody tr',
   '/relays/wss/2-25-5-92.sslip.io/checks/': '[data-checks-island][data-checks-live]',
 }
 

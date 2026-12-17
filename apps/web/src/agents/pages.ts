@@ -9,6 +9,7 @@ import {
   softwarePath,
 } from '../seo/routes.ts'
 import { operatorRelays, operatorSummary } from '../domain/operator-view.ts'
+import { familyRelays, softwareListFields } from '../domain/software-view.ts'
 import * as md from './md.ts'
 import { envelope } from './json.ts'
 
@@ -112,7 +113,12 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
           'software',
           '/software/',
           snap,
-          snap.software.map((s) => ({ ...s, path: softwarePath(s) })),
+          // the list's derived columns (online, operators, most deployed, spread), so the island's rows match
+          snap.software.map((s) => ({
+            ...s,
+            path: softwarePath(s),
+            ...softwareListFields(familyRelays(snap.relays, s.family)),
+          })),
         ),
     },
   ]

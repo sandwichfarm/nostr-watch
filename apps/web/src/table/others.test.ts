@@ -175,6 +175,10 @@ describe('software spec', () => {
         url: 'https://x',
         relays: 40,
         versions: { '1': 3, '2': 1 },
+        online: 30,
+        operators: 7,
+        top: '1',
+        spread: [3, 1, 'x', null],
       },
       { family: 'nostr-rs-relay', path: '/software/nostr-rs-relay/', url: null, relays: 5, versions: [] },
       { family: '', path: '/software/x/' },
@@ -184,6 +188,12 @@ describe('software spec', () => {
     expect(spec.cell(rows[0]!, 'versions')).toBe('2')
     expect(spec.cell(rows[0]!, 'relays')).toBe('40')
     expect(spec.cell(rows[0]!, 'software')).toBe('')
+    expect(spec.cell(rows[0]!, 'online')).toBe('75%')
+    expect(spec.cell(rows[0]!, 'operators')).toBe('7')
+    expect(rows[0]).toMatchObject({ online: 30, operators: 7, top: '1', spread: [3, 1] })
+    // missing derived columns read as empty, never invented
+    expect(rows[1]).toMatchObject({ online: 0, operators: 0, top: null, spread: [] })
+    expect(spec.cell({ ...rows[1]!, relays: 0 }, 'online')).toBe('—')
     expect(spec.title(rows[0]!)).toBe('strfry')
     expect(spec.path(rows[0]!)).toBe('/software/strfry/')
     expect(spec.fields.software!.options!(rows)).toEqual(['nostr-rs-relay', 'strfry'])

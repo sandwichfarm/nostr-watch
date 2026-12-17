@@ -1,35 +1,75 @@
 import { test, expect } from '@playwright/test'
 
-for (const t of [{ id: 'software', header: 'relays', preset: 'all' }] as const) {
-  test(`${t.id} island mounts, sorts and keeps state in the URL`, async ({ page }) => {
-    await page.goto(`/${t.id}/`)
-    const scroll = page.getByTestId(`${t.id}-scroll`)
-    await expect(scroll.locator('[role="row"]').nth(1)).toBeVisible()
-    await expect(page.locator(`[data-static-table="${t.id}"]`)).toBeHidden()
+// the software page is the mockup's table.dt with its inline share bar (it has no presets or search): the header
+// cells sort, in the URL; a share segment opens the relays table filtered to that family. Its build-time render
+// has the same rows, so wait for the island.
+test('software island mounts, sorts and keeps state in the URL; a share segment filters the relays', async ({
+  page,
+}) => {
+  await page.goto('/software/')
+  const scroll = page.getByTestId('software-scroll')
+  await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
+  await expect(page.locator('[data-static-table="software"]')).toHaveCount(0)
 
-    // fixed viewport: on a short window the page itself does not scroll; the island scrolls internally
-    await page.setViewportSize({ width: 1280, height: 400 })
-    await expect.poll(() => scroll.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true)
-    const pageScrolls = await page.evaluate(
-      () => document.scrollingElement!.scrollHeight > document.scrollingElement!.clientHeight + 1,
-    )
-    expect(pageScrolls).toBe(false)
-    await page.setViewportSize({ width: 1280, height: 720 })
+  // fixed viewport: on a short window the page itself does not scroll; the island scrolls internally
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await expect.poll(() => scroll.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true)
+  const pageScrolls = await page.evaluate(
+    () => document.scrollingElement!.scrollHeight > document.scrollingElement!.clientHeight + 1,
+  )
+  expect(pageScrolls).toBe(false)
+  await page.setViewportSize({ width: 1280, height: 720 })
 
-    const head = page.getByRole('columnheader', { name: t.header, exact: true })
-    await head.getByRole('button').click()
-    await expect(page).toHaveURL(/sort=/)
-    await expect(head).toHaveAttribute('aria-sort', 'ascending')
-    await page.getByRole('button', { name: t.preset, exact: true }).click()
-    await expect(page).toHaveURL(/preset=all/)
+  // most deployed first, with no header marked; a click sorts ascending
+  const head = page.getByRole('columnheader', { name: 'deployed', exact: true })
+  await expect(head).not.toHaveAttribute('aria-sort')
+  const first = scroll.locator('tbody tr').first().locator('a')
+  await expect(first).toHaveText('strfry')
+  await head.click()
+  await expect(page).toHaveURL(/sort=relays/)
+  await expect(head).toHaveAttribute('aria-sort', 'ascending')
+  await expect(first).not.toHaveText('strfry')
 
-    await page.reload()
-    await expect(page.getByRole('columnheader', { name: t.header, exact: true })).toHaveAttribute(
-      'aria-sort',
-      'ascending',
-    )
-  })
-}
+  await page.reload()
+  await expect(page.getByRole('columnheader', { name: 'deployed', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  )
+
+  // the share bar's first segment is the most deployed family: it opens the relays table filtered to it
+  await page.getByRole('link', { name: /^strfry [\d.]+%: open the relays running strfry$/ }).click()
+  await expect(page).toHaveURL(/\/relays\/\?f=/)
+  const relays = page.getByTestId('relays-scroll').locator('tbody tr[data-url]')
+  await expect(relays.first()).toBeVisible()
+  await expect(page.locator('.filter-chips')).toContainText('software is any of strfry')
+  const families = await relays.locator('td[data-col="software"], td.software').allTextContents()
+  expect(families.length).toBeGreaterThan(0)
+  for (const f of families) expect(f.trim()).toMatch(/^strfry/)
+})
+
+// the family page's version bar filters its deployments table, and "open in relays" carries the family
+test('software family: a version segment filters the deployments', async ({ page }) => {
+  await page.goto('/software/strfry/')
+  const rows = page.locator('#sw-deployments tbody tr[data-version]')
+  const all = await rows.count()
+  expect(all).toBeGreaterThan(1)
+  const seg = page.locator('[data-version-seg]').first()
+  const version = (await seg.getAttribute('data-version-seg'))!
+  await seg.click()
+  await expect(seg).toHaveAttribute('aria-pressed', 'true')
+  const visible = page.locator('#sw-deployments tbody tr[data-version]:visible')
+  await expect.poll(() => visible.count()).toBeLessThan(all)
+  expect(new Set(await visible.evaluateAll((t) => t.map((x) => (x as HTMLElement).dataset.version)))).toEqual(
+    new Set([version]),
+  )
+  await seg.press('Enter')
+  await expect(seg).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => visible.count()).toBe(all)
+  await expect(page.getByRole('link', { name: 'open in relays →' })).toHaveAttribute(
+    'href',
+    /^\/relays\/\?f=/,
+  )
+})
 
 // the operators page is the mockup's table.dt with its search field (it has no presets): the header cells sort,
 // the search narrows; both live in the URL. Its build-time render has the same rows, so wait for the island.

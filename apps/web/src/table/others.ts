@@ -36,6 +36,14 @@ export type SoftwareRow = {
   path: string
   relays: number
   versions: number
+  /** relays running it that are online */
+  online: number
+  /** distinct operators */
+  operators: number
+  /** the most deployed version */
+  top: string | null
+  /** the top six version counts, most first (the spread bars) */
+  spread: number[]
 }
 
 /** One table: everything the generic island needs. */
@@ -158,6 +166,12 @@ export const toSoftwareRows = (raw: unknown): SoftwareRow[] =>
       url: str(o.url, 512),
       relays: num(o.relays) ?? 0,
       versions: Object.keys(v).length,
+      online: num(o.online) ?? 0,
+      operators: num(o.operators) ?? 0,
+      top: str(o.top, 64),
+      spread: (Array.isArray(o.spread) ? o.spread : [])
+        .flatMap((x) => (num(x) === null ? [] : [x as number]))
+        .slice(0, 6),
     }
   })
 
@@ -324,20 +338,35 @@ export function softwareSpec(): TableSpec<SoftwareRow> {
             24,
           ),
       },
-      relays: { label: 'relays', type: 'num', get: (r) => r.relays },
+      relays: { label: 'deployed', type: 'num', get: (r) => r.relays },
+      online: { label: 'online %', type: 'num', get: (r) => (r.relays ? r.online / r.relays : 0) },
       versions: { label: 'versions', type: 'num', get: (r) => r.versions },
+      operators: { label: 'operators', type: 'num', get: (r) => r.operators },
     },
     columns: [
-      { key: 'software', label: 'software', width: 260 },
-      { key: 'relays', label: 'relays', num: true, width: 88, align: 'end' },
+      { key: 'software', label: 'family', width: 260 },
+      { key: 'relays', label: 'deployed', num: true, width: 88, align: 'end' },
+      { key: 'online', label: 'online', num: true, width: 88, align: 'end' },
       { key: 'versions', label: 'versions', num: true, width: 88, align: 'end' },
+      { key: 'operators', label: 'operators', num: true, width: 88, align: 'end' },
     ],
-    defaultCols: ['software', 'relays', 'versions'],
+    defaultCols: ['software', 'relays', 'online', 'versions', 'operators'],
     text: (r) => r.family,
     linkCol: 'software',
     title: (r) => r.family,
     path: (r) => r.path,
-    cell: (r, k) => (k === 'relays' ? String(r.relays) : k === 'versions' ? String(r.versions) : ''),
+    cell: (r, k) =>
+      k === 'relays'
+        ? String(r.relays)
+        : k === 'versions'
+          ? String(r.versions)
+          : k === 'operators'
+            ? String(r.operators)
+            : k === 'online'
+              ? r.relays
+                ? `${Math.round((r.online / r.relays) * 100)}%`
+                : '—'
+              : '',
     filters: [
       all(),
       {
@@ -348,7 +377,14 @@ export function softwareSpec(): TableSpec<SoftwareRow> {
         filter: { mode: 'and', items: [{ f: 'relays', op: 'ge', v: 10 }] },
       },
     ],
-    columnSets: [{ id: 'default', name: 'default', builtin: true, cols: ['software', 'relays', 'versions'] }],
+    columnSets: [
+      {
+        id: 'default',
+        name: 'default',
+        builtin: true,
+        cols: ['software', 'relays', 'online', 'versions', 'operators'],
+      },
+    ],
   }
 }
 

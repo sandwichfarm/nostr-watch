@@ -18,3 +18,26 @@ export function installShell(): void {
       audit: (root: Element) => audit(root, r.current()!),
     }
 }
+
+let runtimeBooted = false
+
+/**
+ * Boots the single applesauce runtime once per full page load (the shell persists across soft
+ * navigations). Storage is chosen OPFS → IndexedDB → memory per the `storage.backend` pref.
+ * Loaded lazily so sqlite-wasm and applesauce stay out of the first paint.
+ */
+export async function bootRuntime(): Promise<string> {
+  if (runtimeBooted) return document.documentElement.dataset.storage ?? 'memory'
+  runtimeBooted = true
+  const [{ selectDatabase }, { browserStorageEnv }, { createRuntime, setRuntime }] = await Promise.all([
+    import('../runtime/storage/select.ts'),
+    import('../runtime/browser-env.ts'),
+    import('../runtime/store.ts'),
+  ])
+  const pref = prefs().get('storage.backend') as 'auto' | 'opfs' | 'idb' | 'memory'
+  const selected = await selectDatabase(browserStorageEnv(), pref)
+  setRuntime(createRuntime(selected.database, selected.kind))
+  document.documentElement.dataset.storage = selected.kind
+  document.dispatchEvent(new CustomEvent('nw:storage', { detail: selected.kind }))
+  return selected.kind
+}

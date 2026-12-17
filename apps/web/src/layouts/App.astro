@@ -25,8 +25,9 @@ const { section = null, fixed = false, shown, ...meta } = Astro.props
     <CommandPalette />
     <div id="runtime-host" transition:persist="runtime" hidden></div>
     <script>
-      import { installShell } from './shell-boot.ts'
+      import { bootRuntime, installShell } from './shell-boot.ts'
       installShell()
+      void bootRuntime()
     </script>
   </div>
 </Base>

@@ -29,7 +29,15 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'src/**/*.svelte'],
-      exclude: ['src/**/*.test.ts', 'src/**/*.d.ts', 'src/generated/**', 'src/ui/fixtures/**'],
+      exclude: [
+        'src/**/*.test.ts',
+        'src/**/*.d.ts',
+        'src/generated/**',
+        'src/ui/fixtures/**',
+        // browser-only: exercised by tests/e2e/storage.spec.ts in a real browser
+        'src/runtime/browser-env.ts',
+        'src/workers/**',
+      ],
       reporter: ['text-summary', 'json-summary', 'html'],
       thresholds: { lines: 80, branches: 70, ...enforced },
     },

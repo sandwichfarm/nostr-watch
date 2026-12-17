@@ -16,24 +16,24 @@
    ]
   },
   "counts": {
-   "events30166": 1401,
+   "events30166": 1394,
    "events10166": 47,
    "profiles": 92,
-   "relaysObserved": 183,
-   "relaysInSnapshot": 183
+   "relaysObserved": 182,
+   "relaysInSnapshot": 182
   },
   "degraded": [],
   "synthesized": []
  },
  "network": {
-  "relays": 183,
-  "online": 183,
+  "relays": 182,
+  "online": 182,
   "stale": 0,
   "offline": 0,
   "monitors": 47,
   "operators": 95,
   "software": 51,
-  "medianOpen": 663
+  "medianOpen": 666
  },
  "relays": [
   {
@@ -15150,101 +15150,6 @@
    "state": "online"
   },
   {
-   "url": "wss://deadhop.run/",
-   "host": "deadhop.run",
-   "proto": "wss",
-   "network": "clearnet",
-   "name": "deadhop relay",
-   "description": "Carries ContextVM requests, replies and announcements for any key.",
-   "contact": null,
-   "software": {
-    "url": "https://github.com/deadhop/relay",
-    "family": "relay",
-    "version": "0.4.0"
-   },
-   "nips": [
-    1,
-    11,
-    13,
-    42,
-    59
-   ],
-   "rtt": {
-    "open": 545,
-    "read": null,
-    "write": null
-   },
-   "observations": [
-    {
-     "monitor": "9b85d54cc4bc886d60782f80d676e41bc637ed3ecc73d2bb5aabadc499d6a340",
-     "open": 1014,
-     "read": null,
-     "write": null,
-     "at": 1797498661
-    },
-    {
-     "monitor": "9ba046db56b8e6682c48af8d6425ffe80430a3cd0854d95381af27c5d27ca0f7",
-     "open": 76,
-     "read": null,
-     "write": null,
-     "at": 1797498804
-    },
-    {
-     "monitor": "9ba0ce3dcc28c26da0d0d87fa460c78b602a180b61eb70b62aba04505c6331f4",
-     "open": 86,
-     "read": null,
-     "write": null,
-     "at": 1797498574
-    },
-    {
-     "monitor": "9ba1d7892cd057f5aca5d629a5a601f64bc3e0f1fc6ed9c939845e25d5e1e254",
-     "open": 545,
-     "read": null,
-     "write": null,
-     "at": 1797498333
-    },
-    {
-     "monitor": "9ba6484003e8e88600f97ebffd897b2fe82753082e8e0cd8ea19aac0ff2b712b",
-     "open": 71,
-     "read": null,
-     "write": null,
-     "at": 1797498794
-    },
-    {
-     "monitor": "9bac3d58ef5a34c7c4a9b05b07c98e4afc56655542387b4d36c9d270f898592e",
-     "open": 859,
-     "read": null,
-     "write": null,
-     "at": 1797503114
-    },
-    {
-     "monitor": "9bb7cd94d7b688a4070205d9fb5e9cca6bd781fe7cabe780e19fdd23a036e0a1",
-     "open": 1168,
-     "read": null,
-     "write": null,
-     "at": 1797498179
-    }
-   ],
-   "cc": "KR",
-   "country": "Korea, Republic of",
-   "geo": [
-    37.565,
-    126.922
-   ],
-   "isp": "KOR VULTR",
-   "asn": "AS20473 The Constant Company, LLC",
-   "operator": null,
-   "requirements": {
-    "auth": false,
-    "payment": false,
-    "pow": false,
-    "writes": true
-   },
-   "seenBy": 7,
-   "lastSeen": 1797503114,
-   "state": "online"
-  },
-  {
    "url": "wss://dragon-orange.exe.xyz/",
    "host": "dragon-orange.exe.xyz",
    "proto": "wss",
@@ -19248,7 +19153,7 @@
     28.047
    ],
    "announced": 1795018601,
-   "relaysSeen": 183,
+   "relaysSeen": 182,
    "lastReport": 1797503905
   },
   {
@@ -19271,7 +19176,7 @@
     151.209
    ],
    "announced": 1795018378,
-   "relaysSeen": 180,
+   "relaysSeen": 179,
    "lastReport": 1797503774
   },
   {
@@ -19294,7 +19199,7 @@
     -122.057
    ],
    "announced": 1795018830,
-   "relaysSeen": 181,
+   "relaysSeen": 180,
    "lastReport": 1797503864
   },
   {
@@ -19317,7 +19222,7 @@
     -46.64
    ],
    "announced": 1795018941,
-   "relaysSeen": 178,
+   "relaysSeen": 177,
    "lastReport": 1797503878
   },
   {
@@ -19340,7 +19245,7 @@
     -74.006
    ],
    "announced": 1795018709,
-   "relaysSeen": 174,
+   "relaysSeen": 173,
    "lastReport": 1797503865
   },
   {
@@ -19362,7 +19267,7 @@
     126.978
    ],
    "announced": 1795517493,
-   "relaysSeen": 178,
+   "relaysSeen": 177,
    "lastReport": 1797503790
   },
   {
@@ -19385,7 +19290,7 @@
     72.878
    ],
    "announced": 1795018496,
-   "relaysSeen": 182,
+   "relaysSeen": 181,
    "lastReport": 1797503886
   },
   {
@@ -21039,15 +20944,6 @@
    }
   },
   {
-   "family": "relay",
-   "url": "https://github.com/zapstore/relay",
-   "relays": 2,
-   "versions": {
-    "0.4.0": 1,
-    "unknown": 1
-   }
-  },
-  {
    "family": "alby-nwc-relay",
    "url": "alby-nwc-relay",
    "relays": 1,
@@ -21237,6 +21133,14 @@
    "relays": 1,
    "versions": {
     "0.1.2": 1
+   }
+  },
+  {
+   "family": "relay",
+   "url": "https://github.com/zapstore/relay",
+   "relays": 1,
+   "versions": {
+    "unknown": 1
    }
   },
   {

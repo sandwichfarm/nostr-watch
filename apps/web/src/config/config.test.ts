@@ -78,7 +78,7 @@ describe('env overrides', () => {
 describe('profiles', () => {
   it('local points REST at loopback and widens connect-src', () => {
     const c = resolveConfig({}, { NW_PROFILE: 'local' })
-    expect(c.sources.rest.base).toBe('http://127.0.0.1:3000/v2')
+    expect(c.sources.rest.base).toBe('http://127.0.0.1:3000')
     expect(c.security.extraConnectSrc).toContain('ws://127.0.0.1:*')
   })
 

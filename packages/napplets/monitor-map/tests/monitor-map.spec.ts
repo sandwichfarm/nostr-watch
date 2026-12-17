@@ -91,3 +91,13 @@ test('NAP-CONFIG layer=reach: the relays one monitor placed, and that monitor', 
   await expect(map).toHaveAttribute('data-monitors', '1');
   await expect(n.frame.locator('#app[data-layer="reach"]')).toHaveCount(1);
 });
+
+test('NAP-CONFIG layer=reach with places: the host snapshot is what it plots', async ({ page }) => {
+  // three relays the napplet's events may not hold, and the monitor placed by the host
+  const places = `52.37,4.9,o,wss://one.example/ -33.9,18.42,s,wss://two.example/ 35.68,139.69,x,wss://three.example/ 1,2,o,not-a-relay -26.2,28.05,m,${busiest}`;
+  const n = await open(page, 'monitor-map', { snapshot: true, config: { layer: 'reach', monitors: busiest, places, toolbar: false, legend: false, texture: false } });
+  const map = n.frame.getByTestId('map');
+  await expect(map).toHaveAttribute('data-relays', '3');
+  await expect(map).toHaveAttribute('data-monitors', '1');
+  await expect(n.frame.locator('#app[data-layer="reach"]')).toHaveCount(1);
+});

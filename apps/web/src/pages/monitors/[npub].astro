@@ -21,7 +21,7 @@ import {
   shortKey,
 } from '../../domain/monitor-view.ts'
 import { histogram } from '../../table/relay-views.ts'
-import { relayPath } from '../../domain/relay-path.ts'
+import { placeOf } from '../../napplets/policy.ts'
 import type { SnapshotMonitor } from '../../snapshot/schema.ts'
 import '../../layouts/hero.css'
 
@@ -42,6 +42,10 @@ const hist = stats.opens.length ? histogram(stats.opens, { max: 2000, highlight:
 const located = stats.seen.filter((r) => r.geo)
 const missing = stats.seen.filter((r) => !r.geo)
 const noun = 'relays this monitor reached'
+// the coverage map plots the snapshot's places (monitor-map's reach layer reads them over its own reports)
+const places = [...located.map((r) => placeOf(r.geo, r.url, r.state)), placeOf(m.geo, m.pubkey, 'monitor')]
+  .filter(Boolean)
+  .join(' ')
 const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   {
     label: 'last report',
@@ -156,7 +160,16 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
       }
     </div>
     <div class="panel" data-reveal="card">
-      <div class="panel-head"><h2 class="px-label">coverage</h2></div>
+      <div class="panel-head">
+        <h2 class="px-label">coverage</h2>
+        {
+          missing.length > 0 && located.length > 0 && (
+            <span class="end" title={`${missing.length} without location`}>
+              {located.length} of {stats.seen.length} located
+            </span>
+          )
+        }
+      </div>
       {
         located.length ? (
           <div class="geo-block">
@@ -168,6 +181,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
                 data-chrome="off"
                 data-look="reach"
                 data-monitors={m.pubkey}
+                data-places={places}
               />
               <div class="legend">
                 <span class="state online">online</span>
@@ -176,43 +190,6 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
                 <span class="live-text">■ monitor</span>
               </div>
             </div>
-            {missing.length > 0 && (
-              <details class="geo-missing">
-                <summary class="muted">
-                  {located.length} of {stats.seen.length} {noun} located · {missing.length} without location
-                </summary>
-                <div class="chips">
-                  {missing.slice(0, 40).map((r) => (
-                    <a class="chip" href={relayPath(r.url)}>
-                      {text(r.host || r.url, 120)}
-                    </a>
-                  ))}
-                </div>
-                <div class="geo-why">
-                  <p>
-                    Locations come from the geohash (g tag) that NIP-66 monitors attach to their reports. A
-                    relay has no location when:
-                  </p>
-                  <ul>
-                    <li>no monitor has published a geohash for it yet;</li>
-                    <li>
-                      it is only reachable over tor, i2p or another overlay network, which has no physical
-                      location to report;
-                    </li>
-                    <li>
-                      it sits behind a CDN or anycast address (one IP, many places), so monitors decline to
-                      guess;
-                    </li>
-                    <li>its IP is not in the monitors’ geolocation databases.</li>
-                  </ul>
-                  <p>
-                    Operators can help: publish relay_countries in the relay’s NIP-11 document, or run a
-                    NIP-66 monitor that reports geohashes. Nothing on nostr.watch ranks relays lower for
-                    having no location.
-                  </p>
-                </div>
-              </details>
-            )}
           </div>
         ) : (
           <details class="geo-empty" data-reveal="card">
@@ -255,36 +232,15 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
     aspect-ratio: auto;
     height: clamp(160px, 28vh, 260px);
   }
-  .geo-block .geo-missing,
   .panel > .geo-empty {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 8px var(--card-pad);
     background: var(--surface);
   }
-  .geo-block .geo-missing {
-    margin-top: 6px;
-    border: 0;
-    padding: 4px 0;
-    background: none;
-  }
-  .geo-block .geo-missing summary,
   .panel > .geo-empty summary {
     cursor: pointer;
     font-size: 12.5px;
-  }
-  .geo-block .geo-missing .chips {
-    margin: 6px 0;
-    flex-wrap: wrap;
-  }
-  .geo-block .geo-why {
-    font-size: 12.5px;
-    color: var(--muted);
-    max-width: 72ch;
-  }
-  .geo-block .geo-why ul {
-    margin: 4px 0;
-    padding-left: 18px;
   }
   .grid-2 > * {
     min-width: 0;

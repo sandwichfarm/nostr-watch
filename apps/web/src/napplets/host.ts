@@ -1,5 +1,5 @@
 // The napplet slot shell: a minimal Kehto host, one sandboxed napplet per document.
-//   /napplets/shell/?napplet=monitor-map|monitor-globe&scheme=dark|light[&bg=&fg=&primary=][&look=panel|relay|monitors|reach][&relay=wss://…][&monitors=<hex>,…][&live=#rrggbb]
+//   /napplets/shell/?napplet=monitor-map|monitor-globe&scheme=dark|light[&bg=&fg=&primary=][&look=panel|relay|monitors|reach][&relay=wss://…][&monitors=<hex>,…][&places=…][&live=#rrggbb]
 // This document is embedded by a same-origin slot iframe. It owns the Kehto bridge, serves only the
 // NAP domains the napplet's manifest declares (minus `resource`), and puts the napplet in a
 // `sandbox="allow-scripts"` srcdoc frame behind this page's `frame-src 'none'` navigation lock.
@@ -84,6 +84,7 @@ async function start(): Promise<void> {
           focusRelay(query.get('relay')),
           focusMonitors(query.get('monitors')),
           query.get('live'),
+          query.get('places'),
         ),
       } as never,
     },

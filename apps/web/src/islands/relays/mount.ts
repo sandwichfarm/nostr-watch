@@ -8,6 +8,7 @@ import { adoptLate } from '../../motion/router'
 import { mount, unmount } from 'svelte'
 import RelaysView from './RelaysView.svelte'
 import { toRows } from '../../table/row.ts'
+import { liveAuthors } from '../../sources/monitors.ts'
 
 type Mounted = ReturnType<typeof mount>
 const live = new Map<Element, Mounted>()
@@ -46,6 +47,7 @@ export async function mountRelaysIslands(
           props: {
             relays,
             liveRelays: liveRelaysOf(el.dataset.live),
+            defaultMonitors: liveAuthors([], (el.dataset.monitors ?? '').split(',')),
             pool: intOf(el.dataset.pool, 8),
             total: intOf(el.dataset.total, relays.length),
           },

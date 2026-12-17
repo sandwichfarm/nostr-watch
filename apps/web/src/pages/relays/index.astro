@@ -29,6 +29,7 @@ const pool = (nw.length ? nw : snap.monitors).length
     data-pool={pool}
     data-total={snap.network.relays}
     data-live={config.sources.nip66.relays.join(',')}
+    data-monitors={config.monitors.defaults.join(',')}
   >
     <!-- the complete no-JS page; the island replaces it with the same chrome plus the live, virtualised table -->
     <div class="app-head" data-static-relays>

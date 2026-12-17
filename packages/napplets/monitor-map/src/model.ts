@@ -89,5 +89,33 @@ export function pingDuration(o: Pick<Observation, 'rtt'>): number {
 }
 
 /** The `monitors` setting: hex pubkeys, comma-separated; anything else is dropped (at most 64). */
+/**
+ * The places a host gives the reach layer from its own snapshot (NAP-CONFIG `places`), so the map plots what
+ * the page says even when the napplet's events hold fewer reports. Space-separated entries:
+ * `lat,lon,o|s|x,wss://relay` (online, stale, offline) and `lat,lon,m,<hex pubkey>` (a monitor).
+ * Malformed entries are dropped; at most 2000 relays and 64 monitors.
+ */
+export interface HostPlaces { relays: { url: string; state: Liveness; at: LonLat }[]; monitors: Map<string, LonLat> }
+const PLACE = /^(-?\d{1,2}(?:\.\d{1,6})?),(-?\d{1,3}(?:\.\d{1,6})?),([osxm]),(\S{1,512})$/;
+const STATE: Record<string, Liveness> = { o: 'online', s: 'stale', x: 'offline' };
+export function hostPlaces(v: unknown): HostPlaces {
+  const out: HostPlaces = { relays: [], monitors: new Map() };
+  if (typeof v !== 'string' || v.length > 400_000) return out;
+  const seen = new Set<string>();
+  for (const entry of v.split(/\s+/)) {
+    const m = PLACE.exec(entry);
+    if (!m) continue;
+    const lat = Number(m[1]), lon = Number(m[2]), kind = m[3]!, id = m[4]!;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+    if (kind === 'm') {
+      if (/^[0-9a-f]{64}$/.test(id) && out.monitors.size < 64) out.monitors.set(id, [lon, lat]);
+    } else if (/^wss?:\/\/[^\s]+$/i.test(id) && !seen.has(id) && out.relays.length < 2000) {
+      seen.add(id);
+      out.relays.push({ url: id, state: STATE[kind]!, at: [lon, lat] });
+    }
+  }
+  return out;
+}
+
 export const hostMonitors = (v: unknown): string[] =>
   typeof v === 'string' ? [...new Set(v.split(',').map((x) => x.trim().toLowerCase()))].filter((x) => /^[0-9a-f]{64}$/.test(x)).slice(0, 64) : [];

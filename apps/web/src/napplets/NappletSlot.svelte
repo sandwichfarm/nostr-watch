@@ -29,6 +29,8 @@
     relay = null as string | null,
     // the monitors that reported it, from the page's snapshot (all are plotted)
     monitors = [] as string[],
+    // a `reach` look's places, from the page's snapshot (policy.ts › focusPlaces)
+    places = '',
     // compact: the relay geo page's 300 px monitor network slot (mockups pages.css › .napplet-slot.compact)
     compact = false,
   }: {
@@ -40,6 +42,7 @@
     look?: Look
     relay?: string | null
     monitors?: string[]
+    places?: string
     compact?: boolean
   } = $props()
   const store = typeof localStorage === 'undefined' ? null : localStorage
@@ -101,14 +104,14 @@
     if (name === current) return
     current = name
     writeSlot(store, id, name)
-    src = shellSrc(name, pageTheme(), look, relay, monitors)
+    src = shellSrc(name, pageTheme(), look, relay, monitors, places)
   }
 
   onMount(() => {
-    src = shellSrc(current, pageTheme(), look, relay, monitors)
+    src = shellSrc(current, pageTheme(), look, relay, monitors, places)
     const mo = new MutationObserver(() => {
       // a bare look's monitor colour is a setting, read once: a new scheme or skin colour reloads the napplet
-      const next = shellSrc(current, pageTheme(), look, relay, monitors)
+      const next = shellSrc(current, pageTheme(), look, relay, monitors, places)
       const live = (u: string) => new URL(u, location.href).searchParams.get('live')
       if (look !== 'default' && src && live(next) !== live(src)) src = next
       else retheme()

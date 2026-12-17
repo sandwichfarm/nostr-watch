@@ -166,6 +166,37 @@ export function focusMonitors(v: unknown): string[] {
     .slice(0, 64)
 }
 
+const PLACE = /^(-?\d{1,2}(?:\.\d{1,6})?),(-?\d{1,3}(?:\.\d{1,6})?),([osxm]),(\S{1,512})$/
+
+/**
+ * The places a `reach` look plots, from the page's snapshot (monitor-map's `places` setting): space-separated
+ * `lat,lon,o|s|x,wss://relay` and `lat,lon,m,<hex>` (a monitor). Malformed entries are dropped; at most 2000.
+ */
+export function focusPlaces(v: unknown): string {
+  if (typeof v !== 'string' || v.length > 400_000) return ''
+  return v
+    .split(/\s+/)
+    .filter((e) => {
+      const m = PLACE.exec(e)
+      if (!m || Math.abs(Number(m[1])) > 90 || Math.abs(Number(m[2])) > 180) return false
+      return m[3] === 'm' ? /^[0-9a-f]{64}$/.test(m[4]!) : /^wss?:\/\/\S+$/i.test(m[4]!)
+    })
+    .slice(0, 2000)
+    .join(' ')
+}
+
+/** One `places` entry for a relay or monitor the snapshot locates ([lat, lon]), else null. */
+export function placeOf(
+  geo: readonly [number, number] | null | undefined,
+  id: string,
+  state: 'online' | 'stale' | 'offline' | 'monitor',
+): string | null {
+  if (!geo) return null
+  const k = { online: 'o', stale: 's', offline: 'x', monitor: 'm' }[state]
+  const e = `${+geo[0].toFixed(3)},${+geo[1].toFixed(3)},${k},${id}`
+  return focusPlaces(e) ? e : null
+}
+
 /**
  * The NAP-CONFIG values this read-only shell holds for a napplet in a slot of this look. The shell
  * is the only writer (NAP-CONFIG, napplet/naps PR #14 @ bed9cb5); values the napplet's schema does
@@ -180,8 +211,9 @@ export function configFor(
   relay: string | null = null,
   monitors: readonly string[] = [],
   live: unknown = null,
+  places: unknown = '',
 ): Record<string, unknown> {
-  const base = configLook(name, look, relay, monitors)
+  const base = configLook(name, look, relay, monitors, focusPlaces(places))
   // the bare looks draw monitors in the page's own monitor colour (mockups components.css › .map .mon)
   return Object.keys(base).length && typeof live === 'string' && HEX6.test(live)
     ? { ...base, marker: live.toLowerCase() }
@@ -193,6 +225,7 @@ function configLook(
   look: Look,
   relay: string | null,
   monitors: readonly string[],
+  places: string,
 ): Record<string, unknown> {
   if (look === 'panel' && name === 'monitor-map')
     return { layer: 'relays', toolbar: false, legend: false, texture: false }
@@ -215,7 +248,14 @@ function configLook(
     }
   const reach = focusMonitors(monitors.join(','))
   if (look === 'reach' && name === 'monitor-map' && reach.length)
-    return { layer: 'reach', monitors: reach.join(','), toolbar: false, legend: false, texture: false }
+    return {
+      layer: 'reach',
+      monitors: reach.join(','),
+      ...(places ? { places } : {}),
+      toolbar: false,
+      legend: false,
+      texture: false,
+    }
   return {}
 }
 
@@ -226,6 +266,7 @@ export function shellSrc(
   look: Look = 'default',
   relay: string | null = null,
   monitors: readonly string[] = [],
+  places = '',
 ): string {
   const th = themeFor(t)
   const q = new URLSearchParams({ napplet: name, scheme: th.scheme })
@@ -234,6 +275,8 @@ export function shellSrc(
   if (focus) q.set('relay', focus)
   const mons = focus || look === 'monitors' || look === 'reach' ? focusMonitors(monitors.join(',')) : []
   if (mons.length) q.set('monitors', mons.join(','))
+  const where = look === 'reach' ? focusPlaces(places) : ''
+  if (where) q.set('places', where)
   if (HEX6.test(String(t.bg))) q.set('bg', th.colors.background)
   if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
   if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)

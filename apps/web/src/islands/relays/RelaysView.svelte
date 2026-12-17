@@ -38,13 +38,22 @@
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
   import { byKey, mergePatch, startLive } from './live.ts'
+  import { liveAuthors } from '../../sources/monitors.ts'
 
   let {
     relays,
     liveRelays = [],
+    defaultMonitors = [],
     pool = 8,
     total: networkTotal,
-  }: { relays: SnapshotRelay[]; liveRelays?: string[]; pool?: number; total?: number } = $props()
+  }: {
+    relays: SnapshotRelay[]
+    liveRelays?: string[]
+    /** The build's monitors: the live layer's authors until the visitor chooses their own. */
+    defaultMonitors?: string[]
+    pool?: number
+    total?: number
+  } = $props()
 
   const VIEWS: View[] = ['table', 'cards', 'map', 'globe', 'charts']
   const DEFAULT_SORT = { key: 'open', dir: 'asc' } as const
@@ -386,16 +395,31 @@
       }, 1050)
     }
     let stopLive = () => {}
-    const live = prefs().get('table.live') !== false
-    const enabled = prefs().get('sources.enabled') as string[]
-    if (live && enabled.includes('nip66') && liveRelays.length) {
-      stopLive = startLive(getRuntime(), liveRelays, (patches) => {
-        if (paused) queue = [...queue, ...patches].slice(-500)
-        else applyPatches(patches)
-      })
+    // the live reports come from the monitors the visitor chose on /monitors/, else the build's defaults
+    const goLive = () => {
+      stopLive()
+      stopLive = () => {}
+      const live = prefs().get('table.live') !== false
+      const enabled = prefs().get('sources.enabled') as string[]
+      if (live && enabled.includes('nip66') && liveRelays.length)
+        stopLive = startLive(
+          getRuntime(),
+          liveRelays,
+          (patches) => {
+            if (paused) queue = [...queue, ...patches].slice(-500)
+            else applyPatches(patches)
+          },
+          undefined,
+          liveAuthors(prefs().get('monitors.selected'), defaultMonitors),
+        )
     }
+    goLive()
+    const offSelection = prefs().subscribe((_, changed) => {
+      if (changed.includes('monitors.selected')) goLive()
+    })
     return () => {
       cleanup()
+      offSelection()
       stopLive()
       so.disconnect()
       mqMobile?.removeEventListener('change', onMq)

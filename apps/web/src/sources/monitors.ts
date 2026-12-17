@@ -8,6 +8,20 @@ export type MonitorSelection = {
   inactiveDefaults: string[]
 }
 
+const HEX = /^[0-9a-f]{64}$/
+
+/**
+ * The monitors whose reports a live NIP-66 query reads: the visitor's choice (preference
+ * `monitors.selected`, set on /monitors/) when they made one, else the build's defaults. Empty means
+ * every author (no defaults configured). Only lower-case 64-hex keys pass, at most 64.
+ */
+export function liveAuthors(user: unknown, defaults: readonly string[]): string[] {
+  const valid = (xs: readonly unknown[]) =>
+    [...new Set(xs.filter((x): x is string => typeof x === 'string' && HEX.test(x)))].slice(0, 64)
+  const chosen = Array.isArray(user) ? valid(user) : []
+  return chosen.length ? chosen : valid(defaults)
+}
+
 /** A monitor is active when it reported within `graceFactor` × its own announced frequency. */
 export function isActive(m: MonitorInfo, now: number, graceFactor = 3): boolean {
   if (m.lastSeen === null) return false

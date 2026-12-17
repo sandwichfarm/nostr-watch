@@ -4,6 +4,8 @@ import {
   domainsOf,
   focusRelay,
   focusMonitors,
+  focusPlaces,
+  placeOf,
   overPage,
   isLook,
   grantedDomains,
@@ -261,5 +263,31 @@ describe('napplet policy', () => {
         'monitors',
       ),
     ).toBe(b)
+  })
+
+  // the monitor page's coverage map plots the snapshot's places, not only the napplet's own reports
+  it('passes a reach look the places the page snapshot holds, validated', () => {
+    const a = 'a'.repeat(64)
+    expect(placeOf([52.3701234, 4.9], 'wss://r.example/', 'online')).toBe('52.37,4.9,o,wss://r.example/')
+    expect(placeOf([-26.2, 28.05], a, 'monitor')).toBe(`-26.2,28.05,m,${a}`)
+    expect(placeOf([1, 2], 'wss://s.example/', 'stale')).toBe('1,2,s,wss://s.example/')
+    expect(placeOf([1, 2], 'wss://x.example/', 'offline')).toBe('1,2,x,wss://x.example/')
+    expect(placeOf(null, 'wss://r.example/', 'online')).toBeNull()
+    expect(placeOf([1, 2], 'https://r.example/', 'online')).toBeNull()
+    expect(placeOf([1, 2], 'nothex', 'monitor')).toBeNull()
+    const places = `1,2,o,wss://r.example/ 91,0,o,wss://n.example/ 1,181,o,wss://e.example/ 1,2,q,x javascript:1 -3,4,m,${a}`
+    expect(focusPlaces(places)).toBe(`1,2,o,wss://r.example/ -3,4,m,${a}`)
+    expect(focusPlaces(7)).toBe('')
+    expect(focusPlaces('1,2,o,wss://r.example/ '.repeat(20000))).toBe('')
+    expect(configFor('monitor-map', 'reach', null, [a], null, places)).toMatchObject({
+      layer: 'reach',
+      places: `1,2,o,wss://r.example/ -3,4,m,${a}`,
+    })
+    expect(configFor('monitor-map', 'reach', null, [a], null, 'junk')).not.toHaveProperty('places')
+    const src = new URL(shellSrc('monitor-map', {}, 'reach', null, [a], places), 'https://x.example')
+    expect(src.searchParams.get('places')).toBe(`1,2,o,wss://r.example/ -3,4,m,${a}`)
+    // only the reach look carries places
+    const other = new URL(shellSrc('monitor-map', {}, 'monitors', null, [a], places), 'https://x.example')
+    expect(other.searchParams.has('places')).toBe(false)
   })
 })

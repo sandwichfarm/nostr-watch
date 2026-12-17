@@ -15,7 +15,10 @@ Hover for a tooltip, click a monitor to select it (remembered with NAP-STORAGE),
   them; `monitors`, comma-separated hex pubkeys, adds monitors the host knows reported it; or `monitors`: every
   monitor that publishes a location, active or not, with no relays, on the whole world at 2:1, limited to the
   `monitors` setting when it is given; or `reach`: the relays the monitors named by the `monitors` setting placed,
-  in their colours, with those monitors, the map fitted to them), and `toolbar`, `legend` and `texture` (the
+  in their colours, with those monitors, the map fitted to them; with `places`, the host's own snapshot instead:
+  space-separated `lat,lon,o|s|x,wss://relay` entries for relays (online, stale, offline) and `lat,lon,m,<hex>`
+  for monitors, so the map plots what the host page says), `marker` (the monitor cells' `#rrggbb` on the
+  relays-style layers), and `toolbar`, `legend` and `texture` (the
   scanlines), all on by default. Without `config` the defaults
   apply.
 - **Snapshots:** when nothing loaded is recent enough for any monitor to count as active (a shell serving an

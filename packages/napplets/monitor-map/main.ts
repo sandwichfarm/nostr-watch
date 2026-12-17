@@ -16,6 +16,8 @@
 //   relay    the relay url the `relay` layer shows
 //   monitors the monitors the host knows reported that relay (hex pubkeys, comma-separated), plotted too;
 //            for `monitors`, the ones to plot (empty: all); for `reach`, the monitors whose relays it shows
+//   places   for `reach`, the relays and monitors the host's own snapshot places (src/model.ts › hostPlaces):
+//            when given they are what the map plots, so it shows what the host page says
 //   marker   the monitor cells' colour on the relays-style layers (#rrggbb; empty: the accent), so a host
 //            draws them in its own monitor colour
 //   toolbar  the pause button and the selected-monitor chip
@@ -37,7 +39,7 @@ import { loadPrefs, savePrefs } from '../kit/prefs.ts';
 import { spacer } from '../kit/toolbar.ts';
 import { intentOpen } from '@napplet/sdk';
 import { onOpen } from '../kit/links.ts';
-import { fitExtent, hostMonitors, latestBy, pingDuration, project, relayPoints, sameRelay, TRIMMED, viewport, WORLD, type Extent, type RelayPoint, type View } from './src/model.ts';
+import { fitExtent, hostMonitors, hostPlaces, latestBy, pingDuration, project, relayPoints, sameRelay, TRIMMED, viewport, WORLD, type Extent, type RelayPoint, type View } from './src/model.ts';
 import './styles.css';
 
 const SELECTION = 'monitor-map:selection';
@@ -50,16 +52,18 @@ const SETTINGS = {
     layer: { type: 'string', title: 'what the map shows', enum: ['monitor', 'relays', 'relay', 'monitors', 'reach'], enumDescriptions: ['one monitor and the relays it reports, pinging', 'every placed relay in its own colour, and every monitor', 'one relay in its colour and the monitors that reported it, fitted to them', 'every monitor that publishes a location, on the whole world', 'the relays some monitors reported, in their colours, and those monitors, fitted to them'], default: 'monitor' },
     relay: { type: 'string', title: 'the relay the relay layer shows (a ws or wss url)', default: '' },
     monitors: { type: 'string', title: 'monitors (comma-separated hex pubkeys): for the relay layer, the ones the host knows reported it; for the monitors layer, the ones to plot (empty: all); for the reach layer, the ones whose relays it shows', default: '' },
+    places: { type: 'string', title: 'for the reach layer, the places the host knows (space-separated lat,lon,o|s|x,url for relays and lat,lon,m,pubkey for monitors); empty: the napplet\'s own reports', default: '' },
     marker: { type: 'string', title: 'the monitor cells colour on the relays, relay, monitors and reach layers (#rrggbb; empty: the accent)', default: '' },
     toolbar: { type: 'boolean', title: 'show the toolbar', default: true },
     legend: { type: 'boolean', title: 'show the legend', default: true },
     texture: { type: 'boolean', title: 'scanlines', default: true },
   },
 };
-const settings = await readConfig<{ layer: 'monitor' | 'relays' | 'relay' | 'monitors' | 'reach'; relay: string; monitors: string; marker: string; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
+const settings = await readConfig<{ layer: 'monitor' | 'relays' | 'relay' | 'monitors' | 'reach'; relay: string; monitors: string; places: string; marker: string; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
 const focus = settings.layer === 'relay' && /^wss?:\/\/[^\s]{1,500}$/i.test(settings.relay) ? settings.relay : '';
 // the reach layer: the relays these monitors reported (the nostr.watch monitor page's coverage map)
 const reach = settings.layer === 'reach' ? hostMonitors(settings.monitors) : [];
+const given = reach.length ? hostPlaces(settings.places) : null;
 // the monitors layer: located monitors only (the nostr.watch monitors page's map view)
 const monitorsOnly = settings.layer === 'monitors';
 // the relay and reach layers are the relays layer drawn for some relays and monitors, in a box fitted to them
@@ -330,7 +334,8 @@ try {
   if (!all.size && (!relaysLayer || monitorsOnly)) app.status('no monitor publishes a location (g tag)');
   else {
     // the monitor layer needs only the geo monitors' reports; the relays layer places every relay
-    const observed = await loadObservations(reach.length ? { monitors: reach } : relaysLayer ? {} : { monitors: [...all.keys()] });
+    // a reach map with the host's places reads no reports: the host's snapshot is the source
+    const observed: Awaited<ReturnType<typeof loadObservations>> = given?.relays.length ? { items: [], incomplete: false } : await loadObservations(reach.length ? { monitors: reach } : relaysLayer ? {} : { monitors: [...all.keys()] });
     reports = latestBy(observed.items);
     const placed = monitors.filter((m) => all.has(m.pubkey));
     const at = referenceTime(placed, observed.items);
@@ -349,6 +354,11 @@ try {
       // the relays these monitors placed, each once at its newest report, and the located monitors themselves
       const by = new Set(reach);
       geo = new Map([...all].filter(([pk]) => by.has(pk)));
+      if (given?.relays.length) {
+        // the host's snapshot: its relays, and its monitors' places over the napplet's own
+        for (const [pk, ll] of given.monitors) if (by.has(pk)) geo.set(pk, ll);
+        points = given.relays.map((p) => ({ url: p.url, geohash: '', state: p.state, at: p.at, colour: tinted({ url: p.url, geohash: '', state: p.state }) }));
+      } else
       points = relayPoints(observed.items.filter((o) => by.has(o.monitor)), at).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, at: ll, colour: tinted(p) }] : [] });
       extent = fitExtent([...points.map((p) => p.at), ...geo.values()]);
     }

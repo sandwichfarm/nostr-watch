@@ -31,23 +31,26 @@ export const byKey = (rows: SnapshotRelay[]) => new Map(rows.map((r) => [relayKe
 /**
  * Subscribe the shared pool to new 30166 reports and feed them through the shared store.
  * `onPatches` receives patches derived from the store timeline (never raw events in component state).
+ * `authors` are the monitors to read (sources/monitors.ts › liveAuthors); empty reads every monitor.
  */
 export function startLive(
   rt: Runtime,
   relays: string[],
   onPatches: (p: RelayPatch[]) => void,
   now: () => number = () => Math.floor(Date.now() / 1000),
+  authors: readonly string[] = [],
 ): () => void {
   const subs: { unsubscribe(): void }[] = []
   const since = now()
+  const filter = { kinds: [KIND_DISCOVERY], since, ...(authors.length ? { authors: [...authors] } : {}) }
   subs.push(
     rt.pool
-      .subscription(relays, { kinds: [KIND_DISCOVERY], since })
+      .subscription(relays, filter)
       .pipe(onlyEvents(), mapEventsToStore(rt.eventStore))
       .subscribe({ error: () => {} }),
   )
   subs.push(
-    rt.eventStore.timeline({ kinds: [KIND_DISCOVERY], since }).subscribe((events) => {
+    rt.eventStore.timeline(filter).subscribe((events) => {
       if (events.length) onPatches(patchesFrom30166(events, now()))
     }),
   )

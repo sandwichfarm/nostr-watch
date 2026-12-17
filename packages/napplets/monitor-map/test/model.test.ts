@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Observation } from '../../kit/nip66.ts';
-import { LAT_BOTTOM, LAT_TOP, latestBy, liveness, pingDuration, project, relayPoints, viewport, WORLD, fitExtent, sameRelay, hostMonitors } from '../src/model.ts';
+import { LAT_BOTTOM, LAT_TOP, latestBy, liveness, pingDuration, project, relayPoints, viewport, WORLD, fitExtent, sameRelay, hostMonitors, hostPlaces } from '../src/model.ts';
 
 const o = (monitor: string, url: string, seen: number): Observation => ({ monitor, url, seen }) as Observation;
 
@@ -112,5 +112,19 @@ describe('fitted relay map', () => {
     expect(hostMonitors(`${pk.toUpperCase()}, ${pk},nope`)).toEqual([pk]);
     expect(hostMonitors(undefined)).toEqual([]);
     expect(sameRelay('wss://a.example/', 'wss://b.example/')).toBe(false);
+  });
+});
+
+describe('hostPlaces', () => {
+  const pk = 'a'.repeat(64);
+  it('reads relays and monitors a host places, and drops anything else', () => {
+    const got = hostPlaces(`52.37,4.9,o,wss://a.test/  -33.9,18.42,x,wss://b.test/ 1,2,s,wss://a.test/ -26.2,28.05,m,${pk} 91,0,o,wss://c.test/ 1,2,q,wss://d.test/ 1,2,o,https://e.test/ 1,2,m,nothex junk`);
+    expect(got.relays).toEqual([
+      { url: 'wss://a.test/', state: 'online', at: [4.9, 52.37] },
+      { url: 'wss://b.test/', state: 'offline', at: [18.42, -33.9] },
+    ]);
+    expect([...got.monitors]).toEqual([[pk, [28.05, -26.2]]]);
+    expect(hostPlaces(7)).toEqual({ relays: [], monitors: new Map() });
+    expect(hostPlaces('x'.repeat(400_001)).relays).toEqual([]);
   });
 });

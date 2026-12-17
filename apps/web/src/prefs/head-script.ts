@@ -65,7 +65,9 @@ export function bootPrefs(
       val = mm && mm('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
     }
     out[en.a] = val
-    root.setAttribute('data-' + en.a, val)
+    // density "auto" leaves the attribute off so tokens.css picks compact or comfortable by pointer type
+    if (en.a === 'density' && val === 'auto') root.removeAttribute('data-density')
+    else root.setAttribute('data-' + en.a, val)
   }
   var link = function (href: string, attr: string, name: string) {
     if (doc.querySelector('link[' + attr + '="' + name + '"]')) return

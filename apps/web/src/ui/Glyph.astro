@@ -1,0 +1,25 @@
+---
+// A brand glyph from the approved grids, rendered as rects at build time (no script, no innerHTML).
+import { glyphRuns } from './glyphs.ts'
+interface Props {
+  rows: readonly string[]
+  scale?: number
+  mono?: boolean
+  class?: string
+}
+const { rows, scale = 1, mono = false, class: cls = '' } = Astro.props
+const { w, h, runs } = glyphRuns(rows)
+---
+
+<svg
+  viewBox={`0 0 ${w} ${h}`}
+  width={w * scale}
+  height={h * scale}
+  class:list={['glyph', { mono }, cls]}
+  shape-rendering="crispEdges"
+  aria-hidden="true"
+  >{runs.filter((r) => !r.lit).map((r) => <rect x={r.x} y={r.y} width={r.w} height="1" class={r.cls} />)}<g
+    class="lit"
+    >{runs.filter((r) => r.lit).map((r) => <rect x={r.x} y={r.y} width={r.w} height="1" class={r.cls} />)}</g
+  ></svg
+>

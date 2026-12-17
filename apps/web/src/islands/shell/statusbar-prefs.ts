@@ -20,43 +20,46 @@ const svelteMount = () => import('svelte').then((m) => m.mount)
 export function installPrefsSegments(bar: HTMLElement, doc: Document = document): () => void {
   const store = prefs()
   const offs: (() => void)[] = []
+  const LABEL: Record<string, string> = { rest: 'api', cvm: 'cvm', nip66: 'nip-66' }
   const paintDots = () => {
     const dots = sourceDots(SOURCES, store.get('sources.enabled' as PrefKey) as string[], health())
-    bar.querySelectorAll<HTMLElement>('.src-seg .src').forEach((el) => {
-      const name = el.querySelector('b')?.textContent?.replace('nip-66', 'nip66') ?? ''
-      const dot = el.querySelector<HTMLElement>('.dot')
-      if (dot && dots[name]) dot.className = `dot ${dots[name]}`
-    })
+    const els = [...bar.querySelectorAll<HTMLElement>('.src-seg .dot[data-src]')]
+    for (const dot of els) {
+      const name = dot.dataset.src ?? ''
+      if (dots[name]) {
+        dot.className = `dot ${dots[name]}`
+        dot.title = `${LABEL[name] ?? name}: ${dots[name]}`
+      }
+    }
+    // mockup shell.js › paintSrc: "via <first healthy source>", else the snapshot
+    const first = els.find((d) => d.classList.contains('live'))?.dataset.src
+    const nameEl = bar.querySelector('.src-seg .src-name')
+    if (nameEl) nameEl.textContent = first ? `via ${LABEL[first] ?? first}` : 'snapshot'
   }
   paintDots()
   offs.push(store.subscribe(paintDots))
   const hs = (globalThis as { __nwHealth?: HealthLike }).__nwHealth
   if (hs) offs.push(hs.subscribe(paintDots))
 
-  const seg = (cls: string, title: string) => {
-    const el = doc.createElement('button')
-    el.type = 'button'
-    el.className = `seg hide-sm ${cls}`
-    el.title = title
-    bar.querySelector('.twins')?.before(el)
-    return el
-  }
+  const seg = (cls: string) => bar.querySelector<HTMLButtonElement>(`.seg.${cls}`)
   const motionDef = REGISTRY.find((d) => d.key === 'motion.mode') as { options: readonly string[] }
   const skinDef = REGISTRY.find((d) => d.key === 'appearance.skin') as { options: readonly string[] }
-  const motionEl = seg('motion', 'motion: click to change')
-  const skinEl = seg('skin', 'skin: click to change')
+  const motionEl = seg('motion')
+  const skinEl = seg('skin')
   const paintSwitches = () => {
-    motionEl.textContent = `motion ${store.get('motion.mode' as PrefKey)}`
-    skinEl.textContent = String(store.get('appearance.skin' as PrefKey)).replace(/-/g, ' ')
+    if (motionEl)
+      motionEl.textContent = `motion ${doc.documentElement.dataset.motion ?? store.get('motion.mode' as PrefKey)}`
+    if (skinEl) skinEl.textContent = `skin ${store.get('appearance.skin' as PrefKey)}`
   }
   paintSwitches()
   offs.push(store.subscribe(paintSwitches))
   const switcher = (key: PrefKey, options: readonly string[]) => () => {
     store.set(key, cycle(options, store.get(key) as string))
     applyPrefsToRoot(store)
+    paintSwitches() // the motion label shows the resolved mode, which applyPrefsToRoot just wrote
   }
-  motionEl.addEventListener('click', switcher('motion.mode' as PrefKey, motionDef.options))
-  skinEl.addEventListener('click', switcher('appearance.skin' as PrefKey, skinDef.options))
+  motionEl?.addEventListener('click', switcher('motion.mode' as PrefKey, motionDef.options))
+  skinEl?.addEventListener('click', switcher('appearance.skin' as PrefKey, skinDef.options))
   return () => offs.forEach((f) => f())
 }
 

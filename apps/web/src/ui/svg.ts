@@ -21,3 +21,23 @@ export function uptimeCell(ratio: number | null | undefined): UptimeCell {
   if (ratio <= 0.5) return 'down'
   return 'part'
 }
+
+/** The mockups' sparkline geometry (js/charts.js › sparkline): 1 px inset, 2 px top/bottom, end point for the live cell. */
+export function sparkGeom(
+  values: number[],
+  w: number,
+  h: number,
+): { d: string; end: [number, number] } | null {
+  const vals = values.filter((v) => Number.isFinite(v))
+  if (!vals.length) return null
+  const min = Math.min(...vals),
+    max = Math.max(...vals),
+    span = max - min || 1
+  const n = Math.max(1, vals.length - 1)
+  const pts = vals.map((v, i): [number, number] => [
+    (i / n) * (w - 3) + 1,
+    h - 2 - ((v - min) / span) * (h - 4),
+  ])
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')
+  return { d, end: pts[pts.length - 1]! }
+}

@@ -115,7 +115,7 @@ export async function run(list = ALL) {
     for (const skin of list) {
       for (const scheme of ['dark', 'light']) {
         const extra = skin === 'refined-graphite' ? '' : css(`public/skins/${skin}.css`)
-        const html = `<!doctype html><html data-skin="${skin}" data-scheme="${scheme}"><head><style>${css('src/styles/tokens.css')}${css('src/styles/base.css')}${extra}</style></head><body></body></html>`
+        const html = `<!doctype html><html data-skin="${skin}" data-scheme="${scheme}"><head><style>${css('src/styles/tokens.css')}${css('src/styles/base.css')}${css('src/styles/skin.css')}${extra}</style></head><body></body></html>`
         await page.setContent(html)
         results[`${skin}/${scheme}`] = await page.evaluate(measure)
       }

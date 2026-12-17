@@ -21,6 +21,14 @@
 }
 .lockup { display: flex; align-items: center; gap: 6px; text-decoration: none; flex: none; padding: 4px 0; margin: -4px 0; } /* r3 compact lockup: 14 px mark + size-matched wordmark */
 .lockup .wordmark { display: block; }
+/* the mockup sizes the wordmark per device-pixel ratio in script (brand.js › wordmarkUnit: ceil(4/3·dpr)/dpr);
+   a static page does it with resolution queries. Gap: 4 wordmark units. */
+.lockup { --wm-u: 2px; gap: calc(4 * var(--wm-u)); }
+.lockup .wordmark { width: calc(61 * var(--wm-u)); height: calc(7 * var(--wm-u)); }
+@media (min-resolution: 1.25dppx) { .lockup { --wm-u: 1.6px; } }
+@media (min-resolution: 1.5dppx) { .lockup { --wm-u: calc(4px / 3); } }
+@media (min-resolution: 2dppx) { .lockup { --wm-u: 1.5px; } }
+@media (min-resolution: 3dppx) { .lockup { --wm-u: calc(4px / 3); } }
 .nav { display: flex; align-items: stretch; gap: 2px; height: 100%; position: relative; }
 .nav a {
   position: relative; display: flex; align-items: center; gap: 8px; padding: 0 12px; text-decoration: none;
@@ -46,6 +54,11 @@
 }
 .iconbtn:hover { color: var(--fg); border-color: var(--border); background: var(--surface); }
 .iconbtn svg { width: 16px; height: 16px; }
+/* the app's header controls are static markup: a GET form for search, a link for preferences, both theme icons
+   (the scheme attribute picks one, so the icon is right before any script runs) */
+form.search { margin: 0; }
+a.iconbtn { text-decoration: none; letter-spacing: normal; }
+:root[data-scheme='light'] .theme-toggle .if-dark, :root:not([data-scheme='light']) .theme-toggle .if-light { display: none; }
 @media (max-width: 1199px) { .search { width: 30px; padding: 0; justify-content: center; } .search input, .search kbd { display: none; } }
 @media (max-width: 839px) {
   .nav { display: none; }

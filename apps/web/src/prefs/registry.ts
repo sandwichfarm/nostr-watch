@@ -59,8 +59,8 @@ export const REGISTRY = [
     group: 'appearance',
     label: 'Density',
     type: 'enum',
-    options: ['compact', 'comfortable'],
-    default: 'compact',
+    options: ['auto', 'compact', 'comfortable'],
+    default: 'auto', // mockups core.js: auto = compact with a mouse, comfortable on touch (tokens.css › pointer: coarse)
     url: { param: 'density', persist: false },
     attr: 'density',
   },

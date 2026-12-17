@@ -1,60 +1,48 @@
 <script lang="ts">
-  // Compact header lockup (brand.md amendment r3): mark at nav-icon size (14px), wordmark matched to nav labels.
-  let { href = '/', compact = false }: { href?: string; compact?: boolean } = $props()
-  const lit: [number, number, string][] = [
-    [0, 0, 'lit'],
-    [2, 0, 'lit'],
-    [0, 1, 'lit'],
-    [1, 1, 'lit'],
-    [2, 1, 'live'],
-    [0, 2, 'lit'],
-    [1, 2, 'lit'],
-  ]
-  const off: [number, number][] = [
-    [1, 0],
-    [2, 2],
-  ]
+  // Compact header lockup (brand.md amendment r3, mockups js/brand.js › headerLockup): the mark at 1 px per
+  // unit (14 px, the nav icons' size) and the wordmark at the smallest crisp unit ≥ 4/3 px (shell.css sizes
+  // it per device-pixel ratio), so its x-height meets the 13 px nav labels.
+  import { WORDMARK, glyphRuns, markCells } from './glyphs.ts'
+  let { href = '/' }: { href?: string } = $props()
+  const cells = markCells()
+  const word = glyphRuns(WORDMARK)
 </script>
 
 <a class="lockup" {href} aria-label="nostr.watch home">
   <svg
-    class="mark"
+    viewBox="0 0 14 14"
     width="14"
     height="14"
-    viewBox="0 0 13 13"
+    class="glyph glow mark"
     shape-rendering="crispEdges"
     aria-hidden="true"
   >
-    {#each off as [x, y] (`o${x}${y}`)}<rect
-        x={x * 5}
-        y={y * 5}
-        width="3"
-        height="3"
-        fill="var(--mark-off)"
-      />{/each}
-    {#each lit as [x, y, k] (`l${x}${y}`)}<rect
-        x={x * 5}
-        y={y * 5}
-        width="3"
-        height="3"
-        fill={k === 'live' ? 'var(--mark-live)' : 'var(--mark-lit)'}
+    {#each cells as c (c.i)}<rect
+        x={c.x}
+        y={c.y}
+        width="4"
+        height="4"
+        class={c.cls}
+        data-cell={c.i}
+        data-home={c.cls}
       />{/each}
   </svg>
-  {#if !compact}<span class="wordmark">nostr.watch</span>{/if}
+  <svg
+    viewBox="0 0 {word.w} {word.h}"
+    width={word.w * 2}
+    height={word.h * 2}
+    class="glyph wordmark glow"
+    shape-rendering="crispEdges"
+    aria-hidden="true"
+  >
+    <g class="lit"
+      >{#each word.runs as r (`${r.x}.${r.y}`)}<rect
+          x={r.x}
+          y={r.y}
+          width={r.w}
+          height="1"
+          class={r.cls}
+        />{/each}</g
+    >
+  </svg>
 </a>
-
-<style>
-  .lockup {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    text-decoration: none;
-    color: var(--mark-word, var(--fg));
-    line-height: 1;
-  }
-  .wordmark {
-    font-family: var(--font-wordmark);
-    font-size: 14px;
-    letter-spacing: 0;
-  }
-</style>

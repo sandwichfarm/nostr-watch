@@ -110,25 +110,32 @@
     />
     <div class="presets" role="group" aria-label="presets">
       {#each presetList.filter((p) => p.pinned) as p (p.id)}
-        <button class="chip" class:on={st.preset === p.id} onclick={() => applyPreset(p.id)}>{p.name}</button>
+        <button
+          class="chip"
+          class:on={st.preset === p.id}
+          aria-pressed={st.preset === p.id}
+          onclick={() => applyPreset(p.id)}>{p.name}</button
+        >
       {/each}
     </div>
     <button
-      class="tool"
+      class="btn ghost tool"
       onclick={() => (pop = pop === 'filter' ? null : 'filter')}
       aria-expanded={pop === 'filter'}
     >
       filter{countRules(st.filter) ? ` · ${countRules(st.filter)}` : ''}
     </button>
-    <button class="tool" onclick={() => (pop = pop === 'cols' ? null : 'cols')} aria-expanded={pop === 'cols'}
-      >columns</button
+    <button
+      class="btn ghost tool"
+      onclick={() => (pop = pop === 'cols' ? null : 'cols')}
+      aria-expanded={pop === 'cols'}>columns</button
     >
     <span class="count" aria-live="polite">{shown.length} shown of {rows.length}</span>
   </div>
 
   {#if st.filter.items.length}
     <div class="chips" aria-label="active filters">
-      <button class="mode" onclick={toggleMode} title="match all / any">{st.filter.mode}</button>
+      <button class="chip mode" onclick={toggleMode} title="match all / any">{st.filter.mode}</button>
       {#each st.filter.items as it, i}
         <span class="chip rule">
           {isGroup(it) ? `group (${countRules(it)})` : describeRule(it, fields[it.f]?.label)}
@@ -163,10 +170,11 @@
           </datalist>
         {/if}
       {/if}
-      <button class="tool" onclick={addRule}>add rule</button>
+      <button class="btn ghost tool" onclick={addRule}>add rule</button>
       <span class="sep"></span>
       <input placeholder="preset name" aria-label="preset name" bind:value={presetName} maxlength="48" />
-      <button class="tool" onclick={savePreset} disabled={!presetName.trim()}>save as preset</button>
+      <button class="btn ghost tool" onclick={savePreset} disabled={!presetName.trim()}>save as preset</button
+      >
     </div>
   {:else if pop === 'cols'}
     <div class="pop" role="dialog" aria-label="columns">
@@ -192,8 +200,8 @@
           bind:value={presetName}
           maxlength="48"
         />
-        <button class="tool" onclick={saveCols} disabled={!presetName.trim()}>save columns</button>
-        <button class="tool" onclick={() => push({ cols: null })}>reset</button>
+        <button class="btn ghost tool" onclick={saveCols} disabled={!presetName.trim()}>save columns</button>
+        <button class="btn ghost tool" onclick={() => push({ cols: null })}>reset</button>
       </div>
     </div>
   {/if}
@@ -253,21 +261,6 @@
   }
   .search {
     min-width: 200px;
-  }
-  .chip,
-  .tool,
-  .mode {
-    font: inherit;
-    padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid var(--line, #2a2d30);
-    background: none;
-    color: inherit;
-    cursor: pointer;
-  }
-  .chip.on {
-    color: var(--primary, #39ff88);
-    border-color: currentColor;
   }
   .rule button {
     border: 0;

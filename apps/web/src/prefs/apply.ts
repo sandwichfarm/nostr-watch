@@ -24,7 +24,9 @@ export function applyPrefsToRoot(
     applySkin(p['appearance.skin'], doc)
     applyFont(p['appearance.font'], doc)
     root.dataset.scheme = resolveScheme(p['appearance.scheme'], mm)
-    root.dataset.density = String(p['appearance.density'])
+    const density = String(p['appearance.density'])
+    if (density === 'auto') delete root.dataset.density
+    else root.dataset.density = density
     root.dataset.motion = resolveMotion(p['motion.mode'], mm)
   }
   run()

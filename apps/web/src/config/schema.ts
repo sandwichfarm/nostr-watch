@@ -60,7 +60,7 @@ export const configSchema = z
         theme: z.enum(['system', 'dark', 'light']),
         skin: z.string().min(1),
         font: z.string().min(1),
-        density: z.enum(['compact', 'comfortable']),
+        density: z.enum(['auto', 'compact', 'comfortable']),
         motion: z.enum(['system', 'full', 'reduced', 'off']),
         defaultView: z.enum(['table', 'cards', 'map', 'globe', 'charts']),
         defaultPreset: z.string(),

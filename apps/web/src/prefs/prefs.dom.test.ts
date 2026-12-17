@@ -72,7 +72,7 @@ describe('store', () => {
     st.set('appearance.density', 'comfortable')
     expect(fn).toHaveBeenCalledTimes(2)
     st.reset()
-    expect(st.get('appearance.density')).toBe('compact')
+    expect(st.get('appearance.density')).toBe('auto')
   })
   it('loads stored prefs and ignores junk', () => {
     const s = mem()
@@ -154,9 +154,10 @@ describe('head script', () => {
       font: 'plex',
       scheme: 'light',
       motion: 'full',
-      density: 'compact',
+      density: 'auto',
     })
     const root = document.documentElement
+    expect(root.hasAttribute('data-density')).toBe(false) // auto: tokens.css decides by pointer type
     expect(root.dataset.skin).toBe('paper')
     expect(document.querySelector('link[data-skin-css="paper"]')?.getAttribute('href')).toBe(
       '/skins/paper.css',

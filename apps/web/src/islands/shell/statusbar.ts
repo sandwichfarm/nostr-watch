@@ -30,7 +30,8 @@ export function installStatusBar(doc: Document = document): () => void {
         .catch(quiet),
   )
 
-  // Live age of the data (snapshot time until the runtime reports a newer live event).
+  // Live age of the data (snapshot time until the runtime reports a newer live event). Mockup shell.js › fresh:
+  // "snapshot <b>age</b>" from the snapshot, a live dot and the age once live events arrive.
   const age = bar.querySelector<HTMLElement>('[data-live-age]')
   const time = age?.querySelector('time')
   const tick = () => {
@@ -38,41 +39,60 @@ export function installStatusBar(doc: Document = document): () => void {
     const snap = time ? Date.parse(time.dateTime) / 1000 : 0
     const at = Math.max(live, snap)
     if (age && at) {
-      age.dataset.mode = live > snap ? 'live' : 'snapshot'
+      const isLive = live > snap
+      age.dataset.mode = isLive ? 'live' : 'snapshot'
       const b = age.querySelector('b')
       if (b) b.textContent = relativeAge(at)
-      if (age.firstChild?.nodeType === 3) age.firstChild.textContent = `${live > snap ? 'live' : 'snapshot'} `
+      if (age.firstChild?.nodeType === 3) age.firstChild.textContent = isLive ? '' : 'snapshot '
+      let dot = age.querySelector<HTMLElement>(':scope > .dot')
+      if (isLive && !dot) {
+        dot = doc.createElement('i')
+        dot.className = 'dot live'
+        age.prepend(dot)
+      } else if (!isLive) dot?.remove()
     }
   }
   tick()
   const iv = setInterval(tick, 15_000)
   offs.push(() => clearInterval(iv))
 
-  const storageEl = doc.createElement('span')
-  storageEl.className = 'seg hide-sm storage'
-  bar.querySelector('.twins')?.before(storageEl)
-  const paintStorage = () => (storageEl.textContent = doc.documentElement.dataset.storage || 'storage …')
+  const storageEl = bar.querySelector<HTMLElement>('.storage')
+  const paintStorage = () => {
+    if (storageEl) storageEl.textContent = doc.documentElement.dataset.storage || 'storage …'
+  }
   paintStorage()
   const mo = new MutationObserver(paintStorage)
   mo.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-storage'] })
   offs.push(() => mo.disconnect())
 
-  const menu = bar.querySelector('.menu-pop')
-  if (menu) {
-    const open = doc.createElement('button')
-    open.type = 'button'
-    open.className = 'menu-row'
-    open.textContent = 'preferences'
+  // the ⋯ menu's preferences link opens the drawer in place (a plain link without script)
+  const open = bar.querySelector<HTMLAnchorElement>('.menu-pop a[href="/preferences/"]')
+  if (open) {
     open.dataset.prefsDrawer = ''
-    menu.prepend(open)
-    open.addEventListener(
-      'click',
-      () =>
-        void loadPrefs()
-          .then((m) => m.togglePrefsDrawer(doc))
-          .catch(quiet),
-    )
+    open.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+      e.preventDefault()
+      void loadPrefs()
+        .then((m) => m.togglePrefsDrawer(doc))
+        .catch(quiet)
+    })
   }
+
+  // the header's theme toggle (mockups shell.js › themeToggle): flips the resolved scheme and stores it. It is
+  // wired here, at idle, to keep it off the initial module graph; the header renders both icons statically.
+  const onTheme = (e: Event) => {
+    if (!(e.target as Element | null)?.closest?.('[data-theme-toggle]')) return
+    const next = doc.documentElement.dataset.scheme === 'light' ? 'dark' : 'light'
+    void import('../../prefs/index.ts')
+      .then(({ prefs, applyPrefsToRoot }) => {
+        const store = prefs()
+        store.set('appearance.scheme', next)
+        applyPrefsToRoot(store)
+      })
+      .catch(quiet)
+  }
+  doc.addEventListener('click', onTheme)
+  offs.push(() => doc.removeEventListener('click', onTheme))
 
   let disposed = false
   whenIdle(

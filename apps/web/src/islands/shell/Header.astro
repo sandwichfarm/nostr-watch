@@ -1,33 +1,61 @@
 ---
+// The shell header (mockups js/shell.js › header): compact lockup, section nav with the brand glyphs,
+// search, preferences and the theme toggle. Glyphs and icons are inline SVG so they take the token colours.
 import Lockup from '../../ui/Lockup.svelte'
+import Glyph from '../../ui/Glyph.astro'
+import Icon from '../../ui/Icon.astro'
+import { sectionGrid, type Section } from '../../ui/glyphs.ts'
 interface Props {
-  section?: 'relays' | 'monitors' | 'operators' | 'software' | null
+  section?: Section | null
 }
 const { section = null } = Astro.props
-const items = [
+const items: { id: Section; href: string; label: string }[] = [
   { id: 'relays', href: '/relays/', label: 'relays' },
   { id: 'monitors', href: '/monitors/', label: 'monitors' },
   { id: 'operators', href: '/operators/', label: 'operators' },
   { id: 'software', href: '/software/', label: 'software' },
-] as const
+]
 ---
 
 <header class="shell-header" transition:persist="header" data-persist>
-  <Lockup href="/" compact />
+  <Lockup href="/" />
   <nav class="nav" aria-label="primary" data-persist>
     {
       items.map((i) => (
         <a href={i.href} aria-current={section === i.id ? 'page' : undefined}>
-          <img class="glyph" src={`/brand/${i.id}-mono.svg`} alt="" width="14" height="14" />
+          <Glyph rows={sectionGrid(i.id)} mono={section !== i.id} class={`sec-${i.id}`} />
           {i.label}
         </a>
       ))
     }
   </nav>
   <div class="hdr-right">
-    <button type="button" class="btn ghost" data-palette-open aria-haspopup="dialog">
-      search <kbd>⌘K</kbd>
+    <form class="search" role="search" action="/relays/" method="get" title="search (/)" data-palette-open>
+      <Icon name="search" />
+      <input type="search" name="q" placeholder="search relays, operators, software…" aria-label="search" />
+      <kbd>⌘K</kbd>
+    </form>
+    <a class="iconbtn" href="/preferences/" aria-label="preferences" title="preferences (,)"
+      ><Icon name="gear" /></a
+    >
+    <button
+      type="button"
+      class="iconbtn theme-toggle"
+      data-theme-toggle
+      aria-label="toggle theme"
+      title="theme (t)"
+    >
+      <Icon name="sun" class="if-dark" /><Icon name="moon" class="if-light" />
     </button>
-    <a class="btn ghost" href="/preferences/" title="preferences">prefs</a>
   </div>
 </header>
+<nav class="tabbar" aria-label="sections" transition:persist="tabbar" data-persist>
+  {
+    items.map((i) => (
+      <a href={i.href} aria-current={section === i.id ? 'page' : undefined}>
+        <Glyph rows={sectionGrid(i.id)} scale={2} mono={section !== i.id} class={`sec-${i.id}`} />
+        {i.label}
+      </a>
+    ))
+  }
+</nav>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sparkPath, uptimeCell } from './svg'
+import { sparkGeom, sparkPath, uptimeCell } from './svg'
 import { hueFromString } from './colors'
 
 describe('sparkPath', () => {
@@ -40,5 +40,15 @@ describe('hueFromString', () => {
       expect(h).toBeGreaterThanOrEqual(0)
       expect(h).toBeLessThan(360)
     }
+  })
+})
+
+describe('sparkGeom', () => {
+  it('matches the mockup geometry and marks the end point', () => {
+    const g = sparkGeom([1, 3, 2], 160, 26)!
+    expect(g.d).toBe('M1.0 24.0 L79.5 2.0 L158.0 13.0')
+    expect(g.end).toEqual([158, 13])
+    expect(sparkGeom([], 10, 10)).toBeNull()
+    expect(sparkGeom([5], 10, 10)!.d).toBe('M1.0 8.0')
   })
 })

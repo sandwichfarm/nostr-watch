@@ -52,7 +52,7 @@ export const DEFAULTS: NwConfig = {
     theme: 'system',
     skin: 'refined-graphite',
     font: 'geist',
-    density: 'compact',
+    density: 'auto',
     motion: 'system',
     defaultView: 'table',
     defaultPreset: 'online',

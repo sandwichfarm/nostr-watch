@@ -9,19 +9,29 @@ const { path, shown } = Astro.props
 const snap = getSnapshot()
 const twin = path.endsWith('/') ? path : `${path}/`
 const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ').slice(0, 16)
+const LABEL: Record<string, string> = { rest: 'api', cvm: 'cvm', nip66: 'nip-66' }
+// monitors in use (mockups shell.js › monSeg): the nostr.watch monitors, on schedule / total (overdue after 2× frequency)
+const nw = snap.monitors.filter((m) => m.nostrwatch)
+const pool = nw.length ? nw : snap.monitors
+const onSchedule = pool.filter(
+  (m) => m.lastReport != null && snap.meta.snapshotAt - m.lastReport <= 2 * m.frequency,
+).length
 ---
 
-<footer class="statusbar" transition:persist="statusbar" data-persist aria-label="status">
-  <button type="button" class="seg src-seg" data-source-popover aria-haspopup="dialog" title="data sources">
+<footer class="statusbar" transition:persist="statusbar" data-persist aria-label="data status">
+  <button
+    type="button"
+    class="seg src-seg"
+    data-source-popover
+    aria-haspopup="dialog"
+    title="data sources (change here or in preferences)"
+  >
     {
       config.sources.defaultOrder.map((s) => (
-        <span class="src">
-          <span class:list={['dot', s === 'nip66' ? 'live' : 'off']} />
-          <b>{s === 'nip66' ? 'nip-66' : s}</b>
-        </span>
+        <i class:list={['dot', s === 'nip66' ? 'live' : 'off']} data-src={s} title={LABEL[s] ?? s} />
       ))
     }
-    <span class="src"><span class="dot snap"></span>snapshot</span>
+    <span class="src-name">snapshot</span>
   </button>
   {
     shown && (
@@ -30,23 +40,31 @@ const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ')
       </span>
     )
   }
-  <span class="seg hide-sm">monitors <b>{snap.network.monitors}</b></span>
-  <span class="seg fresh" data-live-age
-    >snapshot <b><time datetime={new Date(snap.meta.snapshotAt * 1000).toISOString()}>{at} utc</time></b
+  <span class="seg hide-sm" title="monitors in use"
+    ><i class:list={['dot', onSchedule === pool.length ? 'live' : 'half']}></i>{onSchedule}/{pool.length} mon</span
+  >
+  <span class="seg" title="data age"
+    ><span class="fresh" data-live-age
+      >snapshot <b><time datetime={new Date(snap.meta.snapshotAt * 1000).toISOString()}>{at} utc</time></b
+      ></span
     ></span
   >
-  <span class="seg end hide-sm twins">
-    <a href={`${twin}index.md`} rel="alternate" type="text/markdown">md</a>·<a
-      href={`${twin}data.json`}
-      rel="alternate"
-      type="application/json">json</a
-    >
+  <button type="button" class="seg hide-sm motion" title="motion: full › reduced › off">motion</button>
+  <button type="button" class="seg hide-sm skin" title="skin (how blocks look)">skin</button>
+  <span class="seg hide-sm storage" title="local cache">storage …</span>
+  <span class="seg twins hide-sm">
+    <a href={`${twin}index.md`} rel="alternate" type="text/markdown" title="this page as Markdown">md</a><span
+      class="faint">·</span
+    ><a href={`${twin}data.json`} rel="alternate" type="application/json" title="this page as JSON">json</a>
   </span>
-  <details class="seg menu">
-    <summary aria-label="more">⋯</summary>
+  <details class="seg menu end">
+    <summary aria-label="more" title="sources, about, llms.txt, github">⋯</summary>
     <div class="menu-pop">
-      <a class="menu-row only-sm" href={`${twin}index.md`}>markdown twin</a>
-      <a class="menu-row only-sm" href={`${twin}data.json`}>json twin</a>
+      <div class="only-sm">
+        <a class="menu-row" href={`${twin}index.md`}>md</a>
+        <a class="menu-row" href={`${twin}data.json`}>json</a>
+        <hr />
+      </div>
       <a class="menu-row" href="/sources/">sources</a>
       <a class="menu-row" href="/about/">about</a>
       <a class="menu-row" href="/llms.txt">llms.txt</a>
@@ -54,8 +72,9 @@ const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ')
         class="menu-row"
         href="https://github.com/sandwichfarm/nostr-watch"
         rel="noopener noreferrer"
-        target="_blank">github</a
+        target="_blank">github ↗</a
       >
+      <a class="menu-row" href="/preferences/">preferences</a>
     </div>
   </details>
   <script>

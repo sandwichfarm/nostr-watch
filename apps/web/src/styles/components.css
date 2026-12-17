@@ -28,7 +28,7 @@
 .seg-ctl { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-s); overflow: hidden; }
 .seg-ctl button, .seg-ctl a { all: unset; cursor: pointer; padding: 0 10px; height: calc(var(--control-h) - 2px); display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .seg-ctl button + button, .seg-ctl a + a { border-left: 1px solid var(--border); }
-.seg-ctl [aria-pressed='true'], .seg-ctl [aria-current='true'] { color: var(--primary-text); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.seg-ctl [aria-pressed='true'], .seg-ctl [aria-current='true'], .seg-ctl [aria-selected='true'] { color: var(--primary-text); background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .seg-ctl :focus-visible { outline: 2px solid var(--live); outline-offset: -2px; }
 
 /* toggle */
@@ -42,6 +42,7 @@
 .vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); }
 @media (max-width: 559px) { .vitals { grid-template-columns: repeat(2, 1fr); } }
 .tile { position: relative; padding: var(--tile-pad); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-width: 0; container-type: inline-size; }
+.tile dl { margin: 0; } /* the mockup sets this inline (home.js › tile) */
 .tile dt { margin-bottom: 10px; }
 .tile dd { margin: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .tile .unit { color: var(--muted); font-size: 12px; }
@@ -51,8 +52,6 @@
 .kpi-val { color: var(--fg); }
 
 .panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--card-pad); min-width: 0; }
-/* this rule draws the box in every skin, so the content keeps its inset (base.css's --sec-pad-x: 0 is for unboxed sections) */
-.panel:not(.flush) { padding-inline: var(--card-pad); }
 .panel-head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); min-height: 20px; }
 .panel-head .end { margin-left: auto; color: var(--muted); font-size: 12px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; }

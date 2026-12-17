@@ -93,8 +93,14 @@ describe('data glyphs', () => {
   it('Sparkline is hidden without a label and an image with one', () => {
     const { container } = render(Sparkline, { values: [1, 2, 3] })
     expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
-    render(Sparkline, { values: [], label: 'rtt' })
-    expect(screen.getByRole('img', { name: 'rtt' }).querySelector('path')).toBeNull()
+    render(Sparkline, { values: [4, 5], label: 'rtt' })
+    const img = screen.getByRole('img', { name: 'rtt' })
+    expect(img.querySelector('path.trace')).not.toBeNull()
+    expect(img.querySelector('rect.end')).not.toBeNull() // the mockup's live end cell
+    // no data: the mockup's faint dash, not an empty chart
+    const empty = render(Sparkline, { values: [], label: 'none' }).container
+    expect(empty.querySelector('svg')).toBeNull()
+    expect(empty.querySelector('.faint')?.textContent).toBe('—')
   })
   it('UptimeStrip classifies cells and labels the mean', () => {
     const { container } = render(UptimeStrip, { days: [1, 0.8, 0, null], small: true })
@@ -124,10 +130,10 @@ describe('data glyphs', () => {
     expect(container.querySelectorAll('kbd')).toHaveLength(2)
     render(Lockup, {})
     const link = screen.getByRole('link', { name: 'nostr.watch home' })
-    expect(link.querySelectorAll('rect')).toHaveLength(9)
-    expect(link.textContent).toContain('nostr.watch')
-    const c = render(Lockup, { compact: true }).container
-    expect(c.querySelector('.wordmark')).toBeNull()
+    // the mark is nine addressable cells; the wordmark is pixel runs from the approved grid
+    expect(link.querySelectorAll('.mark rect[data-cell]')).toHaveLength(9)
+    expect(link.querySelectorAll('.wordmark .lit rect').length).toBeGreaterThan(40)
+    expect(link.querySelector('.wordmark')?.getAttribute('viewBox')).toBe('0 0 61 7')
   })
 })
 

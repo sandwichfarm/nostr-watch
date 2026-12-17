@@ -26,14 +26,29 @@ export function sources(exts = /\.(ts|svelte|astro|js|mjs)$/): { file: string; t
   return out
 }
 
+/** Drop HTML comments by scanning, not by regex. A comment ends at `-->` or `--!>`; an unterminated one runs to the end. */
+function stripHtmlComments(text: string): string {
+  let out = ''
+  let i = 0
+  for (;;) {
+    const open = text.indexOf('<!--', i)
+    if (open < 0) return out + text.slice(i)
+    out += text.slice(i, open)
+    const ends = [text.indexOf('-->', open + 4), text.indexOf('--!>', open + 4)].filter((n) => n >= 0)
+    if (!ends.length) return out
+    const end = Math.min(...ends)
+    i = end + (text.startsWith('--!>', end) ? 4 : 3)
+  }
+}
+
 /** Strip comments so documentation that names a sink doesn't trip the audit. */
 export function code(text: string): string {
-  return (
-    text
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
-      .replace(/<!--[\s\S]*?-->/g, '')
-      // An unterminated `<!--` (or a stray `-->`) is dropped too, so no marker survives the strip.
-      .replace(/<!--|-->/g, '')
-  )
+  let prev: string
+  let out = text
+  // Repeat until stable, so removing one comment can't assemble another from the pieces around it.
+  do {
+    prev = out
+    out = stripHtmlComments(out.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1'))
+  } while (out !== prev)
+  return out
 }

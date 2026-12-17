@@ -39,8 +39,10 @@ const description = `${snap.network.online} online of ${snap.network.relays} nos
 </App>
 
 <script>
-  import { installRelaysIslands } from '../../islands/relays/mount.ts'
-  installRelaysIslands()
+  import { deferIslands } from '../../layouts/idle.ts'
+  deferIslands('[data-relays-island]', () =>
+    import('../../islands/relays/mount.ts').then((m) => m.installRelaysIslands()),
+  )
 </script>
 
 <style>

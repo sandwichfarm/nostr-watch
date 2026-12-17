@@ -1,58 +1,34 @@
-// Status-bar health UI (M5.8): source dots + inline source popover (shared prefs state), live age,
-// storage, motion/skin quick switches and a preferences drawer. The status bar is transition:persist,
-// so this module installs once per document and survives client-side navigations.
-import { mount } from 'svelte'
-import { prefs, REGISTRY, SOURCES, applyPrefsToRoot, type PrefKey } from '../../prefs/index.ts'
-import PrefsPanel from '../prefs/PrefsPanel.svelte'
-import SourcePopover from './SourcePopover.svelte'
-import { cycle, healthBySource, relativeAge, sourceDots } from './statusbar-logic.ts'
+// Status-bar health UI (M5.8). The status bar is transition:persist, so this module installs once per
+// document and survives client-side navigations. Only the always-on parts live here (vanilla, no prefs
+// store, no Svelte): the data age, the storage segment and the control triggers. The prefs-backed
+// segments load at idle from statusbar-prefs.ts; the popover and drawer components load when opened.
+import { relativeAge } from './statusbar-logic.ts'
+import { whenIdle } from '../../layouts/idle.ts'
 
-type HealthLike = {
-  get(): Record<string, { source: string; state: string }>
-  subscribe(fn: () => void): () => void
-}
+type PrefsMod = typeof import('./statusbar-prefs.ts')
+let mod: Promise<PrefsMod> | null = null
+// an import aborted by a navigation (or offline) is dropped and retried on next use, never an unhandled rejection
+const loadPrefs = () =>
+  (mod ??= import('./statusbar-prefs.ts').catch((e: unknown) => {
+    mod = null
+    throw e
+  }))
+const quiet = () => {}
 
 export function installStatusBar(doc: Document = document): () => void {
   const bar = doc.querySelector<HTMLElement>('footer.statusbar')
   if (!bar || bar.dataset.wired) return () => {}
   bar.dataset.wired = 'true'
-  const store = prefs()
   const offs: (() => void)[] = []
-  const health = (): Record<string, string> => {
-    const h = (globalThis as { __nwHealth?: HealthLike }).__nwHealth
-    return h ? healthBySource(h.get()) : {}
-  }
 
-  const paintDots = () => {
-    const dots = sourceDots(SOURCES, store.get('sources.enabled' as PrefKey) as string[], health())
-    bar.querySelectorAll<HTMLElement>('.src-seg .src').forEach((el) => {
-      const name = el.querySelector('b')?.textContent?.replace('nip-66', 'nip66') ?? ''
-      const dot = el.querySelector<HTMLElement>('.dot')
-      if (dot && dots[name]) dot.className = `dot ${dots[name]}`
-    })
-  }
-  paintDots()
-  offs.push(store.subscribe(paintDots))
-  const hs = (globalThis as { __nwHealth?: HealthLike }).__nwHealth
-  if (hs) offs.push(hs.subscribe(paintDots))
-
-  // Source popover, anchored above the status bar.
   const trigger = bar.querySelector<HTMLButtonElement>('[data-source-popover]')
-  let pop: HTMLElement | null = null
-  const closePop = () => {
-    pop?.remove()
-    pop = null
-    trigger?.setAttribute('aria-expanded', 'false')
-  }
-  trigger?.addEventListener('click', () => {
-    if (pop) return closePop()
-    pop = doc.createElement('div')
-    pop.className = 'statusbar-pop'
-    bar.append(pop)
-    mount(SourcePopover, { target: pop, props: { health: health() } })
-    trigger.setAttribute('aria-expanded', 'true')
-  })
-  doc.addEventListener('keydown', (e) => e.key === 'Escape' && closePop())
+  trigger?.addEventListener(
+    'click',
+    () =>
+      void loadPrefs()
+        .then((m) => m.toggleSourcePopover(bar, trigger, doc))
+        .catch(quiet),
+  )
 
   // Live age of the data (snapshot time until the runtime reports a newer live event).
   const age = bar.querySelector<HTMLElement>('[data-live-age]')
@@ -72,15 +48,6 @@ export function installStatusBar(doc: Document = document): () => void {
   const iv = setInterval(tick, 15_000)
   offs.push(() => clearInterval(iv))
 
-  // Storage, motion and skin segments.
-  const seg = (cls: string, title: string) => {
-    const el = doc.createElement('button')
-    el.type = 'button'
-    el.className = `seg hide-sm ${cls}`
-    el.title = title
-    bar.querySelector('.twins')?.before(el)
-    return el
-  }
   const storageEl = doc.createElement('span')
   storageEl.className = 'seg hide-sm storage'
   bar.querySelector('.twins')?.before(storageEl)
@@ -90,32 +57,6 @@ export function installStatusBar(doc: Document = document): () => void {
   mo.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-storage'] })
   offs.push(() => mo.disconnect())
 
-  const motionDef = REGISTRY.find((d) => d.key === 'motion.mode') as { options: readonly string[] }
-  const skinDef = REGISTRY.find((d) => d.key === 'appearance.skin') as { options: readonly string[] }
-  const motionEl = seg('motion', 'motion: click to change')
-  const skinEl = seg('skin', 'skin: click to change')
-  const paintSwitches = () => {
-    motionEl.textContent = `motion ${store.get('motion.mode' as PrefKey)}`
-    skinEl.textContent = String(store.get('appearance.skin' as PrefKey)).replace(/-/g, ' ')
-  }
-  paintSwitches()
-  offs.push(store.subscribe(paintSwitches))
-  motionEl.addEventListener('click', () => {
-    store.set(
-      'motion.mode' as PrefKey,
-      cycle(motionDef.options, store.get('motion.mode' as PrefKey) as string),
-    )
-    applyPrefsToRoot(store)
-  })
-  skinEl.addEventListener('click', () => {
-    store.set(
-      'appearance.skin' as PrefKey,
-      cycle(skinDef.options, store.get('appearance.skin' as PrefKey) as string),
-    )
-    applyPrefsToRoot(store)
-  })
-
-  // Preferences drawer from the ⋯ menu.
   const menu = bar.querySelector('.menu-pop')
   if (menu) {
     const open = doc.createElement('button')
@@ -124,17 +65,28 @@ export function installStatusBar(doc: Document = document): () => void {
     open.textContent = 'preferences'
     open.dataset.prefsDrawer = ''
     menu.prepend(open)
-    let drawer: HTMLElement | null = null
-    open.addEventListener('click', () => {
-      if (drawer) return void (drawer.remove(), (drawer = null))
-      drawer = doc.createElement('aside')
-      drawer.className = 'prefs-drawer'
-      drawer.setAttribute('aria-label', 'preferences')
-      doc.body.append(drawer)
-      mount(PrefsPanel, { target: drawer, props: { compact: true } })
-    })
+    open.addEventListener(
+      'click',
+      () =>
+        void loadPrefs()
+          .then((m) => m.togglePrefsDrawer(doc))
+          .catch(quiet),
+    )
   }
-  return () => offs.forEach((f) => f())
+
+  let disposed = false
+  whenIdle(
+    () =>
+      void loadPrefs()
+        .then((m) => {
+          if (!disposed) offs.push(m.installPrefsSegments(bar, doc))
+        })
+        .catch(quiet),
+  )
+  return () => {
+    disposed = true
+    offs.forEach((f) => f())
+  }
 }
 
 if (typeof document !== 'undefined') installStatusBar()

@@ -53,7 +53,8 @@ const fastest = [...snap.relays]
     </Panel>
   </div>
   <script>
-    import '../napplets/mount.ts'
+    import { deferIslands } from '../layouts/idle.ts'
+    deferIslands('[data-slot-mount]', () => import('../napplets/mount.ts'), 'visible')
   </script>
   <nav class="entry" aria-label="sections">
     <a href="/relays/">find a relay · {n.relays.toLocaleString('en')} observed</a>

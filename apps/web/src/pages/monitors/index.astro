@@ -44,11 +44,14 @@ const snap = getSnapshot()
   <section class="monitor-slot" data-slot-mount="monitors" data-initial="monitor-globe" data-label="monitors">
   </section>
   <script>
-    import '../../napplets/mount.ts'
+    import { deferIslands } from '../../layouts/idle.ts'
+    deferIslands('[data-slot-mount]', () => import('../../napplets/mount.ts'), 'visible')
   </script>
   <script>
-    import { installTableIslands } from '../../islands/tables/mount.ts'
-    installTableIslands()
+    import { deferIslands } from '../../layouts/idle.ts'
+    deferIslands('[data-table-island-host]', () =>
+      import('../../islands/tables/mount.ts').then((m) => m.installTableIslands()),
+    )
   </script>
   <style>
     .table-host {

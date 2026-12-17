@@ -165,6 +165,8 @@ const geoPoint = r.geo ? { lat: r.geo[0], lon: r.geo[1] } : null
 </RelaySection>
 
 <script>
-  import { installRelayIslands } from '../../../islands/relay/mount'
-  installRelayIslands()
+  import { deferIslands } from '../../../layouts/idle.ts'
+  deferIslands('[data-audit-island],[data-nip11-island],[data-checks-island],[data-fallback-live]', () =>
+    import('../../../islands/relay/mount').then((m) => m.installRelayIslands()),
+  )
 </script>

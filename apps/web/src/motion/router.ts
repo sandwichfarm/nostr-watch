@@ -13,6 +13,7 @@ import { enterTimeline, exitSeconds, exitTimeline, domGeometry, type Concept, ty
 import type { Gsap } from './gsap'
 import { EASE, TIME, type Dir } from './tokens'
 import { lateralEnter, lateralExit, lateralSign } from './lateral'
+import { keepRootAttrs } from './carry'
 
 type Timeline = ReturnType<Gsap['timeline']>
 export type Mode = 'full' | 'reduced' | 'off'
@@ -32,6 +33,8 @@ export type RouterDeps = {
   now?: () => number
   later?: (fn: () => void, ms: number) => unknown
   mainSelector?: string
+  /** false: don't add document listeners; the caller forwards events to `handlers` (lazy shell stub). */
+  listen?: boolean
 }
 
 export function dirOf(e: NavEvent): Dir {
@@ -139,15 +142,7 @@ export function installChoreoRouter(deps: RouterDeps) {
   const onSwap = (ev: Event) => {
     const e = ev as NavEvent
     if (!e.swap) return
-    // Astro replaces <html>'s attributes with the new document's, which has none of the pre-paint prefs
-    // (data-motion, data-scheme, …: the head script only runs on hard loads). Carry them over.
-    const root = doc.documentElement
-    const keepAttrs = Array.from(root.attributes)
-      .filter((a) => a.name.startsWith('data-') && !a.name.startsWith('data-astro'))
-      .map((a) => [a.name, a.value] as const)
-    const restore = () => {
-      for (const [n, v] of keepAttrs) if (!root.hasAttribute(n)) root.setAttribute(n, v)
-    }
+    const restore = keepRootAttrs(doc.documentElement)
     const g = ghost
     const orig = e.swap
     if (!g) {
@@ -215,10 +210,14 @@ export function installChoreoRouter(deps: RouterDeps) {
     )
     return true
   }
-  doc.addEventListener('astro:before-preparation', onPrep)
-  doc.addEventListener('astro:before-swap', onSwap)
-  doc.addEventListener('astro:page-load', onLoad)
+  const listen = deps.listen !== false
+  if (listen) {
+    doc.addEventListener('astro:before-preparation', onPrep)
+    doc.addEventListener('astro:before-swap', onSwap)
+    doc.addEventListener('astro:page-load', onLoad)
+  }
   return {
+    handlers: { prep: onPrep, swap: onSwap, load: onLoad },
     /** current enter timeline (e2e audit hook) */
     current: () => enter,
     uninstall() {

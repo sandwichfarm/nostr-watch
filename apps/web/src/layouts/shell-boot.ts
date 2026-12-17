@@ -1,46 +1,73 @@
-import { audit, installChoreoRouter, loadGsap, type Concept, type Mode } from '../motion/index.ts'
-import { prefs } from '../prefs/index.ts'
+// The persistent shell's always-on script: a few hundred bytes of vanilla TS. Everything heavier (the
+// choreography router, the applesauce runtime) arrives by dynamic import after first paint, so it is
+// never on the initial module graph (scripts/budget.mjs). Module scripts don't re-run on soft navigation.
+import { carryRootAttrs } from '../motion/carry.ts'
+import { whenIdle } from './idle.ts'
+
+type Handlers = { prep(e: Event): void; swap(e: Event): void; load(): unknown }
+type PrepEvent = Event & { direction?: string; sourceElement?: Element; loader?: () => Promise<void> }
 
 let installed = false
+let handlers: Handlers | null = null
+let loading: Promise<Handlers> | null = null
 
-/** Runs once per full page load from the persistent shell (module scripts don't re-run on soft navigation). */
-export function installShell(): void {
+export const loadMotion = (): Promise<Handlers> =>
+  (loading ??= import('./motion-boot.ts')
+    .then((m) => (handlers = m.installMotion()))
+    .catch((e: unknown) => {
+      loading = null // aborted by a navigation or offline: retried on the next event
+      throw e
+    }))
+const quiet = () => {}
+
+/**
+ * Forwards ClientRouter events to the lazily loaded choreography router. A navigation that starts before
+ * it has loaded waits for it inside Astro's loader (which also fetches the next page), so the exit still runs.
+ */
+export function installShell(doc: Document = document): void {
   if (installed) return
   installed = true
-  const r = installChoreoRouter({
-    mode: () => document.documentElement.dataset.motion as Mode,
-    concept: () => prefs().get('motion.transitions') as Concept,
-    loadG: () => loadGsap(),
-  })
-  // e2e hook: dev, or a test build (PUBLIC_NW_TEST_OVERRIDES=1) with ?e2e. Production builds compile it out
-  // (tests/dist/test-overrides.test.ts asserts no __nwChoreo in dist/).
-  const testBuild = import.meta.env.PUBLIC_NW_TEST_OVERRIDES === '1'
-  if (import.meta.env.DEV || (testBuild && new URLSearchParams(location.search).has('e2e')))
-    (window as unknown as { __nwChoreo: unknown }).__nwChoreo = {
-      current: r.current,
-      audit: (root: Element) => audit(root, r.current()!),
+  doc.addEventListener('astro:before-preparation', (ev) => {
+    if (handlers) return handlers.prep(ev)
+    const e = ev as PrepEvent
+    const ready = loadMotion().catch(() => null) // no router: navigate without choreography
+    const orig = e.loader
+    if (!orig) return
+    e.loader = async () => {
+      const h = await ready
+      if (!h) return orig()
+      const fwd = { direction: e.direction, sourceElement: e.sourceElement, loader: orig }
+      h.prep(fwd as unknown as Event)
+      await fwd.loader()
     }
+  })
+  doc.addEventListener('astro:before-swap', (ev) =>
+    handlers ? handlers.swap(ev) : carryRootAttrs(ev, doc.documentElement),
+  )
+  doc.addEventListener('astro:page-load', () => {
+    if (handlers) return void Promise.resolve(handlers.load()).catch(quiet)
+    // what the router's own page-load does first, synchronously: <main> must not wait for the router chunk
+    doc.documentElement.classList.remove('nw-pre-enter')
+    const go = () =>
+      void loadMotion()
+        .then((h) => h.load())
+        .catch(quiet)
+    // full/reduced motion: the hard-load enter waits on lazy GSAP anyway, so load the router alongside it
+    if (doc.documentElement.dataset.motion === 'off') return whenIdle(go)
+    go()
+    // fetch GSAP alongside the router chunk rather than after it (the enter needs both)
+    void import('../motion/gsap.ts').then((m) => m.loadGsap()).catch(quiet)
+  })
 }
 
 let runtimeBooted = false
 
-/**
- * Boots the single applesauce runtime once per full page load (the shell persists across soft
- * navigations). Storage is chosen OPFS → IndexedDB → memory per the `storage.backend` pref.
- * Loaded lazily so sqlite-wasm and applesauce stay out of the first paint.
- */
-export async function bootRuntime(): Promise<string> {
-  if (runtimeBooted) return document.documentElement.dataset.storage ?? 'memory'
+/** Boots the applesauce runtime once per full page load, when the browser is idle after first paint. */
+export function scheduleRuntime(): void {
+  if (runtimeBooted) return
   runtimeBooted = true
-  const [{ selectDatabase }, { browserStorageEnv }, { createRuntime, setRuntime }] = await Promise.all([
-    import('../runtime/storage/select.ts'),
-    import('../runtime/browser-env.ts'),
-    import('../runtime/store.ts'),
-  ])
-  const pref = prefs().get('storage.backend') as 'auto' | 'opfs' | 'idb' | 'memory'
-  const selected = await selectDatabase(browserStorageEnv(), pref)
-  setRuntime(createRuntime(selected.database, selected.kind))
-  document.documentElement.dataset.storage = selected.kind
-  document.dispatchEvent(new CustomEvent('nw:storage', { detail: selected.kind }))
-  return selected.kind
+  whenIdle(
+    () => void import('./runtime-boot.ts').then((m) => m.bootRuntime()).catch(() => (runtimeBooted = false)),
+    2000,
+  )
 }

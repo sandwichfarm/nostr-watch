@@ -22,6 +22,10 @@ export const getStaticPaths = () => [{ params: { fallback: '_' } }]
 </App>
 
 <script>
-  import { installRelayIslands } from '../../../islands/relay/mount'
-  installRelayIslands()
+  import { deferIslands } from '../../../layouts/idle.ts'
+  deferIslands(
+    '[data-audit-island],[data-nip11-island],[data-checks-island],[data-fallback-live]',
+    () => import('../../../islands/relay/mount').then((m) => m.installRelayIslands()),
+    'now', // the live lookup is this page's content
+  )
 </script>

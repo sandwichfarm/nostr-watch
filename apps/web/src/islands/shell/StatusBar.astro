@@ -59,8 +59,10 @@ const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ')
     </div>
   </details>
   <script>
-    import './statusbar.ts'
+    // morph must see the click that starts a navigation; the rest of the status bar installs at idle
     import './morph.ts'
+    import { whenIdle } from '../../layouts/idle.ts'
+    whenIdle(() => void import('./statusbar.ts').catch(() => {}), 1000)
   </script>
 </footer>
 <style is:global>

@@ -13,6 +13,7 @@ import App from '../../layouts/App.astro'
     <p class="muted">Preferences need JavaScript; they're stored only in this browser.</p>
   </div>
   <script>
-    import '../../islands/prefs/mount.ts'
+    import { deferIslands } from '../../layouts/idle.ts'
+    deferIslands('[data-prefs-island]', () => import('../../islands/prefs/mount.ts'), 'now')
   </script>
 </App>

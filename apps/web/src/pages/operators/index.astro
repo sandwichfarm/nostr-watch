@@ -37,8 +37,10 @@ const snap = getSnapshot()
   </div>
   <div class="table-host" data-reveal="board" data-table-island-host="operators" data-src="data.json"></div>
   <script>
-    import { installTableIslands } from '../../islands/tables/mount.ts'
-    installTableIslands()
+    import { deferIslands } from '../../layouts/idle.ts'
+    deferIslands('[data-table-island-host]', () =>
+      import('../../islands/tables/mount.ts').then((m) => m.installTableIslands()),
+    )
   </script>
   <style>
     .table-host {

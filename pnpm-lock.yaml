@@ -487,6 +487,9 @@ importers:
       '@contextvm/sdk':
         specifier: 0.14.5
         version: 0.14.5(bufferutil@4.0.9)(nostr-wasm@0.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)
+      '@kehto/mocks':
+        specifier: 0.2.0
+        version: 0.2.0(@napplet/core@0.46.0)(@napplet/nap@0.45.1(nostr-wasm@0.1.0)(typescript@5.9.3))
       '@kehto/services':
         specifier: 0.36.0
         version: 0.36.0(@napplet/core@0.46.0)(@napplet/nap@0.45.1(nostr-wasm@0.1.0)(typescript@5.9.3))(nostr-tools@2.26.1(nostr-wasm@0.1.0)(typescript@5.9.3))
@@ -548,9 +551,6 @@ importers:
       '@axe-core/playwright':
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.66.0)
-      '@kehto/mocks':
-        specifier: 0.2.0
-        version: 0.2.0(@napplet/core@0.46.0)(@napplet/nap@0.45.1(nostr-wasm@0.1.0)(typescript@5.9.3))
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0

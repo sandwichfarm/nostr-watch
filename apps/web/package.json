@@ -9,7 +9,9 @@
     "node": ">=22.23.4"
   },
   "scripts": {
+    "predev": "node scripts/copy-napplets.mjs --optional",
     "dev": "astro dev --host 127.0.0.1",
+    "prebuild": "node scripts/copy-napplets.mjs",
     "build": "astro build",
     "preview": "astro preview --host 127.0.0.1",
     "check": "astro check && svelte-check --tsconfig ./tsconfig.json && node scripts/check-boundaries.mjs",
@@ -23,13 +25,15 @@
     "fixtures:snapshot": "node --experimental-strip-types scripts/fixtures-snapshot.ts",
     "fixtures:record": "node --experimental-strip-types scripts/fixtures-record.ts",
     "test:contract": "vitest run --project unit src/sources/sources.contract.test.ts",
-    "dev:services": "docker compose -f dev/rstate.compose.yml up --build"
+    "dev:services": "docker compose -f dev/rstate.compose.yml up --build",
+    "napplets:build": "pnpm --filter @nostrwatch/napplets build && node scripts/copy-napplets.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.8",
     "@astrojs/svelte": "9.1.7",
     "@contextvm/mcp-sdk": "1.30.1",
     "@contextvm/sdk": "0.14.5",
+    "@kehto/mocks": "0.2.0",
     "@kehto/services": "0.36.0",
     "@kehto/shell": "0.36.0",
     "@nostrwatch/auditor": "workspace:^",
@@ -52,7 +56,6 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@axe-core/playwright": "4.14.1",
-    "@kehto/mocks": "0.2.0",
     "@playwright/test": "1.66.0",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@testing-library/svelte": "5.4.2",

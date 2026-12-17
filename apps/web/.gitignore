@@ -5,3 +5,4 @@ test-results/
 playwright-report/
 .cache/
 src/generated/
+public/napplets/

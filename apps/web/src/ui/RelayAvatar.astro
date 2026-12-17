@@ -23,3 +23,13 @@ const style = `--id-d: ${relayTintColor(url, 'dark')}; --id-l: ${relayTintColor(
 >
   {cells.map(([x, y]) => <rect x={x} y={y} width="1" height="1" />)}
 </svg>
+
+<style is:global>
+  /* the server-rendered identicon (ui/RelayAvatar.astro) in the relay's colour per scheme */
+  .id-svg {
+    fill: var(--id-d);
+  }
+  :root[data-scheme='light'] .id-svg {
+    fill: var(--id-l);
+  }
+</style>

@@ -51,6 +51,16 @@ describe('monitors spec', () => {
     expect(rows[1]).toMatchObject({ name: null, frequency: null, checks: ['w'], lastReport: null })
     expect(toMonitorRows('nope')).toEqual([])
   })
+  it('knows which monitors publish a location', () => {
+    const rows = toMonitorRows([
+      mon({ geo: [52.3, 4.9] }),
+      mon({ geo: null }),
+      mon({ geo: [1] }),
+      mon({ geo: ['x', 2] }),
+      mon(),
+    ])
+    expect(rows.map((r) => r.located)).toEqual([true, false, false, false, false])
+  })
   it('renders cells and titles', () => {
     const [a, b] = spec.toRows([
       mon(),

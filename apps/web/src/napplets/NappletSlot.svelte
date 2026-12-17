@@ -82,6 +82,8 @@
       fg: toHex(cs.getPropertyValue('--fg')),
       // the text-safe accent: napplets set names and links in it, so it must meet text contrast on --bg
       primary: toHex(cs.getPropertyValue('--primary-text') || cs.getPropertyValue('--primary')),
+      // the monitor colour a bare look draws its monitor cells in
+      live: toHex(cs.getPropertyValue('--live')),
     }
   }
 
@@ -104,7 +106,13 @@
 
   onMount(() => {
     src = shellSrc(current, pageTheme(), look, relay, monitors)
-    const mo = new MutationObserver(retheme)
+    const mo = new MutationObserver(() => {
+      // a bare look's monitor colour is a setting, read once: a new scheme or skin colour reloads the napplet
+      const next = shellSrc(current, pageTheme(), look, relay, monitors)
+      const live = (u: string) => new URL(u, location.href).searchParams.get('live')
+      if (look !== 'default' && src && live(next) !== live(src)) src = next
+      else retheme()
+    })
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme', 'data-skin'] })
     return () => mo.disconnect()
   })

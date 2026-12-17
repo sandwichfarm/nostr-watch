@@ -10,6 +10,7 @@ const ROUTES = [
   '/relays/wss/2-25-5-92.sslip.io/checks/',
   '/relays/wss/2-25-5-92.sslip.io/info/',
   '/monitors/',
+  '/monitors/npub1nwza2nxyhjyx6crc97qdvahyr0rr0mf7e3ea9w664wkufxwk5dqqt8x00m/',
   '/operators/',
   '/software/',
   '/software/strfry/',
@@ -21,7 +22,7 @@ const ROUTES = [
 // Island routes: analyze the mounted UI, not just the static fallback it replaces.
 const MOUNTED: Record<string, string> = {
   '/relays/': '[data-testid="relays-scroll"] tbody tr[data-url]',
-  '/monitors/': '[data-testid="monitors-scroll"] [role="row"]',
+  '/monitors/': '[data-testid="monitors-scroll"] tbody tr',
   '/operators/': '[data-testid="operators-scroll"] [role="row"]',
   '/software/': '[data-testid="software-scroll"] [role="row"]',
   '/relays/wss/2-25-5-92.sslip.io/checks/': '[data-checks-island][data-checks-live]',

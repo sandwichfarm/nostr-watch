@@ -72,3 +72,22 @@ test('NAP-CONFIG layer=relay: one relay and the located monitors that reported i
   expect(Number(await map.getAttribute('data-monitors'))).toBeGreaterThan(0);
   await expect(n.frame.locator('#app[data-layer="relay"]')).toHaveCount(1);
 });
+
+test('NAP-CONFIG layer=monitors: every located monitor, no relays', async ({ page }) => {
+  const located = new Set(events.filter((e) => e.kind === 10166 && e.tags.some((t) => t[0] === 'g' && t[1])).map((e) => e.pubkey)).size;
+  const n = await open(page, 'monitor-map', { snapshot: true, config: { layer: 'monitors', toolbar: false, legend: false, texture: false } });
+  const map = n.frame.getByTestId('map');
+  await expect(map).toHaveAttribute('data-relays', '0');
+  // active or not: the monitors layer plots every monitor that publishes a location
+  await expect(map).toHaveAttribute('data-monitors', String(located));
+  await expect(n.frame.locator('#app[data-layer="monitors"]')).toHaveCount(1);
+});
+
+test('NAP-CONFIG layer=reach: the relays one monitor placed, and that monitor', async ({ page }) => {
+  const placed = new Set(events.filter((e) => e.kind === 30166 && e.pubkey === busiest && e.tags.some((t) => t[0] === 'g' && t[1])).map((e) => e.tags.find((t) => t[0] === 'd')?.[1])).size;
+  const n = await open(page, 'monitor-map', { snapshot: true, config: { layer: 'reach', monitors: busiest, toolbar: false, legend: false, texture: false } });
+  const map = n.frame.getByTestId('map');
+  await expect(map).toHaveAttribute('data-relays', String(placed));
+  await expect(map).toHaveAttribute('data-monitors', '1');
+  await expect(n.frame.locator('#app[data-layer="reach"]')).toHaveCount(1);
+});

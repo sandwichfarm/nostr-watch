@@ -196,7 +196,7 @@ describe('napplet policy', () => {
     expect(overPage(null, '#000000')).toBeUndefined()
   })
 
-  it('passes the reporting monitors to the relay look only', () => {
+  it('passes the reporting monitors to the relay look, not the panel', () => {
     const a = 'a'.repeat(64)
     const b = 'b'.repeat(64)
     expect(focusMonitors(`${a.toUpperCase()},${a}, ${b},x`)).toEqual([a, b])
@@ -210,5 +210,56 @@ describe('napplet policy', () => {
         'monitors',
       ),
     ).toBe(false)
+  })
+
+  it('gives the bare looks the page monitor colour as the marker', () => {
+    expect(configFor('monitor-map', 'panel', null, [], '#56C8E8')).toMatchObject({ marker: '#56c8e8' })
+    expect(configFor('monitor-map', 'panel', null, [], 'red')).not.toHaveProperty('marker')
+    expect(configFor('monitor-map', 'default', null, [], '#56c8e8')).toEqual({})
+    const bare = new URL(shellSrc('monitor-map', { live: '#56C8E8' }, 'monitors'), 'https://x.example')
+    expect(bare.searchParams.get('live')).toBe('#56c8e8')
+    const framed = new URL(shellSrc('monitor-map', { live: '#56c8e8' }), 'https://x.example')
+    expect(framed.searchParams.has('live')).toBe(false)
+    expect(
+      new URL(shellSrc('monitor-map', { live: 'url(x)' }, 'panel'), 'https://x.example').searchParams.has(
+        'live',
+      ),
+    ).toBe(false)
+  })
+
+  it('maps the monitors and reach looks to their monitor-map layers', () => {
+    const a = 'a'.repeat(64)
+    const b = 'b'.repeat(64)
+    expect(isLook('monitors')).toBe(true)
+    expect(isLook('reach')).toBe(true)
+    expect(isLook('globe')).toBe(false)
+    expect(configFor('monitor-map', 'monitors', null, [a, 'bad', b])).toEqual({
+      layer: 'monitors',
+      monitors: `${a},${b}`,
+      toolbar: false,
+      legend: false,
+      texture: false,
+    })
+    expect(configFor('monitor-map', 'monitors')).toMatchObject({ layer: 'monitors', monitors: '' })
+    expect(configFor('monitor-map', 'reach', null, [a])).toEqual({
+      layer: 'reach',
+      monitors: a,
+      toolbar: false,
+      legend: false,
+      texture: false,
+    })
+    // no monitor to reach: the napplet's defaults
+    expect(configFor('monitor-map', 'reach', null, ['bad'])).toEqual({})
+    expect(configFor('monitor-globe', 'reach', null, [a])).toEqual({})
+    expect(configFor('monitor-globe', 'monitors', null, [a])).toEqual({})
+    const src = new URL(shellSrc('monitor-map', {}, 'reach', null, [a]), 'https://x.example')
+    expect(src.searchParams.get('look')).toBe('reach')
+    expect(src.searchParams.get('monitors')).toBe(a)
+    expect(src.searchParams.has('relay')).toBe(false)
+    expect(
+      new URL(shellSrc('monitor-map', {}, 'monitors', null, [b]), 'https://x.example').searchParams.get(
+        'monitors',
+      ),
+    ).toBe(b)
   })
 })

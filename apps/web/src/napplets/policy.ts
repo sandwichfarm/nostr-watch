@@ -51,6 +51,8 @@ const BRAND: Record<Scheme, { background: string; text: string; primary: string 
 
 export interface ThemeInput {
   scheme?: unknown
+  /** the page's monitor colour (--live): monitor-map's `marker` on the bare looks */
+  live?: unknown
   bg?: unknown
   fg?: unknown
   primary?: unknown
@@ -145,8 +147,9 @@ export const isOwnPath = (p: unknown): p is string =>
  * every placed relay in its own colour plus the monitors, on the whole world, with no toolbar,
  * legend or scanlines (the page draws the mockup's legend and caption around it).
  */
-export type Look = 'default' | 'panel' | 'relay'
-export const isLook = (v: unknown): v is Look => v === 'default' || v === 'panel' || v === 'relay'
+export type Look = 'default' | 'panel' | 'relay' | 'monitors' | 'reach'
+const LOOKS: readonly string[] = ['default', 'panel', 'relay', 'monitors', 'reach']
+export const isLook = (v: unknown): v is Look => typeof v === 'string' && LOOKS.includes(v)
 
 /** A relay a `relay` look focuses: a ws(s) url that has a canonical page of ours, else null. */
 export const focusRelay = (v: unknown): string | null =>
@@ -168,12 +171,28 @@ export function focusMonitors(v: unknown): string[] {
  * is the only writer (NAP-CONFIG, napplet/naps PR #14 @ bed9cb5); values the napplet's schema does
  * not declare are dropped by the config service, so an empty object means "the napplet's defaults".
  * `relay` is the relay page's geo map: one relay and the monitors that reported it, fitted to them.
+ * `monitors` is the monitors page's map view: every located monitor (the page's, when it lists them), no relays.
+ * `reach` is the monitor page's coverage map: the relays these monitors reported and the monitors, fitted.
  */
 export function configFor(
   name: NappletName,
   look: Look,
   relay: string | null = null,
   monitors: readonly string[] = [],
+  live: unknown = null,
+): Record<string, unknown> {
+  const base = configLook(name, look, relay, monitors)
+  // the bare looks draw monitors in the page's own monitor colour (mockups components.css › .map .mon)
+  return Object.keys(base).length && typeof live === 'string' && HEX6.test(live)
+    ? { ...base, marker: live.toLowerCase() }
+    : base
+}
+
+function configLook(
+  name: NappletName,
+  look: Look,
+  relay: string | null,
+  monitors: readonly string[],
 ): Record<string, unknown> {
   if (look === 'panel' && name === 'monitor-map')
     return { layer: 'relays', toolbar: false, legend: false, texture: false }
@@ -186,6 +205,17 @@ export function configFor(
       legend: false,
       texture: false,
     }
+  if (look === 'monitors' && name === 'monitor-map')
+    return {
+      layer: 'monitors',
+      monitors: focusMonitors(monitors.join(',')).join(','),
+      toolbar: false,
+      legend: false,
+      texture: false,
+    }
+  const reach = focusMonitors(monitors.join(','))
+  if (look === 'reach' && name === 'monitor-map' && reach.length)
+    return { layer: 'reach', monitors: reach.join(','), toolbar: false, legend: false, texture: false }
   return {}
 }
 
@@ -202,11 +232,12 @@ export function shellSrc(
   if (look !== 'default') q.set('look', look)
   const focus = look === 'relay' ? focusRelay(relay) : null
   if (focus) q.set('relay', focus)
-  const mons = focus ? focusMonitors(monitors.join(',')) : []
+  const mons = focus || look === 'monitors' || look === 'reach' ? focusMonitors(monitors.join(',')) : []
   if (mons.length) q.set('monitors', mons.join(','))
   if (HEX6.test(String(t.bg))) q.set('bg', th.colors.background)
   if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
   if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)
+  if (look !== 'default' && HEX6.test(String(t.live))) q.set('live', String(t.live).toLowerCase())
   return `/napplets/shell/?${q}`
 }
 

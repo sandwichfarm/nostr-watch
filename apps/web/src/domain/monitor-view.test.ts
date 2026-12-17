@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest'
+import {
+  fmtN,
+  freqLabel,
+  monitorState,
+  monitorStats,
+  monitorTitle,
+  scheduleCells,
+  SCHED_TITLE,
+  shortKey,
+} from './monitor-view'
+
+describe('monitorState', () => {
+  const now = 1_000_000
+  it('is on schedule within 1.2× the frequency, behind to 2×, then overdue', () => {
+    expect(monitorState({ lastReport: now - 3600, frequency: 3600 }, now).key).toBe('on')
+    expect(monitorState({ lastReport: now - 4320, frequency: 3600 }, now)).toEqual({
+      key: 'on',
+      label: 'on schedule',
+      cls: 'online',
+    })
+    expect(monitorState({ lastReport: now - 4321, frequency: 3600 }, now)).toEqual({
+      key: 'behind',
+      label: 'behind',
+      cls: 'stale',
+    })
+    expect(monitorState({ lastReport: now - 7200, frequency: 3600 }, now).key).toBe('behind')
+    expect(monitorState({ lastReport: now - 7201, frequency: 3600 }, now)).toEqual({
+      key: 'overdue',
+      label: 'overdue',
+      cls: 'offline',
+    })
+  })
+  it('says so when there is no report in the window, and assumes an hour without a frequency', () => {
+    expect(monitorState({ lastReport: null, frequency: 60 }, now)).toEqual({
+      key: 'silent',
+      label: 'no reports in window',
+      cls: 'dead',
+    })
+    expect(monitorState({ lastReport: now - 4000, frequency: null }, now).key).toBe('on')
+    expect(monitorState({ lastReport: now - 5000, frequency: 0 }, now).key).toBe('behind')
+  })
+})
+
+describe('labels', () => {
+  it('formats frequencies like the mockup', () => {
+    expect(freqLabel(14400)).toBe('4h')
+    expect(freqLabel(86400)).toBe('1d')
+    expect(freqLabel(5400)).toBe('1.5h')
+    expect(freqLabel(900)).toBe('15m')
+    expect(freqLabel(20)).toBe('1m')
+    expect(freqLabel(null)).toBe('—')
+    expect(freqLabel(-1)).toBe('—')
+  })
+  it('shortens keys and formats numbers', () => {
+    expect(shortKey('npub1nwza2nxyhjyx6crc97qdvahyr0rr0mf7e3ea9w664wkufxwk5dqqt8x00m')).toBe(
+      'npub1nwza2…x00m',
+    )
+    expect(shortKey('')).toBe('—')
+    expect(fmtN(1294)).toBe('1,294')
+    expect(fmtN(null)).toBe('—')
+    expect(fmtN(Number.NaN)).toBe('—')
+    const pk = 'a'.repeat(64)
+    expect(monitorTitle({ name: 'seoul', pubkey: pk, path: '/monitors/npub1x/' })).toBe('seoul')
+    expect(monitorTitle({ name: null, pubkey: pk, path: '/monitors/npub10xlxvaqqqqge6d/' })).toBe(
+      'npub10xlxv…ge6d',
+    )
+    expect(monitorTitle({ name: null, pubkey: pk, path: '/elsewhere/' })).toBe('aaaaaaaaaaaa…')
+  })
+})
+
+describe('monitorStats', () => {
+  const pk = 'a'.repeat(64)
+  const other = 'b'.repeat(64)
+  const relay = (url: string, net: number | null, mine: number | null | undefined) => ({
+    url,
+    geo: null,
+    rtt: { open: net },
+    observations: [...(mine === undefined ? [] : [{ monitor: pk, open: mine }]), { monitor: other, open: 1 }],
+  })
+  it('counts the relays it reported, their median open and the share that agrees with the network', () => {
+    const s = monitorStats(
+      [
+        relay('wss://a/', 100, 120), // agrees
+        relay('wss://b/', 100, 300), // off by 200%
+        relay('wss://c/', null, 90), // no network value: agrees
+        relay('wss://d/', 100, null), // no own value: agrees
+        relay('wss://e/', 100, undefined), // not reported by it
+      ],
+      pk,
+    )
+    expect(s.seen.map((r) => r.url)).toEqual(['wss://a/', 'wss://b/', 'wss://c/', 'wss://d/'])
+    expect(s.opens).toEqual([90, 120, 300])
+    expect(s.median).toBe(120)
+    expect(s.agreement).toBe(0.75)
+  })
+  it('has no median or agreement without relays', () => {
+    expect(monitorStats([], pk)).toEqual({ seen: [], opens: [], median: null, agreement: null })
+  })
+})
+
+describe('scheduleCells', () => {
+  it('judges only the newest expected report and leaves the history unknown', () => {
+    const on = scheduleCells('on')
+    expect(on).toHaveLength(24)
+    expect(on.slice(0, 22).every((c) => c === 'unk')).toBe(true)
+    expect(on.slice(22)).toEqual(['', 'now'])
+    expect(scheduleCells('behind').at(-2)).toBe('late')
+    expect(scheduleCells('overdue').at(-2)).toBe('miss')
+    expect(scheduleCells('silent', 3)).toEqual(['unk', 'miss', 'now'])
+    expect(SCHED_TITLE.unk).toMatch(/no report history/)
+  })
+})

@@ -331,14 +331,15 @@ describe('relay head', () => {
     document.body.innerHTML = `
       <time data-ago datetime="2026-01-01T00:00:00.000Z">old</time><time data-ago datetime="nope">keep</time>
       <button class="copy" data-copy="wss://r.example/"><svg></svg>copy</button>
-      <button class="copy" data-copy="x"><span>icon only</span></button>`
+      <button class="copy" data-copy="x"><span>icon only</span></button>
+      <button class="copy" data-copy="npub1x"><svg></svg>copy npub</button>`
     refreshAgo(document, Date.parse('2026-01-01T02:00:00Z'))
     const times = document.querySelectorAll('time')
     expect(times[0]!.textContent).toBe('2h ago')
     expect(times[1]!.textContent).toBe('keep')
     installRelayHead()
     installRelayHead()
-    const [btn, other] = document.querySelectorAll<HTMLButtonElement>('button.copy')
+    const [btn, other, npub] = document.querySelectorAll<HTMLButtonElement>('button.copy')
     btn!.click()
     expect(writeText).toHaveBeenCalledWith('wss://r.example/')
     expect(btn!.textContent).toBe('copied')
@@ -346,6 +347,13 @@ describe('relay head', () => {
     expect(btn!.textContent).toBe('copy')
     other!.click()
     expect(other!.textContent).toBe('icon only')
+    // a button with its own words gets them back, even when clicked again while it says "copied"
+    npub!.click()
+    expect(writeText).toHaveBeenLastCalledWith('npub1x')
+    npub!.click()
+    expect(npub!.textContent).toBe('copied')
+    vi.advanceTimersByTime(1700)
+    expect(npub!.textContent).toBe('copy npub')
     onCopyClick(new Event('click'))
     document.dispatchEvent(new Event('astro:page-load'))
     vi.useRealTimers()

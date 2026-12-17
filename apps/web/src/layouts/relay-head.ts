@@ -1,5 +1,6 @@
 // Client behaviour of the relay section's server-rendered parts (mockups js/relaysec.js):
-// - the hero's copy button (`button.copy[data-copy]`) copies the relay url and says "copied" for a moment;
+// - the hero's copy button (`button.copy[data-copy]`) copies its value (the relay url, a monitor's npub) and says
+//   "copied" for a moment;
 // - `time[data-ago]` cells, rendered relative to the snapshot at build time, are re-read against the clock.
 // One delegated listener for the document, so it survives client-router swaps without re-binding.
 import { ago } from '../domain/format.ts'
@@ -20,8 +21,10 @@ export function onCopyClick(e: Event): void {
   void navigator.clipboard?.writeText(value).catch(() => {})
   const label = btn.lastChild
   if (!label || label.nodeType !== Node.TEXT_NODE) return
+  // back to the button's own words ("copy", "copy npub") afterwards, however often it is clicked
+  const was = (btn.dataset.label ??= label.textContent ?? 'copy')
   label.textContent = 'copied'
-  setTimeout(() => (label.textContent = 'copy'), 1600)
+  setTimeout(() => (label.textContent = was), 1600)
 }
 
 export function installRelayHead(): void {

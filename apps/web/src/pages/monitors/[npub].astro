@@ -1,34 +1,295 @@
 ---
+// monitor (mockups js/pages/monitor.js): crumb, the entity hero, five vitals, the schedule board, the open RTT
+// distribution beside the coverage map, then the relays it reported. The snapshot keeps only each monitor's last
+// report, so the schedule judges the newest expected report and leaves the history unknown (never invented).
 import type { GetStaticPaths } from 'astro'
 import App from '../../layouts/App.astro'
-import VitalsStrip from '../../ui/VitalsStrip.svelte'
-import RelayTable from '../../layouts/RelayTable.astro'
+import RelayDt from '../../layouts/RelayDt.astro'
+import Glyph from '../../ui/Glyph.astro'
+import Icon from '../../ui/Icon.astro'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { monitorPath, npub } from '../../seo/routes.ts'
-import { text } from '../../domain/format.ts'
+import { sectionGrid } from '../../ui/glyphs.ts'
+import { ago, text } from '../../domain/format.ts'
+import {
+  SCHED_TITLE,
+  fmtN,
+  freqLabel,
+  monitorState,
+  monitorStats,
+  scheduleCells,
+  shortKey,
+} from '../../domain/monitor-view.ts'
+import { histogram } from '../../table/relay-views.ts'
+import { relayPath } from '../../domain/relay-path.ts'
 import type { SnapshotMonitor } from '../../snapshot/schema.ts'
+import '../../layouts/hero.css'
+
 export const getStaticPaths: GetStaticPaths = () =>
   getSnapshot().monitors.map((m) => ({ params: { npub: npub(m.pubkey) }, props: { m } }))
 const { m } = Astro.props as { m: SnapshotMonitor }
 const snap = getSnapshot()
-const seen = snap.relays.filter((r) => r.observations.some((o) => o.monitor === m.pubkey))
-const name = text(m.name ?? npub(m.pubkey), 80)
+const now = snap.meta.snapshotAt
+const key = npub(m.pubkey)
+const name = text(m.name ?? shortKey(key), 80)
+const st = monitorState(m, now)
+const stats = monitorStats(snap.relays, m.pubkey)
+const nw = snap.monitors.filter((x) => x.nostrwatch)
+const pool = (nw.length ? nw : snap.monitors).length
+const cells = scheduleCells(st.key)
+const netMedian = snap.network.medianOpen
+const hist = stats.opens.length ? histogram(stats.opens, { max: 2000, highlight: netMedian }) : null
+const located = stats.seen.filter((r) => r.geo)
+const missing = stats.seen.filter((r) => !r.geo)
+const noun = 'relays this monitor reached'
+const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
+  {
+    label: 'last report',
+    value: m.lastReport ? ago(m.lastReport * 1000, now * 1000) : '—',
+    ...(m.lastReport ? { at: m.lastReport } : {}),
+  },
+  { label: 'relays seen', value: fmtN(m.relaysSeen) },
+  { label: 'in snapshot', value: fmtN(stats.seen.length) },
+  { label: 'median open', value: fmtN(stats.median), unit: 'ms' },
+  { label: 'agreement', value: (stats.agreement ?? 0).toFixed(2) },
+]
 ---
 
 <App
-  title={`Monitor ${name}`}
-  description={`NIP-66 monitor ${name}: every ${m.frequency}s, ${m.relaysSeen} relays seen.`}
+  title={`${name} · monitors`}
+  description={`NIP-66 monitor ${name}: every ${freqLabel(m.frequency)}, ${m.relaysSeen} relays seen.`}
   path={monitorPath(m)}
   section="monitors"
 >
-  <h1 class="px-h1" data-reveal="title">{name}</h1>
-  <p class="muted mono">{npub(m.pubkey)}</p>
-  <VitalsStrip
-    items={[
-      { label: 'frequency', value: String(m.frequency), unit: 's' },
-      { label: 'relays seen', value: String(m.relaysSeen) },
-      { label: 'checks', value: String(m.checks.length) },
-    ]}
-  />
-  <RelayTable relays={seen} limit={100} caption={`relays seen by ${name}`} />
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
+    <a href="/monitors/">monitors</a><span class="sep" aria-hidden="true">/</span><span aria-current="page"
+      >{name} · {shortKey(key)}</span
+    >
+  </nav>
+  <div class="relay-hero" data-reveal="title">
+    <div class="hero-line">
+      <Glyph rows={sectionGrid('monitors')} scale={3} class="sec-monitors" />
+      <h1 class="px-h1">{name}</h1>
+      <span class="hero-facts">
+        <span class={`state ${st.cls} big`}>{st.label}</span>
+        <span class="muted">every {freqLabel(m.frequency)}</span>
+        {m.nostrwatch && <span class="badge live">build default</span>}
+      </span>
+    </div>
+    <div class="hero-sub" data-reveal="toolbar">
+      <code title={key}>{shortKey(key)}</code>
+      <button type="button" class="copy" data-copy={key} aria-label="copy npub"
+        ><Icon name="copy" />copy npub</button
+      >
+      <span class="faint">·</span>checks: {m.checks.map((c) => text(c, 24)).join(' ') || '—'}<span
+        class="faint">·</span
+      >networks: {m.networks.map((c) => text(c, 24)).join(' ')}
+    </div>
+  </div>
+  <hr class="rule" data-reveal="0" />
+  <div class="vitals" data-reveal="vitals">
+    {
+      vitals.map((v) => (
+        <div class="tile">
+          <div class="px-label tile-label">{v.label}</div>
+          <div>
+            <span class="px-kpi">
+              {v.at ? (
+                <time datetime={new Date(v.at * 1000).toISOString()} data-ago>
+                  {v.value}
+                </time>
+              ) : (
+                v.value
+              )}
+            </span>
+            {v.unit && <span class="unit muted"> {v.unit}</span>}
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <section class="section">
+    <div class="section-head">
+      <h2 class="px-label">schedule · last 24 expected reports</h2>
+      <span class="badge" title="the snapshot keeps each monitor's last report only"
+        >history not in this snapshot</span
+      >
+      <span class="end"
+        ><span class="ok-text">■ on time </span><span class="warn-text"> ■ late </span><span class="muted">
+          □ missed
+        </span><span class="live-text"> ■ next</span></span
+      >
+    </div>
+    <div class="panel">
+      <div class="sched" data-cells>
+        {cells.map((c) => <i class={c || undefined} title={SCHED_TITLE[c]} />)}
+      </div>
+    </div>
+  </section>
+  <div class="grid-2 section">
+    <div class="panel" data-reveal="card">
+      <div class="panel-head">
+        <h2 class="px-label">open rtt distribution</h2>
+        <span class="end">network median {fmtN(netMedian)} ms (highlighted)</span>
+      </div>
+      {
+        hist ? (
+          <svg
+            class="chart"
+            viewBox={`0 0 ${hist.w} ${hist.hgt + 18}`}
+            role="img"
+            aria-label="distribution of ms"
+          >
+            {hist.bars.map((b) => (
+              <rect class:list={['bar', { dim: !b.hi }]} x={b.x} y={b.y} width={b.w} height={b.h} />
+            ))}
+            <line class="axis" x1="0" x2={hist.w} y1={hist.hgt + 0.5} y2={hist.hgt + 0.5} />
+            {hist.ticks.map((t) => (
+              <text x={t.x} y={hist.hgt + 14}>
+                {t.label}
+              </text>
+            ))}
+          </svg>
+        ) : (
+          <p class="faint">no reports in this snapshot</p>
+        )
+      }
+    </div>
+    <div class="panel" data-reveal="card">
+      <div class="panel-head"><h2 class="px-label">coverage</h2></div>
+      {
+        located.length ? (
+          <div class="geo-block">
+            <div class="map fit">
+              <div
+                data-slot-mount="monitor-reach"
+                data-initial="monitor-map"
+                data-label="relays this monitor reached"
+                data-chrome="off"
+                data-look="reach"
+                data-monitors={m.pubkey}
+              />
+              <div class="legend">
+                <span class="state online">online</span>
+                <span class="state stale">stale</span>
+                <span class="state offline">offline</span>
+                <span class="live-text">■ monitor</span>
+              </div>
+            </div>
+            {missing.length > 0 && (
+              <details class="geo-missing">
+                <summary class="muted">
+                  {located.length} of {stats.seen.length} {noun} located · {missing.length} without location
+                </summary>
+                <div class="chips">
+                  {missing.slice(0, 40).map((r) => (
+                    <a class="chip" href={relayPath(r.url)}>
+                      {text(r.host || r.url, 120)}
+                    </a>
+                  ))}
+                </div>
+                <div class="geo-why">
+                  <p>
+                    Locations come from the geohash (g tag) that NIP-66 monitors attach to their reports. A
+                    relay has no location when:
+                  </p>
+                  <ul>
+                    <li>no monitor has published a geohash for it yet;</li>
+                    <li>
+                      it is only reachable over tor, i2p or another overlay network, which has no physical
+                      location to report;
+                    </li>
+                    <li>
+                      it sits behind a CDN or anycast address (one IP, many places), so monitors decline to
+                      guess;
+                    </li>
+                    <li>its IP is not in the monitors’ geolocation databases.</li>
+                  </ul>
+                  <p>
+                    Operators can help: publish relay_countries in the relay’s NIP-11 document, or run a
+                    NIP-66 monitor that reports geohashes. Nothing on nostr.watch ranks relays lower for
+                    having no location.
+                  </p>
+                </div>
+              </details>
+            )}
+          </div>
+        ) : (
+          <details class="geo-empty" data-reveal="card">
+            <summary>
+              <span class="px-label">location</span>
+              <span class="muted">
+                {' '}
+                · none of the {stats.seen.length} {noun} could be geolocated
+              </span>
+            </summary>
+          </details>
+        )
+      }
+    </div>
+  </div>
+  <section class="section">
+    <div class="section-head">
+      <h2 class="px-label">monitored relays</h2>
+      <a class="end" href="/relays/?preset=all">open in relays →</a>
+    </div>
+    <RelayDt relays={stats.seen} {pool} caption={`relays seen by ${name}`} />
+  </section>
 </App>
+
+<script>
+  import { installRelayHead } from '../../layouts/relay-head.ts'
+  import { installRelayDt } from '../../layouts/relay-dt.ts'
+  import { deferIslands } from '../../layouts/idle.ts'
+  installRelayHead()
+  installRelayDt()
+  deferIslands('[data-slot-mount]', () => import('../../napplets/mount.ts'), 'visible')
+</script>
+
+<style is:global>
+  /* mockups pages.css and the inline styles of js/pages/monitor.js, for this page only */
+  .tile > .tile-label {
+    margin-bottom: 10px;
+  }
+  .geo-block .map.fit {
+    aspect-ratio: auto;
+    height: clamp(160px, 28vh, 260px);
+  }
+  .geo-block .geo-missing,
+  .panel > .geo-empty {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px var(--card-pad);
+    background: var(--surface);
+  }
+  .geo-block .geo-missing {
+    margin-top: 6px;
+    border: 0;
+    padding: 4px 0;
+    background: none;
+  }
+  .geo-block .geo-missing summary,
+  .panel > .geo-empty summary {
+    cursor: pointer;
+    font-size: 12.5px;
+  }
+  .geo-block .geo-missing .chips {
+    margin: 6px 0;
+    flex-wrap: wrap;
+  }
+  .geo-block .geo-why {
+    font-size: 12.5px;
+    color: var(--muted);
+    max-width: 72ch;
+  }
+  .geo-block .geo-why ul {
+    margin: 4px 0;
+    padding-left: 18px;
+  }
+  .grid-2 > * {
+    min-width: 0;
+  }
+  .sched i.unk {
+    background: var(--mark-off);
+  }
+</style>

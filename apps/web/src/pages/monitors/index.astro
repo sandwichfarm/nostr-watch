@@ -1,67 +1,73 @@
 ---
+// monitors (mockups js/pages/monitors.js): the island renders the head, the table and the map view; the same
+// component renders here at build time, so the page is complete without JavaScript.
 import App from '../../layouts/App.astro'
-import PageHeader from '../../ui/PageHeader.svelte'
+import MonitorsView from '../../islands/tables/MonitorsView.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { monitorPath } from '../../seo/routes.ts'
-import { text } from '../../domain/format.ts'
+import { toMonitorRows } from '../../table/others.ts'
 const snap = getSnapshot()
+const rows = toMonitorRows(snap.monitors.map((m) => ({ ...m, path: monitorPath(m) })))
 ---
 
 <App
   title="Monitors"
-  description={`${snap.monitors.length} NIP-66 monitors announcing relay checks.`}
+  description={`${snap.monitors.length} NIP-66 monitors: schedule state, coverage and agreement.`}
   path="/monitors/"
   section="monitors"
   fixed
+  shown={{ n: rows.length, total: rows.length, noun: 'monitors' }}
 >
-  <PageHeader title="monitors" count={`${snap.monitors.length} announced`} />
-  <div class="table-wrap scrollpane" data-static-table="monitors">
-    <table class="data-table">
-      <caption class="sr-only">monitors</caption>
-      <thead
-        ><tr
-          ><th scope="col">monitor</th><th scope="col" class="num">frequency</th><th scope="col">checks</th
-          ><th scope="col" class="num">relays seen</th></tr
-        ></thead
-      >
-      <tbody>
-        {
-          snap.monitors.map((m) => (
-            <tr>
-              <th scope="row">
-                <a href={monitorPath(m)}>{text(m.name ?? m.pubkey.slice(0, 16), 60)}</a>
-              </th>
-              <td class="num">{m.frequency}s</td>
-              <td>{m.checks.map((c) => text(c, 12)).join(' · ')}</td>
-              <td class="num">{m.relaysSeen}</td>
-            </tr>
-          ))
-        }
-      </tbody>
-    </table>
+  <div
+    class="monitors-host"
+    data-table-island-host="monitors"
+    data-src="data.json"
+    data-at={snap.meta.snapshotAt}
+  >
+    <MonitorsView rows={rows} at={snap.meta.snapshotAt} ssr />
   </div>
-  <div class="table-host" data-reveal="board" data-table-island-host="monitors" data-src="data.json"></div>
-  <section class="monitor-slot" data-slot-mount="monitors" data-initial="monitor-globe" data-label="monitors">
-  </section>
-  <script>
-    import { deferIslands } from '../../layouts/idle.ts'
-    deferIslands('[data-slot-mount]', () => import('../../napplets/mount.ts'), 'visible')
-  </script>
   <script>
     import { deferIslands } from '../../layouts/idle.ts'
     deferIslands('[data-table-island-host]', () =>
       import('../../islands/tables/mount.ts').then((m) => m.installTableIslands()),
     )
   </script>
-  <style>
-    .table-host {
+  <style is:global>
+    /* the island's nodes are the host's children, so the host is the fixed viewport's flex column that the
+       shell's .app-head / .viewhost rules expect (as on the relays page) */
+    .app-main > .monitors-host {
       flex: 1 1 auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
     }
-    .table-host:empty {
-      display: none;
+    /* mockups pages.css and the inline styles of js/pages/monitors.js */
+    :where(.monitors-host .viewhost) {
+      min-height: 0;
+    }
+    .monitors-host .note {
+      font-size: 12px;
+      margin: 6px 0 0;
+    }
+    .monitors-host .mon-dt .mon-name {
+      max-width: 220px;
+    }
+    .monitors-host .mon-dt .mon-checks {
+      max-width: 200px;
+    }
+    .monitors-host .mon-dt th.sortable {
+      cursor: pointer;
+    }
+    /* the app's filter button (the mockup has none) sits in the note's line without making the row taller */
+    .monitors-host .mon-filter {
+      margin-block: -3px;
+    }
+    .monitors-host .mode-note .btn {
+      flex: none;
+    }
+    .mon-presets {
+      margin-bottom: 10px;
+      flex-wrap: wrap;
     }
   </style>
 </App>

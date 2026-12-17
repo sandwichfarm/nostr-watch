@@ -1,0 +1,73 @@
+/* mockups pages.css › the entity hero (relay and monitor pages): the crumb's hero line and .hero-sub. Scoped to
+   .relay-hero so these rules beat components.css whatever order the bundler emits the sheets in. */
+.relay-hero {
+  display: grid;
+  gap: 10px;
+}
+.relay-hero .hero-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.relay-hero .hero-line h1 {
+  min-width: 0;
+  max-width: 100%;
+}
+.relay-hero .hero-facts {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.relay-hero .hero-facts .unit {
+  color: var(--muted);
+  font-size: 12px;
+  font-family: var(--font-data);
+}
+.relay-hero .state.big {
+  font-family: var(--font-display);
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+  /* the state's own hue, as in the mockup (pages.css › .state.big); light uses the darker text inks for contrast */
+  color: var(--c);
+  letter-spacing: 0.04em;
+}
+/* the dead grey is a dot colour, too faint for text: muted, as in light */
+:root[data-scheme='light'] .relay-hero .state.big,
+.relay-hero .state.big.dead {
+  color: var(--muted);
+}
+:root[data-scheme='light'] .relay-hero .state.big.online {
+  color: var(--primary-text);
+}
+:root[data-scheme='light'] .relay-hero .state.big.stale {
+  color: var(--warn-text);
+}
+:root[data-scheme='light'] .relay-hero .state.big.offline {
+  color: var(--bad-text);
+}
+.relay-hero .state.big::before {
+  width: 9px;
+  height: 9px;
+}
+.relay-hero .hero-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.relay-hero .hero-sub code {
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 839px) {
+  .relay-hero .hero-facts {
+    margin-left: 0;
+    width: 100%;
+  }
+}

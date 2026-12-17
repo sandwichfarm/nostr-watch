@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test'
 
 for (const t of [
-  { id: 'monitors', header: 'relays seen', preset: 'all' },
   { id: 'operators', header: 'relays', preset: 'all' },
   { id: 'software', header: 'relays', preset: 'all' },
 ] as const) {
@@ -35,9 +34,46 @@ for (const t of [
   })
 }
 
+// the monitors page is the mockup's table.dt: the header cells sort, the presets live in the filter builder.
+// Its build-time render has the same rows, so wait for the island to replace it before using the controls.
+const monitorsMounted = (page: import('@playwright/test').Page) =>
+  expect(page.locator('[data-static-table="monitors"]')).toHaveCount(0)
+test('monitors island mounts, sorts and keeps state in the URL', async ({ page }) => {
+  await page.goto('/monitors/')
+  const scroll = page.getByTestId('monitors-scroll')
+  await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
+  await expect(page.locator('[data-static-table="monitors"]')).toBeHidden()
+  await monitorsMounted(page)
+
+  // fixed viewport: on a short window the page itself does not scroll; the island scrolls internally
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await expect.poll(() => scroll.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true)
+  const pageScrolls = await page.evaluate(
+    () => document.scrollingElement!.scrollHeight > document.scrollingElement!.clientHeight + 1,
+  )
+  expect(pageScrolls).toBe(false)
+  await page.setViewportSize({ width: 1280, height: 720 })
+
+  const head = page.getByRole('columnheader', { name: 'relays', exact: true })
+  await head.click()
+  await expect(page).toHaveURL(/sort=/)
+  await expect(head).toHaveAttribute('aria-sort', 'ascending')
+  await page.getByRole('button', { name: /^filter/ }).click()
+  await page.getByRole('group', { name: 'presets' }).getByRole('button', { name: 'all', exact: true }).click()
+  await expect(page).toHaveURL(/preset=all/)
+
+  await page.reload()
+  await monitorsMounted(page)
+  await expect(page.getByRole('columnheader', { name: 'relays', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  )
+})
+
 test('monitors filter preset saves under its own namespace and survives navigation', async ({ page }) => {
   await page.goto('/monitors/')
-  await expect(page.getByTestId('monitors-scroll').locator('[role="row"]').nth(1)).toBeVisible()
+  await expect(page.getByTestId('monitors-scroll').locator('tbody tr').nth(1)).toBeVisible()
+  await monitorsMounted(page)
   await page.getByRole('button', { name: /^filter/ }).click()
   await page.getByLabel('preset name').fill('my monitors')
   await page.getByRole('button', { name: 'save as preset' }).click()
@@ -49,7 +85,50 @@ test('monitors filter preset saves under its own namespace and survives navigati
   await page.goto('/software/')
   await expect(page.getByTestId('software-scroll')).toBeVisible()
   await page.goto('/monitors/')
+  await monitorsMounted(page)
+  await page.getByRole('button', { name: /^filter/ }).click()
   await expect(page.getByRole('button', { name: 'my monitors' })).toBeVisible()
+})
+
+test('monitors: the map view, and the monitors a visitor chooses to use', async ({ page }) => {
+  await page.goto('/monitors/')
+  const scroll = page.getByTestId('monitors-scroll')
+  await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
+  await monitorsMounted(page)
+  // the build's nostr.watch monitors are used automatically
+  await expect(page.locator('.mode-note')).toContainText('auto:')
+  await expect(scroll.locator('tbody .badge.live').first()).toHaveText('auto')
+
+  // ticking one makes a custom selection, saved in the preferences store
+  const box = scroll.getByRole('checkbox').first()
+  await box.check()
+  await expect(page.locator('.mode-note')).toContainText('custom selection')
+  const selected = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('nw.prefs.v1') ?? '{}')['monitors.selected'] as string[] | undefined,
+    )
+  await expect.poll(async () => (await selected())?.length ?? 0).toBeGreaterThan(1)
+  await page.reload()
+  await monitorsMounted(page)
+  await expect(page.locator('.mode-note')).toContainText('custom selection')
+  await page.getByRole('button', { name: 'back to auto' }).click()
+  await expect(page.locator('.mode-note')).toContainText('auto:')
+  await expect.poll(async () => (await selected()) ?? []).toEqual([])
+
+  // the map view: the monitor-map napplet's monitors layer in the mockup's panel
+  await page.getByRole('button', { name: 'map', exact: true }).click()
+  await expect(page).toHaveURL(/view=map/)
+  await expect(page.locator('.scrollpane.pad > p.muted.note')).toContainText(
+    /\d+ of \d+ monitors publish a geohash/,
+  )
+  const shell = page.frameLocator('[data-napplet-slot="monitors-map"] iframe')
+  await expect(shell.locator('html[data-ready="true"]')).toHaveCount(1, { timeout: 15_000 })
+  const map = shell.frameLocator('#frame iframe').getByTestId('map')
+  await expect(map).toHaveAttribute('data-relays', '0', { timeout: 15_000 })
+  await expect(map).toHaveAttribute('data-monitors', /^[1-9]\d*$/)
+  await page.getByRole('button', { name: 'table', exact: true }).click()
+  await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
 })
 
 test('relays: sources live in the status bar popover, which shares state with the prefs store', async ({

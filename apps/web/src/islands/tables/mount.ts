@@ -1,12 +1,13 @@
 /**
- * Mounts the monitors / operators / software islands into `[data-table-island-host]` placeholders.
+ * Mounts the monitors (MonitorsView) / operators / software (TableView) islands into `[data-table-island-host]` placeholders.
  * Same CSP-safe pattern as islands/relays/mount.ts: bundled same-origin script, no `client:*`,
  * remount after each ClientRouter swap. Rows come from the page's data.json twin, sanitized by the spec.
  */
 import { mount, unmount } from 'svelte'
 import { adoptLate } from '../../motion/router'
 import TableView from './TableView.svelte'
-import { SPECS, type TableId } from '../../table/others.ts'
+import MonitorsView from './MonitorsView.svelte'
+import { SPECS, toMonitorRows, type TableId } from '../../table/others.ts'
 
 type Mounted = ReturnType<typeof mount>
 const live = new Map<Element, Mounted>()
@@ -29,7 +30,20 @@ export async function mountTableIslands(
       const rows = spec.toRows(body.data)
       if (!rows.length || live.has(el)) continue
       el.replaceChildren()
-      live.set(el, mount(TableView, { target: el, props: { spec: spec as never, rows: rows as never[] } }))
+      // the monitors page is the mockup's own view (head, table.dt, map); the others share the generic island
+      const at = Number(el.dataset.at)
+      live.set(
+        el,
+        id === 'monitors'
+          ? mount(MonitorsView, {
+              target: el,
+              props: {
+                rows: toMonitorRows(body.data),
+                at: Number.isFinite(at) && at > 0 ? at : Date.now() / 1000,
+              },
+            })
+          : mount(TableView, { target: el, props: { spec: spec as never, rows: rows as never[] } }),
+      )
       adoptLate(el)
       n++
     } catch {

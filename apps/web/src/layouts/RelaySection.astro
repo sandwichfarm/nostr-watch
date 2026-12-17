@@ -7,6 +7,7 @@ import RelayAvatar from '../ui/RelayAvatar.astro'
 import Icon from '../ui/Icon.astro'
 import Tabs from '../ui/Tabs.svelte'
 import { relayTint } from '../domain/pastel.ts'
+import './hero.css'
 import { relayPath } from '../domain/relay-path.ts'
 import { text } from '../domain/format.ts'
 import { RELAY_TABS, type RelayTab } from '../seo/routes.ts'
@@ -115,83 +116,9 @@ const description =
 </script>
 
 <style is:global>
-  /* mockups pages.css › the relay section (#15) and the entity hero; the rules these pages use. Rules that
-     pages.css lets beat components.css (it loads after it) carry the .relay-body / .relay-hero scope so they
+  /* mockups pages.css › the relay section (#15); the rules these pages use (the entity hero is in hero.css).
+     Rules that pages.css lets beat components.css (it loads after it) carry the .relay-body scope so they
      win here too, whatever order the bundler emits the sheets in. */
-  .relay-hero {
-    display: grid;
-    gap: 10px;
-  }
-  .relay-hero .hero-line {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-width: 0;
-    flex-wrap: wrap;
-  }
-  .relay-hero .hero-line h1 {
-    min-width: 0;
-    max-width: 100%;
-  }
-  .relay-hero .hero-facts {
-    display: inline-flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-    margin-left: auto;
-  }
-  .relay-hero .hero-facts .unit {
-    color: var(--muted);
-    font-size: 12px;
-    font-family: var(--font-data);
-  }
-  .relay-hero .state.big {
-    font-family: var(--font-display);
-    font-size: var(--fs-label);
-    text-transform: uppercase;
-    /* the state's text ink (the dot keeps --c): the same hues in dark, darker in light for contrast */
-    color: var(--muted);
-    letter-spacing: 0.04em;
-  }
-  .relay-hero .state.big.online {
-    color: var(--primary-text);
-  }
-  .relay-hero .state.big.stale {
-    color: var(--warn-text);
-  }
-  .relay-hero .state.big.offline {
-    color: var(--bad-text);
-  }
-  .relay-hero .state.big::before {
-    width: 9px;
-    height: 9px;
-  }
-  .relay-hero .hero-sub {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    color: var(--muted);
-    font-size: 12.5px;
-  }
-  .relay-hero .hero-sub code {
-    color: var(--fg);
-    overflow-wrap: anywhere;
-  }
-  @media (max-width: 839px) {
-    .relay-hero .hero-facts {
-      margin-left: 0;
-      width: 100%;
-    }
-  }
-  /* the server-rendered identicon (ui/RelayAvatar.astro) in the relay's colour per scheme */
-  .id-svg {
-    fill: var(--id-d);
-  }
-  :root[data-scheme='light'] .id-svg {
-    fill: var(--id-l);
-  }
-
   .relay-body .peer {
     display: flex;
     align-items: center;

@@ -14,6 +14,8 @@ export type MonitorRow = {
   networks: string[]
   relaysSeen: number
   lastReport: number | null
+  /** it publishes a location (a geohash), so the monitors map can place it */
+  located: boolean
 }
 export type OperatorRow = { pubkey: string; name: string | null; path: string; relays: number }
 export type SoftwareRow = {
@@ -99,6 +101,7 @@ export const toMonitorRows = (raw: unknown): MonitorRow[] =>
       networks: strList(o.networks, 8),
       relaysSeen: num(o.relaysSeen) ?? 0,
       lastReport: num(o.lastReport),
+      located: Array.isArray(o.geo) && o.geo.length === 2 && o.geo.every((x) => num(x) !== null),
     }
   })
 

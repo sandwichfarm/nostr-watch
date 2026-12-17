@@ -212,8 +212,11 @@
     {/if}
     <span class="spacer"></span>
     {#if st.view !== 'map'}
-      <button class="btn ghost xs mon-filter" aria-expanded={pop} aria-haspopup="dialog" onclick={openPop}
-        >filter{nRules ? ` · ${nRules}` : ''}</button
+      <button
+        class={['btn ghost xs mon-filter', nRules && 'on']}
+        aria-expanded={pop}
+        aria-haspopup="dialog"
+        onclick={openPop}>filter{nRules ? ` · ${nRules}` : ''}</button
       >
     {/if}
   </div>
@@ -397,7 +400,10 @@
                     type="checkbox"
                     aria-label={`use ${monitorTitle(r)}`}
                     checked={checked(r)}
-                    onchange={(e) => choose(r.pubkey, e.currentTarget.checked)}
+                    onchange={(e) => {
+                      choose(r.pubkey, e.currentTarget.checked)
+                      e.currentTarget.checked = checked(r)
+                    }}
                   />{/if}</td
               >
             </tr>

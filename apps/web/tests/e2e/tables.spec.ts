@@ -42,8 +42,8 @@ test('monitors island mounts, sorts and keeps state in the URL', async ({ page }
   await page.goto('/monitors/')
   const scroll = page.getByTestId('monitors-scroll')
   await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
-  await expect(page.locator('[data-static-table="monitors"]')).toBeHidden()
   await monitorsMounted(page)
+  await expect(page.locator('[data-static-table="monitors"]')).toBeHidden()
 
   // fixed viewport: on a short window the page itself does not scroll; the island scrolls internally
   await page.setViewportSize({ width: 1280, height: 400 })

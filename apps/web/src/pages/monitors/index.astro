@@ -62,6 +62,12 @@ const rows = toMonitorRows(snap.monitors.map((m) => ({ ...m, path: monitorPath(m
     .monitors-host .mon-filter {
       margin-block: -3px;
     }
+    /* a phone's row is the note's alone (the mockup's): the filter shows there only while one is applied */
+    @media (max-width: 559px) {
+      .monitors-host .mon-filter:not(.on) {
+        display: none;
+      }
+    }
     .monitors-host .mode-note .btn {
       flex: none;
     }

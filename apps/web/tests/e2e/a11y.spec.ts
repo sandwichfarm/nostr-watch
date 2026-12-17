@@ -22,7 +22,8 @@ const ROUTES = [
 // Island routes: analyze the mounted UI, not just the static fallback it replaces.
 const MOUNTED: Record<string, string> = {
   '/relays/': '[data-testid="relays-scroll"] tbody tr[data-url]',
-  '/monitors/': '[data-testid="monitors-scroll"] tbody tr',
+  // the build-time render has the same rows: wait for the island's (it drops the static marker)
+  '/monitors/': '[data-testid="monitors-scroll"]:not([data-static-table]) tbody tr',
   '/operators/': '[data-testid="operators-scroll"] [role="row"]',
   '/software/': '[data-testid="software-scroll"] [role="row"]',
   '/relays/wss/2-25-5-92.sslip.io/checks/': '[data-checks-island][data-checks-live]',

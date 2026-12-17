@@ -5,7 +5,7 @@ const PK = 'f'.repeat(64)
 const head = (nip05 = 'alice@example.com', pubkey = PK) =>
   `<p id="op-about" class="prose clamp">long about text</p>
    <button type="button" data-clamp="op-about" aria-expanded="false">more</button>
-   <span class="badge" data-nip05="${nip05}" data-pubkey="${pubkey}">unverified</span>`
+   <span class="badge" data-nip05="${nip05}" data-pubkey="${pubkey}">nip-05</span>`
 
 describe('operator head', () => {
   it('toggles the about clamp and says more / less', () => {

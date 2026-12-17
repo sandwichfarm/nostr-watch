@@ -1,7 +1,8 @@
 // Client behaviour of the operator page's server-rendered head (mockups js/pages/operator.js):
 // - `button[data-clamp]` toggles its target's 3-line clamp and says "more" / "less";
-// - a claimed nip-05 (`[data-nip05][data-pubkey]`, rendered "unverified") is checked live through the hardened
-//   remote-fetch broker; only a match turns it into the mockup's "✓ checked".
+// - a claimed nip-05 (`[data-nip05][data-pubkey]`, rendered as a neutral "nip-05" claim, as on the list) is checked
+//   live through the hardened remote-fetch broker: a match turns it into the mockup's "✓ checked"; anything else
+//   into "unverified" (the list's word for an identity nothing verified).
 // One delegated click listener for the document, so it survives client-router swaps without re-binding.
 import { verifyNip05Isolated } from '../security/nip05-verify.ts'
 
@@ -31,7 +32,11 @@ export async function checkNip05(
       const id = el.dataset.nip05 ?? ''
       const ok = /^[0-9a-f]{64}$/.test(pubkey) && id ? await verify(pubkey, id).catch(() => false) : false
       el.dataset.checked = ok ? 'ok' : 'failed'
-      if (!ok) return
+      if (!ok) {
+        el.textContent = 'unverified'
+        el.title = `${id} did not resolve to this operator's pubkey`
+        return
+      }
       el.classList.add('ok')
       el.textContent = '✓ checked'
       el.title = `${id} resolves to this operator's pubkey`

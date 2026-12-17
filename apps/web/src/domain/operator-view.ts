@@ -14,20 +14,21 @@ export interface OperatorRelay {
 export interface OperatorSummary {
   /** relays the operator runs that are in this snapshot and online */
   online: number
-  /** software family → relays, most first (ties by name) */
+  /** software family → relays, in the order the operator's relays first show it (as the mockup renders it) */
   software: [string, number][]
   /** lowercase ISO codes, first seen first */
   countries: string[]
-  /** hosting (the relay's ISP) → relays, most first; "unknown" where no monitor reported one */
+  /** hosting (the relay's ISP) → relays, first-seen order; "unknown" where no monitor reported one */
   hosting: [string, number][]
   /** the mockup's median: the middle of the sorted open RTTs (upper middle for an even count) */
   medianOpen: number | null
 }
 
+/** label → count, in first-seen order (the mockup's object keys, rendered unsorted) */
 const tally = (values: string[]): [string, number][] => {
   const c = new Map<string, number>()
   for (const v of values) c.set(v, (c.get(v) ?? 0) + 1)
-  return [...c].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+  return [...c]
 }
 
 export function operatorSummary(relays: readonly OperatorRelay[]): OperatorSummary {
@@ -51,7 +52,7 @@ export const operatorRelays = <R extends { url: string }>(
 }
 
 /**
- * The mockup's software mix (operators.js › mix): the top three families as shares of all the operator's
+ * The mockup's software mix (operators.js › mix): the top three families, most first, as shares of all the operator's
  * relays (so with more families the bar does not fill), in the share colours.
  */
 export const SHARE_COLORS = [
@@ -61,7 +62,9 @@ export const SHARE_COLORS = [
 ] as const
 export function softwareMix(software: readonly [string, number][]): { label: string; pct: number }[] {
   const tot = software.reduce((a, [, n]) => a + n, 0)
-  return tot ? software.slice(0, 3).map(([label, n]) => ({ label, pct: (n / tot) * 100 })) : []
+  // most first; equal counts keep their first-seen order (a stable sort, as the mockup's)
+  const top = [...software].sort((a, b) => b[1] - a[1]).slice(0, 3)
+  return tot ? top.map(([label, n]) => ({ label, pct: (n / tot) * 100 })) : []
 }
 
 /**

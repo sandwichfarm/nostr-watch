@@ -55,6 +55,24 @@ describe('operator view', () => {
     })
   })
 
+  it('keeps families and hosts in first-seen order, as the mockup renders them', () => {
+    const s = operatorSummary([
+      relay({ url: 'wss://a', software: { family: 'haven' }, isp: 'OVH' }),
+      relay({ url: 'wss://b' }),
+      relay({ url: 'wss://c' }),
+    ])
+    expect(s.software).toEqual([
+      ['haven', 1],
+      ['strfry', 2],
+    ])
+    expect(s.hosting).toEqual([
+      ['OVH', 1],
+      ['Hetzner', 2],
+    ])
+    // the list's mix puts the most first
+    expect(softwareMix(s.software).map((m) => m.label)).toEqual(['strfry', 'haven'])
+  })
+
   it('picks the operator relays in snapshot order', () => {
     const all = [{ url: 'wss://a' }, { url: 'wss://b' }, { url: 'wss://c' }]
     expect(operatorRelays(all, ['wss://c', 'wss://a', 'wss://zz'])).toEqual([
@@ -65,11 +83,12 @@ describe('operator view', () => {
 
   it('mixes the top three families as shares of all relays', () => {
     const mix = softwareMix([
-      ['a', 4],
-      ['b', 2],
       ['c', 1],
+      ['a', 4],
       ['d', 1],
+      ['b', 2],
     ])
+    // most first; c and d tie, and c was seen first
     expect(mix.map((m) => m.label)).toEqual(['a', 'b', 'c'])
     expect(mix.map((m) => m.pct)).toEqual([50, 25, 12.5])
     expect(softwareMix([])).toEqual([])

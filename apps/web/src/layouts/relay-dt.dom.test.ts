@@ -67,6 +67,13 @@ describe('relay-dt', () => {
     expect(document.activeElement).toBe(rows[1])
     rows[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
     expect(document.activeElement).toBe(rows[0])
+    // a row a filter hides is skipped
+    rows[1]!.hidden = true
+    rows[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(rows[2])
+    rows[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }))
+    expect(document.activeElement).toBe(rows[0])
+    rows[1]!.hidden = false
     rows[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }))
     expect(rows[0]!.classList.contains('selected')).toBe(true)
     rows[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true }))

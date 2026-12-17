@@ -281,8 +281,19 @@ const vitals: { label: string; value: string; unit?: string }[] = [
   [data-version-bar] > [data-version-seg] {
     cursor: pointer;
   }
-  [data-version-bar] > [aria-pressed='true'] {
-    box-shadow: inset 0 0 0 1px var(--fg);
+  /* a pressed segment keeps its colour and the others dim, so the filter reads at a glance */
+  [data-version-bar]:has(> [aria-pressed='true']) > [aria-pressed='false'] {
+    opacity: 0.35;
+  }
+  /* the bar clips (overflow: hidden) and its segments take the --live colour, so focus is an inset --fg ring */
+  [data-version-bar] > [data-version-seg]:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: -2px;
+  }
+  /* the "no listed deployment runs this version" row (software-head.ts): one cell at every width, also where
+     the stacked phone layout hides the other cells */
+  .relay-dt .dt tbody td.version-empty {
+    display: table-cell;
   }
   .geo-block .map.fit {
     aspect-ratio: auto;

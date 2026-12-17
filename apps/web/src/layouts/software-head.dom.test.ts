@@ -14,7 +14,7 @@ const page = () => {
     </tbody></table>`
   const seg = (i: number) => document.querySelectorAll<HTMLElement>('[data-version-seg]')[i]!
   const shown = () =>
-    [...document.querySelectorAll<HTMLTableRowElement>('tbody tr')]
+    [...document.querySelectorAll<HTMLTableRowElement>('tbody tr[data-version]')]
       .filter((t) => !t.hidden)
       .map((t) => t.dataset.version)
   return { seg, shown }
@@ -37,6 +37,30 @@ describe('software version filter', () => {
     click(seg(1))
     expect(shown()).toHaveLength(5)
     expect(seg(1).getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('says so when no listed row runs the version, and clears that with the filter', () => {
+    const { seg, shown } = page()
+    const lone = document.createElement('span')
+    lone.dataset.versionSeg = '2.0'
+    lone.setAttribute('aria-pressed', 'false')
+    document.querySelector('[data-version-bar]')!.prepend(lone)
+    click(lone)
+    expect(shown()).toEqual([])
+    const empty = () => document.querySelector<HTMLTableRowElement>('tr[data-version-empty]')!
+    expect(empty().hidden).toBe(false)
+    expect(empty().textContent).toBe('none of the online deployments listed here run 2.0.')
+    expect(empty().querySelector('td')!.colSpan).toBe(1)
+    expect(empty().querySelector('td .empty')).not.toBeNull()
+    // another version with rows hides it; one more empty match reuses the same row
+    click(seg(1))
+    expect(empty().hidden).toBe(true)
+    click(lone)
+    expect(document.querySelectorAll('tr[data-version-empty]')).toHaveLength(1)
+    expect(empty().hidden).toBe(false)
+    click(lone)
+    expect(empty().hidden).toBe(true)
+    expect(shown()).toHaveLength(5)
   })
 
   it('older keeps every version the other segments do not name', () => {

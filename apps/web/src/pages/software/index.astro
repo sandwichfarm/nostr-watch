@@ -66,6 +66,11 @@ const total = snap.network.relays
       height: 100%;
       cursor: pointer;
     }
+    /* the bar clips (overflow: hidden) and its segments take the --live colour, so focus is an inset --fg ring */
+    .software-host .share > a:focus-visible {
+      outline: 2px solid var(--fg);
+      outline-offset: -2px;
+    }
     .software-host .sw-dt .sw-link {
       text-decoration: none;
     }

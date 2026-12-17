@@ -1,7 +1,7 @@
 // Client behaviour of the server-rendered compact relay table (layouts/RelayDt.astro; mockups js/table.js):
 // - a header click (or Enter) sorts by that column, again to reverse; aria-sort and the arrow follow;
 // - a row click (outside its link, checkbox or button) or Enter opens the relay through its link, so the
-//   client router handles it; j/k and the arrow keys move between rows; x ticks the row's checkbox;
+//   client router handles it; j/k and the arrow keys move between the visible rows; x ticks the row's checkbox;
 // - ticking selects the row, at most four (the compare set).
 // Delegated listeners on the document, installed once, so they survive client-router swaps.
 
@@ -74,7 +74,8 @@ export function onKey(e: KeyboardEvent): void {
   if (th && e.key === 'Enter') return sortBy(th)
   const tr = t?.closest?.<HTMLTableRowElement>(`${TABLE} tbody tr[data-url]`)
   if (!tr || tr !== t) return
-  const rows = rowsOf(tr.parentElement as HTMLTableSectionElement)
+  // rows a filter hides (the software page's version bar) are skipped
+  const rows = rowsOf(tr.parentElement as HTMLTableSectionElement).filter((r) => !r.hidden || r === tr)
   const i = rows.indexOf(tr)
   if (e.key === 'Enter') visibleLink(tr)?.click()
   else if (e.key === 'j' || e.key === 'ArrowDown') rows[Math.min(rows.length - 1, i + 1)]?.focus()

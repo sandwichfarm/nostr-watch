@@ -1,17 +1,32 @@
 # @nostrwatch/web
 
-The nostr.watch website: an Astro static build with Svelte 5 islands. It builds to plain
-files that any static host can serve. There is no server and no server-side rendering.
+The nostr.watch website.
 
-## Run
+## Overview
 
-Requires Node ≥ 22 and pnpm 10. From the repo root, install once, then build the workspace packages
-the site imports and the napplets it hosts:
+An Astro static build with Svelte 5 islands. It builds to plain files that any static host can
+serve. There is no server and no server-side rendering. Data comes from NIP-66 relays, with the
+REST API and CVM as alternative sources.
+
+## Installation
+
+Requires Node ≥ 24 (the napplets need it) and pnpm. From the repo root, install the site and the
+napplets with their workspace dependencies, then build the packages the site imports and the
+napplets it hosts:
 
 ```bash
-pnpm install
+pnpm install --filter "@nostrwatch/web..." --filter "@nostrwatch/napplets..."
 pnpm --filter "@nostrwatch/web^..." build      # workspace dependencies
 pnpm --filter @nostrwatch/web napplets:build   # napplets → public/napplets/
+```
+
+A plain `pnpm install` works too, but it also builds native modules other workspace packages need.
+
+## Quick Start
+
+```bash
+pnpm --filter @nostrwatch/web dev     # 127.0.0.1:4321
+pnpm --filter @nostrwatch/web build   # static files in dist/
 ```
 
 | Command (`pnpm --filter @nostrwatch/web …`) | What it does |
@@ -126,10 +141,6 @@ pnpm exec playwright test --workers=1
 `tests/e2e/a11y.spec.ts` runs axe on the key routes (dark, light, and a second skin) and fails on
 serious or critical violations.
 
-**Follow-ups.** The `apps/gui` Firefox specs `nip05-redirect-firefox`, `nip11-redirect-firefox` and
-`sanitized-html-firefox` aren't ported. They import source modules from a dev server, which a static
-build doesn't serve. They need a test-build hook or page-level fixtures instead. WebKit isn't run yet.
-
 ## Performance
 
 `pnpm budget` gzips each budgeted page's HTML, its JS on load (entry scripts plus their static import graph;
@@ -153,3 +164,14 @@ prose pages.
 `scripts/static-guard.mjs` (also run by `pnpm test:dist` and CI) fails if the build is
 configured for a server, uses on-demand rendering, or emits server entries. Deploy `dist/` to any
 static host. The CSP is a `<meta>` tag, so it needs no server headers.
+
+## Known Limitations
+
+- The `apps/gui` Firefox specs `nip05-redirect-firefox`, `nip11-redirect-firefox` and
+  `sanitized-html-firefox` aren't ported. They import source modules from a dev server, which a
+  static build doesn't serve. They need a test-build hook or page-level fixtures instead.
+- WebKit isn't run yet.
+
+## License
+
+[MIT](../../LICENSE)

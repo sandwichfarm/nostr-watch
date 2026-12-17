@@ -41,9 +41,12 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # Only the site, the napplets and their workspace dependencies. An unfiltered install also
+      # builds better-sqlite3 for @nostrwatch/seed, which has no Node 24 prebuild and fails to
+      # compile against Node 24 headers (C++20 required). The web job never uses it.
       - name: Install
         working-directory: .
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --filter "@nostrwatch/web..." --filter "@nostrwatch/napplets..."
 
       - name: Build workspace dependencies and napplets
         run: |

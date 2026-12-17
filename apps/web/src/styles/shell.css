@@ -1,6 +1,17 @@
 /* app shell: header · crumb · main · status bar · tab bar · drawer · palette · toasts */
 .app { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: var(--status-h); }
 
+/* skip link: visually hidden until it takes keyboard focus */
+.skip {
+  position: absolute; left: 8px; top: 8px; z-index: 100; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.skip:focus, .skip:focus-visible {
+  width: auto; height: auto; overflow: visible; clip-path: none; padding: 6px 10px;
+  background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius);
+  outline: 2px solid var(--live); outline-offset: 2px; text-decoration: none;
+}
+
 /* header */
 .shell-header {
   position: sticky; top: 0; z-index: 40; height: var(--header-h);
@@ -97,7 +108,8 @@ a.menu-row:hover, button.menu-row:hover { background: color-mix(in srgb, var(--p
 .fresh b { font-weight: 400; color: var(--live-text); }
 .fresh.stale b { color: var(--warn-text); }
 @media (max-width: 839px) {
-  .statusbar { bottom: var(--tabbar-h); } .app { padding-bottom: calc(var(--status-h) + var(--tabbar-h)); }
+  /* make room for the tab bar only when the page renders one; otherwise the status bar sits on the viewport edge */
+  .app:has(> .tabbar) .statusbar { bottom: var(--tabbar-h); } .app:has(> .tabbar) { padding-bottom: calc(var(--status-h) + var(--tabbar-h)); }
   .statusbar .hide-sm { display: none; } .menu-pop .only-sm { display: block; }
   .statusbar .src-seg { margin-right: auto; } .statusbar .seg.end { margin-left: 0; }
 }
@@ -152,7 +164,7 @@ html.fixed-app .app { height: 100dvh; min-height: 0; }
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px;
   box-shadow: 0 12px 40px rgb(0 0 0 / .35);
 }
-@media (max-width: 839px) { .popover { bottom: calc(var(--status-h) + var(--tabbar-h) + 8px); left: 8px !important; right: 8px; } }
+@media (max-width: 839px) { .popover { bottom: calc(var(--status-h) + 8px); left: 8px !important; right: 8px; } .app:has(> .tabbar) .popover { bottom: calc(var(--status-h) + var(--tabbar-h) + 8px); } }
 .popover h3 { margin-bottom: 8px; }
 .popover table { width: 100%; }
 .popover td { padding: 4px 6px 4px 0; vertical-align: top; }

@@ -33,10 +33,23 @@ const description =
 
 <App title={`${r.url}${sub ? ` · ${label}` : ''}`} {description} path={path} section="relays">
   <header class="relay-head" data-reveal="title">
-    <Identicon seed={r.host} hue={relayHue(r.host)} size={18} />
-    <h1 class="relay-url">{text(r.url, 200)}</h1>
-    <StateDot state={r.state} />
-    {r.name && <span class="muted">{text(r.name, 80)}</span>}
+    <div class="hero-line">
+      <Identicon seed={r.host} hue={relayHue(r.host)} size={18} />
+      <h1 class="relay-url px-h1">{text(r.url, 200)}</h1>
+    </div>
+    <p class="hero-sub">
+      <StateDot state={r.state} />
+      {
+        r.name && (
+          <>
+            <span class="sep" aria-hidden="true">
+              ·
+            </span>
+            <span>{text(r.name, 80)}</span>
+          </>
+        )
+      }
+    </p>
   </header>
   <VitalsStrip items={vitals} />
   <Tabs

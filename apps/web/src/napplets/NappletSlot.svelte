@@ -27,7 +27,8 @@
       skin: root.dataset.skin,
       bg: toHex(cs.getPropertyValue('--bg')),
       fg: toHex(cs.getPropertyValue('--fg')),
-      primary: toHex(cs.getPropertyValue('--primary')),
+      // the text-safe accent: napplets set names and links in it, so it must meet text contrast on --bg
+      primary: toHex(cs.getPropertyValue('--primary-text') || cs.getPropertyValue('--primary')),
     }
   }
 

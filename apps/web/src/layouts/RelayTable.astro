@@ -10,8 +10,10 @@ interface Props {
   relays: SnapshotRelay[]
   limit?: number
   caption?: string
+  /** Compact: relay, state, open ms, software and seen only (for half-width panels such as the home page). */
+  compact?: boolean
 }
-const { relays, limit = 100, caption = 'relays' } = Astro.props
+const { relays, limit = 100, caption = 'relays', compact = false } = Astro.props
 const rows = relays.slice(0, limit)
 const ms = (v: number | null) => (v == null ? '—' : String(v))
 ---
@@ -21,12 +23,31 @@ const ms = (v: number | null) => (v == null ? '—' : String(v))
     <caption class="sr-only">{caption}</caption>
     <thead data-reveal="head">
       <tr>
-        <th scope="col">relay</th><th scope="col">state</th><th scope="col" class="num">open ms</th><th
-          scope="col"
-          class="num">read ms</th
-        ><th scope="col" class="num">write ms</th><th scope="col">software</th><th scope="col" class="num"
-          >nips</th
-        ><th scope="col">cc</th><th scope="col" class="num">seen</th>
+        <th scope="col">relay</th><th scope="col">state</th><th scope="col" class="num">open ms</th>
+        {
+          !compact && (
+            <>
+              <th scope="col" class="num">
+                read ms
+              </th>
+              <th scope="col" class="num">
+                write ms
+              </th>
+            </>
+          )
+        }
+        <th scope="col">software</th>
+        {
+          !compact && (
+            <>
+              <th scope="col" class="num">
+                nips
+              </th>
+              <th scope="col">cc</th>
+            </>
+          )
+        }
+        <th scope="col" class="num">seen</th>
       </tr>
     </thead>
     <tbody>
@@ -43,14 +64,14 @@ const ms = (v: number | null) => (v == null ? '—' : String(v))
               <StateDot state={r.state} />
             </td>
             <td class="num">{ms(r.rtt.open)}</td>
-            <td class="num">{ms(r.rtt.read)}</td>
-            <td class="num">{ms(r.rtt.write)}</td>
+            {!compact && <td class="num">{ms(r.rtt.read)}</td>}
+            {!compact && <td class="num">{ms(r.rtt.write)}</td>}
             <td>
               {text(r.software.family ?? '—', 60)}{' '}
               <span class="muted">{text(r.software.version ?? '', 24)}</span>
             </td>
-            <td class="num">{r.nips.length}</td>
-            <td>{r.cc ?? '—'}</td>
+            {!compact && <td class="num">{r.nips.length}</td>}
+            {!compact && <td>{r.cc ?? '—'}</td>}
             <td class="num">{r.seenBy}</td>
           </tr>
         ))

@@ -1,10 +1,14 @@
 ---
 // The napplet slot shell document (see src/napplets/host.ts). Not a content page: noindex, no twins.
-// Its own CSP: no inline script at all, connect to self only, and frame-src 'none' (Kehto's
-// navigation lock for the napplet's srcdoc frame).
+// Its own CSP: no inline script of its own, connect to self only, and frame-src 'none' (Kehto's
+// navigation lock for the napplet's srcdoc frame). The srcdoc frame inherits this policy, so the
+// napplets' prepared inline scripts are allowed by hash, never by 'unsafe-inline'.
+import { preparedNapplets } from '../../../napplets/srcdoc-build.ts'
+
+const hashes = [...new Set(preparedNapplets().flatMap((p) => p.hashes))]
 const csp = [
   "default-src 'self'",
-  "script-src 'self'",
+  `script-src 'self' ${hashes.join(' ')}`.trim(),
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "connect-src 'self'",
@@ -24,7 +28,14 @@ const csp = [
     <meta name="robots" content="noindex" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>napplet slot · nostr.watch</title>
-    <style>
+    <style is:global>
+      /* Global, not scoped: host.ts creates the napplet iframe at runtime, without Astro's scope attribute. */
+      html {
+        color-scheme: dark;
+      }
+      html[data-scheme='light'] {
+        color-scheme: light;
+      }
       html,
       body,
       #frame {

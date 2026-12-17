@@ -19,9 +19,10 @@ const ALLOWED = new Set(['src/security/sanitize.ts'])
 const EXEMPT_SNIPPETS: Record<string, string[]> = {
   'src/layouts/Base.astro': ['set:html={HEAD_SCRIPT}', 'set:html={safeJsonLd(ld)}'],
   // The napplet shell loads a built napplet (our own same-origin artifact) into a sandbox="allow-scripts"
-  // frame (opaque origin, no same-origin access), after Kehto's assertNappletHasNoFrame and only via
-  // Kehto's prepareNappletSrcdoc, under a frame-src 'none' navigation lock.
-  'src/napplets/host.ts': ['frame.srcdoc = prepareNappletSrcdoc('],
+  // frame (opaque origin, no same-origin access), after Kehto's assertNappletHasNoFrame, under a
+  // frame-src 'none' navigation lock. The document was prepared at build time by Kehto's
+  // prepareNappletSrcdoc (src/napplets/srcdoc-build.ts) and its inline scripts are CSP-hashed.
+  'src/napplets/host.ts': ['frame.srcdoc = prepared'],
 }
 
 export function findSinks(file: string, text: string): string[] {

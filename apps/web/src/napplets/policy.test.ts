@@ -6,6 +6,8 @@ import {
   isNapplet,
   isOwnPath,
   missingDomains,
+  sameDomains,
+  srcdocDomains,
   readSlot,
   shellSrc,
   themeFor,
@@ -126,5 +128,13 @@ describe('napplet policy', () => {
         'monitor-map',
       ),
     ).toBe('monitor-map')
+  })
+  it('bakes shell plus the granted domains, sorted, into the srcdoc', () => {
+    expect(srcdocDomains(manifest)).toEqual(['intent', 'outbox', 'shell', 'storage', 'theme'])
+  })
+  it('compares domain lists as sets', () => {
+    expect(sameDomains(['shell', 'theme', 'outbox'], ['outbox', 'shell', 'theme', 'theme'])).toBe(true)
+    expect(sameDomains(['shell', 'theme'], ['shell', 'theme', 'relay'])).toBe(false)
+    expect(sameDomains([], [])).toBe(true)
   })
 })

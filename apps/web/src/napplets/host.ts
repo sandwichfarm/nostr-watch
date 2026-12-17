@@ -3,6 +3,9 @@
 // This document is embedded by a same-origin slot iframe. It owns the Kehto bridge, serves only the
 // NAP domains the napplet's manifest declares (minus `resource`), and puts the napplet in a
 // `sandbox="allow-scripts"` srcdoc frame behind this page's `frame-src 'none'` navigation lock.
+// The srcdoc is prepared at build time (src/napplets/srcdoc-build.ts) because the frame inherits this
+// page's CSP, which allows the napplet's inline scripts only by hash; it is refused if the live
+// environment resolves a different domain set from the one baked into it.
 // Data: the static NIP-66 events copied at build time (public/napplets/nip66-events.json).
 // Intents: relay/monitor opens navigate the PARENT page to our own validated paths only.
 import { createMockNapEnvironment, type MockService } from '@kehto/mocks'
@@ -13,7 +16,6 @@ import {
   denyNappletControllerAccess,
   hasNappletFramePolicy,
   originRegistry,
-  prepareNappletSrcdoc,
   resolveShellEnvironment,
   type ShellAdapter,
 } from '@kehto/shell'
@@ -24,6 +26,8 @@ import {
   isNapplet,
   isOwnPath,
   missingDomains,
+  sameDomains,
+  srcdocDomains,
   themeFor,
   type Manifest,
   type ThemeInput,
@@ -56,8 +60,8 @@ function navigateParent(path: string | null): boolean {
 
 async function start(): Promise<void> {
   if (!isNapplet(name)) throw new Error('unknown napplet')
-  const [html, manifest, events] = await Promise.all([
-    fetchText(`/napplets/${name}/napplet.txt`),
+  const [prepared, manifest, events] = await Promise.all([
+    fetchText(`/napplets/${name}/srcdoc.txt`),
     fetchText(`/napplets/${name}/manifest.json`).then((t) => JSON.parse(t) as Manifest),
     fetchText('/napplets/nip66-events.json').then((t) => JSON.parse(t) as NostrEvent[]),
   ])
@@ -129,12 +133,14 @@ async function start(): Promise<void> {
   window.addEventListener('message', bridge.handleMessage)
 
   if (!hasNappletFramePolicy(document)) throw new Error('napplet frames are not navigation-locked')
-  assertNappletHasNoFrame(html)
+  assertNappletHasNoFrame(prepared)
   const identity = { dTag: name, aggregateHash: manifest.tags.find((t) => t[0] === 'x')?.[1] ?? '' }
   const environment = resolveShellEnvironment(adapter, identity)
   const domains = environment.capabilities.domains
   const lacking = missingDomains(manifest, domains)
   if (lacking.length) throw new Error(`this shell does not give: ${lacking.join(', ')}`)
+  if (!sameDomains(domains, srcdocDomains(manifest)))
+    throw new Error('the prepared napplet document does not match this shell environment')
 
   const frame = document.createElement('iframe')
   frame.sandbox.value = 'allow-scripts'
@@ -145,7 +151,7 @@ async function start(): Promise<void> {
   originRegistry.register(target, crypto.randomUUID(), identity)
   originRegistry.setEnvironment(target, environment)
   denyNappletControllerAccess(frame)
-  frame.srcdoc = prepareNappletSrcdoc(html, { domains, experimental: { nestedContextLock: true } })
+  frame.srcdoc = prepared
 
   // The slot (same-origin parent) re-themes the napplet when the skin or scheme changes.
   ;(window as unknown as { nwShell: unknown }).nwShell = {

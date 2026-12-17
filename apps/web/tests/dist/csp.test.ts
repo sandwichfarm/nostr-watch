@@ -41,15 +41,28 @@ describe('csp', () => {
 
 describe('napplet frame documents', () => {
   // The slot shell gets its own policy: Kehto refuses to host unless frame-src is exactly 'none'
-  // (the napplet's srcdoc frame can't be navigated anywhere), and it has no inline script at all.
-  // Napplet bundles ship as napplet.txt (text/plain), so they can never load as same-origin pages.
-  it('the shell locks frames and runs no inline script', () => {
+  // (the napplet's srcdoc frame can't be navigated anywhere), and it has no inline script of its own.
+  // The srcdoc frame inherits this policy, so it allows exactly the prepared napplets' inline scripts
+  // by hash and never 'unsafe-inline'. Napplet bundles ship as text, so they never load as same-origin pages.
+  it('the shell locks frames, runs no inline script and hashes exactly the napplet srcdoc scripts', () => {
     const html = read('napplets/shell/index.html')
     const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/
       .exec(html)![1]!
       .replace(/&#39;/g, "'")
     expect(csp).toMatch(/frame-src 'none'/)
-    expect(csp).toMatch(/script-src 'self'(;|$)/)
+    const scriptSrc = /script-src ([^;]+)/.exec(csp)![1]!.trim().split(/\s+/)
+    expect(scriptSrc[0]).toBe("'self'")
+    expect(scriptSrc.join(' ')).not.toMatch(/unsafe-/)
+    const expected = new Set<string>()
+    for (const name of ['monitor-map', 'monitor-globe']) {
+      const srcdoc = read(`napplets/${name}/srcdoc.txt`)
+      const inline = [...srcdoc.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
+        (m) => m[1]!,
+      )
+      expect(inline.length, name).toBeGreaterThan(0)
+      for (const body of inline) expected.add(sha(body))
+    }
+    expect(new Set(scriptSrc.slice(1))).toEqual(expected)
     expect(html).toMatch(/<meta name="robots" content="noindex"/)
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/)
     expect(htmlFiles().filter((f) => /napplets\/monitor-/.test(f))).toEqual([])

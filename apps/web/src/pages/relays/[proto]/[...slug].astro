@@ -43,7 +43,17 @@ const geoPoint = r.geo ? { lat: r.geo[0], lon: r.geo[1] } : null
             <time datetime={new Date(r.lastSeen * 1000).toISOString()}>{when(r.lastSeen)} utc</time>
           </dd>
           <dt>nips</dt>
-          <dd class="num">{r.nips.join(', ') || '—'}</dd>
+          <dd>
+            {r.nips.length ? (
+              <ul class="nip-list" aria-label={`${r.nips.length} supported NIPs`}>
+                {r.nips.map((n) => (
+                  <li>{n}</li>
+                ))}
+              </ul>
+            ) : (
+              '—'
+            )}
+          </dd>
         </dl>
         {r.description && <p class="desc">{text(r.description, 1000)}</p>}
       </Panel>

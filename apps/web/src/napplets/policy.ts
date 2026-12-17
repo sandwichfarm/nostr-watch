@@ -25,6 +25,20 @@ export function grantedDomains(m: Manifest): string[] {
   return [...new Set([...domainsOf(m, 'R'), ...domainsOf(m, 'O')])].filter((d) => d !== 'resource')
 }
 
+/**
+ * The domain list baked into a napplet's srcdoc prelude: `shell` plus every granted domain, sorted.
+ * The srcdoc is prepared at build time (so the shell CSP can hash its inline scripts), and the host
+ * refuses to load it if the live Kehto environment resolves a different set.
+ */
+export const srcdocDomains = (m: Manifest): string[] => [...new Set(['shell', ...grantedDomains(m)])].sort()
+
+/** True when two domain lists hold the same set. */
+export const sameDomains = (a: readonly string[], b: readonly string[]): boolean => {
+  const x = [...new Set(a)].sort()
+  const y = [...new Set(b)].sort()
+  return x.length === y.length && x.every((d, i) => d === y[i])
+}
+
 /** Required domains the shell can't give: a napplet with any of these is refused. */
 export const missingDomains = (m: Manifest, granted: readonly string[]): string[] =>
   domainsOf(m, 'R').filter((d) => d !== 'shell' && !granted.includes(d))

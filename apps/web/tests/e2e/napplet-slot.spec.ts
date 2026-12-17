@@ -1,21 +1,56 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type FrameLocator, type Page } from '@playwright/test'
+
+/** Console errors from any frame of the page that report a Content Security Policy violation. */
+function cspViolations(page: Page): string[] {
+  const seen: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) seen.push(m.text())
+  })
+  return seen
+}
+
+/** The napplet itself (the srcdoc frame inside the shell) drew something: a sized canvas or svg. */
+async function expectRendered(shell: FrameLocator) {
+  await expect(shell.locator('html[data-ready="true"]')).toHaveCount(1, { timeout: 15_000 })
+  // Larger than the 300x150 default an unstyled iframe gets.
+  const frame = shell.locator('#frame iframe')
+  await expect
+    .poll(async () => (await frame.boundingBox())?.width ?? 0, { timeout: 15_000 })
+    .toBeGreaterThan(300)
+  await expect
+    .poll(async () => (await frame.boundingBox())?.height ?? 0, { timeout: 15_000 })
+    .toBeGreaterThan(150)
+  const napplet = shell.frameLocator('#frame iframe')
+  const drawn = napplet.locator('canvas, svg').filter({ visible: true })
+  await expect(drawn.first()).toBeVisible({ timeout: 15_000 })
+  const sizes = await drawn.evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect()
+      return r.width * r.height
+    }),
+  )
+  expect(Math.max(...sizes)).toBeGreaterThan(200 * 100)
+}
 
 test('home monitors slot hosts the map napplet in a sandboxed frame and switches to the globe', async ({
   page,
 }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
+  const csp = cspViolations(page)
   await page.goto('/')
   const slot = page.locator('[data-napplet-slot="home"]')
   await expect(slot).toHaveAttribute('data-current', 'monitor-map')
   const shell = page.frameLocator('[data-napplet-slot="home"] iframe')
-  await expect(shell.locator('html[data-ready="true"]')).toHaveCount(1, { timeout: 15_000 })
+  await expectRendered(shell)
   await expect(shell.locator('#frame iframe')).toHaveAttribute('sandbox', 'allow-scripts')
   await slot.getByRole('tab', { name: 'globe' }).click()
   await expect(slot).toHaveAttribute('data-current', 'monitor-globe')
+  await expectRendered(page.frameLocator('[data-napplet-slot="home"] iframe'))
   await page.reload()
   await expect(page.locator('[data-napplet-slot="home"]')).toHaveAttribute('data-current', 'monitor-globe')
   expect(errors).toEqual([])
+  expect(csp).toEqual([])
 })
 
 test('the shell refuses unknown napplets', async ({ page }) => {

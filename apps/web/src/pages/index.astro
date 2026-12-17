@@ -33,9 +33,9 @@ const fastest = [...snap.relays]
       { label: 'software', value: String(n.software) },
     ]}
   />
-  <div class="pair">
+  <div class="grid-2 pair">
     <Panel title="fastest · open rtt">
-      <RelayTable relays={fastest} limit={10} caption="fastest relays" />
+      <RelayTable relays={fastest} limit={10} caption="fastest relays" compact />
     </Panel>
     <Panel title="monitors" surface>
       <div data-slot-mount="home" data-initial="monitor-map" data-label="monitors">
@@ -56,10 +56,14 @@ const fastest = [...snap.relays]
     import { deferIslands } from '../layouts/idle.ts'
     deferIslands('[data-slot-mount]', () => import('../napplets/mount.ts'), 'visible')
   </script>
-  <nav class="entry" aria-label="sections">
-    <a href="/relays/">find a relay · {n.relays.toLocaleString('en')} observed</a>
-    <a href="/monitors/">monitors · {n.monitors}</a>
-    <a href="/operators/">operators · {n.operators}</a>
-    <a href="/software/">software · {n.software} families</a>
+  <nav class="entries" aria-label="sections">
+    <a class="entry" href="/relays/"
+      ><b>find a relay</b><span>{n.relays.toLocaleString('en')} observed</span></a
+    >
+    <a class="entry" href="/monitors/"><b>monitors</b><span>{n.monitors} announced</span></a>
+    <a class="entry" href="/operators/"
+      ><b>operators</b><span>{n.operators.toLocaleString('en')} known</span></a
+    >
+    <a class="entry" href="/software/"><b>software</b><span>{n.software} families</span></a>
   </nav>
 </App>

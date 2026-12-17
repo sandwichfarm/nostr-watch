@@ -22,6 +22,8 @@
   color-scheme: dark;
 }
 :root[data-scheme='light'] { --warn: #a86300; --bad: #c4183c; --glow: none; --accent: color-mix(in srgb, var(--primary) 30%, #0069a0); }
+/* light surfaces need a darker muted step for 4.5:1 body-text contrast (WCAG AA) */
+:root[data-scheme='light'] { --muted: color-mix(in srgb, var(--fg) 72%, var(--bg)); }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); overflow: hidden; }
 body { user-select: none; -webkit-font-smoothing: antialiased; }

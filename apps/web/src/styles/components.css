@@ -51,6 +51,8 @@
 .kpi-val { color: var(--fg); }
 
 .panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--card-pad); min-width: 0; }
+/* this rule draws the box in every skin, so the content keeps its inset (base.css's --sec-pad-x: 0 is for unboxed sections) */
+.panel:not(.flush) { padding-inline: var(--card-pad); }
 .panel-head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); min-height: 20px; }
 .panel-head .end { margin-left: auto; color: var(--muted); font-size: 12px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; }
@@ -270,7 +272,7 @@ select.in { padding-right: 4px; }
 :root:not([data-relay-colors]) .dt tbody tr td.chk::before { display: none; }
 .uptime-cell { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; vertical-align: middle; }
 :root:not([data-relay-colors]) .rc { color: inherit; }
-.swatch { width: 8px; height: 8px; flex: none; display: inline-block; }
+.series-row .swatch { width: 8px; height: 8px; flex: none; display: inline-block; }
 .series { display: grid; gap: 4px; }
 .series-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) 40% 64px; align-items: center; gap: 8px; font-size: 12px; }
 .series-row .bar { height: 6px; display: block; }
@@ -381,3 +383,46 @@ select.in { padding-right: 4px; }
 .livefeed a, .movers a, .dt a, .peer, .card, .entry { text-decoration: none; }
 .livefeed a:hover, .livefeed a:focus-visible, .movers a:hover .grow, .dt a:hover { text-decoration: underline; }
 .livefeed .ev .host { min-width: 0; }
+
+/* server-rendered tables (.data-table): the complete no-JS form of a table, styled like .dt */
+.data-table { width: 100%; font-size: var(--fs-data); }
+.data-table thead th {
+  text-align: left; font-weight: 400; color: var(--muted); height: 30px; padding: 0 10px;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.data-table tbody :is(th, td) {
+  text-align: left; font-weight: 400; height: var(--row-h); padding: 0 10px;
+  border-bottom: 1px solid var(--rule); white-space: nowrap;
+}
+.data-table :is(thead, tbody) :is(th, td).num { text-align: right; font-variant-numeric: tabular-nums; }
+.data-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.data-table tbody th a { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--fg); text-decoration: none; }
+.data-table tbody th a:hover, .data-table tbody th a:focus-visible { color: var(--primary-text); text-decoration: underline; }
+.data-table .relay-link .host { overflow: hidden; text-overflow: ellipsis; max-width: 36ch; }
+/* a table that is a panel's whole body: the panel is the frame */
+.panel > .table-wrap { border: 0; border-radius: 0; background: none; }
+
+/* relay page header (mockup relay.html): identicon + url on one line, state · name below */
+.relay-head { display: grid; gap: 4px; margin-bottom: var(--sp-3); min-width: 0; }
+.relay-head .hero-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.relay-head .relay-url { min-width: 0; overflow-wrap: anywhere; }
+.relay-head .hero-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; }
+.relay-head .hero-sub .sep { color: var(--faint); }
+.relay-body { margin-top: var(--sp-3); }
+
+/* facts: a label / value grid (mockup nip-11 panel); nips as small chips */
+.facts { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); gap: 8px 24px; margin: 0; font-size: 12.5px; align-items: baseline; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.facts + .desc, .facts + div { margin-top: var(--sp-3); }
+.nip-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.nip-list li { min-width: 26px; padding: 1px 7px; text-align: center; border: 1px solid var(--border); border-radius: 999px; color: var(--fg); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.relay-body .desc { color: var(--muted); font-family: var(--font-prose); max-width: 72ch; }
+
+/* home entry points (mockup home.html): four cards in a row */
+.entries { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
+@media (max-width: 1023px) { .entries { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.entries .entry { display: grid; gap: 2px; padding: var(--card-pad); color: var(--fg); }
+.entries .entry b { font-weight: 400; font-size: var(--fs-h2); }
+.entries .entry span { color: var(--muted); font-size: 12px; }
+.entries .entry:hover b { color: var(--primary-text); }

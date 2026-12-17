@@ -128,3 +128,98 @@ export function summarize(state: AuditState): Record<TestOutcome, number> {
   for (const s of state.suites) for (const t of s.tests) out[t.outcome]++
   return out
 }
+
+/**
+ * The auditor's suites and their tests, by NIP (libraries/auditor/src/nips/Nip*\/tests, in their index order),
+ * so the page can list what a run will do before anything runs.
+ */
+export const AUDIT_SUITES: Record<number, readonly string[]> = {
+  // in run order (mockups js/pages/relay-audit.js), names as libraries/auditor/src/nips/*/tests has them
+  1: [
+    'EventValidation',
+    'EventPersistence',
+    'FilterIds',
+    'FilterAuthor',
+    'FilterKinds',
+    'FilterTags',
+    'FilterRange',
+    'FilterInclusiveRange',
+    'FilterLimit',
+    'FilterLimitOrder',
+    'FilterMulti',
+    'FilterEmptyLists',
+    'FilterUnknownKeys',
+    'FilterSemantics',
+    'ReplaceableEvents',
+    'EphemeralEvents',
+    'AddressableEvents',
+    'SubscriptionLifecycle',
+    'SubscriptionIsolation',
+    'LimitLive',
+    'OkMessagePrefixes',
+    'ClosedMessagePrefixes',
+    'ChildPath',
+  ],
+  2: ['ContactList'],
+  9: ['DeleteByETag', 'DeleteByATag', 'DeletionEventPersists', 'RejectCrossAuthorDeletion'],
+  11: ['ValidateSchema', 'EnforceMaxMessageLength', 'EnforceMaxSubscriptions', 'EnforceCreatedAtBounds'],
+  13: ['AcceptSufficientPow', 'RejectInsufficientPow'],
+  22: ['Comments'],
+  40: ['RejectExpiredOnIngest', 'ExpiredNotServed'],
+  42: [
+    'DetectChallenge',
+    'CompleteHandshake',
+    'RejectWrongChallenge',
+    'RejectWrongRelay',
+    'RejectStaleTimestamp',
+    'RequireAuthClosed',
+  ],
+  45: ['CountResponse'],
+  50: ['SameCaseSearch', 'InvertedCaseSearch'],
+  70: ['RejectUnauthenticated', 'AcceptAuthenticated'],
+  77: ['NegOpen'],
+}
+
+/** "NIP-01" for 1; the NIP number of an auditor suite key ("Nip01" → 1), or null. */
+export const nipLabel = (n: number): string => `NIP-${String(n).padStart(2, '0')}`
+export function suiteNip(key: string): number | null {
+  const m = /(\d{1,4})/.exec(key)
+  return m ? Number(m[1]) : null
+}
+
+/** The suites a run covers: NIP-01 and NIP-11 always, the others when the relay says it supports them. */
+export const plannedSuites = (nips: readonly number[]): number[] =>
+  Object.keys(AUDIT_SUITES)
+    .map(Number)
+    .filter((n) => n === 1 || n === 11 || nips.includes(n))
+
+export type TestRow = { name: string; state: TestOutcome | 'now' | 'wait'; message?: string }
+export type SuiteView = { nip: number; state: 'waiting' | 'running' | 'done'; tests: TestRow[] }
+
+/** The planned suites with whatever the run has reported so far (tests the catalogue lacks are appended). */
+export function suiteViews(nips: readonly number[], state: AuditState): SuiteView[] {
+  const planned = plannedSuites(nips)
+  const extra = state.suites
+    .map((s) => suiteNip(s.key))
+    .filter((n): n is number => n != null && !planned.includes(n))
+  return [...planned, ...extra].map((nip) => {
+    const ran = state.suites.find((s) => suiteNip(s.key) === nip)
+    const got = new Map((ran?.tests ?? []).map((t) => [t.key, t]))
+    const names = [
+      ...(AUDIT_SUITES[nip] ?? []),
+      ...[...got.keys()].filter((k) => !AUDIT_SUITES[nip]?.includes(k)),
+    ]
+    let current = ran?.state === 'running' && state.status === 'running'
+    const tests: TestRow[] = names.map((name) => {
+      const t = got.get(name)
+      if (t) return t.message ? { name, state: t.outcome, message: t.message } : { name, state: t.outcome }
+      if (current) {
+        current = false
+        return { name, state: 'now' }
+      }
+      return { name, state: 'wait' }
+    })
+    const st = !ran ? 'waiting' : ran.state === 'done' ? 'done' : 'running'
+    return { nip, state: st, tests }
+  })
+}

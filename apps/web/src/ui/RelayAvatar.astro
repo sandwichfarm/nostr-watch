@@ -1,0 +1,25 @@
+---
+// The relay's identicon for server-rendered pages (mockups js/core.js › identicon): the same mirrored 5×5 cells
+// as RelayIdent's canvas, as crisp SVG rects, so it paints without JavaScript. The fill is the relay's own colour
+// for each scheme (domain/pastel.ts › relayTintColor), so the marker and the name agree.
+import { identiconCells, relayTintColor } from '../domain/pastel.ts'
+
+interface Props {
+  url: string
+  class?: string
+}
+const { url, class: cls = 'avatar' } = Astro.props
+const cells = identiconCells(url)
+const style = `--id-d: ${relayTintColor(url, 'dark')}; --id-l: ${relayTintColor(url, 'light')}`
+---
+
+<svg
+  class:list={[cls, 'id-svg']}
+  viewBox="0 0 5 5"
+  shape-rendering="crispEdges"
+  aria-hidden="true"
+  data-seed={url}
+  style={style}
+>
+  {cells.map(([x, y]) => <rect x={x} y={y} width="1" height="1" />)}
+</svg>

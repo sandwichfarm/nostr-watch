@@ -1,6 +1,13 @@
 import type { Snapshot } from '../snapshot/schema.ts'
 import { relayPath } from '../domain/relay-path.ts'
-import { RELAY_TABS, monitorPath, npub, operatorPath, pagedRelays, softwarePath } from '../seo/routes.ts'
+import {
+  RELAY_TABS,
+  monitorPath,
+  operatorLabel,
+  operatorPath,
+  pagedRelays,
+  softwarePath,
+} from '../seo/routes.ts'
 import * as md from './md.ts'
 import { envelope } from './json.ts'
 
@@ -16,11 +23,7 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
   const relays = pagedRelays(snap, maxRelayPages)
   // the relays table's operator column: the operator's name, else a short npub (mockups js/core.js › opName)
   const opNames = new Map(snap.operators.map((o) => [o.pubkey, o.name]))
-  const opLabel = (pk: string | null) => {
-    if (!pk) return null
-    const n = npub(pk)
-    return opNames.get(pk) || `${n.slice(0, 10)}…${n.slice(-4)}`
-  }
+  const opLabel = (pk: string | null) => (pk ? operatorLabel(pk, opNames.get(pk)) : null)
   const pages: AgentPage[] = [
     {
       path: '/',

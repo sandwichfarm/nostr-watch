@@ -2,7 +2,7 @@
 // Bundled as an external module (no inline island scripts: the CSP only hashes the head script).
 import { mount, unmount } from 'svelte'
 import NappletSlot from './NappletSlot.svelte'
-import { isNapplet, type NappletName } from './policy.ts'
+import { focusRelay, isLook, isNapplet, type NappletName } from './policy.ts'
 import { adoptLate } from '../motion/router.ts'
 
 const mounted = new Map<Element, ReturnType<typeof mount>>()
@@ -18,7 +18,15 @@ export function mountSlots(root: ParentNode = document): number {
       el,
       mount(NappletSlot, {
         target: el,
-        props: { id: el.dataset.slotMount || 'monitors', initial, label: el.dataset.label || 'monitors' },
+        props: {
+          id: el.dataset.slotMount || 'monitors',
+          initial,
+          label: el.dataset.label || 'monitors',
+          chrome: el.dataset.chrome !== 'off',
+          look: isLook(el.dataset.look) ? el.dataset.look : 'default',
+          relay: focusRelay(el.dataset.relay),
+          compact: el.dataset.compact === 'on',
+        },
       }),
     )
     adoptLate(el)

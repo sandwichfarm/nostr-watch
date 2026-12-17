@@ -1,0 +1,258 @@
+---
+// relay · overview (mockups js/pages/relay.js): vitals with micro-viz, per-monitor open rtt beside uptime, the
+// check and NIP-11 summaries that lead to the sub-pages, then peers. The snapshot has no rtt history and no
+// uptime history: those viz render the mockup's empty state ("—", unlit cells, an empty chart), never values.
+import Sparkline from '../../ui/Sparkline.svelte'
+import UptimeStrip from '../../ui/UptimeStrip.svelte'
+import { relayTint } from '../../domain/pastel.ts'
+import { relayPath } from '../../domain/relay-path.ts'
+import { ago, text } from '../../domain/format.ts'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { operatorPath, softwarePath } from '../../seo/routes.ts'
+import { NIP_CELLS, checkSummary, fmtN, monRows, nipHref, peersOf, type Peer } from '../relay-view.ts'
+import type { SnapshotRelay } from '../../snapshot/schema.ts'
+
+const { relay: r } = Astro.props as { relay: SnapshotRelay }
+const snap = getSnapshot()
+const now = snap.meta.snapshotAt * 1000
+const tint = relayTint(r.url)
+const reads = r.observations
+  .map((o) => o.read)
+  .filter((v): v is number => v != null)
+  .sort((a, b) => a - b)
+const writes = r.observations.filter((o) => o.write != null).length
+const reported = new Set(r.observations.map((o) => o.monitor))
+const perMon = monRows(r, snap, 'open')
+const sums = checkSummary(r)
+const peers = peersOf(r, snap)
+const checks = relayPath(r.url, 'checks')!
+const info = relayPath(r.url, 'info')!
+const days: null[] = Array.from({ length: 30 }, () => null)
+const tone = { ok: 'ok-text', warn: 'warn-text', muted: 'muted' } as const
+const iso = (t: number) => new Date(t * 1000).toISOString()
+const cols: { label: string; list: Peer[]; more: string | null }[] = [
+  { label: 'same operator', list: peers.operator, more: r.operator ? operatorPath(r.operator) : null },
+  {
+    label: 'same software',
+    list: peers.software,
+    more: r.software.family ? softwarePath(r.software.family) : null,
+  },
+  { label: 'same network (asn)', list: peers.network, more: null },
+]
+---
+
+<div class="vitals" data-reveal="vitals">
+  <div class="tile">
+    <dl>
+      <dt class="px-label">open</dt>
+      <dd><span class="px-kpi">{fmtN(r.rtt.open)}</span><span class="unit">ms</span></dd>
+    </dl>
+    <svg
+      class="spark blank"
+      viewBox="0 0 120 26"
+      preserveAspectRatio="none"
+      role="img"
+      aria-label="no rtt history in this snapshot"><line x1="0" y1="13" x2="120" y2="13"></line></svg
+    >
+  </div>
+  <div class="tile">
+    <dl>
+      <dt class="px-label">read</dt>
+      <dd><span class="px-kpi">{fmtN(r.rtt.read)}</span><span class="unit">ms</span></dd>
+    </dl>
+    {reads.length > 1 && <Sparkline values={reads} width={120} label="read rtt per monitor, fastest first" />}
+  </div>
+  <div class="tile">
+    <dl>
+      <dt class="px-label">write</dt>
+      <dd>
+        <span class="px-kpi">{fmtN(r.rtt.write)}</span>{r.rtt.write != null && <span class="unit">ms</span>}
+      </dd>
+    </dl>
+    <span class="tile-note">{r.rtt.write == null ? 'no monitor tests writes' : `${writes} monitors`}</span>
+  </div>
+  <div class="tile">
+    <dl>
+      <dt class="px-label">uptime 30d</dt>
+      <dd><span class="px-kpi">—</span><span class="unit">%</span></dd>
+    </dl>
+    <UptimeStrip days={days} small />
+  </div>
+  <div class="tile">
+    <dl>
+      <dt class="px-label">nips</dt>
+      <dd><span class="px-kpi">{r.nips.length}</span></dd>
+    </dl>
+    <div class="nipcells" aria-hidden="true">
+      {NIP_CELLS.map((n) => <i class={r.nips.includes(n) ? 'on' : ''} title={`nip-${n}`} />)}
+    </div>
+  </div>
+  <div class="tile">
+    <dl>
+      <dt class="px-label">monitors</dt>
+      <dd>
+        <span class="px-kpi">{r.observations.length || r.seenBy}</span><span class="unit"
+          >/{snap.monitors.length}</span
+        >
+      </dd>
+    </dl>
+    <div class="seenbar" aria-hidden="true">
+      {snap.monitors.map((m) => <i class={reported.has(m.pubkey) ? 'on' : ''} />)}
+    </div>
+  </div>
+</div>
+
+<div class="grid-2 pair section">
+  <section class="panel fill" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">open rtt · per monitor</h2>
+      <a class="end" href={checks}>all checks →</a>
+    </div>
+    <div class="fill-list mon-rows">
+      {
+        perMon.map((p) => (
+          <div class="mon-row">
+            <a href={p.href} class="ellipsis">
+              {text(p.name, 60)}
+            </a>
+            <span class="bar tinted" style={`--rc-h: ${tint.h}; --rc-j: ${tint.j.toFixed(3)}`}>
+              <i style={`width: ${p.pct.toFixed(2)}%`} />
+            </span>
+            <span class="num">{p.value ? `${fmtN(p.value)} ms` : '—'}</span>
+            <span class="muted num">
+              <time datetime={iso(p.at)} data-ago>
+                {ago(p.at * 1000, now)}
+              </time>
+            </span>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+  <section class="panel" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">uptime</h2>
+      <span class="end">
+        <span class="seg-ctl xs" role="group" aria-label="window">
+          {
+            ['24h', '7d', '30d'].map((w) => (
+              <button
+                type="button"
+                aria-pressed={w === '30d' ? 'true' : 'false'}
+                disabled
+                title="no uptime history in this snapshot"
+              >
+                {w}
+              </button>
+            ))
+          }
+        </span>
+      </span>
+    </div>
+    <UptimeStrip days={days} />
+    <div class="row muted strip-axis">
+      <span>30 days ago</span><span>no uptime history in this snapshot</span><span>today</span>
+    </div>
+    <div class="panel-sub">
+      <span class="px-label">open rtt · last 48 checks</span><span
+        class="badge"
+        title="the snapshot keeps each monitor's latest check only">not in this snapshot</span
+      >
+    </div>
+    <svg
+      class="chart blank"
+      viewBox="0 0 600 72"
+      preserveAspectRatio="none"
+      role="img"
+      aria-label="no rtt history in this snapshot"
+    >
+      {[0.25, 0.5, 0.75].map((t) => <line class="grid" x1="0" x2="600" y1={t * 72} y2={t * 72} />)}
+    </svg>
+  </section>
+</div>
+
+<div class="grid-2 pair section">
+  <section class="panel" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">checks</h2>
+      <a class="end" href={checks}>per check →</a>
+    </div>
+    {
+      sums.map((s) => (
+        <div class="sum-row">
+          <span class="px-label">{s.k}</span>
+          <span class={tone[s.tone]}>{s.v}</span>
+        </div>
+      ))
+    }
+  </section>
+  <section class="panel" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">nip-11</h2>
+      <a class="end" href={info}>document and validation →</a>
+    </div>
+    <p class="clamp2">
+      {r.description ? text(r.description, 600) : <span class="muted">no description</span>}
+    </p>
+    <div class="row badges">
+      <a class="badge" href={`${info}#validation`}>schema check in your browser</a>
+      {r.requirements.payment && <span class="badge warn">payment required</span>}
+      {r.requirements.auth && <span class="badge">auth required</span>}
+    </div>
+    <div class="chips">
+      {
+        r.nips.map((n) => (
+          <a class="chip xs" href={nipHref(n)}>
+            {n}
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</div>
+
+<div class="grid-3 section">
+  {
+    cols.map((c) => (
+      <section class="panel" data-reveal="card">
+        <div class="panel-head">
+          <h3 class="px-label">{c.label}</h3>
+          {c.more && (
+            <span class="end">
+              <a href={c.more}>all →</a>
+            </span>
+          )}
+        </div>
+        {c.list.length ? (
+          c.list.map((x) => (
+            <div class="peer">
+              <span class={`state ${x.state}`} />
+              <a class="ellipsis grow" href={x.href}>
+                {text(x.host, 120)}
+              </a>
+              <span class="muted num">{fmtN(x.open)}</span>
+            </div>
+          ))
+        ) : (
+          <p class="muted">none in the snapshot</p>
+        )}
+      </section>
+    ))
+  }
+</div>
+
+<style is:global>
+  /* the snapshot's empty series: unlit uptime cells and a chart with only its grid (mockups: no data, no ink) */
+  .relay-body .uptime i.none {
+    background: var(--surface-2);
+    opacity: 1;
+  }
+  .relay-body .chart.blank {
+    height: 72px;
+  }
+  .relay-body .spark.blank line {
+    stroke: var(--rule);
+    stroke-dasharray: 2 3;
+    vector-effect: non-scaling-stroke;
+  }
+</style>

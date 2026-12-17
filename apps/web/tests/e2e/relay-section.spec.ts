@@ -26,7 +26,7 @@ test.describe('relay section', () => {
     await page.getByRole('button', { name: 'run audit' }).click()
     await expect(island).toHaveAttribute('data-audit-status', /running|completed|error/)
     if ((await island.getAttribute('data-audit-status')) === 'running') {
-      await page.getByRole('button', { name: 'cancel audit' }).click()
+      await page.getByRole('button', { name: 'stop' }).click()
       await expect(island).toHaveAttribute('data-audit-status', 'cancelled')
     }
   })
@@ -44,6 +44,10 @@ test.describe('relay section', () => {
 test.describe('fallback', () => {
   test('canonicalises a relay passed to /relays/_/ and refuses private hosts', async ({ page }) => {
     await page.goto('/relays/_/?relay=/relays/wss/Example.COM/')
+    await expect(page.locator('[data-fallback]')).toHaveAttribute('data-fallback', 'ok')
+    await expect(page.locator('[data-fallback] code').first()).toHaveText(/^wss:\/\/example\.com/)
+
+    await page.goto('/relays/_/?url=wss%3A%2F%2FExample.COM%2F')
     await expect(page.locator('[data-fallback]')).toHaveAttribute('data-fallback', 'ok')
     await expect(page.locator('[data-fallback] code').first()).toHaveText(/^wss:\/\/example\.com/)
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   configFor,
   domainsOf,
+  focusRelay,
+  overPage,
   isLook,
   grantedDomains,
   intentToPath,
@@ -153,5 +155,42 @@ describe('napplet policy', () => {
     expect(sameDomains(['shell', 'theme', 'outbox'], ['outbox', 'shell', 'theme', 'theme'])).toBe(true)
     expect(sameDomains(['shell', 'theme'], ['shell', 'theme', 'relay'])).toBe(false)
     expect(sameDomains([], [])).toBe(true)
+  })
+
+  it('focuses the relay look on one canonical relay', () => {
+    expect(isLook('relay')).toBe(true)
+    expect(focusRelay('wss://r.example/')).toBe('wss://r.example/')
+    for (const bad of [null, 'https://r.example/', 'wss://', `wss://${'a'.repeat(600)}.example/`])
+      expect(focusRelay(bad)).toBeNull()
+    expect(configFor('monitor-map', 'relay', 'wss://r.example/')).toEqual({
+      layer: 'relay',
+      relay: 'wss://r.example/',
+      toolbar: false,
+      legend: false,
+      texture: false,
+    })
+    expect(configFor('monitor-map', 'relay', 'javascript:x')).toEqual({})
+    expect(configFor('monitor-globe', 'relay', 'wss://r.example/')).toEqual({})
+    const src = new URL(shellSrc('monitor-map', {}, 'relay', 'wss://r.example/'), 'https://x.example')
+    expect(src.searchParams.get('look')).toBe('relay')
+    expect(src.searchParams.get('relay')).toBe('wss://r.example/')
+    expect(
+      new URL(shellSrc('monitor-map', {}, 'relay', 'nope'), 'https://x.example').searchParams.has('relay'),
+    ).toBe(false)
+    expect(
+      new URL(shellSrc('monitor-map', {}, 'panel', 'wss://r.example/'), 'https://x.example').searchParams.has(
+        'relay',
+      ),
+    ).toBe(false)
+  })
+
+  it('composites a translucent slot colour over the page', () => {
+    expect(overPage('rgba(255, 255, 255, 0.5)', '#000000')).toBe('#808080')
+    expect(overPage('rgb(1 2 3 / 50%)', '#ffffff')).toBe('#808181')
+    expect(overPage('rgb(10, 20, 30)', '#ffffff')).toBe('#0a141e')
+    expect(overPage('#123456', '#ffffff')).toBe('#123456')
+    expect(overPage('rgba(300, 0, 0, 1)', '#000000')).toBeUndefined()
+    expect(overPage('rgba(0, 0, 0, 0.5)', 'nope')).toBe('#000000')
+    expect(overPage(null, '#000000')).toBeUndefined()
   })
 })

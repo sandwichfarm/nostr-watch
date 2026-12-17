@@ -5,16 +5,35 @@
     initialAudit,
     reduceAudit,
     startAudit,
+    nipLabel,
+    plannedSuites,
+    suiteViews,
     summarize,
     type AuditMessage,
     type AuditState,
   } from './audit-model'
 
+  // relay · audit (mockups js/pages/relay-audit.js): the controls, a summary strip, one panel per suite with its
+  // tests, then the log. Opt-in: nothing runs until the button is pressed; until then the suites wait.
   let { url, supportedNips = [] }: { url: string; supportedNips?: number[] } = $props()
 
   let state: AuditState = $state(initialAudit())
   let worker: Worker | null = null
   const counts = $derived(summarize(state))
+  const suites = $derived(suiteViews(supportedNips, state))
+  const planned = $derived(plannedSuites(supportedNips))
+  const total = $derived(suites.reduce((a, s) => a + s.tests.length, 0))
+  const done = $derived(counts.pass + counts.fail + counts.skip)
+  const ran = $derived(counts.pass + counts.fail)
+  const host = $derived.by(() => {
+    try {
+      return new URL(url).host
+    } catch {
+      return url
+    }
+  })
+  const mark = { pass: '✓', fail: '✕', skip: '–', now: '▸', wait: '·' } as const
+  const lineClass = (l: string) => (/: fail$|^error/.test(l) ? 'fail' : /: skip$/.test(l) ? 'skip' : '')
 
   function stop(): void {
     if (worker) {
@@ -49,53 +68,91 @@
 </script>
 
 <div class="audit" data-audit-status={state.status}>
-  <div class="audit-bar">
-    {#if state.status === 'running'}
-      <button type="button" class="btn" onclick={cancel}>cancel audit</button>
-      <span class="muted" aria-live="polite">running · {state.suites.length} suites</span>
-    {:else}
-      <button type="button" class="btn btn-primary" onclick={start}>
-        {state.status === 'idle' ? 'run audit' : 'run again'}
-      </button>
-      <span class="muted">
-        {#if state.status === 'idle'}Opens test connections to this relay from your browser. Nothing runs
-          until you click.
-        {:else if state.status === 'completed'}completed · {counts.pass} pass · {counts.fail} fail · {counts.skip}
-          skip
-        {:else if state.status === 'cancelled'}cancelled
-        {:else}stopped: {state.error}{/if}
-      </span>
-    {/if}
+  <section class="panel audit-ctl" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">audit</h2>
+      <span class="end" aria-live="polite"
+        >{state.status === 'running'
+          ? `running · ${done}/${total}`
+          : state.status === 'completed'
+            ? `completed · in this browser`
+            : state.status === 'cancelled'
+              ? 'stopped'
+              : state.status === 'error'
+                ? `stopped: ${state.error}`
+                : 'not run yet'}</span
+      >
+    </div>
+    <p class="muted">
+      Runs {planned.length} suites ({planned.map(nipLabel).join(', ')}) from your browser: it connects to {host},
+      publishes test events signed by a throwaway key, and reads them back. Nothing is sent to nostr.watch.
+    </p>
+    <div class="row">
+      {#if state.status === 'running'}
+        <button type="button" class="btn sm" onclick={cancel}>stop</button>
+      {:else}
+        <button type="button" class="btn sm primary" onclick={start}>
+          {state.status === 'idle' ? 'run audit' : 'run again'}
+        </button>
+      {/if}
+      <span class="muted"
+        >AUTH relays give false negatives on write tests; those are skipped, not failed.</span
+      >
+    </div>
+  </section>
+  <div class="vitals">
+    <div class="tile">
+      <span class="px-label">pass rate</span><span class="px-kpi"
+        >{ran ? `${Math.round((counts.pass / ran) * 100)}%` : '—'}</span
+      >
+      <div class="meter"><i style:width={`${total ? (done / total) * 100 : 0}%`}></i></div>
+    </div>
+    <div class="tile">
+      <span class="px-label">passed</span><span class="px-kpi ok-text">{counts.pass}</span>
+    </div>
+    <div class="tile">
+      <span class="px-label">failed</span><span class="px-kpi bad-text">{counts.fail}</span>
+    </div>
+    <div class="tile">
+      <span class="px-label">skipped</span><span class="px-kpi muted">{counts.skip}</span>
+    </div>
   </div>
-
-  {#if state.suites.length}
-    <table class="tbl audit-results">
-      <thead><tr><th>nip / suite</th><th>test</th><th>result</th></tr></thead>
-      <tbody>
-        {#each state.suites as suite (suite.key)}
-          {#each suite.tests as t, i (suite.key + ':' + i)}
-            <tr data-outcome={t.outcome}>
-              <td>{i === 0 ? suite.key : ''}</td>
-              <td
-                >{t.key}{#if t.message}<span class="muted"> · {t.message}</span>{/if}</td
-              >
-              <td class="outcome">{t.outcome}</td>
-            </tr>
-          {:else}
-            <tr
-              ><td>{suite.key}</td><td class="muted">{suite.state === 'running' ? 'running…' : 'no tests'}</td
-              ><td></td></tr
-            >
+  <div class="grid-2 section">
+    {#each suites as s (s.nip)}
+      {@const fin = s.tests.filter((t) => t.state !== 'now' && t.state !== 'wait')}
+      <section class="panel suite {s.state}" data-reveal="card">
+        <div class="panel-head">
+          <h2 class="px-label">{nipLabel(s.nip)}</h2>
+          <span class="end"
+            >{#if s.state === 'waiting'}<span class="muted">waiting</span
+              >{:else if s.state === 'running'}<span class="live-text"
+                ><i class="spin" aria-hidden="true"></i> {fin.length}/{s.tests.length}</span
+              >{:else}{fin.filter((t) => t.state === 'pass').length}/{fin.filter((t) => t.state !== 'skip')
+                .length} pass{/if}</span
+          >
+        </div>
+        <div class="tests">
+          {#each s.tests as t (t.name)}
+            <div class="test {t.state}">
+              <span class="mark" aria-hidden="true">{mark[t.state]}</span><span class="name">{t.name}</span
+              ><span class="muted num"></span>{#if t.message}<span class="why">{t.message}</span>{/if}
+            </div>
           {/each}
-        {/each}
-      </tbody>
-    </table>
-  {/if}
-
-  {#if state.log.length}
-    <details class="audit-log">
-      <summary>log · {state.log.length} lines</summary>
-      <pre>{state.log.join('\n')}</pre>
-    </details>
-  {/if}
+        </div>
+      </section>
+    {/each}
+  </div>
+  <section class="panel section" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">log</h2>
+      <span class="end muted">{state.log.length} lines · newest last</span>
+    </div>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable region must take keyboard focus: axe scrollable-region-focusable) -->
+    <pre
+      class="audit-log"
+      aria-live="off"
+      aria-label="audit log"
+      tabindex="0">{#each state.log.slice(-200) as l, i (i)}<span class="jl {lineClass(l)}">{l}</span
+        >{/each}</pre>
+  </section>
 </div>

@@ -162,3 +162,77 @@ export function startChecksLive(
   ready?.()
   return () => sub.unsubscribe()
 }
+
+/**
+ * Look a relay up in the NIP-66 relays (the /relays/_/ fallback): stored 30166 reports for `url`, newest per
+ * monitor, plus the NIPs the newest report lists. Collects until every relay sent EOSE or `ms` passed; resolves
+ * with what arrived (possibly nothing) and never rejects.
+ */
+export function lookupChecks(
+  rt: Runtime,
+  relays: string[],
+  url: string,
+  ms = 2500,
+): Promise<{ checks: ReturnType<typeof checksFrom30166>; nips: number }> {
+  return new Promise((done) => {
+    const events = new Map<string, NostrEvent>()
+    let sub: { unsubscribe(): void } | undefined
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      sub?.unsubscribe()
+      const all = [...events.values()]
+      const newest = all.sort((x, y) => y.created_at - x.created_at)[0]
+      const nips = newest
+        ? new Set(newest.tags.filter((t) => t[0] === 'N' && /^\d+$/.test(t[1] ?? '')).map((t) => t[1])).size
+        : 0
+      done({ checks: checksFrom30166(all, url), nips })
+    }
+    const timer = setTimeout(finish, ms)
+    try {
+      sub = rt.pool.request(relays, { kinds: [KIND_DISCOVERY], '#d': dVariants(url), limit: 50 }).subscribe({
+        next: (e: NostrEvent) => {
+          if (e.kind === KIND_DISCOVERY && !events.has(e.id) && verifyEvent(e)) events.set(e.id, e)
+        },
+        error: () => finish(),
+        complete: () => finish(),
+      })
+      if (settled) sub.unsubscribe()
+    } catch {
+      finish()
+    }
+  })
+}
+
+/** The fallback's vitals from live checks: liveness by the newest report's age, median open/read, monitors. */
+export function fallbackVitals(
+  live: ReturnType<typeof checksFrom30166>,
+  now: number,
+): {
+  state: 'online' | 'stale' | 'offline'
+  open: number | null
+  read: number | null
+  monitors: number
+  last: number
+} | null {
+  const rows = [...live.values()]
+  if (!rows.length) return null
+  const med = (k: 'open' | 'read') => {
+    const v = rows
+      .map((r) => r[k])
+      .filter((x): x is number => x != null)
+      .sort((a, b) => a - b)
+    return v.length ? v[Math.floor(v.length / 2)]! : null
+  }
+  const last = Math.max(...rows.map((r) => r.at))
+  const age = now - last
+  return {
+    state: age <= 2 * 3600 ? 'online' : age <= 24 * 3600 ? 'stale' : 'offline',
+    open: med('open'),
+    read: med('read'),
+    monitors: rows.length,
+    last,
+  }
+}

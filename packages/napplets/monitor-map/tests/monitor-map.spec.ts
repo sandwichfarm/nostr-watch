@@ -62,3 +62,13 @@ test('NAP-CONFIG layer=relays: every placed relay and the monitors, no toolbar, 
   await expect(n.frame.locator('.mm-legend')).toHaveCount(0);
   await expect(n.frame.locator('#app.flat')).toHaveCount(1);
 });
+
+test('NAP-CONFIG layer=relay: one relay and the located monitors that reported it', async ({ page }) => {
+  const placedRelay = events.find((e) => e.kind === 30166 && e.tags.some((t) => t[0] === 'g' && t[1]))!;
+  const relay = placedRelay.tags.find((t) => t[0] === 'd')![1];
+  const n = await open(page, 'monitor-map', { snapshot: true, config: { layer: 'relay', relay, toolbar: false, legend: false, texture: false } });
+  const map = n.frame.getByTestId('map');
+  await expect(map).toHaveAttribute('data-relays', '1');
+  expect(Number(await map.getAttribute('data-monitors'))).toBeGreaterThan(0);
+  await expect(n.frame.locator('#app[data-layer="relay"]')).toHaveCount(1);
+});

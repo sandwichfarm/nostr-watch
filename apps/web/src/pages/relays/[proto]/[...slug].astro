@@ -1,13 +1,14 @@
 ---
 import type { GetStaticPaths } from 'astro'
 import RelaySection from '../../../layouts/RelaySection.astro'
-import Panel from '../../../ui/Panel.svelte'
-import GeoEmpty from '../../../islands/relay/GeoEmpty.svelte'
+import RelayOverview from '../../../layouts/relay/RelayOverview.astro'
+import RelayChecks from '../../../layouts/relay/RelayChecks.astro'
+import RelayGeo from '../../../layouts/relay/RelayGeo.astro'
+import Nip11Live from '../../../islands/relay/Nip11Live.svelte'
+import Audit from '../../../islands/relay/Audit.svelte'
 import { getSnapshot } from '../../../data/snapshot.ts'
 import { config } from '../../../config/index.ts'
-import { RELAY_TABS, monitorPath, pagedRelays, relayParams, type RelayTab } from '../../../seo/routes.ts'
-import { text } from '../../../domain/format.ts'
-import { safeHttpUrl } from '../../../security/urls.ts'
+import { RELAY_TABS, pagedRelays, relayParams, type RelayTab } from '../../../seo/routes.ts'
 import type { SnapshotRelay } from '../../../snapshot/schema.ts'
 
 export const getStaticPaths: GetStaticPaths = () => {
@@ -17,161 +18,35 @@ export const getStaticPaths: GetStaticPaths = () => {
   )
 }
 const { relay: r, sub } = Astro.props as { relay: SnapshotRelay; sub: RelayTab }
-const snap = getSnapshot()
-const monName = new Map(snap.monitors.map((m) => [m.pubkey, m.name ?? m.pubkey.slice(0, 12)]))
-const when = (t: number) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16)
-const ms = (v: number | null) => (v == null ? '—' : String(v))
-const repo = safeHttpUrl(r.software.url ?? '')
-const geoPoint = r.geo ? { lat: r.geo[0], lon: r.geo[1] } : null
+const known = {
+  name: r.name,
+  description: r.description,
+  contact: r.contact,
+  software: r.software.url,
+  version: r.software.version,
+  nips: r.nips,
+}
+const requirements = { auth: r.requirements.auth, payment: r.requirements.payment, pow: r.requirements.pow }
 ---
 
 <RelaySection relay={r} sub={sub}>
+  {sub === '' && <RelayOverview relay={r} />}
+  {sub === 'checks' && <RelayChecks relay={r} />}
   {
-    sub === '' && (
-      <Panel title="facts">
-        <dl class="facts">
-          <dt>software</dt>
-          <dd>
-            {text(r.software.family ?? '—', 60)} {text(r.software.version ?? '', 24)}
-          </dd>
-          <dt>network</dt>
-          <dd>{text(r.network, 20)}</dd>
-          <dt>country</dt>
-          <dd>{text(r.country ?? '—', 60)}</dd>
-          <dt>last seen</dt>
-          <dd>
-            <time datetime={new Date(r.lastSeen * 1000).toISOString()}>{when(r.lastSeen)} utc</time>
-          </dd>
-          <dt>nips</dt>
-          <dd>
-            {r.nips.length ? (
-              <ul class="nip-list" aria-label={`${r.nips.length} supported NIPs`}>
-                {r.nips.map((n) => (
-                  <li>{n}</li>
-                ))}
-              </ul>
-            ) : (
-              '—'
-            )}
-          </dd>
-        </dl>
-        {r.description && <p class="desc">{text(r.description, 1000)}</p>}
-      </Panel>
-    )
-  }
-  {
-    sub === 'checks' && (
-      <div
-        class="table-wrap"
-        data-checks-island
-        data-relay={r.url}
-        data-live={config.sources.nip66.relays.join(',')}
-        data-checks={JSON.stringify(
-          r.observations.map((o) => ({
-            ...o,
-            name: monName.get(o.monitor) ?? o.monitor.slice(0, 12),
-            href: monitorPath(o.monitor),
-          })),
-        )}
-      >
-        <table class="data-table">
-          <caption class="sr-only">checks per monitor</caption>
-          <thead>
-            <tr>
-              <th scope="col">monitor</th>
-              <th scope="col" class="num">
-                open
-              </th>
-              <th scope="col" class="num">
-                read
-              </th>
-              <th scope="col" class="num">
-                write
-              </th>
-              <th scope="col">at</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.observations.map((o) => (
-              <tr>
-                <th scope="row">
-                  <a href={monitorPath(o.monitor)}>
-                    {text(monName.get(o.monitor) ?? o.monitor.slice(0, 12), 60)}
-                  </a>
-                </th>
-                <td class="num">{ms(o.open)}</td>
-                <td class="num">{ms(o.read)}</td>
-                <td class="num">{ms(o.write)}</td>
-                <td>{when(o.at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    sub === 'info' && (
+      <div data-nip11-island data-relay={r.url} data-known={JSON.stringify({ ...known, requirements })}>
+        <Nip11Live url={r.url} {known} {requirements} phase="static" />
       </div>
     )
   }
   {
-    sub === 'info' && (
-      <Panel title="nip-11">
-        <dl class="facts">
-          <dt>name</dt>
-          <dd>{text(r.name ?? '—', 120)}</dd>
-          <dt>contact</dt>
-          <dd>{text(r.contact ?? '—', 120)}</dd>
-          <dt>software</dt>
-          <dd>
-            {repo ? (
-              <a href={repo} rel="noopener noreferrer" target="_blank">
-                {text(r.software.family ?? repo, 60)}
-              </a>
-            ) : (
-              '—'
-            )}
-          </dd>
-          <dt>limitations</dt>
-          <dd>
-            auth {r.requirements.auth ? 'required' : 'no'} · payment{' '}
-            {r.requirements.payment ? 'required' : 'no'} · pow {r.requirements.pow ? 'yes' : 'no'}
-          </dd>
-        </dl>
-        <div data-nip11-island data-relay={r.url}>
-          <p class="muted">Schema validation of the live NIP-11 document runs in the browser.</p>
-        </div>
-      </Panel>
-    )
-  }
-  {
     sub === 'audit' && (
-      <Panel title="audit">
-        <p>
-          The NIP audit runs on demand in your browser against {text(r.url, 200)}. It needs JavaScript and is
-          opt-in.
-        </p>
-        <div data-audit-island data-relay={r.url} data-nips={r.nips.join(',')}>
-          <noscript>
-            <p class="muted">The audit needs JavaScript.</p>
-          </noscript>
-        </div>
-      </Panel>
+      <div data-audit-island data-relay={r.url} data-nips={r.nips.join(',')}>
+        <Audit url={r.url} supportedNips={r.nips} />
+      </div>
     )
   }
-  {
-    sub === 'geo' && (
-      <Panel title="location">
-        <dl class="facts">
-          <dt>country</dt>
-          <dd>{text(r.country ?? '—', 60)}</dd>
-          <dt>isp</dt>
-          <dd>{text(r.isp ?? '—', 80)}</dd>
-          <dt>asn</dt>
-          <dd>{text(r.asn ?? '—', 20)}</dd>
-        </dl>
-        <div data-geo-island data-relay={r.url}>
-          <GeoEmpty points={[geoPoint]} noun="relays" />
-        </div>
-      </Panel>
-    )
-  }
+  {sub === 'geo' && <RelayGeo relay={r} />}
 </RelaySection>
 
 <script>
@@ -179,4 +54,5 @@ const geoPoint = r.geo ? { lat: r.geo[0], lon: r.geo[1] } : null
   deferIslands('[data-audit-island],[data-nip11-island],[data-checks-island],[data-fallback-live]', () =>
     import('../../../islands/relay/mount').then((m) => m.installRelayIslands()),
   )
+  deferIslands('[data-slot-mount]', () => import('../../../napplets/mount.ts'), 'visible')
 </script>

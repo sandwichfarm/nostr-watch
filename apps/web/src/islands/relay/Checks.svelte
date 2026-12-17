@@ -8,16 +8,25 @@
   import { getRuntime } from '../../runtime/store.ts'
   import { monitorPath } from '../../seo/routes.ts'
   import { mergeChecks, sortChecks, startChecksLive, type CheckKey, type CheckRow } from './checks-model.ts'
+  import { ago } from '../../domain/format.ts'
 
-  let { url, initial, relays }: { url: string; initial: CheckRow[]; relays: string[] } = $props()
+  let {
+    url,
+    network = '',
+    initial,
+    relays,
+    now = Date.now(),
+  }: { url: string; network?: string; initial: CheckRow[]; relays: string[]; now?: number } = $props()
 
   // svelte-ignore state_referenced_locally
   let rows: CheckRow[] = $state(initial)
-  let sort: { key: CheckKey; desc: boolean } = $state({ key: 'monitor', desc: false })
-  let frozen: string[] | null = $state(null) // display order held while rows flash
+  // null: the order the page gives (newest report first, as the mockup); a header click sorts
+  let sort = $state<{ key: CheckKey; desc: boolean } | null>(null)
+  let frozen = $state<string[] | null>(null) // display order held while rows flash
+  let open = $state<string | null>(null) // the monitor whose kept report is expanded
   let tbody: HTMLTableSectionElement | undefined = $state()
 
-  const sorted = $derived(sortChecks(rows, sort.key, sort.desc))
+  const sorted = $derived(sort ? sortChecks(rows, sort.key, sort.desc) : rows)
   const shown = $derived.by(() => {
     if (!frozen) return sorted
     const by = new Map(rows.map((r) => [r.monitor, r]))
@@ -25,18 +34,44 @@
     return [...held, ...rows.filter((r) => !frozen!.includes(r.monitor))]
   })
 
-  const when = (t: number) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16)
-  const msText = (v: number | null) => (v == null ? '—' : String(v))
-  const cols: { key: CheckKey; label: string; num?: boolean }[] = [
-    { key: 'open', label: 'open', num: true },
-    { key: 'read', label: 'read', num: true },
-    { key: 'write', label: 'write', num: true },
+  const clock = (t: number) => `${new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16)} utc`
+  const msText = (v: number | null) => (v == null ? '—' : v.toLocaleString('en-US'))
+  const cols: { key: CheckKey; label: string }[] = [
+    { key: 'open', label: 'open' },
+    { key: 'read', label: 'read' },
+    { key: 'write', label: 'write' },
   ]
-  const ariaSort = (k: CheckKey) =>
-    sort.key === k ? (sort.desc ? 'descending' : 'ascending') : ('none' as const)
+  const ariaSort = (k: CheckKey) => (sort?.key === k ? (sort.desc ? 'descending' : 'ascending') : undefined)
   const setSort = (k: CheckKey) => {
     if (frozen) return // the order is held during a flash; a click re-sorts once it ends
-    sort = { key: k, desc: sort.key === k ? !sort.desc : k === 'at' }
+    sort = { key: k, desc: sort?.key === k ? !sort.desc : k === 'at' }
+  }
+  /** What the snapshot keeps of a report: the monitor, its time and its RTT tags (not the signed event). */
+  const kept = (o: CheckRow) =>
+    JSON.stringify(
+      {
+        kind: 30166,
+        pubkey: o.monitor,
+        created_at: o.at,
+        tags: [
+          ['d', url],
+          ...(['open', 'read', 'write'] as const)
+            .filter((k) => o[k] != null)
+            .map((k) => [`rtt-${k}`, String(o[k])]),
+          ...(network ? [['n', network]] : []),
+        ],
+      },
+      null,
+      1,
+    )
+  const toggle = (e: Event, m: string) => {
+    if ((e.target as HTMLElement).closest('a, button')) return
+    open = open === m ? null : m
+  }
+  const onKey = (e: KeyboardEvent, m: string) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    toggle(e, m)
   }
 
   onMount(() => {
@@ -84,8 +119,7 @@
   })
 </script>
 
-<table class="data-table">
-  <caption class="sr-only">checks per monitor</caption>
+<table class="dt" aria-label="reports per monitor">
   <thead>
     <tr>
       <th scope="col" aria-sort={ariaSort('monitor')}
@@ -96,21 +130,41 @@
           ><button type="button" class="sort" onclick={() => setSort(c.key)}>{c.label}</button></th
         >
       {/each}
+      <th scope="col">network</th>
+      <th scope="col">nip-11</th>
+      <th scope="col">geohash</th>
       <th scope="col" aria-sort={ariaSort('at')}
-        ><button type="button" class="sort" onclick={() => setSort('at')}>at</button></th
+        ><button type="button" class="sort" onclick={() => setSort('at')}>reported</button></th
       >
+      <th scope="col">24h open</th>
     </tr>
   </thead>
   <tbody bind:this={tbody}>
     {#each shown as o (o.monitor)}
-      <tr data-monitor={o.monitor}>
-        <th scope="row" data-col="monitor">
+      <tr
+        class="clickable"
+        data-monitor={o.monitor}
+        tabindex="0"
+        onclick={(e) => toggle(e, o.monitor)}
+        onkeydown={(e) => onKey(e, o.monitor)}
+      >
+        <td data-col="monitor">
           {#if o.href}<a href={o.href}>{o.name}</a>{:else}{o.name}{/if}
-        </th>
+        </td>
         <td class="num" data-col="open">{msText(o.open)}</td>
         <td class="num" data-col="read">{msText(o.read)}</td>
         <td class="num" data-col="write">{msText(o.write)}</td>
-        <td data-col="at">{when(o.at)}</td>
+        <td>{network || '—'}</td>
+        <td>—</td>
+        <td>—</td>
+        <td class="muted" data-col="at" title={clock(o.at)}>{ago(o.at * 1000, now)}</td>
+        <td><span class="faint" title="no rtt history in this snapshot">—</span></td>
+      </tr>
+      <tr class="raw-row" hidden={open !== o.monitor}>
+        <td colspan="9">
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable region must take keyboard focus: axe scrollable-region-focusable) -->
+          <pre class="raw" tabindex="0" aria-label="the report as kept in the snapshot">{kept(o)}</pre></td
+        >
       </tr>
     {/each}
   </tbody>

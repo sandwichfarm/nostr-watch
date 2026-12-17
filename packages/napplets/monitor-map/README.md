@@ -10,8 +10,10 @@ Hover for a tooltip, click a monitor to select it (remembered with NAP-STORAGE),
   and no network outside the shell.
 - **Settings (NAP-CONFIG, draft, napplet/naps PR #14 @ bed9cb5):** `layer` (`monitor`, the default above, or
   `relays`: every relay a monitor places, in its own nostr.watch colour, offline ones faint, with every active
-  monitor as a cyan square, on the whole world at 2:1 and without animation), and `toolbar`, `legend` and
-  `texture` (the scanlines), all on by default. Without `config` the defaults apply.
+  monitor as a cyan square, on the whole world at 2:1 and without animation; or `relay`: the one relay named by
+  the `relay` setting, a ws(s) url, in its colour with the located monitors that reported it, the map fitted to
+  them), and `toolbar`, `legend` and `texture` (the scanlines), all on by default. Without `config` the defaults
+  apply.
 - **Snapshots:** when nothing loaded is recent enough for any monitor to count as active (a shell serving an
   hours-old snapshot), activity and relay liveness are judged as of the newest event instead of now.
 - **Intent:** `napplet:monitor-map/open?monitor=<hex pubkey>` selects that monitor.

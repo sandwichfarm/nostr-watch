@@ -401,23 +401,6 @@ select.in { padding-right: 4px; }
 /* a table that is a panel's whole body: the panel is the frame */
 .panel > .table-wrap { border: 0; border-radius: 0; background: none; }
 
-/* relay page header (mockup relay.html): identicon + url on one line, state · name below */
-.relay-head { display: grid; gap: 4px; margin-bottom: var(--sp-3); min-width: 0; }
-.relay-head .hero-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.relay-head .relay-url { min-width: 0; overflow-wrap: anywhere; }
-.relay-head .hero-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; }
-.relay-head .hero-sub .sep { color: var(--faint); }
-.relay-body { margin-top: var(--sp-3); }
-
-/* facts: a label / value grid (mockup nip-11 panel); nips as small chips */
-.facts { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); gap: 8px 24px; margin: 0; font-size: 12.5px; align-items: baseline; }
-.facts dt { color: var(--muted); }
-.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.facts + .desc, .facts + div { margin-top: var(--sp-3); }
-.nip-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.nip-list li { min-width: 26px; padding: 1px 7px; text-align: center; border: 1px solid var(--border); border-radius: 999px; color: var(--fg); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.relay-body .desc { color: var(--muted); font-family: var(--font-prose); max-width: 72ch; }
-
 /* home entry points (mockup home.html): four cards in a row */
 .entries { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
 @media (max-width: 1023px) { .entries { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

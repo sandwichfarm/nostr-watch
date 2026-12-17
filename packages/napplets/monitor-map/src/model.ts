@@ -8,22 +8,44 @@ import type { Observation } from '../../kit/nip66.ts';
 export const LAT_TOP = 84;
 export const LAT_BOTTOM = -58;
 
-/** The latitudes a map shows: `trimmed` (84°N–58°S, the default) or the whole world (90°N–90°S, 2:1). */
-export interface Extent { top: number; bottom: number }
+/**
+ * The part of the world a map shows: `trimmed` (84°N–58°S, the default), the whole world (90°N–90°S, 2:1), or a
+ * box fitted to some points (`fitExtent`), which also narrows the longitudes (`left`/`right`, default ±180°).
+ */
+export interface Extent { top: number; bottom: number; left?: number; right?: number }
 export const TRIMMED: Extent = { top: LAT_TOP, bottom: LAT_BOTTOM };
 export const WORLD: Extent = { top: 90, bottom: -90 };
 
-export interface View extends Extent { w: number; h: number; x0: number; y0: number; mw: number; mh: number }
+export interface View extends Extent { w: number; h: number; x0: number; y0: number; mw: number; mh: number; left: number; right: number }
 
 export function viewport(w: number, h: number, extent: Extent = TRIMMED): View {
-  const ratio = 360 / (extent.top - extent.bottom);
+  const left = extent.left ?? -180, right = extent.right ?? 180;
+  const ratio = (right - left) / (extent.top - extent.bottom);
   let mw = w, mh = w / ratio;
   if (mh > h) { mh = h; mw = h * ratio }
-  return { w, h, x0: (w - mw) / 2, y0: (h - mh) / 2, mw, mh, top: extent.top, bottom: extent.bottom };
+  return { w, h, x0: (w - mw) / 2, y0: (h - mh) / 2, mw, mh, top: extent.top, bottom: extent.bottom, left, right };
 }
 
+/**
+ * A 2:1 box around some points (the nostr.watch relay page's location map): padded by 12° and 8°, at least
+ * 60° by 30°, kept inside the world.
+ */
+export function fitExtent(points: LonLat[]): Extent {
+  if (!points.length) return WORLD;
+  const xs = points.map(([lon]) => lon + 180), ys = points.map(([, lat]) => 90 - lat);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  let w = Math.max(60, x1 - x0 + 24), hh = Math.max(30, y1 - y0 + 16);
+  if (w / hh > 2) hh = w / 2; else w = hh * 2;
+  w = Math.min(360, w); hh = Math.min(180, hh);
+  const vx = Math.max(0, Math.min(360 - w, (x0 + x1) / 2 - w / 2)), vy = Math.max(0, Math.min(180 - hh, (y0 + y1) / 2 - hh / 2));
+  return { left: vx - 180, right: vx - 180 + w, top: 90 - vy, bottom: 90 - vy - hh };
+}
+
+/** The same relay url however a report spells it (case, a trailing slash). */
+export const sameRelay = (a: string, b: string): boolean => a.toLowerCase().replace(/\/+$/, '') === b.toLowerCase().replace(/\/+$/, '');
+
 export function project(v: View, [lon, lat]: LonLat): [number, number] {
-  const x = v.x0 + ((lon + 180) / 360) * v.mw;
+  const x = v.x0 + ((lon - v.left) / (v.right - v.left)) * v.mw;
   const y = v.y0 + ((v.top - Math.max(v.bottom, Math.min(v.top, lat))) / (v.top - v.bottom)) * v.mh;
   return [x, y];
 }

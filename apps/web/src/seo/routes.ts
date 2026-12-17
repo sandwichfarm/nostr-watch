@@ -20,6 +20,13 @@ export type RelayTab = (typeof RELAY_TABS)[number]['sub']
 
 export const npub = (hex: string): string => npubEncode(hex)
 
+/** An operator's display label (mockups js/core.js › opName): its name, else a short npub ("npub1xlqsg…x9xy"). */
+export function operatorLabel(pk: string, name?: string | null): string {
+  if (name) return name
+  const n = npub(pk)
+  return `${n.slice(0, 10)}…${n.slice(-4)}`
+}
+
 /** URL-safe slug for a software family; stable across builds. */
 export function softwareSlug(family: string): string {
   const s = family

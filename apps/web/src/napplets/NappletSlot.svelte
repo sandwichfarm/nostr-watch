@@ -7,6 +7,7 @@
     readSlot,
     shellSrc,
     toHex,
+    overPage,
     writeSlot,
     type Look,
     type NappletName,
@@ -24,6 +25,10 @@
     // look: `panel` puts the napplet bare inside a page's own frame (the relays page's .map panel):
     // no slot border, the surface colour as the napplet's background, and its settings (policy.ts › configFor).
     look = 'default' as Look,
+    // the relay a `relay` look focuses (the relay page's geo map)
+    relay = null as string | null,
+    // compact: the relay geo page's 300 px monitor network slot (mockups pages.css › .napplet-slot.compact)
+    compact = false,
   }: {
     id?: string
     initial?: NappletName
@@ -31,6 +36,8 @@
     chrome?: boolean
     fill?: boolean
     look?: Look
+    relay?: string | null
+    compact?: boolean
   } = $props()
   const store = typeof localStorage === 'undefined' ? null : localStorage
   // Seeded once from the props (and the remembered choice); later switches go through choose().
@@ -42,17 +49,33 @@
   // a fully transparent colour is no colour (rgba(…, 0) would read as black)
   const opaqueHex = (css: string) => (/,\s*0(\.0*)?\)$/.test(css) ? undefined : toHex(css))
 
+  /** The skin's colour for a slot in a panel, measured on a hidden probe (mockups js/shell.js › skinColors). */
+  function slotColour(): string {
+    const probe = document.createElement('div')
+    probe.className = 'panel'
+    probe.style.cssText = 'position:absolute;visibility:hidden'
+    const slot = probe.appendChild(document.createElement('div'))
+    slot.className = 'napplet-slot'
+    document.body.append(probe)
+    const bg = getComputedStyle(slot).backgroundColor
+    probe.remove()
+    return bg
+  }
+
   function pageTheme(): ThemeInput {
     const root = document.documentElement
     const cs = getComputedStyle(root)
     return {
       scheme: root.dataset.scheme === 'light' ? 'light' : 'dark',
       skin: root.dataset.skin,
-      // a bare slot takes its frame's colour (the panel it sits in), so the napplet reads as that panel
+      // a bare slot takes its frame's colour (the panel it sits in), so the napplet reads as that panel; a framed
+      // slot takes the skin's slot colour (translucent over the page), as the mockups' skinColors measures it
       bg:
-        (look === 'panel' && host?.parentElement
+        (look !== 'default' && host?.parentElement
           ? opaqueHex(getComputedStyle(host.parentElement).backgroundColor)
-          : undefined) ?? toHex(cs.getPropertyValue(look === 'panel' ? '--surface' : '--bg')),
+          : look === 'default'
+            ? overPage(slotColour(), cs.getPropertyValue('--bg'))
+            : undefined) ?? toHex(cs.getPropertyValue(look !== 'default' ? '--surface' : '--bg')),
       fg: toHex(cs.getPropertyValue('--fg')),
       // the text-safe accent: napplets set names and links in it, so it must meet text contrast on --bg
       primary: toHex(cs.getPropertyValue('--primary-text') || cs.getPropertyValue('--primary')),
@@ -73,11 +96,11 @@
     if (name === current) return
     current = name
     writeSlot(store, id, name)
-    src = shellSrc(name, pageTheme(), look)
+    src = shellSrc(name, pageTheme(), look, relay)
   }
 
   onMount(() => {
-    src = shellSrc(current, pageTheme(), look)
+    src = shellSrc(current, pageTheme(), look, relay)
     const mo = new MutationObserver(retheme)
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme', 'data-skin'] })
     return () => mo.disconnect()
@@ -85,8 +108,8 @@
 </script>
 
 <div
-  class={['napplet-slot', fill && 'fill']}
-  class:bare={look === 'panel'}
+  class={['napplet-slot', fill && 'fill', compact && 'compact']}
+  class:bare={look !== 'default'}
   bind:this={host}
   data-napplet-slot={id}
   data-current={current}
@@ -106,6 +129,7 @@
   {#if src}
     <iframe
       bind:this={frame}
+      class="napplet-frame"
       {src}
       title={`${label} · ${current}`}
       referrerpolicy="no-referrer"

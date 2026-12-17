@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AUDIT_SUITES,
+  nipLabel,
+  plannedSuites,
+  suiteNip,
+  suiteViews,
   cancelAudit,
   initialAudit,
   isAuditableRelayUrl,
@@ -10,6 +15,9 @@ import {
   toOutcome,
 } from './audit-model'
 import {
+  docText,
+  jsonLines,
+  snapshotDoc,
   fitBounds,
   GEO_HOW,
   GEO_WHY,
@@ -167,5 +175,84 @@ describe('fallback resolver', () => {
     expect(resolveFallback('/relays/https/x.com/')).toEqual({ ok: false, reason: 'invalid' })
     expect(resolveFallback('/relays/wss/127.0.0.1/')).toEqual({ ok: false, reason: 'blocked' })
     expect(resolveFallback('/relays/wss/192.168.1.2/info/')).toEqual({ ok: false, reason: 'blocked' })
+  })
+})
+
+describe('audit suites view', () => {
+  it('labels suites and plans NIP-01 and NIP-11 plus what the relay supports', () => {
+    expect(nipLabel(1)).toBe('NIP-01')
+    expect(nipLabel(42)).toBe('NIP-42')
+    expect(suiteNip('Nip09')).toBe(9)
+    expect(suiteNip('misc')).toBeNull()
+    expect(plannedSuites([])).toEqual([1, 11])
+    expect(plannedSuites([9, 999, 42])).toEqual([1, 9, 11, 42])
+    expect(AUDIT_SUITES[1]![0]).toBe('EventValidation')
+  })
+
+  it('merges a run into the planned suites, marking the next test while running', () => {
+    let st = startAudit(initialAudit(), 1)
+    expect(suiteViews([], st).map((s) => s.state)).toEqual(['waiting', 'waiting'])
+    st = reduceAudit(st, { type: 'suite:start', suite: 'Nip01' })
+    st = reduceAudit(st, {
+      type: 'test:finish',
+      suite: 'Nip01',
+      result: { key: 'EventValidation', passed: true },
+    })
+    st = reduceAudit(st, {
+      type: 'test:finish',
+      suite: 'Nip01',
+      result: { key: 'Extra', passed: false, message: 'nope' },
+    })
+    st = reduceAudit(st, { type: 'suite:start', suite: 'Nip99' })
+    const v = suiteViews([], st)
+    expect(v.map((s) => s.nip)).toEqual([1, 11, 99])
+    const one = v[0]!
+    expect(one.state).toBe('running')
+    expect(one.tests[0]).toEqual({ name: 'EventValidation', state: 'pass' })
+    expect(one.tests[1]).toEqual({ name: 'EventPersistence', state: 'now' })
+    expect(one.tests[2]!.state).toBe('wait')
+    expect(one.tests.at(-1)).toEqual({ name: 'Extra', state: 'fail', message: 'nope' })
+    st = reduceAudit(st, { type: 'suite:finish', suite: 'Nip01', result: {} })
+    expect(suiteViews([], st)[0]!.state).toBe('done')
+  })
+})
+
+describe('nip-11 document view', () => {
+  it('prints JSON two spaces deep with a pointer per line', () => {
+    const lines = jsonLines({ a: [1, { 'b/c': 'x~' }], e: {}, f: [], g: null })
+    expect(lines.map((l) => l.t)).toEqual([
+      '{',
+      '  "a": [',
+      '    1,',
+      '    {',
+      '      "b/c": "x~"',
+      '    }',
+      '  ],',
+      '  "e": {},',
+      '  "f": [],',
+      '  "g": null',
+      '}',
+    ])
+    expect(lines[4]!.p).toBe('/a/1/b~1c')
+    expect(jsonLines(undefined)).toEqual([{ t: 'null', p: '' }])
+  })
+
+  it("rebuilds the snapshot's fields in NIP-11 keys and prints values as text", () => {
+    const k = { name: 'n', description: null, contact: 'c', software: 's', version: '1', nips: [1, 2] }
+    expect(snapshotDoc(k)).toEqual({
+      name: 'n',
+      contact: 'c',
+      software: 's',
+      supported_nips: [1, 2],
+      version: '1',
+    })
+    expect(snapshotDoc({ ...k, name: null, contact: null, software: null, version: null, nips: [] })).toEqual(
+      {},
+    )
+    expect(docText('x')).toBe('x')
+    expect(docText(3)).toBe('3')
+    expect(docText(false)).toBe('false')
+    expect(docText(['en', 2, {}])).toBe('en 2')
+    expect(docText({})).toBe('')
   })
 })

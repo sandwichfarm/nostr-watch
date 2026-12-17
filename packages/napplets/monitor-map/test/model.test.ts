@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Observation } from '../../kit/nip66.ts';
-import { LAT_BOTTOM, LAT_TOP, latestBy, liveness, pingDuration, project, relayPoints, viewport, WORLD } from '../src/model.ts';
+import { LAT_BOTTOM, LAT_TOP, latestBy, liveness, pingDuration, project, relayPoints, viewport, WORLD, fitExtent, sameRelay } from '../src/model.ts';
 
 const o = (monitor: string, url: string, seen: number): Observation => ({ monitor, url, seen }) as Observation;
 
@@ -86,5 +86,28 @@ describe('monitor-map relay points', () => {
     expect(liveness(0, 7201)).toBe('stale');
     expect(liveness(0, 86_400)).toBe('stale');
     expect(liveness(0, 86_401)).toBe('offline');
+  });
+});
+
+describe('fitted relay map', () => {
+  it('boxes the points 2:1, padded, at least 60° wide, inside the world', () => {
+    const e = fitExtent([[-74, 40.7], [-74.2, 40.7]]);
+    expect(e.right! - e.left!).toBe(60);
+    expect(e.top - e.bottom).toBe(30);
+    expect(e.left).toBeLessThan(-74.2);
+    expect(e.right).toBeGreaterThan(-74);
+    const wide = fitExtent([[-170, 60], [170, -50]]);
+    expect(wide.left).toBe(-180);
+    expect(wide.right).toBe(180);
+    expect(fitExtent([])).toEqual(WORLD);
+  });
+  it('projects the fitted box onto the stage', () => {
+    const v = viewport(400, 200, { left: -100, right: -40, top: 55, bottom: 25 });
+    expect(project(v, [-100, 55])).toEqual([0, 0]);
+    expect(project(v, [-40, 25])).toEqual([400, 200]);
+  });
+  it('matches relay urls however a report spells them', () => {
+    expect(sameRelay('wss://A.example/', 'wss://a.example')).toBe(true);
+    expect(sameRelay('wss://a.example/', 'wss://b.example/')).toBe(false);
   });
 });

@@ -16,7 +16,9 @@ test.afterEach(async () => {
 })
 
 const order = (page: Page) =>
-  page.$$eval('[data-checks-island] tbody tr', (trs) => trs.map((t) => (t as HTMLElement).dataset.monitor))
+  page.$$eval('[data-checks-island] tbody tr[data-monitor]', (trs) =>
+    trs.map((t) => (t as HTMLElement).dataset.monitor),
+  )
 const now = () => Math.floor(Date.now() / 1000)
 
 test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed fields, without re-sorting', async ({

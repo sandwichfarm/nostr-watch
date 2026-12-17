@@ -86,6 +86,29 @@ export function toHex(css: string | null | undefined): string | undefined {
   return `#${n.map((x) => x.toString(16).padStart(2, '0')).join('')}`
 }
 
+/** A css colour composited over an opaque page colour, as #rrggbb; undefined when either can't be read. */
+export function overPage(
+  css: string | null | undefined,
+  page: string | null | undefined,
+): string | undefined {
+  const m = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:[\s,/]+([\d.]+)(%?))?\s*\)$/i.exec(
+    (css ?? '').trim(),
+  )
+  const under = toHex(page)
+  if (!m || !under) return toHex(css)
+  const a = m[4] == null ? 1 : Math.min(1, Math.max(0, Number(m[4]) / (m[5] ? 100 : 1)))
+  const base = [1, 3, 5].map((i) => parseInt(under.slice(i, i + 2), 16))
+  const c = [m[1], m[2], m[3]].map(Number)
+  if (c.some((x) => x > 255) || !Number.isFinite(a)) return undefined
+  return `#${c
+    .map((x, i) =>
+      Math.round(x * a + base[i]! * (1 - a))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
+
 export interface IntentRequest {
   archetype?: unknown
   uri?: unknown
@@ -122,25 +145,43 @@ export const isOwnPath = (p: unknown): p is string =>
  * every placed relay in its own colour plus the monitors, on the whole world, with no toolbar,
  * legend or scanlines (the page draws the mockup's legend and caption around it).
  */
-export type Look = 'default' | 'panel'
-export const isLook = (v: unknown): v is Look => v === 'default' || v === 'panel'
+export type Look = 'default' | 'panel' | 'relay'
+export const isLook = (v: unknown): v is Look => v === 'default' || v === 'panel' || v === 'relay'
+
+/** A relay a `relay` look focuses: a ws(s) url that has a canonical page of ours, else null. */
+export const focusRelay = (v: unknown): string | null =>
+  typeof v === 'string' && v.length <= 512 && /^wss?:\/\//i.test(v) && relayPath(v) ? v : null
 
 /**
  * The NAP-CONFIG values this read-only shell holds for a napplet in a slot of this look. The shell
  * is the only writer (NAP-CONFIG, napplet/naps PR #14 @ bed9cb5); values the napplet's schema does
  * not declare are dropped by the config service, so an empty object means "the napplet's defaults".
+ * `relay` is the relay page's geo map: one relay and the monitors that reported it, fitted to them.
  */
-export function configFor(name: NappletName, look: Look): Record<string, unknown> {
+export function configFor(
+  name: NappletName,
+  look: Look,
+  relay: string | null = null,
+): Record<string, unknown> {
   if (look === 'panel' && name === 'monitor-map')
     return { layer: 'relays', toolbar: false, legend: false, texture: false }
+  if (look === 'relay' && name === 'monitor-map' && focusRelay(relay))
+    return { layer: 'relay', relay, toolbar: false, legend: false, texture: false }
   return {}
 }
 
 /** URL of the shell document for a slot; colours are re-validated by the shell itself. */
-export function shellSrc(name: NappletName, t: ThemeInput = {}, look: Look = 'default'): string {
+export function shellSrc(
+  name: NappletName,
+  t: ThemeInput = {},
+  look: Look = 'default',
+  relay: string | null = null,
+): string {
   const th = themeFor(t)
   const q = new URLSearchParams({ napplet: name, scheme: th.scheme })
   if (look !== 'default') q.set('look', look)
+  const focus = look === 'relay' ? focusRelay(relay) : null
+  if (focus) q.set('relay', focus)
   if (HEX6.test(String(t.bg))) q.set('bg', th.colors.background)
   if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
   if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)

@@ -7,6 +7,8 @@ vi.mock('applesauce-core/helpers/event', async (orig) => ({
 import {
   checksFrom30166,
   dVariants,
+  fallbackVitals,
+  lookupChecks,
   mergeChecks,
   parseChecks,
   relaysOf,
@@ -153,6 +155,93 @@ describe('checks model (M8.1)', () => {
     expect(add).toHaveBeenCalledWith(good)
     stop()
     expect(unsub).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('fallback lookup', () => {
+  const pool = (events: unknown[], how: 'complete' | 'error' | 'hang' | 'throw') => {
+    const unsubscribe = vi.fn()
+    return {
+      unsubscribe,
+      rt: {
+        pool: {
+          request: vi.fn(() => {
+            if (how === 'throw') throw new Error('no pool')
+            return {
+              subscribe: (s: {
+                next: (e: unknown) => void
+                complete: () => void
+                error: (e: unknown) => void
+              }) => {
+                for (const e of events) s.next(e)
+                if (how === 'complete') s.complete()
+                if (how === 'error') s.error(new Error('x'))
+                return { unsubscribe }
+              },
+            }
+          }),
+        },
+      },
+    }
+  }
+
+  it("collects until EOSE and counts the newest report's NIPs", async () => {
+    const newer = {
+      ...ev(A, 'wss://r.example/', 20),
+      id: 'n',
+      tags: [...ev(A, 'wss://r.example/', 20).tags, ['N', '1'], ['N', '11'], ['N', '11'], ['N', 'x']],
+    }
+    const { rt, unsubscribe } = pool(
+      [
+        { ...ev(B, 'wss://r.example/', 10), id: 'o' },
+        newer,
+        { ...newer },
+        { ...newer, id: 'bad' },
+        { ...ev(C, 'wss://r.example/', 30), id: 'k', kind: 1 },
+      ],
+      'complete',
+    )
+    const got = await lookupChecks(rt as never, ['wss://m.example'], 'wss://r.example/')
+    expect(rt.pool.request).toHaveBeenCalledWith(['wss://m.example'], {
+      kinds: [30166],
+      '#d': ['wss://r.example/', 'wss://r.example'],
+      limit: 50,
+    })
+    expect([...got.checks.keys()].sort()).toEqual([A, B])
+    expect(got.nips).toBe(2)
+    expect(unsubscribe).toHaveBeenCalled()
+  })
+
+  it('settles on errors, a thrown pool, and the timeout', async () => {
+    expect((await lookupChecks(pool([], 'error').rt as never, [], 'wss://r.example/')).checks.size).toBe(0)
+    expect((await lookupChecks(pool([], 'throw').rt as never, [], 'wss://r.example/')).nips).toBe(0)
+    vi.useFakeTimers()
+    const p = lookupChecks(pool([], 'hang').rt as never, [], 'wss://r.example/', 50)
+    vi.advanceTimersByTime(60)
+    expect((await p).checks.size).toBe(0)
+    vi.useRealTimers()
+  })
+
+  it("reduces live checks to the fallback's vitals", () => {
+    expect(fallbackVitals(new Map(), 0)).toBeNull()
+    const live = checksFrom30166(
+      [
+        { ...ev(A, 'wss://r.example/', 1000, '30'), id: '1' },
+        { ...ev(B, 'wss://r.example/', 900, '90'), id: '2' },
+      ],
+      'wss://r.example/',
+    )
+    expect(fallbackVitals(live, 1000 + 60)).toMatchObject({
+      state: 'online',
+      open: 90,
+      read: 7,
+      monitors: 2,
+      last: 1000,
+    })
+    expect(fallbackVitals(live, 1000 + 5 * 3600)!.state).toBe('stale')
+    expect(fallbackVitals(live, 1000 + 48 * 3600)!.state).toBe('offline')
+    const silent = new Map([[A, { ...row(A, null), read: null }]])
+    expect(fallbackVitals(silent, 100)).toMatchObject({ open: null, read: null })
   })
 })
 

@@ -8,8 +8,10 @@
 // Reduced motion: no pings, the selected monitor's reports are drawn as still cells.
 //
 // Settings (NAP-CONFIG, kit/config.ts), all defaulting to the map above:
-//   layer    `monitor` (one monitor's reports, pinging) or `relays` (every placed relay in its own
-//            colour, every active monitor as a square, the whole world at 2:1, nothing animated)
+//   layer    `monitor` (one monitor's reports, pinging), `relays` (every placed relay in its own
+//            colour, every active monitor as a square, the whole world at 2:1, nothing animated) or
+//            `relay` (one relay, set by `relay`, in its colour and the monitors that reported it, fitted)
+//   relay    the relay url the `relay` layer shows
 //   toolbar  the pause button and the selected-monitor chip
 //   legend   the key in the corner (a shell that draws its own turns it off)
 //   texture  the faint scanlines
@@ -29,7 +31,7 @@ import { loadPrefs, savePrefs } from '../kit/prefs.ts';
 import { spacer } from '../kit/toolbar.ts';
 import { intentOpen } from '@napplet/sdk';
 import { onOpen } from '../kit/links.ts';
-import { latestBy, pingDuration, project, relayPoints, TRIMMED, viewport, WORLD, type RelayPoint, type View } from './src/model.ts';
+import { fitExtent, latestBy, pingDuration, project, relayPoints, sameRelay, TRIMMED, viewport, WORLD, type Extent, type RelayPoint, type View } from './src/model.ts';
 import './styles.css';
 
 const SELECTION = 'monitor-map:selection';
@@ -39,19 +41,22 @@ const SETTINGS = {
   type: 'object' as const,
   additionalProperties: false as const,
   properties: {
-    layer: { type: 'string', title: 'what the map shows', enum: ['monitor', 'relays'], enumDescriptions: ['one monitor and the relays it reports, pinging', 'every placed relay in its own colour, and every monitor'], default: 'monitor' },
+    layer: { type: 'string', title: 'what the map shows', enum: ['monitor', 'relays', 'relay'], enumDescriptions: ['one monitor and the relays it reports, pinging', 'every placed relay in its own colour, and every monitor', 'one relay in its colour and the monitors that reported it, fitted to them'], default: 'monitor' },
+    relay: { type: 'string', title: 'the relay the relay layer shows (a ws or wss url)', default: '' },
     toolbar: { type: 'boolean', title: 'show the toolbar', default: true },
     legend: { type: 'boolean', title: 'show the legend', default: true },
     texture: { type: 'boolean', title: 'scanlines', default: true },
   },
 };
-const settings = await readConfig<{ layer: 'monitor' | 'relays'; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
-const relaysLayer = settings.layer === 'relays';
-const extent = relaysLayer ? WORLD : TRIMMED;
+const settings = await readConfig<{ layer: 'monitor' | 'relays' | 'relay'; relay: string; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
+const focus = settings.layer === 'relay' && /^wss?:\/\/[^\s]{1,500}$/i.test(settings.relay) ? settings.relay : '';
+// the relay layer is the relays layer drawn for one relay and its monitors, in a box fitted to them
+const relaysLayer = settings.layer === 'relays' || !!focus;
+let extent: Extent = relaysLayer && !focus ? WORLD : TRIMMED;
 
 const app = await boot({ toolbar: settings.toolbar });
 app.root.classList.add('mm');
-app.root.dataset.layer = settings.layer;
+app.root.dataset.layer = focus ? 'relay' : relaysLayer ? 'relays' : 'monitor';
 if (!settings.texture) app.root.classList.add('flat');
 const pause = h('button', { class: 'btn pri', type: 'button', 'aria-pressed': 'false', title: 'Pause', 'aria-label': 'Pause' }, '❚❚');
 const chosen = h('span', { class: 'chip', 'data-testid': 'selected' }, '…');
@@ -66,7 +71,7 @@ const legend = relaysLayer
   : h('div', { class: 'mm-legend' }, h('span', {}, h('i', { class: 'k mon' }), 'monitor'), h('span', {}, h('i', { class: 'k sel' }), 'selected'), h('span', {}, h('i', { class: 'k rel' }), 'relay it reports'));
 stage.append(canvas, tip);
 if (settings.legend) stage.append(legend);
-if (relaysLayer) canvas.setAttribute('aria-label', 'map of every relay a NIP-66 monitor places, and the monitors');
+if (relaysLayer) canvas.setAttribute('aria-label', focus ? `map of ${shortUrl(focus)} and the monitors that reported it` : 'map of every relay a NIP-66 monitor places, and the monitors');
 app.body.prepend(stage);
 const ctx = canvas.getContext('2d')!;
 
@@ -125,7 +130,8 @@ function drawRelays(): void {
     });
   }
   ctx.stroke(); ctx.globalAlpha = 1;
-  const d = 1.8 * k, dm = 3.2 * k;
+  // the fitted relay map draws its cells a little larger (mockups js/charts.js › map, fit)
+  const d = 1.8 * k * (focus ? 1.6 : 1), dm = 3.2 * k * (focus ? 1.4 : 1);
   for (const p of points) {
     const [x, y] = project(view, p.at);
     ctx.fillStyle = p.colour; ctx.globalAlpha = p.state === 'offline' ? 0.35 : 1;
@@ -316,14 +322,22 @@ try {
     const at = referenceTime(placed, observed.items);
     const active = await loadActivity(placed, observed.items, at);
     geo = new Map([...all].filter(([pk]) => active.has(pk)));
+    if (focus) {
+      // one relay: its newest placed report, and every located monitor that reported it (active or not)
+      const mine = observed.items.filter((o) => sameRelay(o.url, focus));
+      const by = new Set(mine.map((o) => o.monitor));
+      geo = new Map([...all].filter(([pk]) => by.has(pk)));
+      points = relayPoints(mine, at).slice(0, 1).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, url: focus, at: ll, colour: tinted({ ...p, url: focus }) }] : [] });
+      extent = fitExtent([...points.map((p) => p.at), ...geo.values()]);
+    }
     if (relaysLayer) {
-      points = relayPoints(observed.items, at).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, at: ll, colour: tinted(p) }] : [] });
+      if (!focus) points = relayPoints(observed.items, at).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, at: ll, colour: tinted(p) }] : [] });
       canvas.dataset.relays = String(points.length);
       canvas.dataset.monitors = String(geo.size);
       // the relay colours follow the scheme (light text on dark, dark on light)
       new MutationObserver(() => { points = points.map((p) => ({ ...p, colour: tinted(p) })); draw(performance.now()) }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
       resize();
-      app.status(points.length ? '' : 'no monitor places a relay (g tag)');
+      app.status(points.length ? '' : focus ? 'no monitor places this relay (g tag)' : 'no monitor places a relay (g tag)');
     } else {
       const stored = (await loadPrefs(SELECTION, { monitor: '' })).monitor;
       const first = stored && geo.has(stored) ? stored : [...geo.keys()].sort((a, b) => (reports.get(b)?.length ?? 0) - (reports.get(a)?.length ?? 0))[0];

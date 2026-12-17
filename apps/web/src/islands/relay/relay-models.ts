@@ -147,3 +147,70 @@ export function resolveFallback(pathname: string): FallbackTarget {
   if (!canonicalPath) return { ok: false, reason: 'invalid' }
   return { ok: true, url, canonicalPath }
 }
+
+/* ── NIP-11 document view (mockups js/pages/relay-info.js) ─────── */
+
+export interface JsonLine {
+  /** the printed line */
+  t: string
+  /** the JSON pointer of the value it prints */
+  p: string
+}
+
+const ptrPart = (k: string | number) => String(k).replace(/~/g, '~0').replace(/\//g, '~1')
+
+/** Pretty-print a JSON value two spaces deep, with the JSON pointer of every line (errors pin to lines). */
+export function jsonLines(
+  v: unknown,
+  ptr = '',
+  ind = 0,
+  key: string | null = null,
+  comma = false,
+): JsonLine[] {
+  const pad = '  '.repeat(ind)
+  const pre = key == null ? '' : `${JSON.stringify(key)}: `
+  const c = comma ? ',' : ''
+  if (v && typeof v === 'object') {
+    const arr = Array.isArray(v)
+    const ent: [string | number, unknown][] = arr
+      ? (v as unknown[]).map((x, i) => [i, x])
+      : Object.entries(v as Record<string, unknown>)
+    if (!ent.length) return [{ t: `${pad}${pre}${arr ? '[]' : '{}'}${c}`, p: ptr }]
+    const out: JsonLine[] = [{ t: `${pad}${pre}${arr ? '[' : '{'}`, p: ptr }]
+    ent.forEach(([k, x], i) =>
+      out.push(...jsonLines(x, `${ptr}/${ptrPart(k)}`, ind + 1, arr ? null : String(k), i < ent.length - 1)),
+    )
+    out.push({ t: `${pad}${arr ? ']' : '}'}${c}`, p: ptr })
+    return out
+  }
+  return [{ t: `${pad}${pre}${JSON.stringify(v ?? null)}${c}`, p: ptr }]
+}
+
+/** The relay's NIP-11 fields as the build snapshot keeps them, in NIP-11's own keys (nulls dropped). */
+export interface KnownNip11 {
+  name: string | null
+  description: string | null
+  contact: string | null
+  software: string | null
+  version: string | null
+  nips: number[]
+}
+
+export function snapshotDoc(k: KnownNip11): Record<string, unknown> {
+  const doc: Record<string, unknown> = {}
+  if (k.name) doc.name = k.name
+  if (k.description) doc.description = k.description
+  if (k.contact) doc.contact = k.contact
+  if (k.software) doc.software = k.software
+  if (k.nips.length) doc.supported_nips = k.nips
+  if (k.version) doc.version = k.version
+  return doc
+}
+
+/** A NIP-11 value as display text: strings as they are, lists space-joined, anything else empty. */
+export function docText(v: unknown): string {
+  if (typeof v === 'string') return v
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (Array.isArray(v)) return v.filter((x) => typeof x === 'string' || typeof x === 'number').join(' ')
+  return ''
+}

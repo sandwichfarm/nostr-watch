@@ -17,7 +17,8 @@ Hover for a tooltip, click a monitor to select it (remembered with NAP-STORAGE),
   `monitors` setting when it is given; or `reach`: the relays the monitors named by the `monitors` setting placed,
   in their colours, with those monitors, the map fitted to them; with `places`, the host's own snapshot instead:
   space-separated `lat,lon,o|s|x,wss://relay` entries for relays (online, stale, offline) and `lat,lon,m,<hex>`
-  for monitors, so the map plots what the host page says), `marker` (the monitor cells' `#rrggbb` on the
+  for monitors, so the map plots what the host page says; with `places` and no `monitors`, just those relays,
+  fitted, as an operator's location map), `marker` (the monitor cells' `#rrggbb` on the
   relays-style layers), and `toolbar`, `legend` and `texture` (the
   scanlines), all on by default. Without `config` the defaults
   apply.

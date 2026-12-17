@@ -203,7 +203,8 @@ export function placeOf(
  * not declare are dropped by the config service, so an empty object means "the napplet's defaults".
  * `relay` is the relay page's geo map: one relay and the monitors that reported it, fitted to them.
  * `monitors` is the monitors page's map view: every located monitor (the page's, when it lists them), no relays.
- * `reach` is the monitor page's coverage map: the relays these monitors reported and the monitors, fitted.
+ * `reach` is the monitor page's coverage map: the relays these monitors reported and the monitors, fitted; with
+ * places and no monitors it is the operator page's location map: those relays only, fitted.
  */
 export function configFor(
   name: NappletName,
@@ -247,10 +248,11 @@ function configLook(
       texture: false,
     }
   const reach = focusMonitors(monitors.join(','))
-  if (look === 'reach' && name === 'monitor-map' && reach.length)
+  // some monitors' reach, or (the operator page) just the host's places with no monitor
+  if (look === 'reach' && name === 'monitor-map' && (reach.length || places))
     return {
       layer: 'reach',
-      monitors: reach.join(','),
+      ...(reach.length ? { monitors: reach.join(',') } : {}),
       ...(places ? { places } : {}),
       toolbar: false,
       legend: false,

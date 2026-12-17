@@ -1,56 +1,106 @@
 ---
+// operators (mockups js/pages/operators.js): the island renders the head and the table; the same component renders
+// here at build time, so the page is complete without JavaScript.
 import App from '../../layouts/App.astro'
-import PageHeader from '../../ui/PageHeader.svelte'
+import OperatorsView from '../../islands/tables/OperatorsView.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
-import { npub, operatorPath } from '../../seo/routes.ts'
-import { text } from '../../domain/format.ts'
+import { operatorPath } from '../../seo/routes.ts'
+import { operatorRelays, operatorSummary } from '../../domain/operator-view.ts'
+import { toOperatorRows } from '../../table/others.ts'
 const snap = getSnapshot()
+// the same rows as the data.json twin the island remounts from (agents/pages.ts)
+const rows = toOperatorRows(
+  snap.operators.map((o) => ({
+    ...o,
+    path: operatorPath(o),
+    ...operatorSummary(operatorRelays(snap.relays, o.relays)),
+  })),
+)
+const known = snap.network.operators
 ---
 
 <App
   title="Operators"
-  description={`${snap.network.operators} relay operators, from NIP-11 and NIP-66 data.`}
+  description={`${known} relay operators, from NIP-11 and NIP-66 data.`}
   path="/operators/"
   section="operators"
   fixed
+  shown={{ n: rows.length, total: known, noun: 'operators' }}
 >
-  <PageHeader title="operators" count={`${snap.operators.length} shown of ${snap.network.operators} known`} />
-  <div class="table-wrap scrollpane" data-static-table="operators">
-    <table class="data-table">
-      <caption class="sr-only">operators</caption>
-      <thead><tr><th scope="col">operator</th><th scope="col" class="num">relays</th></tr></thead>
-      <tbody>
-        {
-          snap.operators.map((o) => (
-            <tr>
-              <>
-                <th scope="row">
-                  <a href={operatorPath(o)}>{text(o.name ?? `${npub(o.pubkey).slice(0, 16)}…`, 60)}</a>
-                </th>
-                <td class="num">{o.relays.length}</td>
-              </>
-            </tr>
-          ))
-        }
-      </tbody>
-    </table>
+  <div class="operators-host" data-table-island-host="operators" data-src="data.json" data-known={known}>
+    <OperatorsView rows={rows} known={known} ssr />
   </div>
-  <div class="table-host" data-reveal="board" data-table-island-host="operators" data-src="data.json"></div>
   <script>
     import { deferIslands } from '../../layouts/idle.ts'
     deferIslands('[data-table-island-host]', () =>
       import('../../islands/tables/mount.ts').then((m) => m.installTableIslands()),
     )
   </script>
-  <style>
-    .table-host {
+  <style is:global>
+    /* the island's nodes are the host's children, so the host is the fixed viewport's flex column that the
+       shell's .app-head / .viewhost rules expect (as on the relays and monitors pages) */
+    .app-main > .operators-host {
       flex: 1 1 auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
     }
-    .table-host:empty {
-      display: none;
+    /* mockups pages.css and the inline styles of js/pages/operators.js */
+    :where(.operators-host .viewhost) {
+      min-height: 0;
+    }
+    /* wrapped in :where() so they keep pages.css's place in the cascade (before the shell's .search-field.sm) */
+    :where(.operators-host .search-field) {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: var(--control-h);
+      min-width: 240px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-s);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .operators-host .search-field input {
+      all: unset;
+      flex: 1;
+      min-width: 0;
+      color: var(--fg);
+      font-size: 12.5px;
+    }
+    .operators-host .search-field svg {
+      width: 14px;
+      height: 14px;
+    }
+    @media (max-width: 559px) {
+      :where(.operators-host .search-field) {
+        min-width: 0;
+        flex: 1 1 100%;
+      }
+    }
+    .operators-host .op-dt .op-link {
+      text-decoration: none;
+    }
+    .operators-host .op-dt .op-name {
+      display: block;
+      max-width: 220px;
+    }
+    .operators-host .op-dt .op-mix {
+      gap: 6px;
+    }
+    .operators-host .op-dt .op-mix .share {
+      width: 80px;
+      height: 8px;
+    }
+    .operators-host .op-dt .op-mix-l {
+      max-width: 150px;
+    }
+    .operators-host .op-dt .op-host {
+      max-width: 200px;
+    }
+    .operators-host .op-dt th.sortable {
+      cursor: pointer;
     }
   </style>
 </App>

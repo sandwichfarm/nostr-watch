@@ -77,13 +77,22 @@ const str = (v: unknown, max: number): string | null =>
   typeof v === 'string' && v.trim() ? v.slice(0, max) : null
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-function profileName(content: string): string | null {
+type Profile = { name: string | null; nip05: string | null; about: string | null }
+const NO_PROFILE: Profile = { name: null, nip05: null, about: null }
+
+function profileOf(content: string): Profile {
   try {
     const c = JSON.parse(content) as Record<string, unknown>
-    if (!c || typeof c !== 'object') return null
-    return str(c.display_name, 40) ?? str(c.displayName, 40) ?? str(c.name, 40)
+    if (!c || typeof c !== 'object') return NO_PROFILE
+    const nip05 = str(c.nip05, 120)?.trim().toLowerCase() ?? null
+    return {
+      name: str(c.display_name, 40) ?? str(c.displayName, 40) ?? str(c.name, 40),
+      // a claimed identifier only (name@domain or domain): nothing here verifies it
+      nip05: nip05 && /^(?:[\w.+-]+@)?[\w-]+(?:\.[\w-]+)+$/.test(nip05) ? nip05 : null,
+      about: str(c.about, 600)?.trim() || null,
+    }
   } catch {
-    return null
+    return NO_PROFILE
   }
 }
 
@@ -108,12 +117,12 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
   const leniency = opts.leniency ?? 3
   const named = opts.named ?? {}
 
-  const profiles = new Map<string, string | null>()
+  const profiles = new Map<string, Profile>()
   for (const [pk, e] of latestBy(
     events.filter((e) => e.kind === 0),
     (e) => e.pubkey,
   ))
-    profiles.set(pk, profileName(e.content))
+    profiles.set(pk, profileOf(e.content))
 
   const monitors = new Map<string, SnapshotMonitor>()
   for (const e of latestBy(
@@ -123,7 +132,7 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     const g = longestGeohash(e)
     monitors.set(e.pubkey, {
       pubkey: e.pubkey,
-      name: named[e.pubkey] ?? profiles.get(e.pubkey) ?? null,
+      name: named[e.pubkey] ?? profiles.get(e.pubkey)?.name ?? null,
       nostrwatch: e.pubkey in named,
       frequency: int(tagValues(e, 'frequency')[0]) || 3600,
       checks: [...new Set(tagValues(e, 'c'))].sort(cmp),
@@ -244,7 +253,10 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
   const opMap = new Map<string, string[]>()
   for (const r of all) if (r.operator) opMap.set(r.operator, [...(opMap.get(r.operator) ?? []), r.url])
   const operators: SnapshotOperator[] = [...opMap]
-    .map(([pubkey, urls]) => ({ pubkey, name: profiles.get(pubkey) ?? null, relays: urls.sort(cmp) }))
+    .map(([pubkey, urls]) => {
+      const p = profiles.get(pubkey) ?? NO_PROFILE
+      return { pubkey, name: p.name, nip05: p.nip05, about: p.about, relays: urls.sort(cmp) }
+    })
     .sort((a, b) => b.relays.length - a.relays.length || cmp(a.pubkey, b.pubkey))
 
   const swMap = new Map<string, SnapshotSoftware>()

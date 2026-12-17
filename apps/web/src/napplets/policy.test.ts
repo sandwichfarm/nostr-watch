@@ -265,6 +265,23 @@ describe('napplet policy', () => {
     ).toBe(b)
   })
 
+  // the operator page's location map: the snapshot's places for its relays, with no monitor
+  it('maps a reach look with places and no monitors to a places-only reach layer', () => {
+    const places = '40.823,-74.459,o,wss://op.example/ 52.37,4.9,x,wss://two.example/'
+    expect(configFor('monitor-map', 'reach', null, [], null, places)).toEqual({
+      layer: 'reach',
+      places,
+      toolbar: false,
+      legend: false,
+      texture: false,
+    })
+    // neither monitors nor valid places: still the napplet's defaults
+    expect(configFor('monitor-map', 'reach', null, [], null, 'junk')).toEqual({})
+    const src = new URL(shellSrc('monitor-map', {}, 'reach', null, [], places), 'https://x.example')
+    expect(src.searchParams.get('places')).toBe(places)
+    expect(src.searchParams.has('monitors')).toBe(false)
+  })
+
   // the monitor page's coverage map plots the snapshot's places, not only the napplet's own reports
   it('passes a reach look the places the page snapshot holds, validated', () => {
     const a = 'a'.repeat(64)

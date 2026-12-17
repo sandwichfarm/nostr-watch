@@ -71,7 +71,11 @@ describe('aggregate (synthetic)', () => {
     ],
   })
   const monNoTags = ev({ kind: 10166, pubkey: B, created_at: 999_999 })
-  const prof = ev({ kind: 0, pubkey: C, content: JSON.stringify({ display_name: 'Op' }) })
+  const prof = ev({
+    kind: 0,
+    pubkey: C,
+    content: JSON.stringify({ display_name: 'Op', nip05: 'Op@Example.com', about: '  runs relays  ' }),
+  })
   const badProf = ev({ kind: 0, pubkey: B, content: '{not json' })
   const t0 = 2_000_000
   const r1a = ev({
@@ -195,7 +199,14 @@ describe('aggregate (synthetic)', () => {
   })
   it('groups operators and software', () => {
     expect(s.operators).toEqual([
-      { pubkey: C, name: 'Op', relays: ['wss://one.example/', 'ws://two.example'].sort() },
+      {
+        pubkey: C,
+        name: 'Op',
+        // the profile's claim, normalised (lowercase) and trimmed; nothing verifies it here
+        nip05: 'op@example.com',
+        about: 'runs relays',
+        relays: ['wss://one.example/', 'ws://two.example'].sort(),
+      },
     ])
     expect(s.software[0]).toMatchObject({ family: 'strfry', relays: 2, versions: { '9': 1, unknown: 1 } })
     expect(s.network).toMatchObject({ relays: 3, online: 1, stale: 1, offline: 1, operators: 1, software: 1 })
@@ -211,6 +222,31 @@ describe('aggregate (synthetic)', () => {
     expect(
       JSON.stringify(aggregate(shuffled, { monitors: [A, B], named: { [A]: 'amsterdam' }, leniency: 1.2 })),
     ).toBe(JSON.stringify(s))
+  })
+})
+
+describe('operator profiles', () => {
+  const relay = (pubkey: string) =>
+    ev({
+      kind: 30166,
+      pubkey: A,
+      created_at: 2_000_000,
+      content: JSON.stringify({ pubkey }),
+      tags: [['d', 'wss://op.example/']],
+    })
+  it('drops a nip-05 that is not an identifier, and keeps the rest', () => {
+    const p = ev({
+      kind: 0,
+      pubkey: C,
+      content: JSON.stringify({ name: 'x', nip05: 'not an id <script>', about: 42 }),
+    })
+    const op = aggregate([p, relay(C)], { monitors: [A] }).operators[0]!
+    expect(op).toMatchObject({ name: 'x', nip05: null, about: null })
+  })
+  it('still parses a snapshot written before operators carried nip05 and about', () => {
+    const good = JSON.parse(committed)
+    const old = { ...good, operators: good.operators.map(({ nip05: _n, about: _a, ...o }: any) => o) }
+    expect(() => parseSnapshot(old)).not.toThrow()
   })
 })
 

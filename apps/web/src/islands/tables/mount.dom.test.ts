@@ -264,6 +264,117 @@ describe('table islands mount', () => {
     expect(document.querySelector('table.dt')).not.toBeNull()
     history.replaceState(null, '', location.pathname)
   })
+  it('mounts the operators page view from the twin: columns, search and sort in the URL, row open', async () => {
+    history.replaceState(null, '', '/operators/')
+    const npubC = 'npub1' + 'c'.repeat(58)
+    const operators = [
+      {
+        pubkey: pk('c'),
+        path: `/operators/${npubC}/`,
+        name: 'carol',
+        nip05: 'carol@example.com',
+        relays: ['wss://a', 'wss://b'],
+        online: 2,
+        software: [
+          ['strfry', 1],
+          ['haven', 1],
+        ],
+        countries: ['us'],
+        hosting: [['Hetzner', 2]],
+      },
+      {
+        pubkey: pk('d'),
+        path: '/operators/npub1ddd/',
+        name: null,
+        relays: ['wss://c', 'wss://d', 'wss://e'],
+        online: 1,
+        software: [['nostr-rs-relay', 3]],
+        countries: [],
+        hosting: [['unknown', 3]],
+      },
+    ]
+    document.body.innerHTML =
+      '<span data-shown-n>?</span><div data-table-island-host="operators" data-known="659"><div data-static-table="operators">static</div></div>'
+    expect(await mountTableIslands(document, fake({ data: operators }))).toBe(1)
+    flushSync()
+    await tick()
+    expect(document.querySelector('[data-static-table]')).toBeNull()
+    expect(document.querySelector('.app-row > .muted')!.textContent).toBe(
+      '659 known · nip-11 pubkey and 30166 p tags',
+    )
+    const names = () => [...document.querySelectorAll('tbody .op-name')].map((a) => a.textContent)
+    // most relays first, as in the mockup; an unnamed operator is its short npub
+    expect(names()).toEqual(['npub1ddd…1ddd', 'carol'])
+    expect(
+      [...document.querySelectorAll('thead th')].map((t) => [t.textContent, t.getAttribute('aria-sort')]),
+    ).toEqual([
+      ['operator', null],
+      ['relays', 'descending'],
+      ['online', null],
+      ['software mix', null],
+      ['countries', null],
+      ['hosting', null],
+      ['identity', null],
+    ])
+    const carol = document.querySelectorAll('tbody tr')[1]!
+    expect(carol.querySelector('.sub')!.textContent).toBe(`${npubC.slice(0, 10)}…${npubC.slice(-4)}`)
+    // every relay online: the count is lit
+    expect(carol.querySelector('.ok-text')!.textContent).toBe('2')
+    expect([...carol.querySelectorAll<HTMLElement>('.share span')].map((x) => x.style.width)).toEqual([
+      '50%',
+      '50%',
+    ])
+    expect(carol.querySelector('.op-mix-l')!.textContent).toBe('strfry · haven')
+    // a claimed nip-05 is not shown as verified
+    expect(carol.querySelector('.badge')!.textContent).toBe('nip-05')
+    expect(carol.querySelector('.badge')!.classList.contains('ok')).toBe(false)
+    const dee = document.querySelectorAll('tbody tr')[0]!
+    expect(dee.querySelector('.sub')!.textContent).toBe('no profile')
+    expect(dee.querySelectorAll('td')[4]!.textContent).toBe('—')
+    expect(dee.querySelector('.badge')!.textContent).toBe('unverified')
+    // header sort: relays ascending (it was the default descending), then the operator name
+    const th = (label: string) =>
+      [...document.querySelectorAll<HTMLElement>('thead th')].find((t) => t.textContent === label)!
+    th('relays').click()
+    flushSync()
+    expect(names()).toEqual(['carol', 'npub1ddd…1ddd'])
+    expect(th('relays').getAttribute('aria-sort')).toBe('ascending')
+    expect(location.search).toContain('sort=relays%3Aasc')
+    th('online').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    flushSync()
+    expect(th('online').getAttribute('aria-sort')).toBe('ascending')
+    expect(th('relays').getAttribute('aria-sort')).toBeNull()
+    expect(names()).toEqual(['npub1ddd…1ddd', 'carol'])
+    // software mix does not sort
+    th('software mix').click()
+    flushSync()
+    expect(th('software mix').getAttribute('aria-sort')).toBeNull()
+    // search: the URL keeps it, the status count follows
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="search operators"]')!
+    input.value = 'carol'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    flushSync()
+    expect(names()).toEqual(['carol'])
+    expect(location.search).toContain('q=carol')
+    expect(document.querySelector('[data-shown-n]')!.textContent).toBe('1')
+    input.value = 'nobody'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    flushSync()
+    expect(document.querySelector('tbody .empty')!.textContent).toBe('no operators match this search.')
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    flushSync()
+    // a row click follows its link; clicks on the link itself are left alone
+    let followed = ''
+    const a = document.querySelector<HTMLAnchorElement>('tbody tr a')!
+    a.addEventListener('click', (e) => {
+      e.preventDefault()
+      followed = a.getAttribute('href')!
+    })
+    ;(document.querySelector('tbody tr td.num') as HTMLElement).click()
+    expect(followed).toBe(a.getAttribute('href'))
+    history.replaceState(null, '', location.pathname)
+  })
   it('skips empty data and failed fetches', async () => {
     document.body.innerHTML = '<div data-table-island-host="operators">static</div>'
     expect(await mountTableIslands(document, fake({ data: [] }))).toBe(0)

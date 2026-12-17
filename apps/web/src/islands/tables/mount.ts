@@ -1,5 +1,5 @@
 /**
- * Mounts the monitors (MonitorsView) / operators / software (TableView) islands into `[data-table-island-host]` placeholders.
+ * Mounts the monitors (MonitorsView) / operators (OperatorsView) / software (TableView) islands into `[data-table-island-host]` placeholders.
  * Same CSP-safe pattern as islands/relays/mount.ts: bundled same-origin script, no `client:*`,
  * remount after each ClientRouter swap. Rows come from the page's data.json twin, sanitized by the spec.
  */
@@ -7,7 +7,8 @@ import { mount, unmount } from 'svelte'
 import { adoptLate } from '../../motion/router'
 import TableView from './TableView.svelte'
 import MonitorsView from './MonitorsView.svelte'
-import { SPECS, toMonitorRows, type TableId } from '../../table/others.ts'
+import OperatorsView from './OperatorsView.svelte'
+import { SPECS, toMonitorRows, toOperatorRows, type TableId } from '../../table/others.ts'
 
 type Mounted = ReturnType<typeof mount>
 const live = new Map<Element, Mounted>()
@@ -30,19 +31,29 @@ export async function mountTableIslands(
       const rows = spec.toRows(body.data)
       if (!rows.length || live.has(el)) continue
       el.replaceChildren()
-      // the monitors page is the mockup's own view (head, table.dt, map); the others share the generic island
+      // the monitors and operators pages are the mockup's own views (head, table.dt); software shares the
+      // generic island
       const at = Number(el.dataset.at)
+      const known = Number(el.dataset.known)
       live.set(
         el,
-        id === 'monitors'
-          ? mount(MonitorsView, {
+        id === 'operators'
+          ? mount(OperatorsView, {
               target: el,
               props: {
-                rows: toMonitorRows(body.data),
-                at: Number.isFinite(at) && at > 0 ? at : Date.now() / 1000,
+                rows: toOperatorRows(body.data),
+                known: Number.isFinite(known) && known >= 0 ? known : rows.length,
               },
             })
-          : mount(TableView, { target: el, props: { spec: spec as never, rows: rows as never[] } }),
+          : id === 'monitors'
+            ? mount(MonitorsView, {
+                target: el,
+                props: {
+                  rows: toMonitorRows(body.data),
+                  at: Number.isFinite(at) && at > 0 ? at : Date.now() / 1000,
+                },
+              })
+            : mount(TableView, { target: el, props: { spec: spec as never, rows: rows as never[] } }),
       )
       adoptLate(el)
       n++

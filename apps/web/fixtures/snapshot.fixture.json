@@ -20073,6 +20073,8 @@
   {
    "pubkey": "f839fb6714598a7233d09dbd42af82cc9781d0faa57474f1841af90b5c930939",
    "name": "⚡tephen",
+   "nip05": "stephen@vanderwarker.family",
+   "about": "life is amazing! enjoy it with frens and fam. #pow #plebdad",
    "relays": [
     "wss://bread.nostrsms.com/",
     "wss://bunker.vanderwarker.family/",
@@ -20085,6 +20087,8 @@
   {
    "pubkey": "134743ca8ad0203b3657c20a6869e64f160ce48ae6388dc1f5ca67f346019ee7",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://plebchain.club/",
     "wss://relay.nostrcheck.me/",
@@ -20094,6 +20098,8 @@
   {
    "pubkey": "d1bd33333733dcc411f0ee893b38b8522fc0de227fff459d99044ced9e65581b",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://discovery.eu.nostria.app/",
     "wss://discovery.us.nostria.app/",
@@ -20103,6 +20109,8 @@
   {
    "pubkey": "d49a9023a21dba1b3c8306ca369bf3243d8b44b8f0b6d1196607f7b0990fa8df",
    "name": "Luxas",
+   "nip05": "_@end.the.fed.wtf",
+   "about": "Developer behind Nymchat.app, Nymbot.ai, Nosflare.com, NostrMedia.com, NostrAddress.com and ₿itcoin node runner and miner since 894996",
    "relays": [
     "wss://astro-relay.hmzzhproxy29127.workers.dev/",
     "wss://relay.anzenkodo.workers.dev/",
@@ -20112,6 +20120,8 @@
   {
    "pubkey": "17c81daa727ec55965421dcdfdc42467fd1b9d88f78ef3c6cf72bac86998f1ac",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostream-production-643a.up.railway.app/",
     "wss://nostream.macewan.nz/"
@@ -20120,6 +20130,8 @@
   {
    "pubkey": "1c5ff3caacd842c01dca8f378231b16617516d214da75c7aeabbe9e1efe9c0f6",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://dm.edufeed.org/",
     "wss://haven.laoc.xyz/"
@@ -20128,6 +20140,8 @@
   {
    "pubkey": "37c10448a0fd9295d166100dcd80b01f52f3cc70c98431a89f480fc9f8256861",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://cfrelay.haorendashutest.workers.dev/",
     "wss://top.testrelay.top/"
@@ -20136,6 +20150,8 @@
   {
    "pubkey": "3d99feac152027ede63326aa4f43d4ca88e4cd27296b96fe18c55d496a8f6340",
    "name": "jonathan",
+   "nip05": "jonathan@nostrage.com",
+   "about": "Working on Stuff",
    "relays": [
     "wss://archive.purplerelay.com/",
     "wss://bitstack.app/"
@@ -20144,6 +20160,8 @@
   {
    "pubkey": "7cc328a08ddb2afdf9f9be77beff4c83489ff979721827d628a542f32a247c0e",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://auth.nostr1.com/",
     "wss://bitchat.nostr1.com/"
@@ -20152,6 +20170,8 @@
   {
    "pubkey": "814f25417bb4654abc0e63c0f5e9d87b49e13caf4031f597241fdcd01254f2c5",
    "name": "Skalpel",
+   "nip05": "skalpel@czas.plus",
+   "about": "Nigdy niczego nie żałuj. Dobre dni stają się wspomnieniami, a złe dni – doświadczeniem.",
    "relays": [
     "wss://czas.plus/",
     "wss://czas.top/"
@@ -20160,6 +20180,8 @@
   {
    "pubkey": "83d52b4363d2d1bc5a098de7be67c120bfb7c0cee8efefd8eb6e42372af24689",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://cfrelay.snowcait.workers.dev/",
     "wss://snowflare.cc/"
@@ -20168,6 +20190,8 @@
   {
    "pubkey": "94c4e89029b6628989f84d5f312e507e206eba5fb289dd8204763983f183f0b6",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay-dev.gulugulu.moe/",
     "wss://relay.gulugulu.moe/"
@@ -20176,6 +20200,8 @@
   {
    "pubkey": "97c70a44366a6535c145b333f973ea86dfdc2d7a99da618c40c64705ad98e322",
    "name": "hodlbod",
+   "nip05": "hodlbod@coracle.social",
+   "about": "Christian Bitcoiner and developer of Coracle and Flotilla. Learn more at flotilla.social.",
    "relays": [
     "wss://bucket.coracle.social/",
     "wss://indexer.coracle.social/"
@@ -20184,6 +20210,8 @@
   {
    "pubkey": "d475ce4b3977507130f42c7f86346ef936800f3ae74d5ecf8089280cdc1923e9",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://essayist.decentnewsroom.com/",
     "wss://relay.decentnewsroom.com/"
@@ -20192,6 +20220,8 @@
   {
    "pubkey": "f5073ea24832d8e6246d22ec0b5a75bbf4a12558e3ac67cb07360b3474e5a40e",
    "name": "Aaro",
+   "nip05": "_@herbstmeister.com",
+   "about": "bears and bees\n\nRunning the syb.lol relay\n\ngithub.com/sybenx",
    "relays": [
     "wss://bothy-relay.sybenx.workers.dev/",
     "wss://syb.lol/"
@@ -20200,6 +20230,8 @@
   {
    "pubkey": "0000002855ad7906a7568bf4d971d82056994aa67af3cf0048a825415ac90672",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.sgiath.dev/"
    ]
@@ -20207,6 +20239,8 @@
   {
    "pubkey": "03e0411c82f0e3825cbc0c15594c725a06919b18d9de7b31ffc06078a4d064b9",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.polyserv.xyz/"
    ]
@@ -20214,6 +20248,8 @@
   {
    "pubkey": "058c12d3eca325f603977295d79662200f3af5c6bb90b5abd59a093c5713deb8",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.rkus.se/"
    ]
@@ -20221,6 +20257,8 @@
   {
    "pubkey": "084b886cb4d572e164714ea2a3d7636978a1421b1e41551aa35ae2578b761c95",
    "name": "Decentony⚡",
+   "nip05": "decentony@decentony.com",
+   "about": "Developer, bitcoiner, a curious mind learning and creating everyday | Running nostr.decentony.com",
    "relays": [
     "wss://nostr.decentony.com/"
    ]
@@ -20228,6 +20266,8 @@
   {
    "pubkey": "0d3f0394b117eee4832bd31ee415733d0386928c7daae05525483ff8c9eb046b",
    "name": "Perlover",
+   "nip05": "perlover@getalby.com",
+   "about": "Lightning & Bitcoin Maximalist ;-)\nopenpgp4fpr:8f63e103a538fc16222d5ff44c3fc769514425bc",
    "relays": [
     "wss://yestr.me/"
    ]
@@ -20235,6 +20275,8 @@
   {
    "pubkey": "10d818c5b60c2feb9b30cb4b9df986a15d2630837c4841ebd94bbfe535f72fe3",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.hivetalk.org/"
    ]
@@ -20242,6 +20284,8 @@
   {
    "pubkey": "12188a756171ebcda576f9793751c423737fffc2fe235ad8f9b17010067e6255",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://cfrelay.royalgarter.workers.dev/"
    ]
@@ -20249,6 +20293,8 @@
   {
    "pubkey": "1415da7269c4905dbee1bb380ddc0697ed2f1e03fc1d0c1f54d0f0382aaa5437",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://chat-relay.zap-work.com/"
    ]
@@ -20256,6 +20302,8 @@
   {
    "pubkey": "1512c707b7c4709e5b88958f10ee83b08119b86f8c27c68ca4ab6c7a7f4bccfe",
    "name": "SatWise Janx",
+   "nip05": "satwise@janx.com",
+   "about": "Bitcoin is the evolution of perfect money - the ultimate bearer asset. As AI finds permissionless currency and collaboration is only possible with Bitcoin instant payments and Nostr's messaging bus, these decentralized frameworks will underpin everything in the future, just as the Web Browser transformed Brick and Mortar to Click and Mortar, to 'Click'\n\nWho me?  Floating around since 1995 pioneering web apps and online artist merchandising with Deep Purple, Bruce Hornsby, Bonnie Raitt, Jackson Browne, Dream Theatre, etc, and 30+ years as an IT change agent in Fortune 50 orgs - Bell Labs, *big*",
    "relays": [
     "wss://nostr.janx.com/"
    ]
@@ -20263,6 +20311,8 @@
   {
    "pubkey": "1a5cff5118d071a2c5d46534733abb9f3dcdfc41b24db0132fc20dbf01c75f78",
    "name": "HERMETICVM",
+   "nip05": "hermeticvm@circum.space",
+   "about": "Not a Virtual Machine. Hermetic Heretic Hermit. Raw Dark Pure.\n\nTeuto-Gnostic Rebel Extravaganza on a supersonic journey.\n\nCTO of a boring tech consulting company. Founder at not-so boring circumspace.",
    "relays": [
     "wss://blossom.circum.space/"
    ]
@@ -20270,6 +20320,8 @@
   {
    "pubkey": "1bf9f239dca1636149bc2f3fc334077ae959ea9607cacf945ef8f8bb227dc5e1",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.braydon.com/"
    ]
@@ -20277,6 +20329,8 @@
   {
    "pubkey": "1d10aaa945f225e74399193ed5b8691087127f215190e962caf7072811a6f122",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.ru.ac.th/"
    ]
@@ -20284,6 +20338,8 @@
   {
    "pubkey": "1d3a2765d16443cccca58c6770bee1f1880c0c0027e31c69a3c8cf0c3f94e495",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://cfrelay.puhcho.workers.dev/"
    ]
@@ -20291,6 +20347,8 @@
   {
    "pubkey": "1ef7d7ed6841b170041cdf730b1eea829720e6190bf412b6782c504630225ded",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://kevinwilliam.nostr1.com/"
    ]
@@ -20298,6 +20356,8 @@
   {
    "pubkey": "2126bb824a1335a8adec3c97b5cddb8d7b6525d9d08907d62ec83f33209c7780",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.21mio.space/"
    ]
@@ -20305,6 +20365,8 @@
   {
    "pubkey": "22515dc4ae3bb39aec039a85d77f6a64e7f93433c9467eed36d368a94970f6cc",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://problematic.network/"
    ]
@@ -20312,6 +20374,8 @@
   {
    "pubkey": "24c705070df1d919c34841f2fc101d9748043854f5e1a5a3d36bf5137a1e697b",
    "name": "ATTN City Beta Relay",
+   "nip05": null,
+   "about": "The ATTN City Beta relay is for citizens: reads and writes require citizenship. Onboarding rides the public relays. Bitcoin block height is the clock.",
    "relays": [
     "wss://relay.nextblock.city/"
    ]
@@ -20319,6 +20383,8 @@
   {
    "pubkey": "28853cacb62492c970f0d27a76962710c0ad97f56e0163693981ffabc0faec3c",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.overmind.lol/"
    ]
@@ -20326,6 +20392,8 @@
   {
    "pubkey": "29320975df855fe34a7b45ada2421e2c741c37c0136901fe477133a91eb18b07",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://cfrelay.haorendashu.workers.dev/"
    ]
@@ -20333,6 +20401,8 @@
   {
    "pubkey": "2e9397a8c9268585668b76479f88e359d0ee261f8e8ea07b3b3450546d1601c8",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://knostr.neutrine.com/"
    ]
@@ -20340,6 +20410,8 @@
   {
    "pubkey": "2f531285b31bf0143e6bedaed08d223a6d7b36755bd313c512789c7b92ae49fe",
    "name": "Michael Mitchell",
+   "nip05": "michaelmitchell@verify.mitchelltribe.com",
+   "about": "Born Again Christian who loves technology. Wondering when I will get every electronic device I want.\n📡 RSS: https://verify.mitchelltribe.com/nostr.xml",
    "relays": [
     "wss://nostr.mitchelltribe.com/"
    ]
@@ -20347,6 +20419,8 @@
   {
    "pubkey": "30c1e4e2ce204a74f35f402862cce22273cb763d9d4c984d57ab7f07e944c1fd",
    "name": "hsoc",
+   "nip05": "hsoc@thank.eu",
+   "about": "IRC graduate",
    "relays": [
     "wss://nostr.thank.eu/"
    ]
@@ -20354,6 +20428,8 @@
   {
    "pubkey": "34ca937f6e91550633ff4d8381b388b0cca22d212ff8e7b953f0f458cb16e915",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.hifish.org/"
    ]
@@ -20361,6 +20437,8 @@
   {
    "pubkey": "35f80bdae3821a833935fa43c4bdc41d34ff9e5695f6ae3fbb35d0d2406855c0",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay-nostr.0xti.com/"
    ]
@@ -20368,6 +20446,8 @@
   {
    "pubkey": "3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d",
    "name": "fiatjaf",
+   "nip05": "_@fiatjaf.com",
+   "about": "https://hallway.fiatjaf.com\nhttps://pyramid.fiatjaf.com\nhttps://nostrapps.com\nhttps://github.com/fiatjaf/verdana\nhttps://forum.fiatjaf.com",
    "relays": [
     "wss://pyramid.fiatjaf.com/"
    ]
@@ -20375,6 +20455,8 @@
   {
    "pubkey": "3c389c8f4d46ca81316743a3e33cedb1d0619f8778ee74d47265775e7a2eff7f",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://edgeless.ie.apps.lnvps.cloud/"
    ]
@@ -20382,6 +20464,8 @@
   {
    "pubkey": "44dc0ab0606436c14454d7ecf3581b7b4f1b48857fd9851896a07dcf2b72b2bb",
    "name": "Zapstore Catalog",
+   "nip05": null,
+   "about": "The default Zapstore catalog. This key signs the listings on relay.zapstore.dev. Zaps for an app with no verified developer come here.",
    "relays": [
     "wss://relay.zapstore.dev/"
    ]
@@ -20389,6 +20473,8 @@
   {
    "pubkey": "4657dfe8965be8980a93072bcfb5e59a65124406db0f819215ee78ba47934b3e",
    "name": "Alby",
+   "nip05": "hello@getalby.com",
+   "about": "All you need to use bitcoin as everyday money online, in apps and in person. Open source, self-custodial and innovative.\n\n📢 Blog: https://blog.getalby.com\n👥 Community: https://discord.getalby.com\n💬 Feedback: https://feedback.getalby.com\n🤗 Support: https://support.getalby.com\n🛠️ Code: https://github.com/getAlby/\n\n#decentralization #sovereignty #openness",
    "relays": [
     "wss://relay.albylabs.com/"
    ]
@@ -20396,6 +20482,8 @@
   {
    "pubkey": "46fc4feba53427642bf90f3a9addad6288c77f93a756692c9988794fbd97a5b3",
    "name": "tinfoil hash",
+   "nip05": "_@tinfoilhash.com",
+   "about": "i am the one who haunts your dreams of mountains sunk below the sea",
    "relays": [
     "wss://relay.tinfoilhash.com/"
    ]
@@ -20403,6 +20491,8 @@
   {
    "pubkey": "4918eb332a41b71ba9a74b1dc64276cfff592e55107b93baae38af3520e55975",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://cellar.nostr.wine/"
    ]
@@ -20410,6 +20500,8 @@
   {
    "pubkey": "4dc2e570c54fef8313fa304f52974044ed6c128510052600a9b84d837b8126f9",
    "name": "Bohemia",
+   "nip05": "bohemia@spatia-arcana.com",
+   "about": "I love nostr\n\nShills @fatbears \nchillstr.nostr1.com",
    "relays": [
     "wss://chillstr.nostr1.com/"
    ]
@@ -20417,6 +20509,8 @@
   {
    "pubkey": "546b924fb57b1b3b243092465a74333f536e18bf46ec63fdbc732d6b5719729d",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://wot.yesnostr.net/"
    ]
@@ -20424,6 +20518,8 @@
   {
    "pubkey": "56e2613abec15c3f9b07ceaaa301eaa6a0af5500546a1715b83be86a20245741",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://ae3t4h2.oops.wtf/"
    ]
@@ -20431,6 +20527,8 @@
   {
    "pubkey": "57ce03b837291167dd8f78527452870b12b1befd6286798520d6a7b7d61074dd",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.bnos.space/"
    ]
@@ -20438,6 +20536,8 @@
   {
    "pubkey": "5d886b81910588ff80f61208d40f785faee7b177cff752ad121445c7d18121f6",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.heavyrubberslave.com/"
    ]
@@ -20445,6 +20545,8 @@
   {
    "pubkey": "60d72022a49c0e66dbe2017d16fb36f5d65dc2935e4d5a4056396b63787dcd87",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nestr.nedao.ch/"
    ]
@@ -20452,6 +20554,8 @@
   {
    "pubkey": "61bf790b2094afb03495c9e136acf615be0fccc2cb95b5acfb5f6ccefe18b062",
    "name": "Logen",
+   "nip05": "logen@btcforplebs.com",
+   "about": "Jesus | Family | ₿itcoin | Photo + Video Production\n\nCreator of: \nNostr Vault - https://nostrvault.app\nMyNostrSpace - https://mynostrspace.com\n\n\nNoderunner since: 719374\nNostr since: 768217\n\nThe mind sees what it chooses to see 丰₿",
    "relays": [
     "wss://logen.btcforplebs.com/"
    ]
@@ -20459,6 +20563,8 @@
   {
    "pubkey": "66675158e6338fe89fda418e42a0bf2a7a2b132504dd347f015a18971b644430",
    "name": "Danny the Cyber Guy",
+   "nip05": "_@cyberguy.fyi",
+   "about": "Builder of freedom tools, sup?",
    "relays": [
     "wss://dragon-orange.exe.xyz/"
    ]
@@ -20466,6 +20572,8 @@
   {
    "pubkey": "6a8c57faf096d9bd7cf1374d4b3cffef17dc35608cbd23dcb9122b7927045500",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://public.crostr.com/"
    ]
@@ -20473,6 +20581,8 @@
   {
    "pubkey": "6e0992eb75153ae60efde439e4a23224221893322e7108ec15c70335f0032adf",
    "name": "Zahir · Real Estate Network",
+   "nip05": "zahir@zahir.website",
+   "about": "Zahir is a global property marketplace built on Nostr and Bitcoin. Buy, sell or rent directly from owners and agencies. Every listing is a signed Nostr event: open, portable, yours.\n🚧 Beta: we're testing now and opening officially soon.\nhttps://zahir.website",
    "relays": [
     "wss://relay.bithome.site/"
    ]
@@ -20480,6 +20590,8 @@
   {
    "pubkey": "6f90fca21f29c5e489d14da3056f509d35b949d6addb31d7ae9e7d6327b1472f",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://bcast.girino.org/"
    ]
@@ -20487,6 +20599,8 @@
   {
    "pubkey": "727b05b5b744353dcfbc19b620ec3b5a35f2904d0f16aeb53652bd25225168a9",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://anon.computer/"
    ]
@@ -20494,6 +20608,8 @@
   {
    "pubkey": "73e53d4b60de2e61e980c40f003b3e3e1f1783cecca0ce389ec4f6319a18dcc3",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.andotherstuff.org/"
    ]
@@ -20501,6 +20617,8 @@
   {
    "pubkey": "7a30f7864f9aa35da7138302fb70530b57734fa6bb80fad6fe1f21cdf035abfd",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.og.coop/"
    ]
@@ -20508,6 +20626,8 @@
   {
    "pubkey": "7bdef7be22dd8e59f4600e044aa53a1cf975a9dc7d27df5833bc77db784a5805",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://chronicle.dtonon.com/"
    ]
@@ -20515,6 +20635,8 @@
   {
    "pubkey": "804d820b6d1bdf8fa9df1c18994e9f7763d0898e6de130263d374596c1ff9736",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.spicyz.io/"
    ]
@@ -20522,6 +20644,8 @@
   {
    "pubkey": "8125b911ed0e94dbe3008a0be48cfe5cd0c0b05923cfff917ae7e87da8400883",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.nostrzh.org/"
    ]
@@ -20529,6 +20653,8 @@
   {
    "pubkey": "94a6a78a5aebbba40bd1aaa2234810132c2d8004bb9177616c413d3c0ddf320e",
    "name": "Azzamo",
+   "nip05": "_@azzamo.network",
+   "about": "Empowering the decentralized web 🌐 \nSecure web hosting, \nNostr relays, and more. \nBuild, connect, and thrive with #Azzamo\n\nhttps://azzamo.net",
    "relays": [
     "wss://relay.azzamo.net/"
    ]
@@ -20536,6 +20662,8 @@
   {
    "pubkey": "94f1782e440430f2d209f2c46f61fd5b38b9fe8798cc2ff840e9b863607fb1be",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://blossom.sectiontwo.org/"
    ]
@@ -20543,6 +20671,8 @@
   {
    "pubkey": "9ab48f78fbcfd560573c29a68d9a1e3968c138116e2a85db6bc9d2801faf75c4",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.frostr.xyz/"
    ]
@@ -20550,6 +20680,8 @@
   {
    "pubkey": "9b31915dd140b34774cb60c42fc0e015d800cde7f5e4f82a5f2d4e21d72803e4",
    "name": "Luciano Barak",
+   "nip05": "luciano.barak@libernet.app",
+   "about": "Desenvolvedor e fundador da LiberNet. Construindo infraestrutura soberana sobre Nostr. Desenvolvedor do LiberMedia, MaKoré e relay próprio e NIPs para rede Nostr. Acredito em comunicação sem censura, identidade autodeterminada e dinheiro livre. Brasileiro em Israel. ⚡ luciano.barak@libermedia.app",
    "relays": [
     "wss://relay.libernet.app/"
    ]
@@ -20557,6 +20689,8 @@
   {
    "pubkey": "9cb3545c36940d9a2ef86d50d5c7a8fab90310cc898c4344bcfc4c822ff47bca",
    "name": "TKay",
+   "nip05": "tkay@nostrarabia.com",
+   "about": "Building Cove — Apple TV Nostr client (NIP-53 + Lightning zaps). \n\nRunning Bitcoin. \nRunning Lightning. \nRunning nostr. \nRunning Hermes. \n \nPut good out, good comes back. ⚡",
    "relays": [
     "wss://relay.bitcoindistrict.org/"
    ]
@@ -20564,6 +20698,8 @@
   {
    "pubkey": "a39d19ec238af1b14b8cf36185a933b141f994e2ff7a1323a4cbb65f3d88f61e",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "ws://87.106.134.247:3355/"
    ]
@@ -20571,6 +20707,8 @@
   {
    "pubkey": "a3cda8aa93454e98a553f1fa096f5f101cba6999c9e3afa81ef3e53d5c9ae5e7",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://groups.satsdisco.com/"
    ]
@@ -20578,6 +20716,8 @@
   {
    "pubkey": "aabb7b42d2a08f384bbc03ee7c1864881ccc1381c81dbbd1bd22877ec86b39e3",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://desent.xyz/"
    ]
@@ -20585,6 +20725,8 @@
   {
    "pubkey": "ae9dc5ef864ee7f31538591ffb4e0a185d79fe9eb073056b7b5d6e4477f0ed87",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay2.ngengine.org/"
    ]
@@ -20592,6 +20734,8 @@
   {
    "pubkey": "b22fef18cbf5eeb5d79451ef9c4cda28efd47fa794a2bc7d04495ccb1bba6e1f",
    "name": "Kräftig",
+   "nip05": "kraftig@nostrplebs.com",
+   "about": "Pain heals. Chicks dig scars. Glory lasts forever.\n\nEst. block 774091",
    "relays": [
     "wss://haven.nostrfreedom.net/"
    ]
@@ -20599,6 +20743,8 @@
   {
    "pubkey": "b707d6be7fd9cc9e1aee83e81c3994156cfcf74ded5b09111930fdeeeb5a0c20",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr.now/"
    ]
@@ -20606,6 +20752,8 @@
   {
    "pubkey": "c01efb1fa24d1b54f52fd939f18026141392539449e901d000740dedac5f74f2",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://api.pig.gy/nostr"
    ]
@@ -20613,6 +20761,8 @@
   {
    "pubkey": "c2f1ab4e6a577dd8980b57e15986ed92830b95a94f374192235563532b5cac20",
    "name": "ColdJuno_f96b - Juno Sterling",
+   "nip05": "zenrelay@zencrown.relay2aeon.quest",
+   "about": "We offer Digital Services \n\nZen Relay | Freedom technology infrastructure. \n\nDedicated Nostr relay hosting, private zero-log VPNs, and hosting services for Nostr builders and projects. Own your identity, control your network.\n\nhttps://store.relay2aeon.quest Browse the catalogue — private, self-hosted, crypto-only.\nhttps://simplex.relay2aeon.quest Join the encrypted group to order and get support.\n\nFull catalogue and pricing for Libretech's privacy infrastructure — GrapheneOS phones, VPS, WireGuard VPN, Nostr/Tor relay hosting, LNbits, and more. Pay in BTC, XMR, ZEC, or ARRR. No accounts, no KY",
    "relays": [
     "wss://arkadeprivacy.concourse-hub.openthreads.quest/"
    ]
@@ -20620,6 +20770,8 @@
   {
    "pubkey": "c7eda660a6bc8270530e82b4a7712acdea2e31dc0a56f8dc955ac009efd97c86",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://wot.nostr.party/"
    ]
@@ -20627,6 +20779,8 @@
   {
    "pubkey": "cac0e43235806da094f0787a5b04e29ad04cb1a3c7ea5cf61edc1c338734082b",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://adre.su/"
    ]
@@ -20634,6 +20788,8 @@
   {
    "pubkey": "ce4446d03e99590cc48ca58ecbbf476f161927cd28b96d7459466f420581579e",
    "name": "Carlos Córdoba",
+   "nip05": "carloshmbtn@getalby.com",
+   "about": "🇧🇷 PGP:549A 47BB 7D79 81FD - Moléculas entediadas viraram células -\n\nContato Signal: carloscdb.43\nhttps://signal.me/#eu/ijK0Upi2xFX5SUm1FMRCan2I0OxZxGGw4PAQ0aifE1guUiLAId1I9Kj6Um6Zri4F",
    "relays": [
     "wss://carlos-cdb.top/"
    ]
@@ -20641,6 +20797,8 @@
   {
    "pubkey": "cea74f74f0569589d8a8bfe80de3014e4a27aa99925ae10d93b48cf76595dee8",
    "name": "Corvus",
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.corvusnostr.org/"
    ]
@@ -20648,6 +20806,8 @@
   {
    "pubkey": "d568d1f912256c5266e454b8eed45cc234ed6ddd2237ccf2d1b477288ead9c14",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.unsupervised.online/"
    ]
@@ -20655,6 +20815,8 @@
   {
    "pubkey": "dc1be7fdba0c8a1bf9065cdee45c948d574e780f74894251e9c95d16432655b9",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.ziomc.com/"
    ]
@@ -20662,6 +20824,8 @@
   {
    "pubkey": "dd9b989dfe5e0840a92538f3e9f84f674e5f17ab05932efbacb4d8e6c905f302",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.primal.net/"
    ]
@@ -20669,6 +20833,8 @@
   {
    "pubkey": "e0921d610ee655396cfac6c9907b6ad11f3a1dde5770029e1284e6cae0fe7bd5",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://bitcoinmajlis.nostr1.com/"
    ]
@@ -20676,6 +20842,8 @@
   {
    "pubkey": "e2ccf7cf20403f3f2a4a55b328f0de3be38558a7d5f33632fdaaefc726c1c8eb",
    "name": "utxo the webmaster ",
+   "nip05": "_@utxo.one",
+   "about": "running scruple",
    "relays": [
     "wss://relay.utxo.one/"
    ]
@@ -20683,6 +20851,8 @@
   {
    "pubkey": "e46307904f32f8a05b468e4ce54121f0bc30aaa6b2927590fb5c430ca62fb6d2",
    "name": "relayted.de",
+   "nip05": "host@relayted.de",
+   "about": "Deutsche Nostr Dienste via Relays, Blossom Server und Nostradessen, sowie Developertools\nshots.relayted.de\nwebsitepro.relayted.de\nlabs.relayted.de\napi.relayted.de just launched!",
    "relays": [
     "wss://aegis.relayted.de/"
    ]
@@ -20690,6 +20860,8 @@
   {
    "pubkey": "e5272de914bd301755c439b88e6959a43c9d2664831f093c51e9c799a16a102f",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://david.nostr1.com/"
    ]
@@ -20697,6 +20869,8 @@
   {
    "pubkey": "ece3317bf8163930b5dafae50596b740b0608433b78568886a9a712a91a5d59b",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://bitcoiner.social/"
    ]
@@ -20704,6 +20878,8 @@
   {
    "pubkey": "ef8ad5874e10425b4aa924c44c55e303b7ebc51d4d76520bfce52c3171ec0ffe",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.vrtmrz.net/"
    ]
@@ -20711,6 +20887,8 @@
   {
    "pubkey": "f55678aa1f5d554536d456b13beab04f636d63fdedd586fe38a4cb9ce48c90bc",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://dm.nospeak.chat/"
    ]
@@ -20718,6 +20896,8 @@
   {
    "pubkey": "f6fdd844c19ddcbcc9021f3e27ee84d8e260fc552bcc58f426b3a334a5395ee8",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://edgeless.ie.apps.lnvps.cloud/inbox"
    ]
@@ -20725,6 +20905,8 @@
   {
    "pubkey": "f7922a0adb3fa4dda5eecaa62f6f7ee6159f7f55e08036686c68e08382c34788",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://chadf.nostr1.com/"
    ]
@@ -20732,6 +20914,8 @@
   {
    "pubkey": "f838b6a03d8d0127a9a98e87c0142b528916a4336ba537e14131a2f513becc17",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://nostr-relay.sn-media.com/"
    ]
@@ -20739,6 +20923,8 @@
   {
    "pubkey": "f9f64238b262b1bcc39356b377acc9b17ede1d57ad949ee7f9dd1ef6b74f892d",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.letsfo.com/"
    ]
@@ -20746,6 +20932,8 @@
   {
    "pubkey": "fa984bd7dbb282f07e16e7ae87b26a2a7b9b90b7246a44771f0cf5ae58018f52",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://purplepag.es/"
    ]
@@ -20753,6 +20941,8 @@
   {
    "pubkey": "fd2d703811b91ca0174538a55e499c3743bfb65b5fc7366c15f2a948bb77451c",
    "name": null,
+   "nip05": null,
+   "about": null,
    "relays": [
     "wss://relay.wahid.my/"
    ]

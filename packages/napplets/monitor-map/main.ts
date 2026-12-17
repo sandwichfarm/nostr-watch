@@ -17,7 +17,8 @@
 //   monitors the monitors the host knows reported that relay (hex pubkeys, comma-separated), plotted too;
 //            for `monitors`, the ones to plot (empty: all); for `reach`, the monitors whose relays it shows
 //   places   for `reach`, the relays and monitors the host's own snapshot places (src/model.ts › hostPlaces):
-//            when given they are what the map plots, so it shows what the host page says
+//            when given they are what the map plots, so it shows what the host page says; with no
+//            `monitors`, the map is just those relays, fitted (an operator's relays)
 //   marker   the monitor cells' colour on the relays-style layers (#rrggbb; empty: the accent), so a host
 //            draws them in its own monitor colour
 //   toolbar  the pause button and the selected-monitor chip
@@ -63,17 +64,19 @@ const settings = await readConfig<{ layer: 'monitor' | 'relays' | 'relay' | 'mon
 const focus = settings.layer === 'relay' && /^wss?:\/\/[^\s]{1,500}$/i.test(settings.relay) ? settings.relay : '';
 // the reach layer: the relays these monitors reported (the nostr.watch monitor page's coverage map)
 const reach = settings.layer === 'reach' ? hostMonitors(settings.monitors) : [];
-const given = reach.length ? hostPlaces(settings.places) : null;
+const given = settings.layer === 'reach' ? hostPlaces(settings.places) : null;
+// a reach map plots some monitors' relays, or (no monitors) just the host's places: an operator's relays
+const reaching = reach.length > 0 || !!given?.relays.length;
 // the monitors layer: located monitors only (the nostr.watch monitors page's map view)
 const monitorsOnly = settings.layer === 'monitors';
 // the relay and reach layers are the relays layer drawn for some relays and monitors, in a box fitted to them
-const fitted = !!focus || reach.length > 0;
+const fitted = !!focus || reaching;
 const relaysLayer = settings.layer === 'relays' || fitted || monitorsOnly;
 let extent: Extent = relaysLayer && !fitted ? WORLD : TRIMMED;
 
 const app = await boot({ toolbar: settings.toolbar });
 app.root.classList.add('mm');
-app.root.dataset.layer = focus ? 'relay' : reach.length ? 'reach' : monitorsOnly ? 'monitors' : relaysLayer ? 'relays' : 'monitor';
+app.root.dataset.layer = focus ? 'relay' : reaching ? 'reach' : monitorsOnly ? 'monitors' : relaysLayer ? 'relays' : 'monitor';
 if (!settings.texture) app.root.classList.add('flat');
 const pause = h('button', { class: 'btn pri', type: 'button', 'aria-pressed': 'false', title: 'Pause', 'aria-label': 'Pause' }, '❚❚');
 const chosen = h('span', { class: 'chip', 'data-testid': 'selected' }, '…');
@@ -88,7 +91,7 @@ const legend = relaysLayer
   : h('div', { class: 'mm-legend' }, h('span', {}, h('i', { class: 'k mon' }), 'monitor'), h('span', {}, h('i', { class: 'k sel' }), 'selected'), h('span', {}, h('i', { class: 'k rel' }), 'relay it reports'));
 stage.append(canvas, tip);
 if (settings.legend) stage.append(legend);
-if (relaysLayer) canvas.setAttribute('aria-label', focus ? `map of ${shortUrl(focus)} and the monitors that reported it` : reach.length ? 'map of the relays this monitor reached' : monitorsOnly ? 'map of the NIP-66 monitors that publish a location' : 'map of every relay a NIP-66 monitor places, and the monitors');
+if (relaysLayer) canvas.setAttribute('aria-label', focus ? `map of ${shortUrl(focus)} and the monitors that reported it` : reaching ? (reach.length ? 'map of the relays this monitor reached' : 'map of these relays') : monitorsOnly ? 'map of the NIP-66 monitors that publish a location' : 'map of every relay a NIP-66 monitor places, and the monitors');
 app.body.prepend(stage);
 const ctx = canvas.getContext('2d')!;
 
@@ -135,21 +138,26 @@ function drawRelays(): void {
   ctx.clearRect(0, 0, view.w, view.h);
   const k = view.mw / 360;
   ctx.lineWidth = 0.5; ctx.strokeStyle = rule; ctx.beginPath();
-  for (let lon = -150; lon <= 150; lon += 30) { const [x] = project(view, [lon, 0]); ctx.moveTo(x, view.y0); ctx.lineTo(x, view.y0 + view.mh) }
-  for (let lat = -60; lat <= 60; lat += 30) { const [, y] = project(view, [0, lat]); ctx.moveTo(view.x0, y); ctx.lineTo(view.x0 + view.mw, y) }
+  // across the whole world, as the site's SVG maps draw them (a fitted box shows them past its own edges)
+  const [wx0, wy0] = project(view, [-180, 90], false), [wx1, wy1] = project(view, [180, -90], false);
+  for (let lon = -150; lon <= 150; lon += 30) { const [x] = project(view, [lon, 0]); ctx.moveTo(x, wy0); ctx.lineTo(x, wy1) }
+  for (let lat = -60; lat <= 60; lat += 30) { const [, y] = project(view, [0, lat], false); ctx.moveTo(wx0, y); ctx.lineTo(wx1, y) }
   ctx.stroke();
   ctx.strokeStyle = primary; ctx.globalAlpha = 0.32; ctx.beginPath();
   for (const line of WORLD_LINES) {
     let prev: number | null = null;
     line.forEach(([lon, lat], i) => {
-      const [x, y] = project(view, [lon, lat]);
+      // unclamped: a fitted box cuts the coast off at its edges rather than drawing it along them
+      const [x, y] = project(view, [lon, lat], false);
       if (i === 0 || (prev !== null && Math.abs(lon - prev) > 180)) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       prev = lon;
     });
   }
   ctx.stroke(); ctx.globalAlpha = 1;
-  // the fitted relay map draws its cells a little larger (mockups js/charts.js › map, fit)
-  const d = 1.8 * k * (fitted ? 1.6 : 1), dm = 3.2 * k * (fitted ? 1.4 : 1);
+  // the fitted relay map draws its cells a little larger, and never under 0.9° (monitors 1.4°) of the box it is
+  // zoomed to (mockups js/charts.js › map, fit)
+  const deg = view.mw / (view.right - view.left);
+  const d = fitted ? Math.max(0.9 * deg, 1.8 * k * 1.6) : 1.8 * k, dm = fitted ? Math.max(1.4 * deg, 3.2 * k * 1.4) : 3.2 * k;
   for (const p of points) {
     const [x, y] = project(view, p.at);
     ctx.fillStyle = p.colour; ctx.globalAlpha = p.state === 'offline' ? 0.35 : 1;
@@ -350,7 +358,7 @@ try {
       points = relayPoints(mine, at).slice(0, 1).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, url: focus, at: ll, colour: tinted({ ...p, url: focus }) }] : [] });
       extent = fitExtent([...points.map((p) => p.at), ...geo.values()]);
     }
-    if (reach.length) {
+    if (reaching) {
       // the relays these monitors placed, each once at its newest report, and the located monitors themselves
       const by = new Set(reach);
       geo = new Map([...all].filter(([pk]) => by.has(pk)));
@@ -368,13 +376,13 @@ try {
       geo = new Map([...all].filter(([pk]) => !only.size || only.has(pk)));
     }
     if (relaysLayer) {
-      if (!focus && !reach.length && !monitorsOnly) points = relayPoints(observed.items, at).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, at: ll, colour: tinted(p) }] : [] });
+      if (!focus && !reaching && !monitorsOnly) points = relayPoints(observed.items, at).flatMap((p) => { const ll = decodeGeohash(p.geohash); return ll ? [{ ...p, at: ll, colour: tinted(p) }] : [] });
       canvas.dataset.relays = String(points.length);
       canvas.dataset.monitors = String(geo.size);
       // the relay colours follow the scheme (light text on dark, dark on light)
       new MutationObserver(() => { points = points.map((p) => ({ ...p, colour: tinted(p) })); draw(performance.now()) }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
       resize();
-      app.status(monitorsOnly ? (geo.size ? '' : 'no monitor publishes a location (g tag)') : points.length ? '' : focus ? 'no monitor places this relay (g tag)' : reach.length ? 'this monitor places no relay (g tag)' : 'no monitor places a relay (g tag)');
+      app.status(monitorsOnly ? (geo.size ? '' : 'no monitor publishes a location (g tag)') : points.length ? '' : focus ? 'no monitor places this relay (g tag)' : reaching ? 'this monitor places no relay (g tag)' : 'no monitor places a relay (g tag)');
     } else {
       const stored = (await loadPrefs(SELECTION, { monitor: '' })).monitor;
       const first = stored && geo.has(stored) ? stored : [...geo.keys()].sort((a, b) => (reports.get(b)?.length ?? 0) - (reports.get(a)?.length ?? 0))[0];

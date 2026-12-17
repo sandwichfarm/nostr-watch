@@ -8,6 +8,7 @@ import {
   pagedRelays,
   softwarePath,
 } from '../seo/routes.ts'
+import { operatorRelays, operatorSummary } from '../domain/operator-view.ts'
 import * as md from './md.ts'
 import { envelope } from './json.ts'
 
@@ -80,7 +81,12 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
           'operators',
           '/operators/',
           snap,
-          snap.operators.map((o) => ({ ...o, path: operatorPath(o) })),
+          // the list's derived columns (online, software mix, countries, hosting), so the island's rows match
+          snap.operators.map((o) => ({
+            ...o,
+            path: operatorPath(o),
+            ...operatorSummary(operatorRelays(snap.relays, o.relays)),
+          })),
         ),
     },
     {

@@ -32,6 +32,9 @@ describe('monitor-map projection', () => {
   });
   it('clamps latitudes outside the shown band', () => {
     expect(project(v, [0, 89])[1]).toBe(project(v, [0, LAT_TOP])[1]);
+    // unclamped, a latitude past the view falls outside it (the canvas clips it) instead of on its edge
+    expect(project(v, [0, 89], false)[1]).toBeLessThan(project(v, [0, LAT_TOP])[1]);
+    expect(project(v, [0, -89], false)[1]).toBeGreaterThan(project(v, [0, LAT_BOTTOM])[1]);
     expect(project(v, [0, -89])[1]).toBeCloseTo(project(v, [0, LAT_BOTTOM])[1]);
   });
 });

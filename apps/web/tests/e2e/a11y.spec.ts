@@ -12,6 +12,7 @@ const ROUTES = [
   '/monitors/',
   '/monitors/npub1nwza2nxyhjyx6crc97qdvahyr0rr0mf7e3ea9w664wkufxwk5dqqt8x00m/',
   '/operators/',
+  '/operators/npub1lqulkec5tx98yv7snk759tuzejtcr5865468fuvyrtuskhynpyush5qaf3/',
   '/software/',
   '/software/strfry/',
   '/about/',
@@ -24,7 +25,8 @@ const MOUNTED: Record<string, string> = {
   '/relays/': '[data-testid="relays-scroll"] tbody tr[data-url]',
   // the build-time render has the same rows: wait for the island's (it drops the static marker)
   '/monitors/': '[data-testid="monitors-scroll"]:not([data-static-table]) tbody tr',
-  '/operators/': '[data-testid="operators-scroll"] [role="row"]',
+  // the build-time render has the same rows: wait for the island's (it drops the static marker)
+  '/operators/': '[data-testid="operators-scroll"]:not([data-static-table]) tbody tr',
   '/software/': '[data-testid="software-scroll"] [role="row"]',
   '/relays/wss/2-25-5-92.sslip.io/checks/': '[data-checks-island][data-checks-live]',
 }

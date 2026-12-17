@@ -17,7 +17,19 @@ export type MonitorRow = {
   /** it publishes a location (a geohash), so the monitors map can place it */
   located: boolean
 }
-export type OperatorRow = { pubkey: string; name: string | null; path: string; relays: number }
+export type OperatorRow = {
+  pubkey: string
+  name: string | null
+  path: string
+  /** the profile's claimed NIP-05 (never verified here) */
+  nip05: string | null
+  relays: number
+  online: number
+  /** software family → relays, most first */
+  software: [string, number][]
+  countries: string[]
+  hosting: [string, number][]
+}
 export type SoftwareRow = {
   family: string
   url: string | null
@@ -55,6 +67,17 @@ const sitePath = (v: unknown, section: string): string | null => {
 }
 const strList = (v: unknown, max = 32): string[] =>
   Array.isArray(v) ? v.flatMap((x) => (typeof x === 'string' && x ? [x.slice(0, 32)] : [])).slice(0, max) : []
+/** `[label, count][]` from untrusted JSON: strings and finite counts only, at most 64 entries */
+const tallyList = (v: unknown): [string, number][] =>
+  Array.isArray(v)
+    ? v
+        .flatMap((x): [string, number][] =>
+          Array.isArray(x) && typeof x[0] === 'string' && x[0] && num(x[1]) !== null
+            ? [[x[0].slice(0, 64), x[1] as number]]
+            : [],
+        )
+        .slice(0, 64)
+    : []
 const rowsOf = <R>(raw: unknown, f: (o: Record<string, unknown>) => R | null): R[] =>
   (Array.isArray(raw) ? raw : []).slice(0, 20000).flatMap((x) => {
     const r = x && typeof x === 'object' ? f(x as Record<string, unknown>) : null
@@ -110,7 +133,17 @@ export const toOperatorRows = (raw: unknown): OperatorRow[] =>
     const pubkey = hex64(o.pubkey)
     const path = sitePath(o.path, 'operators')
     if (!pubkey || !path) return null
-    return { pubkey, path, name: str(o.name, 120), relays: Array.isArray(o.relays) ? o.relays.length : 0 }
+    return {
+      pubkey,
+      path,
+      name: str(o.name, 120),
+      nip05: str(o.nip05, 120),
+      relays: Array.isArray(o.relays) ? o.relays.length : 0,
+      online: num(o.online) ?? 0,
+      software: tallyList(o.software),
+      countries: strList(o.countries, 64).map((c) => c.toLowerCase()),
+      hosting: tallyList(o.hosting),
+    }
   })
 
 export const toSoftwareRows = (raw: unknown): SoftwareRow[] =>
@@ -209,20 +242,43 @@ export function operatorsSpec(): TableSpec<OperatorRow> {
     label: 'operators',
     toRows: toOperatorRows,
     fields: {
-      operator: { label: 'operator', type: 'text', get: (r) => r.name ?? r.pubkey },
+      operator: { label: 'operator', type: 'text', get: (r) => (r.name ?? r.pubkey).toLowerCase() },
       named: { label: 'has name', type: 'bool', indexed: true, get: (r) => r.name !== null },
       relays: { label: 'relays', type: 'num', get: (r) => r.relays },
+      online: { label: 'online', type: 'num', get: (r) => r.online },
+      countries: { label: 'countries', type: 'num', get: (r) => r.countries.length },
+      software: { label: 'software', type: 'text', get: (r) => r.software.map(([k]) => k).join(' ') },
+      hosting: { label: 'hosting', type: 'text', get: (r) => r.hosting.map(([k]) => k).join(' ') },
+      nip05: { label: 'nip-05', type: 'bool', indexed: true, get: (r) => r.nip05 !== null },
     },
     columns: [
       { key: 'operator', label: 'operator', width: 320 },
       { key: 'relays', label: 'relays', num: true, width: 88, align: 'end' },
+      { key: 'online', label: 'online', num: true, width: 88, align: 'end' },
+      { key: 'software', label: 'software mix', width: 240 },
+      { key: 'countries', label: 'countries', width: 120 },
+      { key: 'hosting', label: 'hosting', width: 200 },
+      { key: 'nip05', label: 'identity', width: 100 },
     ],
-    defaultCols: ['operator', 'relays'],
-    text: (r) => `${r.name ?? ''} ${r.pubkey}`,
+    defaultCols: ['operator', 'relays', 'online', 'software', 'countries', 'hosting', 'nip05'],
+    text: (r) => `${r.name ?? ''} ${r.pubkey} ${r.nip05 ?? ''}`,
     linkCol: 'operator',
     title: (r) => r.name ?? short(r.pubkey),
     path: (r) => r.path,
-    cell: (r, k) => (k === 'relays' ? String(r.relays) : ''),
+    cell: (r, k) =>
+      k === 'relays'
+        ? String(r.relays)
+        : k === 'online'
+          ? String(r.online)
+          : k === 'countries'
+            ? r.countries.join(' ')
+            : k === 'software'
+              ? r.software.map(([s]) => s).join(' · ')
+              : k === 'hosting'
+                ? r.hosting.map(([s]) => s).join(' · ')
+                : k === 'nip05'
+                  ? (r.nip05 ?? '')
+                  : '',
     filters: [
       all(),
       {
@@ -232,8 +288,22 @@ export function operatorsSpec(): TableSpec<OperatorRow> {
         builtin: true,
         filter: { mode: 'and', items: [{ f: 'relays', op: 'ge', v: 2 }] },
       },
+      {
+        id: 'named',
+        name: 'has a profile',
+        pinned: true,
+        builtin: true,
+        filter: { mode: 'and', items: [{ f: 'named', op: 'is', v: true }] },
+      },
     ],
-    columnSets: [{ id: 'default', name: 'default', builtin: true, cols: ['operator', 'relays'] }],
+    columnSets: [
+      {
+        id: 'default',
+        name: 'default',
+        builtin: true,
+        cols: ['operator', 'relays', 'online', 'software', 'countries', 'hosting', 'nip05'],
+      },
+    ],
   }
 }
 

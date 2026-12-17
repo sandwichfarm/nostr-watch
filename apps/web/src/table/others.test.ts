@@ -124,6 +124,47 @@ describe('operators spec', () => {
   })
 })
 
+describe('operators rows', () => {
+  const spec = operatorsSpec()
+  it('carries the list columns from the twin, sanitized', () => {
+    const [r] = spec.toRows([
+      {
+        pubkey: pk('c'),
+        path: '/operators/npub1c/',
+        name: 'carol',
+        nip05: 'carol@example.com',
+        relays: ['wss://a', 'wss://b', 'wss://c'],
+        online: 2,
+        software: [['strfry', 2], ['haven', 1], ['bad'], [7, 1]],
+        countries: ['US', 'de'],
+        hosting: [['Hetzner', 3]],
+      },
+    ])
+    expect(r).toMatchObject({
+      nip05: 'carol@example.com',
+      relays: 3,
+      online: 2,
+      software: [
+        ['strfry', 2],
+        ['haven', 1],
+      ],
+      countries: ['us', 'de'],
+      hosting: [['Hetzner', 3]],
+    })
+    expect(spec.cell(r!, 'online')).toBe('2')
+    expect(spec.cell(r!, 'software')).toBe('strfry · haven')
+    expect(spec.cell(r!, 'countries')).toBe('us de')
+    expect(spec.cell(r!, 'hosting')).toBe('Hetzner')
+    expect(spec.cell(r!, 'nip05')).toBe('carol@example.com')
+    expect(spec.fields.countries!.get(r!)).toBe(2)
+    expect(spec.fields.nip05!.get(r!)).toBe(true)
+    // missing columns read as empty, never invented
+    const [bare] = spec.toRows([{ pubkey: pk('d'), path: '/operators/npub1d/', relays: [] }])
+    expect(bare).toMatchObject({ nip05: null, online: 0, software: [], countries: [], hosting: [] })
+    expect(spec.cell(bare!, 'nip05')).toBe('')
+  })
+})
+
 describe('software spec', () => {
   const spec = softwareSpec()
   it('sanitizes, renders and filters', () => {

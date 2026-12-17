@@ -1,9 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-for (const t of [
-  { id: 'operators', header: 'relays', preset: 'all' },
-  { id: 'software', header: 'relays', preset: 'all' },
-] as const) {
+for (const t of [{ id: 'software', header: 'relays', preset: 'all' }] as const) {
   test(`${t.id} island mounts, sorts and keeps state in the URL`, async ({ page }) => {
     await page.goto(`/${t.id}/`)
     const scroll = page.getByTestId(`${t.id}-scroll`)
@@ -33,6 +30,50 @@ for (const t of [
     )
   })
 }
+
+// the operators page is the mockup's table.dt with its search field (it has no presets): the header cells sort,
+// the search narrows; both live in the URL. Its build-time render has the same rows, so wait for the island.
+test('operators island mounts, sorts, searches and keeps state in the URL', async ({ page }) => {
+  await page.goto('/operators/')
+  const scroll = page.getByTestId('operators-scroll')
+  await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
+  await expect(page.locator('[data-static-table="operators"]')).toHaveCount(0)
+
+  // fixed viewport: on a short window the page itself does not scroll; the island scrolls internally
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await expect.poll(() => scroll.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true)
+  const pageScrolls = await page.evaluate(
+    () => document.scrollingElement!.scrollHeight > document.scrollingElement!.clientHeight + 1,
+  )
+  expect(pageScrolls).toBe(false)
+  await page.setViewportSize({ width: 1280, height: 720 })
+
+  // relays, most first, is the default order; a click sorts ascending
+  const head = page.getByRole('columnheader', { name: 'relays', exact: true })
+  await expect(head).toHaveAttribute('aria-sort', 'descending')
+  await head.click()
+  await expect(page).toHaveURL(/sort=/)
+  await expect(head).toHaveAttribute('aria-sort', 'ascending')
+  const rows = scroll.locator('tbody tr')
+  const all = await rows.count()
+  await page.getByRole('searchbox', { name: 'search operators' }).fill('tephen')
+  await expect(page).toHaveURL(/q=tephen/)
+  await expect(rows).toHaveCount(1)
+  expect(all).toBeGreaterThan(1)
+
+  await page.reload()
+  await expect(page.locator('[data-static-table="operators"]')).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: 'relays', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  )
+  await expect(page.getByRole('searchbox', { name: 'search operators' })).toHaveValue('tephen')
+  await expect(rows).toHaveCount(1)
+  // a row opens its operator
+  await rows.first().locator('td.num').first().click()
+  await expect(page).toHaveURL(/\/operators\/npub1[a-z0-9]+\/$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('⚡tephen')
+})
 
 // the monitors page is the mockup's table.dt: the header cells sort, the presets live in the filter builder.
 // Its build-time render has the same rows, so wait for the island to replace it before using the controls.

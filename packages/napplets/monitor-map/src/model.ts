@@ -44,9 +44,11 @@ export function fitExtent(points: LonLat[]): Extent {
 /** The same relay url however a report spells it (case, a trailing slash). */
 export const sameRelay = (a: string, b: string): boolean => a.toLowerCase().replace(/\/+$/, '') === b.toLowerCase().replace(/\/+$/, '');
 
-export function project(v: View, [lon, lat]: LonLat): [number, number] {
+/** Map a point into the view. `clamp` pins latitudes outside the view to its edge; without it they fall outside
+ * (the canvas clips them), as the site's SVG maps do. */
+export function project(v: View, [lon, lat]: LonLat, clamp = true): [number, number] {
   const x = v.x0 + ((lon - v.left) / (v.right - v.left)) * v.mw;
-  const y = v.y0 + ((v.top - Math.max(v.bottom, Math.min(v.top, lat))) / (v.top - v.bottom)) * v.mh;
+  const y = v.y0 + ((v.top - (clamp ? Math.max(v.bottom, Math.min(v.top, lat)) : lat)) / (v.top - v.bottom)) * v.mh;
   return [x, y];
 }
 

@@ -64,6 +64,10 @@ export const operatorSchema = z
   .object({
     pubkey: hex64,
     name: z.string().nullable(),
+    /** the kind-0 profile's claimed NIP-05 and about text: untrusted, unverified. Optional, so a snapshot
+        written before they were carried (last-good) still parses. */
+    nip05: z.string().nullable().optional(),
+    about: z.string().nullable().optional(),
     relays: z.array(z.string()),
   })
   .strict()

@@ -101,3 +101,14 @@ test('NAP-CONFIG layer=reach with places: the host snapshot is what it plots', a
   await expect(map).toHaveAttribute('data-monitors', '1');
   await expect(n.frame.locator('#app[data-layer="reach"]')).toHaveCount(1);
 });
+
+test('NAP-CONFIG layer=reach with places and no monitors: just those relays (an operator map)', async ({ page }) => {
+  const places = `40.82,-74.46,o,wss://one.example/ 52.37,4.9,x,wss://two.example/ -26.2,28.05,m,${busiest}`;
+  const n = await open(page, 'monitor-map', { snapshot: true, config: { layer: 'reach', places, toolbar: false, legend: false, texture: false } });
+  const map = n.frame.getByTestId('map');
+  await expect(map).toHaveAttribute('data-relays', '2');
+  // no monitors were asked for, so the host's monitor place is not drawn
+  await expect(map).toHaveAttribute('data-monitors', '0');
+  await expect(map).toHaveAttribute('aria-label', 'map of these relays');
+  await expect(n.frame.locator('#app[data-layer="reach"]')).toHaveCount(1);
+});

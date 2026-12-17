@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs'
 import { defineConfig } from 'vitest/config'
+import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { svelteTesting } from '@testing-library/svelte/vite'
 
 // Coverage targets from the implementation plan (testing.md). A target is only enforced
 // once its directory exists, so later milestones switch their gates on by landing code.
@@ -14,6 +16,7 @@ const TARGETS: Record<string, { lines: number; branches: number }> = {
   'src/snapshot/**/*.ts': { lines: 85, branches: 75 },
   'src/agents/**/*.ts': { lines: 85, branches: 75 },
   'src/motion/**/*.ts': { lines: 85, branches: 75 },
+  'src/ui/**': { lines: 80, branches: 70 },
 }
 
 const enforced = Object.fromEntries(
@@ -25,8 +28,8 @@ export default defineConfig({
     passWithNoTests: true,
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/**/*.d.ts', 'src/generated/**'],
+      include: ['src/**/*.ts', 'src/**/*.svelte'],
+      exclude: ['src/**/*.test.ts', 'src/**/*.d.ts', 'src/generated/**', 'src/ui/fixtures/**'],
       reporter: ['text-summary', 'json-summary', 'html'],
       thresholds: { lines: 80, branches: 70, ...enforced },
     },
@@ -40,6 +43,7 @@ export default defineConfig({
         },
       },
       {
+        plugins: [svelte(), svelteTesting()],
         test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.dom.test.ts'] },
       },
       {

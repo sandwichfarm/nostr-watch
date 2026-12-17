@@ -65,6 +65,9 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Contrast gate (10 skins × 2 schemes)
+        run: pnpm contrast
+
       - name: e2e
         run: pnpm e2e
 

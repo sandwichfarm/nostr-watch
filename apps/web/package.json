@@ -17,7 +17,10 @@
     "test": "vitest run --project unit --project dom",
     "test:cov": "vitest run --project unit --project dom --coverage",
     "test:dist": "vitest run --project dist",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "contrast": "node scripts/contrast.mjs",
+    "snapshot": "node --experimental-strip-types scripts/snapshot.ts",
+    "fixtures:snapshot": "node --experimental-strip-types scripts/fixtures-snapshot.ts"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.8",
@@ -47,6 +50,7 @@
     "@axe-core/playwright": "4.14.1",
     "@kehto/mocks": "0.2.0",
     "@playwright/test": "1.66.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@testing-library/svelte": "5.4.2",
     "@types/node": "24.10.1",
     "@types/ws": "8.18.1",

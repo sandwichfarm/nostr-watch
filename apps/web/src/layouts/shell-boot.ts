@@ -12,7 +12,10 @@ export function installShell(): void {
     concept: () => prefs().get('motion.transitions') as Concept,
     loadG: () => loadGsap(),
   })
-  if (import.meta.env.DEV || new URLSearchParams(location.search).has('e2e'))
+  // e2e hook: dev, or a test build (PUBLIC_NW_TEST_OVERRIDES=1) with ?e2e. Production builds compile it out
+  // (tests/dist/test-overrides.test.ts asserts no __nwChoreo in dist/).
+  const testBuild = import.meta.env.PUBLIC_NW_TEST_OVERRIDES === '1'
+  if (import.meta.env.DEV || (testBuild && new URLSearchParams(location.search).has('e2e')))
     (window as unknown as { __nwChoreo: unknown }).__nwChoreo = {
       current: r.current,
       audit: (root: Element) => audit(root, r.current()!),

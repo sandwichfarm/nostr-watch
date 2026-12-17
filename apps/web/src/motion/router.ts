@@ -12,6 +12,7 @@
 import { enterTimeline, exitSeconds, exitTimeline, domGeometry, type Concept, type Geometry } from './choreo'
 import type { Gsap } from './gsap'
 import { EASE, TIME, type Dir } from './tokens'
+import { lateralEnter, lateralExit, lateralSign } from './lateral'
 
 type Timeline = ReturnType<Gsap['timeline']>
 export type Mode = 'full' | 'reduced' | 'off'
@@ -75,9 +76,11 @@ export function installChoreoRouter(deps: RouterDeps) {
   const later = deps.later ?? ((fn, ms) => setTimeout(fn, ms))
   const sel = deps.mainSelector ?? 'main'
   const concept = deps.concept ?? (() => 'cascade' as Concept)
-  let ghost: { el: HTMLElement; tl: Timeline | null; startedAt: number } | null = null
+  type Ghost = { el: HTMLElement; tl: Timeline | null; startedAt: number; swapped?: boolean; done?: boolean }
+  let ghost: Ghost | null = null
   let enter: Timeline | null = null
   let dir: Dir = 'forward'
+  let slide: -1 | 0 | 1 = 0 // lateral tab move: +1 = to a tab on the right
   let navigated = false
 
   const dropGhost = (G: Gsap | null, fast = false) => {
@@ -94,6 +97,7 @@ export function installChoreoRouter(deps: RouterDeps) {
     const e = ev as NavEvent
     const m = deps.mode()
     dir = dirOf(e)
+    slide = dir === 'lateral' ? lateralSign(e.sourceElement) : 0
     navigated = true
     if (m === 'off' || concept() === 'none' || !e.loader) return
     const orig = e.loader
@@ -106,7 +110,18 @@ export function installChoreoRouter(deps: RouterDeps) {
       if (old) {
         const r = geo.rect(old)
         freeze(old, r, geo.viewport().h)
-        if (m === 'full') {
+        if (m === 'full' && slide) {
+          // the shared head stays on screen until the swap, so the tab strip never blinks
+          const tl = lateralExit(G, old, slide)
+          const g: Ghost = { el: old, tl, startedAt: now() }
+          ghost = g
+          tl.eventCallback('onComplete', () => {
+            if (ghost !== g) return
+            if (g.swapped) dropGhost(G)
+            else g.done = true
+          })
+          tl.play()
+        } else if (m === 'full') {
           const tl = exitTimeline(G, old, { dir, concept: concept(), geo })
           ghost = { el: old, tl, startedAt: now() }
           tl.eventCallback('onReverseComplete', () => ghost?.el === old && dropGhost(G))
@@ -123,13 +138,36 @@ export function installChoreoRouter(deps: RouterDeps) {
 
   const onSwap = (ev: Event) => {
     const e = ev as NavEvent
-    if (!ghost || !e.swap) return
-    e.viewTransition?.skipTransition?.()
+    if (!e.swap) return
+    // Astro replaces <html>'s attributes with the new document's, which has none of the pre-paint prefs
+    // (data-motion, data-scheme, …: the head script only runs on hard loads). Carry them over.
+    const root = doc.documentElement
+    const keepAttrs = Array.from(root.attributes)
+      .filter((a) => a.name.startsWith('data-') && !a.name.startsWith('data-astro'))
+      .map((a) => [a.name, a.value] as const)
+    const restore = () => {
+      for (const [n, v] of keepAttrs) if (!root.hasAttribute(n)) root.setAttribute(n, v)
+    }
+    const g = ghost
     const orig = e.swap
-    const keep = ghost.el
+    if (!g) {
+      e.swap = () => {
+        orig()
+        restore()
+      }
+      return
+    }
+    e.viewTransition?.skipTransition?.()
     e.swap = () => {
       orig()
-      if (ghost?.el === keep) doc.body.append(keep)
+      restore()
+      if (ghost !== g) return
+      if (g.done) {
+        ghost = null // a finished lateral exit has nothing left to show
+        return
+      }
+      g.swapped = true
+      doc.body.append(g.el)
     }
   }
 
@@ -152,7 +190,7 @@ export function installChoreoRouter(deps: RouterDeps) {
       )
       return
     }
-    const tl = enterTimeline(G, main, { dir, concept: concept(), geo })
+    const tl = slide ? lateralEnter(G, main, slide) : enterTimeline(G, main, { dir, concept: concept(), geo })
     enter = tl
     const ex = ghost?.tl
     const wait = ex

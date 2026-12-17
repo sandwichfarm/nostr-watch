@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test'
+import { startMockRelay, type MockRelay } from './helpers/mock-relay'
+
+// M8.1 + #13 on the built site: a mock NIP-66 relay pushes kind-30166 reports to the relay checks tab.
+// Needs a test build (PUBLIC_NW_TEST_OVERRIDES=1) so ?nw-test-relay is honoured; production refuses it
+// (tests/dist/test-overrides.test.ts). The page CSP only allows wss:, so this spec bypasses CSP to reach the
+// loopback ws:// relay; everything else about the page is the real build.
+test.use({ bypassCSP: true })
+
+const PAGE = '/relays/wss/2-25-5-92.sslip.io/checks/'
+let relay: MockRelay
+test.beforeEach(async () => {
+  relay = await startMockRelay()
+})
+test.afterEach(async () => {
+  await relay.close()
+})
+
+const order = (page: Page) =>
+  page.$$eval('[data-checks-island] tbody tr', (trs) => trs.map((t) => (t as HTMLElement).dataset.monitor))
+const now = () => Math.floor(Date.now() / 1000)
+
+test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed fields, without re-sorting', async ({
+  page,
+}) => {
+  await page.goto(`${PAGE}?motion=full&nw-test-relay=${encodeURIComponent(relay.url)}`)
+  const island = page.locator('[data-checks-island][data-checks-live="on"]')
+  await expect(island).toBeVisible()
+  const target = (await island.getAttribute('data-relay'))!
+  await relay.subscribed(30166)
+
+  // sort by open RTT (ascending)
+  await island.getByRole('button', { name: 'open', exact: true }).click()
+  await expect(island.locator('th[aria-sort="ascending"]')).toHaveText('open')
+
+  // 1st report from a new monitor: slowest open, so it sorts last
+  const t0 = now()
+  const first = relay.push30166(target, { open: 90_000, read: 40, write: 50 }, t0)
+  const row = island.locator(`tr[data-monitor="${first.pubkey}"]`)
+  await expect(row).toHaveClass(/nw-flash-row/)
+  await expect(row).not.toHaveClass(/nw-flash-row/, { timeout: 3000 })
+  await expect.poll(async () => (await order(page)).at(-1)).toBe(first.pubkey)
+
+  // 2nd report: open becomes the fastest; only open and at change
+  relay.push30166(target, { open: 1, read: 40, write: 50 }, t0 + 1)
+  await expect(row).toHaveClass(/nw-flash-row/)
+  const flash = await row.evaluate((tr) => {
+    const cs = getComputedStyle(tr)
+    const cell = (k: string) => tr.querySelector(`[data-col="${k}"]`)!.className
+    let keyframe = ''
+    for (const sheet of Array.from(document.styleSheets))
+      for (const r of Array.from(sheet.cssRules))
+        if (r instanceof CSSKeyframesRule && r.name === cs.animationName) keyframe = r.cssText
+    return {
+      name: cs.animationName,
+      duration: cs.animationDuration,
+      ease: cs.animationTimingFunction,
+      keyframe,
+      open: cell('open'),
+      read: cell('read'),
+      write: cell('write'),
+      at: cell('at'),
+    }
+  })
+  expect(flash.name).toBe('nw-flash')
+  expect(flash.duration).toBe('1s')
+  expect(flash.ease).toBe('ease-out')
+  expect(flash.keyframe).toContain('rgba(238, 130, 238, 0.05)')
+  expect(flash.open).toContain('nw-flash-field')
+  expect(flash.at).toContain('nw-flash-field')
+  expect(flash.read).not.toContain('nw-flash-field')
+  expect(flash.write).not.toContain('nw-flash-field')
+  await expect(row.locator('[data-col="open"]')).toHaveText('1')
+
+  // while it flashes, the row holds its place (still last, although it now sorts first)
+  expect((await order(page)).at(-1)).toBe(first.pubkey)
+  // once the flash ends, the sort applies
+  await expect.poll(async () => (await order(page))[0], { timeout: 3000 }).toBe(first.pubkey)
+  await expect(row).not.toHaveClass(/nw-flash-row/)
+})
+
+test('the live relay override is refused for non-loopback relays', async ({ page }) => {
+  // falls back to the configured wss NIP-66 relays: the injected host is never contacted
+  const asked: string[] = []
+  page.on('websocket', (ws) => asked.push(ws.url()))
+  await page.goto(`${PAGE}?nw-test-relay=${encodeURIComponent('wss://evil.example')}`)
+  await expect(page.locator('[data-checks-island][data-checks-live="on"]')).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(asked.filter((u) => u.includes('evil.example'))).toEqual([])
+})

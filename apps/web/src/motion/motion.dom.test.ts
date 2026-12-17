@@ -11,7 +11,8 @@ import {
   cascade,
   type Geometry,
 } from './choreo'
-import { dirOf, freeze, installChoreoRouter } from './router'
+import { adoptLate, dirOf, freeze, installChoreoRouter } from './router'
+import { lateralEnter, lateralExit, lateralParts, lateralSign, SLIDE_PX } from './lateral'
 import { changedKeys, createFlasher, FIELD_CLASS, ROW_CLASS, STATIC_CLASS } from './flash'
 import { reveal } from './reveal'
 import { loadGsap, gsapNow, _resetGsap, type Gsap } from './gsap'
@@ -36,6 +37,14 @@ function fakeG() {
       state: [] as string[],
       from(t: unknown, vars: Record<string, unknown>, at: unknown) {
         tweens.push({ targets: () => (Array.isArray(t) ? t : [t]), vars, at })
+        return self
+      },
+      to(t: unknown, vars: Record<string, unknown>, at: unknown) {
+        tweens.push({ targets: () => (Array.isArray(t) ? t : [t]), vars, at })
+        return self
+      },
+      fromTo(t: unknown, _from: Record<string, unknown>, vars: Record<string, unknown>, at: unknown) {
+        tweens.push({ targets: () => (Array.isArray(t) ? t : [t]), vars: { ..._from, to: vars }, at })
         return self
       },
       progress() {
@@ -357,5 +366,120 @@ describe('reveal action and gsap loader', () => {
     expect(imp).toHaveBeenCalledTimes(1)
     expect(gsapNow()).toBe(G)
     _resetGsap()
+  })
+})
+
+describe('lateral tab moves', () => {
+  const nav = (type: string, extra: Record<string, unknown> = {}) => Object.assign(new Event(type), extra)
+  const tabPage = (cur = 1) => {
+    document.body.innerHTML = `<main><header data-reveal="title"><h1>r</h1></header><div class="vitals">v</div>
+      <nav class="seg-ctl tabs">${['a', 'b', 'c']
+        .map(
+          (h, i) =>
+            `<a href="/${h}/" data-nav-dir="lateral"${i === cur ? ' aria-current="page"' : ''}>${h}</a>`,
+        )
+        .join('')}</nav><section class="relay-body"><p>body</p></section><script>1</script></main>`
+    return document.querySelector('main')!
+  }
+  it('signs the move by tab order', () => {
+    tabPage(1)
+    const links = document.querySelectorAll('nav.tabs a')
+    expect(lateralSign(links[2])).toBe(1)
+    expect(lateralSign(links[0])).toBe(-1)
+    expect(lateralSign(links[1])).toBe(0)
+    expect(lateralSign(document.querySelector('h1'))).toBe(0)
+    expect(lateralSign(null)).toBe(0)
+    links[1].removeAttribute('aria-current')
+    expect(lateralSign(links[2])).toBe(0)
+  })
+  it('keeps the head and slides only the body', () => {
+    const main = tabPage()
+    const { keep, move } = lateralParts(main)
+    expect(keep.map((e) => e.tagName)).toEqual(['HEADER', 'DIV', 'NAV'])
+    expect(move.map((e) => e.className)).toEqual(['relay-body'])
+    const plain = document.createElement('main')
+    expect(lateralParts(plain)).toEqual({ keep: [], move: [plain] })
+    const G = fakeG()
+    const en = lateralEnter(G, main, -1) as unknown as FakeTl
+    const slide = en.tweens.find((t) => t.targets()[0] === move[0])!
+    expect(slide.vars.x).toBe(-SLIDE_PX)
+    expect(en.tweens.some((t) => t.targets().includes(keep[2]))).toBe(true)
+    const ex = lateralExit(G, main, -1) as unknown as FakeTl
+    expect(ex.tweens[0].vars.x).toBe(SLIDE_PX)
+    const empty = document.createElement('main')
+    empty.innerHTML = '<nav class="tabs"><a>x</a></nav>'
+    expect((lateralExit(G, empty, 1) as unknown as FakeTl).tweens).toEqual([])
+    expect((lateralEnter(G, empty, 1) as unknown as FakeTl).tweens.length).toBe(1)
+  })
+  it('router slides on a tab click and keeps the head until the swap', async () => {
+    const main = tabPage(0)
+    const G = fakeG()
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => 0 })
+    const src = document.querySelectorAll('nav.tabs a')[2]
+    const prep = nav('astro:before-preparation', { sourceElement: src, loader: async () => {} })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const exitTl = G.made.at(-1)!
+    expect(exitTl.state).toContain('play')
+    expect(exitTl.tweens[0].vars.x).toBe(-SLIDE_PX)
+    exitTl.cbs.onComplete!() // exit finished before the swap: the ghost stays until the swap
+    expect(document.body.contains(main)).toBe(true)
+    const swap = nav('astro:before-swap', { swap: () => (document.body.innerHTML = '') })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
+    expect(document.body.contains(main)).toBe(false)
+    tabPage(2)
+    document.dispatchEvent(nav('astro:page-load'))
+    await vi.waitFor(() => expect(G.delayedCall).toHaveBeenCalled())
+    const en = G.made.at(-1)!
+    expect(en.tweens.find((t) => (t.targets()[0] as Element).matches?.('.relay-body'))!.vars.x).toBe(SLIDE_PX)
+    // a late island joins the running enter
+    en.state.length = 0
+    const late = document.createElement('div')
+    expect(adoptLate(late)).toBe(true)
+    r.uninstall()
+    expect(adoptLate(late)).toBe(false)
+  })
+  it('a slow exit still overlaps the new page, then drops', async () => {
+    const main = tabPage(2)
+    const G = fakeG()
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => 0 })
+    const prep = nav('astro:before-preparation', {
+      sourceElement: document.querySelectorAll('nav.tabs a')[0],
+      loader: async () => {},
+    })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const exitTl = G.made.at(-1)!
+    expect(exitTl.tweens[0].vars.x).toBe(SLIDE_PX)
+    const swap = nav('astro:before-swap', { swap: () => (document.body.innerHTML = '') })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
+    expect(document.body.contains(main)).toBe(true)
+    exitTl.cbs.onComplete!()
+    expect(document.body.contains(main)).toBe(false)
+    r.uninstall()
+  })
+})
+
+describe('root prefs survive a swap', () => {
+  it('restores data-* attributes Astro drops from <html>', () => {
+    const r = installChoreoRouter({ mode: () => 'off', loadG: async () => fakeG() })
+    const root = document.documentElement
+    root.dataset.motion = 'off'
+    root.dataset.scheme = 'light'
+    root.setAttribute('data-astro-transition', 'forward')
+    const ev = Object.assign(new Event('astro:before-swap'), {
+      swap: () => {
+        for (const a of Array.from(root.attributes)) root.removeAttribute(a.name)
+        root.dataset.scheme = 'dark' // a value the new document sets wins
+      },
+    })
+    document.dispatchEvent(ev)
+    ;(ev as unknown as { swap: () => void }).swap()
+    expect(root.dataset.motion).toBe('off')
+    expect(root.dataset.scheme).toBe('dark')
+    expect(root.hasAttribute('data-astro-transition')).toBe(false)
+    r.uninstall()
   })
 })

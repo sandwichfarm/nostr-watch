@@ -3,6 +3,7 @@
 import { mount, unmount } from 'svelte'
 import NappletSlot from './NappletSlot.svelte'
 import { isNapplet, type NappletName } from './policy.ts'
+import { adoptLate } from '../motion/router.ts'
 
 const mounted = new Map<Element, ReturnType<typeof mount>>()
 
@@ -20,6 +21,7 @@ export function mountSlots(root: ParentNode = document): number {
         props: { id: el.dataset.slotMount || 'monitors', initial, label: el.dataset.label || 'monitors' },
       }),
     )
+    adoptLate(el)
     n++
   }
   return n

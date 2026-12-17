@@ -51,7 +51,19 @@ const geoPoint = r.geo ? { lat: r.geo[0], lon: r.geo[1] } : null
   }
   {
     sub === 'checks' && (
-      <div class="table-wrap">
+      <div
+        class="table-wrap"
+        data-checks-island
+        data-relay={r.url}
+        data-live={config.sources.nip66.relays.join(',')}
+        data-checks={JSON.stringify(
+          r.observations.map((o) => ({
+            ...o,
+            name: monName.get(o.monitor) ?? o.monitor.slice(0, 12),
+            href: monitorPath(o.monitor),
+          })),
+        )}
+      >
         <table class="data-table">
           <caption class="sr-only">checks per monitor</caption>
           <thead>

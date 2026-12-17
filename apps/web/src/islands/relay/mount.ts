@@ -10,7 +10,11 @@ import { mount, unmount } from 'svelte'
 import Audit from './Audit.svelte'
 import Nip11Live from './Nip11Live.svelte'
 import FallbackLive from './FallbackLive.svelte'
+import Checks from './Checks.svelte'
+import { parseChecks, relaysOf } from './checks-model'
+import { TEST_OVERRIDES, testRelayOverride } from './test-overrides'
 import { isAuditableRelayUrl } from './audit-model'
+import { adoptLate } from '../../motion/router'
 
 type Mounted = ReturnType<typeof mount>
 const live = new Map<Element, Mounted>()
@@ -30,6 +34,7 @@ export function mountRelayIslands(root: ParentNode = document): number {
     if (live.has(el)) return
     el.replaceChildren()
     live.set(el, make())
+    adoptLate(el as HTMLElement) // joins a running enter instead of popping in
     count++
   }
   root.querySelectorAll<HTMLElement>('[data-audit-island]').forEach((el) => {
@@ -41,6 +46,14 @@ export function mountRelayIslands(root: ParentNode = document): number {
     const url = el.dataset.relay
     if (!isAuditableRelayUrl(url)) return
     once(el, () => mount(Nip11Live, { target: el, props: { url } }))
+  })
+  root.querySelectorAll<HTMLElement>('[data-checks-island]').forEach((el) => {
+    const url = el.dataset.relay
+    if (!isAuditableRelayUrl(url)) return
+    const initial = parseChecks(el.dataset.checks)
+    const relays = (TEST_OVERRIDES && testRelayOverride(location.search)) || relaysOf(el.dataset.live)
+    el.dataset.checksLive = relays.length ? 'on' : 'off'
+    once(el, () => mount(Checks, { target: el, props: { url, initial, relays } }))
   })
   root.querySelectorAll<HTMLElement>('[data-fallback-live]').forEach((el) => {
     once(el, () => mount(FallbackLive, { target: el, props: {} }))

@@ -1,0 +1,38 @@
+---
+import App from '../../layouts/App.astro'
+import PageHeader from '../../ui/PageHeader.svelte'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { npub, operatorPath } from '../../seo/routes.ts'
+import { text } from '../../domain/format.ts'
+const snap = getSnapshot()
+---
+
+<App
+  title="Operators"
+  description={`${snap.network.operators} relay operators, from NIP-11 and NIP-66 data.`}
+  path="/operators/"
+  section="operators"
+  fixed
+>
+  <PageHeader title="operators" count={`${snap.operators.length} shown of ${snap.network.operators} known`} />
+  <div class="table-wrap scrollpane">
+    <table class="data-table">
+      <caption class="sr-only">operators</caption>
+      <thead><tr><th scope="col">operator</th><th scope="col" class="num">relays</th></tr></thead>
+      <tbody>
+        {
+          snap.operators.map((o) => (
+            <tr>
+              <>
+                <th scope="row">
+                  <a href={operatorPath(o)}>{text(o.name ?? `${npub(o.pubkey).slice(0, 16)}…`, 60)}</a>
+                </th>
+                <td class="num">{o.relays.length}</td>
+              </>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+</App>

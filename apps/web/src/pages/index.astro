@@ -1,19 +1,59 @@
 ---
+import App from '../layouts/App.astro'
+import RelayTable from '../layouts/RelayTable.astro'
+import VitalsStrip from '../ui/VitalsStrip.svelte'
+import Panel from '../ui/Panel.svelte'
+import { getSnapshot } from '../data/snapshot.ts'
 import { config } from '../config/index.ts'
+import { datasetLd } from '../seo/meta.ts'
+import { monitorPath } from '../seo/routes.ts'
+import { text } from '../domain/format.ts'
+const snap = getSnapshot()
+const n = snap.network
+const description = `Live nostr relay monitoring: ${n.online} of ${n.relays} relays online, measured by ${n.monitors} NIP-66 monitors.`
+const fastest = [...snap.relays]
+  .filter((r) => r.state === 'online' && r.rtt.open != null)
+  .sort((a, b) => a.rtt.open! - b.rtt.open!)
+  .slice(0, 10)
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{config.site.name}</title>
-    <meta name="description" content="Nostr relay monitoring: uptime, latency, software and operators." />
-  </head>
-  <body>
-    <main>
-      <h1>{config.site.name}</h1>
-      <p>Scaffold. Pages land in M4.</p>
-    </main>
-  </body>
-</html>
+<App
+  title="nostr.watch"
+  {description}
+  path="/"
+  jsonld={datasetLd(config.site.url, 'nostr relay network', description, '/', snap.meta.snapshotAt)}
+>
+  <h1 class="sr-only">nostr.watch</h1>
+  <VitalsStrip
+    items={[
+      { label: 'online', value: n.online.toLocaleString('en') },
+      { label: 'relays', value: n.relays.toLocaleString('en') },
+      { label: 'monitors', value: String(n.monitors) },
+      { label: 'operators', value: n.operators.toLocaleString('en') },
+      { label: 'software', value: String(n.software) },
+    ]}
+  />
+  <div class="pair">
+    <Panel title="fastest · open rtt">
+      <RelayTable relays={fastest} limit={10} caption="fastest relays" />
+    </Panel>
+    <Panel title="monitors" surface>
+      <ul class="fill-list">
+        {
+          snap.monitors.slice(0, 12).map((m) => (
+            <li>
+              <a href={monitorPath(m)}>{text(m.name ?? m.pubkey.slice(0, 12), 60)}</a>
+              <span class="muted num">{m.relaysSeen} relays</span>
+            </li>
+          ))
+        }
+      </ul>
+    </Panel>
+  </div>
+  <nav class="entry" aria-label="sections">
+    <a href="/relays/">find a relay · {n.relays.toLocaleString('en')} observed</a>
+    <a href="/monitors/">monitors · {n.monitors}</a>
+    <a href="/operators/">operators · {n.operators}</a>
+    <a href="/software/">software · {n.software} families</a>
+  </nav>
+</App>

@@ -1,0 +1,21 @@
+---
+import App from '../../../layouts/App.astro'
+// Astro ignores files under `_` directories, so /relays/_/ is emitted through a one-path dynamic route.
+export const getStaticPaths = () => [{ params: { fallback: '_' } }]
+---
+
+<App
+  title="Relay"
+  description="A relay that isn't in the current snapshot, loaded live in the browser."
+  path="/relays/_/"
+  section="relays"
+  noindex
+>
+  <h1 class="px-h1" data-reveal="title">relay</h1>
+  <div data-fallback-island>
+    <p class="muted">
+      This relay isn't in the current snapshot. With JavaScript on, its live data loads here from NIP-66
+      monitors.
+    </p>
+  </div>
+</App>

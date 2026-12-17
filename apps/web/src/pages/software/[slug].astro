@@ -1,0 +1,48 @@
+---
+import type { GetStaticPaths } from 'astro'
+import App from '../../layouts/App.astro'
+import RelayTable from '../../layouts/RelayTable.astro'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { softwarePath, softwareSlug } from '../../seo/routes.ts'
+import { text } from '../../domain/format.ts'
+import { safeHttpUrl } from '../../security/urls.ts'
+import type { SnapshotSoftware } from '../../snapshot/schema.ts'
+export const getStaticPaths: GetStaticPaths = () => {
+  const seen = new Set<string>()
+  return getSnapshot()
+    .software.filter((s) => !seen.has(softwareSlug(s.family)) && seen.add(softwareSlug(s.family)))
+    .map((s) => ({ params: { slug: softwareSlug(s.family) }, props: { s } }))
+}
+const { s } = Astro.props as { s: SnapshotSoftware }
+const relays = getSnapshot().relays.filter((r) => r.software.family === s.family)
+const repo = safeHttpUrl(s.url ?? '')
+const name = text(s.family, 60)
+---
+
+<App
+  title={`Software ${name}`}
+  description={`${name}: ${s.relays} nostr relays, ${Object.keys(s.versions).length} versions.`}
+  path={softwarePath(s)}
+  section="software"
+>
+  <h1 class="px-h1" data-reveal="title">{name}</h1>
+  {
+    repo && (
+      <p>
+        <a href={repo} rel="noopener noreferrer" target="_blank">
+          repository
+        </a>
+      </p>
+    )
+  }
+  <ul class="versions">
+    {
+      Object.entries(s.versions).map(([v, n]) => (
+        <li>
+          <span class="mono">{text(v, 40)}</span> <span class="muted num">{n}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <RelayTable relays={relays} caption={`relays running ${name}`} />
+</App>

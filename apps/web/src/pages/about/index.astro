@@ -1,0 +1,25 @@
+---
+import App from '../../layouts/App.astro'
+---
+
+<App
+  title="About"
+  description="About nostr.watch: open-source nostr relay monitoring, and how agents can read it."
+  path="/about/"
+>
+  <h1 class="px-h1" data-reveal="title">about</h1>
+  <p>
+    nostr.watch monitors nostr relays using NIP-66 reports from independent monitors. The site is a set of
+    static pages that update live in your browser.
+  </p>
+  <h2>for agents</h2>
+  <p>
+    Every page has a Markdown twin (<code>index.md</code>) and a JSON twin (<code>data.json</code>) at the
+    same path. Start at <a href="/llms.txt">/llms.txt</a>.
+  </p>
+  <p>
+    <a href="https://github.com/sandwichfarm/nostr-watch" rel="noopener noreferrer" target="_blank"
+      >source code</a
+    >
+  </p>
+</App>

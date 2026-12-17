@@ -1,0 +1,51 @@
+---
+import type { GetStaticPaths } from 'astro'
+import App from '../../layouts/App.astro'
+import RelayTable from '../../layouts/RelayTable.astro'
+import Collapsible from '../../ui/Collapsible.svelte'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { npub, operatorPath } from '../../seo/routes.ts'
+import { text } from '../../domain/format.ts'
+import type { SnapshotOperator } from '../../snapshot/schema.ts'
+export const getStaticPaths: GetStaticPaths = () =>
+  getSnapshot().operators.map((o) => ({ params: { npub: npub(o.pubkey) }, props: { o } }))
+const { o } = Astro.props as { o: SnapshotOperator }
+const snap = getSnapshot()
+const relays = snap.relays.filter((r) => o.relays.includes(r.url))
+const located = relays.filter((r) => r.geo != null || r.country != null)
+const name = text(o.name ?? npub(o.pubkey), 80)
+---
+
+<App
+  title={`Operator ${name}`}
+  description={`Nostr relay operator ${name}: ${o.relays.length} relays.`}
+  path={operatorPath(o)}
+  section="operators"
+>
+  <h1 class="px-h1" data-reveal="title">{name}</h1>
+  <p class="muted mono">{npub(o.pubkey)}</p>
+  {
+    relays.length > 0 ? (
+      <RelayTable relays={relays} caption={`relays run by ${name}`} />
+    ) : (
+      <ul>
+        {o.relays.map((u) => (
+          <li class="mono">{text(u, 200)}</li>
+        ))}
+      </ul>
+    )
+  }
+  {
+    located.length === 0 && (
+      <Collapsible
+        summary={`location · none of this operator's ${o.relays.length} relays could be geolocated`}
+      >
+        <p>
+          Location comes from NIP-66 monitor reports. It can be missing when monitors don't report a geohash,
+          the relay sits behind a CDN or anycast address, or it's on tor or i2p. Operators can help by
+          publishing NIP-66 reports with location or a country in NIP-11.
+        </p>
+      </Collapsible>
+    )
+  }
+</App>

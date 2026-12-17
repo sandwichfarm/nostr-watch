@@ -5,7 +5,9 @@
 </script>
 
 <nav class="seg-ctl tabs" aria-label={label}>
-  {#each tabs as t (t.href)}<a href={t.href} aria-current={t.href === current ? 'page' : undefined}
-      >{t.label}</a
+  {#each tabs as t (t.href)}<a
+      href={t.href}
+      data-nav-dir="lateral"
+      aria-current={t.href === current ? 'page' : undefined}>{t.label}</a
     >{/each}
 </nav>

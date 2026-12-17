@@ -1,0 +1,16 @@
+---
+import type { GetStaticPaths } from 'astro'
+import Redirect from '../../../layouts/Redirect.astro'
+import { getSnapshot } from '../../../data/snapshot.ts'
+import { softwarePath, softwareSlug } from '../../../seo/routes.ts'
+
+export const getStaticPaths: GetStaticPaths = () => [
+  { params: { rest: undefined }, props: { to: '/software/' } },
+  ...getSnapshot().software.map((s) => ({
+    params: { rest: softwareSlug(s.family) },
+    props: { to: softwarePath(s) },
+  })),
+]
+---
+
+<Redirect to={(Astro.props as { to: string }).to} />

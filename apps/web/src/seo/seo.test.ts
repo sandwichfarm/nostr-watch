@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import { canonical, datasetLd, metaText, safeJsonLd, websiteLd } from './meta.ts'
+import { njumpTarget, SIMPLE_REDIRECTS } from './redirects.ts'
+import { notFoundTarget } from './not-found.ts'
+import {
+  monitorPath,
+  npub,
+  operatorPath,
+  pagedRelays,
+  relayParams,
+  softwarePath,
+  softwareSlug,
+  twins,
+} from './routes.ts'
+import { getSnapshot } from '../data/snapshot.ts'
+
+const snap = getSnapshot()
+const HEX = 'a'.repeat(64)
+
+describe('meta', () => {
+  it('canonical joins site and path', () => {
+    expect(canonical('https://x.test/', '/relays/')).toBe('https://x.test/relays/')
+    expect(canonical('https://x.test', 'a/')).toBe('https://x.test/a/')
+  })
+  it('safeJsonLd cannot close a script tag', () => {
+    const s = safeJsonLd({ a: '</script><script>alert(1)</script>&\u2028\u2029' })
+    expect(s).not.toMatch(/<|>|&|\u2028|\u2029/)
+    expect(JSON.parse(s).a).toContain('</script>')
+  })
+  it('metaText strips control chars and clamps', () => {
+    expect(metaText('a\u0000b\n  c')).toBe('a b c')
+    expect(metaText(5)).toBe('')
+    expect(metaText('x'.repeat(200), 10)).toHaveLength(10)
+  })
+  it('json-ld builders', () => {
+    expect(websiteLd('https://x.test', 'n')['@type']).toBe('WebSite')
+    const d = datasetLd('https://x.test', 'n', 'd', '/relays/', 0)
+    expect(d.distribution[0]!.contentUrl).toBe('https://x.test/relays/data.json')
+    expect(d.dateModified).toBe('1970-01-01T00:00:00.000Z')
+  })
+})
+
+describe('redirects', () => {
+  it('njump only for validated note ids', () => {
+    expect(njumpTarget(HEX)).toBe(`https://njump.me/${HEX}`)
+    expect(njumpTarget('note1qqqqqqqqqqqqqqqq')).toMatch(/^https:\/\/njump\.me\/note1/)
+    for (const bad of [
+      '//evil.com',
+      'javascript:alert(1)',
+      '/\\evil',
+      'note1ABC',
+      'npub1qqqq',
+      'x'.repeat(600),
+      5,
+      HEX.toUpperCase(),
+    ])
+      expect(njumpTarget(bad)).toBeNull()
+  })
+  it('simple redirects are on-site paths', () => {
+    for (const to of Object.values(SIMPLE_REDIRECTS)) expect(to).toMatch(/^\/(?![/\\])/)
+  })
+  it('404 targets', () => {
+    expect(notFoundTarget(`/note/${HEX}/`)).toBe(`https://njump.me/${HEX}`)
+    expect(notFoundTarget('/note/javascript:alert(1)')).toBe('/')
+    expect(notFoundTarget('/note/%2F%2Fevil.com')).toBe('/')
+    expect(notFoundTarget('/relays/wss/new.relay.example/')).toBe(
+      '/relays/_/?url=wss%3A%2F%2Fnew.relay.example',
+    )
+    expect(notFoundTarget('/relays/wss/user@evil.com/')).toBeNull()
+    expect(notFoundTarget('//evil.com')).toBeNull()
+    expect(notFoundTarget('/nothing/')).toBeNull()
+  })
+})
+
+describe('routes', () => {
+  it('software slugs are url-safe and stable', () => {
+    expect(softwareSlug('Nostr-RS Relay!')).toBe('nostr-rs-relay')
+    expect(softwareSlug('***')).toBe('unknown')
+    expect(softwarePath('strfry')).toBe('/software/strfry/')
+  })
+  it('npub paths', () => {
+    expect(monitorPath(HEX)).toBe(`/monitors/${npub(HEX)}/`)
+    expect(operatorPath(HEX)).toMatch(/^\/operators\/npub1/)
+  })
+  it('paged relays respect the cap and produce params', () => {
+    expect(pagedRelays(snap, 3)).toHaveLength(3)
+    const r = snap.relays[0]!
+    const p = relayParams(r, 'checks')
+    expect(p.proto).toBe(r.proto)
+    expect(p.slug.endsWith('/checks')).toBe(true)
+    expect(twins('/a/')).toEqual({ md: '/a/index.md', json: '/a/data.json' })
+  })
+})

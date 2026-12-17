@@ -1,0 +1,34 @@
+---
+import type { GetStaticPaths } from 'astro'
+import App from '../../layouts/App.astro'
+import VitalsStrip from '../../ui/VitalsStrip.svelte'
+import RelayTable from '../../layouts/RelayTable.astro'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { monitorPath, npub } from '../../seo/routes.ts'
+import { text } from '../../domain/format.ts'
+import type { SnapshotMonitor } from '../../snapshot/schema.ts'
+export const getStaticPaths: GetStaticPaths = () =>
+  getSnapshot().monitors.map((m) => ({ params: { npub: npub(m.pubkey) }, props: { m } }))
+const { m } = Astro.props as { m: SnapshotMonitor }
+const snap = getSnapshot()
+const seen = snap.relays.filter((r) => r.observations.some((o) => o.monitor === m.pubkey))
+const name = text(m.name ?? npub(m.pubkey), 80)
+---
+
+<App
+  title={`Monitor ${name}`}
+  description={`NIP-66 monitor ${name}: every ${m.frequency}s, ${m.relaysSeen} relays seen.`}
+  path={monitorPath(m)}
+  section="monitors"
+>
+  <h1 class="px-h1" data-reveal="title">{name}</h1>
+  <p class="muted mono">{npub(m.pubkey)}</p>
+  <VitalsStrip
+    items={[
+      { label: 'frequency', value: String(m.frequency), unit: 's' },
+      { label: 'relays seen', value: String(m.relaysSeen) },
+      { label: 'checks', value: String(m.checks.length) },
+    ]}
+  />
+  <RelayTable relays={seen} limit={100} caption={`relays seen by ${name}`} />
+</App>

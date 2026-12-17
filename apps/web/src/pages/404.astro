@@ -1,0 +1,13 @@
+---
+import App from '../layouts/App.astro'
+---
+
+<App title="Not found" description="Page not found." path="/404/" noindex>
+  <h1 class="px-h1" data-reveal="title">not found</h1>
+  <p>Nothing here. Try <a href="/relays/">relays</a> or search with ⌘K.</p>
+  <script>
+    import { notFoundTarget } from '../seo/not-found.ts'
+    const to = notFoundTarget(location.pathname)
+    if (to) location.replace(to)
+  </script>
+</App>

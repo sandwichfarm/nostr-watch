@@ -1,0 +1,26 @@
+---
+import App from '../../layouts/App.astro'
+import RelayTable from '../../layouts/RelayTable.astro'
+import PageHeader from '../../ui/PageHeader.svelte'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { config } from '../../config/index.ts'
+import { datasetLd } from '../../seo/meta.ts'
+const snap = getSnapshot()
+const title = 'Relays'
+const description = `${snap.network.online} online of ${snap.network.relays} nostr relays observed by NIP-66 monitors: latency, software, NIPs and uptime.`
+---
+
+<App
+  {title}
+  {description}
+  path="/relays/"
+  section="relays"
+  fixed
+  shown={`${snap.relays.length} shown of ${snap.network.relays}`}
+  jsonld={datasetLd(config.site.url, 'nostr relays', description, '/relays/', snap.meta.snapshotAt)}
+>
+  <PageHeader title="relays" count={`${snap.relays.length} shown of ${snap.network.relays} observed`} />
+  <div class="viewhost" data-view="table">
+    <RelayTable relays={snap.relays} limit={config.ui.tablePageSize > 100 ? 100 : config.ui.tablePageSize} />
+  </div>
+</App>

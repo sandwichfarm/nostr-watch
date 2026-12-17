@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { readSnapshotFile } from '../snapshot/build.ts'
 import type { Snapshot } from '../snapshot/schema.ts'
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url))
+// The app root. import.meta.url isn't usable here: Astro bundles this module into dist/.prerender.
+// Builds and tests run from apps/web; NW_APP_ROOT overrides.
+const ROOT = process.env.NW_APP_ROOT ?? process.cwd()
 let cached: Snapshot | undefined
 
 /**

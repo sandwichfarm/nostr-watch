@@ -1,0 +1,61 @@
+---
+import { getSnapshot } from '../../data/snapshot.ts'
+import { config } from '../../config/index.ts'
+interface Props {
+  path: string
+  shown?: string
+}
+const { path, shown } = Astro.props
+const snap = getSnapshot()
+const twin = path.endsWith('/') ? path : `${path}/`
+const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ').slice(0, 16)
+---
+
+<footer class="statusbar" transition:persist="statusbar" data-persist aria-label="status">
+  <button type="button" class="seg src-seg" data-source-popover aria-haspopup="dialog" title="data sources">
+    {
+      config.sources.defaultOrder.map((s) => (
+        <span class="src">
+          <span class:list={['dot', s === 'nip66' ? 'live' : 'off']} />
+          <b>{s === 'nip66' ? 'nip-66' : s}</b>
+        </span>
+      ))
+    }
+    <span class="src"><span class="dot snap"></span>snapshot</span>
+  </button>
+  {
+    shown && (
+      <span class="seg hide-sm" data-shown>
+        {shown}
+      </span>
+    )
+  }
+  <span class="seg hide-sm">monitors <b>{snap.network.monitors}</b></span>
+  <span class="seg fresh" data-live-age
+    >snapshot <b><time datetime={new Date(snap.meta.snapshotAt * 1000).toISOString()}>{at} utc</time></b
+    ></span
+  >
+  <span class="seg end hide-sm twins">
+    <a href={`${twin}index.md`} rel="alternate" type="text/markdown">md</a>·<a
+      href={`${twin}data.json`}
+      rel="alternate"
+      type="application/json">json</a
+    >
+  </span>
+  <details class="seg menu">
+    <summary aria-label="more">⋯</summary>
+    <div class="menu-pop">
+      <a class="menu-row only-sm" href={`${twin}index.md`}>markdown twin</a>
+      <a class="menu-row only-sm" href={`${twin}data.json`}>json twin</a>
+      <a class="menu-row" href="/sources/">sources</a>
+      <a class="menu-row" href="/about/">about</a>
+      <a class="menu-row" href="/llms.txt">llms.txt</a>
+      <a
+        class="menu-row"
+        href="https://github.com/sandwichfarm/nostr-watch"
+        rel="noopener noreferrer"
+        target="_blank">github</a
+      >
+    </div>
+  </details>
+</footer>

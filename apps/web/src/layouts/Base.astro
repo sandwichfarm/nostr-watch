@@ -1,0 +1,67 @@
+---
+import { ClientRouter } from 'astro:transitions'
+import '../styles/tokens.css'
+import '../styles/fonts.css'
+import '../styles/base.css'
+import '../styles/components.css'
+import '../styles/shell.css'
+import '../styles/transitions.css'
+import '../motion/motion.css'
+import { config } from '../config/index.ts'
+import { HEAD_SCRIPT } from '../prefs/head-script.ts'
+import { buildCsp, cspHash } from '../security/csp.ts'
+import { canonical, metaText, safeJsonLd, websiteLd, type PageMeta } from '../seo/meta.ts'
+
+interface Props extends PageMeta {
+  fixed?: boolean
+}
+const { title, description, path, noindex = false, jsonld, fixed = false } = Astro.props
+const site = config.site.url
+const fullTitle = path === '/' ? config.site.name : `${title} · ${config.site.name}`
+const csp = buildCsp({
+  scriptHashes: [cspHash(HEAD_SCRIPT)],
+  restBase: config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined,
+  extraConnectSrc: config.security.extraConnectSrc,
+})
+const ld = [websiteLd(site, config.site.name), ...(jsonld ? (Array.isArray(jsonld) ? jsonld : [jsonld]) : [])]
+const twinBase = path.endsWith('/') ? path : `${path}/`
+---
+
+<!doctype html>
+<html lang="en" class:list={[{ 'fixed-app': fixed }]} data-skin={config.ui.skin}>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content={csp} />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={metaText(description)} />
+    <link rel="canonical" href={canonical(site, path)} />
+    {noindex && <meta name="robots" content="noindex" />}
+    {
+      !noindex && (
+        <>
+          <link rel="alternate" type="text/markdown" href={`${twinBase}index.md`} />
+          <link rel="alternate" type="application/json" href={`${twinBase}data.json`} />
+        </>
+      )
+    }
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={config.site.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={metaText(description)} />
+    <meta property="og:url" content={canonical(site, path)} />
+    <meta property="og:image" content={canonical(site, '/og-card.png')} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script is:inline set:html={HEAD_SCRIPT} />
+    <script type="application/ld+json" is:inline set:html={safeJsonLd(ld)} />
+    <ClientRouter />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

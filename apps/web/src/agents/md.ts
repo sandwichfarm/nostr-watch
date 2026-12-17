@@ -1,0 +1,88 @@
+import type {
+  Snapshot,
+  SnapshotMonitor,
+  SnapshotOperator,
+  SnapshotRelay,
+  SnapshotSoftware,
+} from '../snapshot/schema.ts'
+import { monitorPath, operatorPath, softwarePath } from '../seo/routes.ts'
+import { relayPath } from '../domain/relay-path.ts'
+
+/** Markdown-escape untrusted text (relay-provided names, descriptions) and clamp it to one line. */
+export function mdText(v: unknown, max = 300): string {
+  if (typeof v !== 'string' || !v) return ''
+  const one = v
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+  return one.replace(/([\\`*_{}[\]()<>#+!|~-])/g, '\\$1')
+}
+const ms = (v: number | null) => (v == null ? '—' : `${v} ms`)
+const when = (t: number) => new Date(t * 1000).toISOString()
+const header = (title: string, snap: Snapshot) =>
+  `# ${title}\n\nData from NIP-66 monitors, snapshot ${when(snap.meta.snapshotAt)}. Live values may differ; the HTML page updates in the browser.\n`
+
+export function relayMd(r: SnapshotRelay, snap: Snapshot, sub = ''): string {
+  const lines = [
+    header(`Relay ${r.url}${sub ? ` · ${sub}` : ''}`, snap),
+    `- url: ${r.url}`,
+    `- state: ${r.state}`,
+    `- name: ${mdText(r.name) || '—'}`,
+    `- software: ${mdText(r.software.family) || '—'} ${mdText(r.software.version)}`.trimEnd(),
+    `- rtt: open ${ms(r.rtt.open)}, read ${ms(r.rtt.read)}, write ${ms(r.rtt.write)}`,
+    `- nips: ${r.nips.join(', ') || '—'}`,
+    `- country: ${mdText(r.country) || '—'}`,
+    `- seen by: ${r.seenBy} monitors, last seen ${when(r.lastSeen)}`,
+  ]
+  if (r.description) lines.push('', mdText(r.description, 1000))
+  if (sub === 'checks' && r.observations.length) {
+    lines.push('', '| monitor | open | read | write | at |', '|---|---|---|---|---|')
+    for (const o of r.observations)
+      lines.push(
+        `| ${o.monitor.slice(0, 12)} | ${ms(o.open)} | ${ms(o.read)} | ${ms(o.write)} | ${when(o.at)} |`,
+      )
+  }
+  return `${lines.join('\n')}\n`
+}
+
+export function relaysMd(snap: Snapshot, relays: SnapshotRelay[]): string {
+  const rows = relays.map(
+    (r) =>
+      `| [${r.url}](${relayPath(r.url)}) | ${r.state} | ${ms(r.rtt.open)} | ${mdText(r.software.family) || '—'} | ${r.nips.length} | ${r.cc ?? '—'} |`,
+  )
+  return `${header('Relays', snap)}\n${snap.network.online} online of ${snap.network.relays} observed.\n\n| relay | state | open | software | nips | cc |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n`
+}
+
+export function monitorsMd(snap: Snapshot): string {
+  const rows = snap.monitors.map(
+    (m) =>
+      `| [${mdText(m.name) || m.pubkey.slice(0, 12)}](${monitorPath(m)}) | ${m.frequency}s | ${m.relaysSeen} |`,
+  )
+  return `${header('Monitors', snap)}\n| monitor | frequency | relays seen |\n|---|---|---|\n${rows.join('\n')}\n`
+}
+export const monitorMd = (m: SnapshotMonitor, snap: Snapshot) =>
+  `${header(`Monitor ${mdText(m.name) || m.pubkey}`, snap)}\n- pubkey: ${m.pubkey}\n- frequency: ${m.frequency}s\n- checks: ${m.checks.join(', ')}\n- relays seen: ${m.relaysSeen}\n`
+
+export function operatorsMd(snap: Snapshot): string {
+  const rows = snap.operators.map(
+    (o) => `| [${mdText(o.name) || o.pubkey.slice(0, 12)}](${operatorPath(o)}) | ${o.relays.length} |`,
+  )
+  return `${header('Operators', snap)}\n| operator | relays |\n|---|---|\n${rows.join('\n')}\n`
+}
+export const operatorMd = (o: SnapshotOperator, snap: Snapshot) =>
+  `${header(`Operator ${mdText(o.name) || o.pubkey}`, snap)}\n- pubkey: ${o.pubkey}\n\n${o.relays.map((u) => `- ${u}`).join('\n')}\n`
+
+export function softwareListMd(snap: Snapshot): string {
+  const rows = snap.software.map((s) => `| [${mdText(s.family)}](${softwarePath(s)}) | ${s.relays} |`)
+  return `${header('Software', snap)}\n| software | relays |\n|---|---|\n${rows.join('\n')}\n`
+}
+export const softwareMd = (s: SnapshotSoftware, snap: Snapshot) =>
+  `${header(`Software ${mdText(s.family)}`, snap)}\n- relays: ${s.relays}\n- repository: ${s.url ?? '—'}\n\n${Object.entries(
+    s.versions,
+  )
+    .map(([v, n]) => `- ${mdText(v)}: ${n}`)
+    .join('\n')}\n`
+
+export const homeMd = (snap: Snapshot) =>
+  `${header('nostr.watch', snap)}\n- relays observed: ${snap.network.relays}\n- online: ${snap.network.online}\n- monitors: ${snap.network.monitors}\n- operators: ${snap.network.operators}\n- software families: ${snap.network.software}\n\nSee /relays/, /monitors/, /operators/, /software/ and /llms.txt.\n`

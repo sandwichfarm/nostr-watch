@@ -1,0 +1,30 @@
+---
+import App from '../../layouts/App.astro'
+import { config } from '../../config/index.ts'
+import { getSnapshot } from '../../data/snapshot.ts'
+const snap = getSnapshot()
+---
+
+<App
+  title="Sources"
+  description="Where nostr.watch data comes from: NIP-66, the REST API and ContextVM, with failover."
+  path="/sources/"
+>
+  <h1 class="px-h1" data-reveal="title">sources</h1>
+  <p>
+    This page was built from a <b>{snap.meta.source}</b> snapshot taken {
+      new Date(snap.meta.snapshotAt * 1000).toISOString()
+    }. In the browser, live data comes from these sources in this order, with automatic failover:
+  </p>
+  <ol>
+    {
+      config.sources.defaultOrder.map((s) => (
+        <li>{s === 'nip66' ? 'NIP-66 relays' : s === 'rest' ? 'REST API' : 'ContextVM'}</li>
+      ))
+    }
+  </ol>
+  <p>NIP-66 relays: {config.sources.nip66.relays.join(', ')}</p>
+  <p>
+    Change the order or switch sources off from the status bar or <a href="/preferences/">preferences</a>.
+  </p>
+</App>

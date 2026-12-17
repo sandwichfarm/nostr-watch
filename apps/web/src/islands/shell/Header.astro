@@ -1,0 +1,33 @@
+---
+import Lockup from '../../ui/Lockup.svelte'
+interface Props {
+  section?: 'relays' | 'monitors' | 'operators' | 'software' | null
+}
+const { section = null } = Astro.props
+const items = [
+  { id: 'relays', href: '/relays/', label: 'relays' },
+  { id: 'monitors', href: '/monitors/', label: 'monitors' },
+  { id: 'operators', href: '/operators/', label: 'operators' },
+  { id: 'software', href: '/software/', label: 'software' },
+] as const
+---
+
+<header class="shell-header" transition:persist="header" data-persist>
+  <Lockup href="/" compact />
+  <nav class="nav" aria-label="primary" data-persist>
+    {
+      items.map((i) => (
+        <a href={i.href} aria-current={section === i.id ? 'page' : undefined}>
+          <img class="glyph" src={`/brand/${i.id}-mono.svg`} alt="" width="14" height="14" />
+          {i.label}
+        </a>
+      ))
+    }
+  </nav>
+  <div class="hdr-right">
+    <button type="button" class="btn ghost" data-palette-open aria-haspopup="dialog" aria-label="search (⌘K)">
+      search <kbd>⌘K</kbd>
+    </button>
+    <a class="btn ghost" href="/preferences/" aria-label="preferences">prefs</a>
+  </div>
+</header>

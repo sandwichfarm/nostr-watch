@@ -1,0 +1,50 @@
+---
+import App from './App.astro'
+import Identicon from '../ui/Identicon.svelte'
+import StateDot from '../ui/StateDot.svelte'
+import VitalsStrip from '../ui/VitalsStrip.svelte'
+import Tabs from '../ui/Tabs.svelte'
+import { relayHue } from '../domain/colors.ts'
+import { relayPath } from '../domain/relay-path.ts'
+import { text } from '../domain/format.ts'
+import { RELAY_TABS, type RelayTab } from '../seo/routes.ts'
+import { metaText } from '../seo/meta.ts'
+import type { SnapshotRelay } from '../snapshot/schema.ts'
+
+interface Props {
+  relay: SnapshotRelay
+  sub: RelayTab
+}
+const { relay: r, sub } = Astro.props
+const path = relayPath(r.url, sub)!
+const label = RELAY_TABS.find((t) => t.sub === sub)!.label
+const ms = (v: number | null) => (v == null ? '—' : String(v))
+const vitals = [
+  { label: 'open', value: ms(r.rtt.open), unit: 'ms' },
+  { label: 'read', value: ms(r.rtt.read), unit: 'ms' },
+  { label: 'write', value: ms(r.rtt.write), unit: 'ms' },
+  { label: 'nips', value: String(r.nips.length) },
+  { label: 'seen by', value: String(r.seenBy), note: 'monitors' },
+]
+const description =
+  metaText(r.description) ||
+  `${r.url}: ${r.state}, open ${ms(r.rtt.open)} ms, ${r.nips.length} NIPs, seen by ${r.seenBy} NIP-66 monitors.`
+---
+
+<App title={`${r.url}${sub ? ` · ${label}` : ''}`} {description} path={path} section="relays">
+  <header class="relay-head" data-reveal="title">
+    <Identicon seed={r.host} hue={relayHue(r.host)} size={18} />
+    <h1 class="relay-url">{text(r.url, 200)}</h1>
+    <StateDot state={r.state} />
+    {r.name && <span class="muted">{text(r.name, 80)}</span>}
+  </header>
+  <VitalsStrip items={vitals} />
+  <Tabs
+    tabs={RELAY_TABS.map((t) => ({ href: relayPath(r.url, t.sub)!, label: t.label }))}
+    current={path}
+    label="relay sections"
+  />
+  <section class="relay-body" data-relay-tab={sub || 'overview'}>
+    <slot />
+  </section>
+</App>

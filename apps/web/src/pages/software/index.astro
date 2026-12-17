@@ -1,0 +1,45 @@
+---
+import App from '../../layouts/App.astro'
+import PageHeader from '../../ui/PageHeader.svelte'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { softwarePath } from '../../seo/routes.ts'
+import { text } from '../../domain/format.ts'
+const snap = getSnapshot()
+---
+
+<App
+  title="Software"
+  description={`${snap.network.software} nostr relay implementations and their versions.`}
+  path="/software/"
+  section="software"
+  fixed
+>
+  <PageHeader title="software" count={`${snap.software.length} families`} />
+  <div class="table-wrap scrollpane">
+    <table class="data-table">
+      <caption class="sr-only">software</caption>
+      <thead
+        ><tr
+          ><th scope="col">software</th><th scope="col" class="num">relays</th><th scope="col" class="num"
+            >versions</th
+          ></tr
+        ></thead
+      >
+      <tbody>
+        {
+          snap.software.map((s) => (
+            <tr>
+              <>
+                <th scope="row">
+                  <a href={softwarePath(s)}>{text(s.family, 60)}</a>
+                </th>
+                <td class="num">{s.relays}</td>
+                <td class="num">{Object.keys(s.versions).length}</td>
+              </>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+</App>

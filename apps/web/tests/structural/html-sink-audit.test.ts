@@ -14,10 +14,16 @@ const SINKS: [string, RegExp][] = [
   ['srcdoc', /\bsrcdoc\s*=/],
 ]
 const ALLOWED = new Set(['src/security/sanitize.ts'])
+// Exact, per-file exemptions. Base.astro may use set:html for exactly two build-time values: the
+// CSP-hashed HEAD_SCRIPT and the safeJsonLd-escaped JSON-LD. Any other sink in that file still fails.
+const EXEMPT_SNIPPETS: Record<string, string[]> = {
+  'src/layouts/Base.astro': ['set:html={HEAD_SCRIPT}', 'set:html={safeJsonLd(ld)}'],
+}
 
 export function findSinks(file: string, text: string): string[] {
   if (ALLOWED.has(file)) return []
-  const c = code(text)
+  let c = code(text)
+  for (const snip of EXEMPT_SNIPPETS[file] ?? []) c = c.split(snip).join('')
   return SINKS.filter(([, re]) => re.test(c)).map(([name]) => `${file}: ${name}`)
 }
 
@@ -31,5 +37,7 @@ describe('html sink audit', () => {
     expect(findSinks('x.astro', '<div set:html={s} />')).toHaveLength(1)
     expect(findSinks('x.ts', '// el.innerHTML = s')).toEqual([])
     expect(findSinks('src/security/sanitize.ts', 'el.innerHTML = s')).toEqual([])
+    expect(findSinks('src/layouts/Base.astro', '<script set:html={HEAD_SCRIPT} />')).toEqual([])
+    expect(findSinks('src/layouts/Base.astro', '<div set:html={other} />')).toHaveLength(1)
   })
 })

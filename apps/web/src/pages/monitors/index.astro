@@ -1,0 +1,43 @@
+---
+import App from '../../layouts/App.astro'
+import PageHeader from '../../ui/PageHeader.svelte'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { monitorPath } from '../../seo/routes.ts'
+import { text } from '../../domain/format.ts'
+const snap = getSnapshot()
+---
+
+<App
+  title="Monitors"
+  description={`${snap.monitors.length} NIP-66 monitors announcing relay checks.`}
+  path="/monitors/"
+  section="monitors"
+  fixed
+>
+  <PageHeader title="monitors" count={`${snap.monitors.length} announced`} />
+  <div class="table-wrap scrollpane">
+    <table class="data-table">
+      <caption class="sr-only">monitors</caption>
+      <thead
+        ><tr
+          ><th scope="col">monitor</th><th scope="col" class="num">frequency</th><th scope="col">checks</th
+          ><th scope="col" class="num">relays seen</th></tr
+        ></thead
+      >
+      <tbody>
+        {
+          snap.monitors.map((m) => (
+            <tr>
+              <th scope="row">
+                <a href={monitorPath(m)}>{text(m.name ?? m.pubkey.slice(0, 16), 60)}</a>
+              </th>
+              <td class="num">{m.frequency}s</td>
+              <td>{m.checks.map((c) => text(c, 12)).join(' · ')}</td>
+              <td class="num">{m.relaysSeen}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+</App>

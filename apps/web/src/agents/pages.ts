@@ -1,0 +1,116 @@
+import type { Snapshot } from '../snapshot/schema.ts'
+import { relayPath } from '../domain/relay-path.ts'
+import { RELAY_TABS, monitorPath, operatorPath, pagedRelays, softwarePath } from '../seo/routes.ts'
+import * as md from './md.ts'
+import { envelope } from './json.ts'
+
+export interface AgentPage {
+  path: string
+  title: string
+  md: () => string
+  json: () => unknown
+}
+
+/** Every HTML route that has md/json twins. One source of truth for twins, sitemap tests and llms.txt. */
+export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
+  const relays = pagedRelays(snap, maxRelayPages)
+  const pages: AgentPage[] = [
+    {
+      path: '/',
+      title: 'nostr.watch',
+      md: () => md.homeMd(snap),
+      json: () => envelope('home', '/', snap, snap.network),
+    },
+    {
+      path: '/relays/',
+      title: 'Relays',
+      md: () => md.relaysMd(snap, snap.relays),
+      json: () =>
+        envelope(
+          'relays',
+          '/relays/',
+          snap,
+          snap.relays.map((r) => ({
+            url: r.url,
+            state: r.state,
+            rtt: r.rtt,
+            software: r.software,
+            nips: r.nips,
+            cc: r.cc,
+            seenBy: r.seenBy,
+            lastSeen: r.lastSeen,
+          })),
+        ),
+    },
+    {
+      path: '/monitors/',
+      title: 'Monitors',
+      md: () => md.monitorsMd(snap),
+      json: () => envelope('monitors', '/monitors/', snap, snap.monitors),
+    },
+    {
+      path: '/operators/',
+      title: 'Operators',
+      md: () => md.operatorsMd(snap),
+      json: () => envelope('operators', '/operators/', snap, snap.operators),
+    },
+    {
+      path: '/sources/',
+      title: 'Sources',
+      md: () =>
+        `# Sources\n\nSnapshot source: ${snap.meta.source}. NIP-66 relays: ${snap.meta.sources.relays.join(', ')}.\n`,
+      json: () => envelope('sources', '/sources/', snap, snap.meta.sources),
+    },
+    {
+      path: '/about/',
+      title: 'About',
+      md: () =>
+        '# About\n\nnostr.watch monitors nostr relays using NIP-66 reports. Every page has index.md and data.json twins. Start at /llms.txt.\n',
+      json: () => envelope('about', '/about/', snap, { llms: '/llms.txt' }),
+    },
+    {
+      path: '/software/',
+      title: 'Software',
+      md: () => md.softwareListMd(snap),
+      json: () => envelope('software', '/software/', snap, snap.software),
+    },
+  ]
+  for (const r of relays)
+    for (const t of RELAY_TABS) {
+      const path = relayPath(r.url, t.sub)!
+      pages.push({
+        path,
+        title: `${r.url} ${t.label}`,
+        md: () => md.relayMd(r, snap, t.sub),
+        json: () => envelope(`relay${t.sub ? `.${t.sub}` : ''}`, path, snap, r),
+      })
+    }
+  for (const m of snap.monitors) {
+    const path = monitorPath(m)
+    pages.push({
+      path,
+      title: `Monitor ${m.name ?? m.pubkey}`,
+      md: () => md.monitorMd(m, snap),
+      json: () => envelope('monitor', path, snap, m),
+    })
+  }
+  for (const o of snap.operators) {
+    const path = operatorPath(o)
+    pages.push({
+      path,
+      title: `Operator ${o.name ?? o.pubkey}`,
+      md: () => md.operatorMd(o, snap),
+      json: () => envelope('operator', path, snap, o),
+    })
+  }
+  for (const s of snap.software) {
+    const path = softwarePath(s)
+    pages.push({
+      path,
+      title: `Software ${s.family}`,
+      md: () => md.softwareMd(s, snap),
+      json: () => envelope('software.family', path, snap, s),
+    })
+  }
+  return pages
+}

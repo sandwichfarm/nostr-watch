@@ -26,6 +26,8 @@ test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed
   const island = page.locator('[data-checks-island][data-checks-live="on"]')
   await expect(island).toBeVisible()
   const target = (await island.getAttribute('data-relay'))!
+  // the island's own readiness signal (live subscription open on the mounted instance), then the relay-side REQ
+  await expect(island).toHaveAttribute('data-checks-ready', 'on')
   await relay.subscribed(30166)
 
   // sort by open RTT (ascending)

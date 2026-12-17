@@ -1,8 +1,7 @@
 // M8.1 live checks: per-monitor rows for one relay, derived from NIP-66 30166 events held in the shared
 // applesauce EventStore. Only plain rows (never events) reach component state.
-import { onlyEvents } from 'applesauce-relay/operators'
-import { mapEventsToStore } from 'applesauce-core'
 import type { NostrEvent } from 'applesauce-core/helpers'
+import { verifyEvent } from 'applesauce-core/helpers/event'
 import type { Runtime } from '../../runtime/store.ts'
 import { KIND_DISCOVERY } from '../../sources/nip66.ts'
 import { relayKey } from '../../sources/contract.ts'
@@ -134,24 +133,32 @@ export const relaysOf = (raw: string | undefined): string[] =>
     .filter((s) => /^wss:\/\/[^\s/]+\/?$/i.test(s))
     .slice(0, 8)
 
-/** Subscribe the shared pool for this relay's 30166 reports; feed `on` from the store timeline. */
+/** Subscribe the shared pool for this relay's 30166 reports and feed `on` from the subscription itself. */
 export function startChecksLive(
   rt: Runtime,
   relays: string[],
   url: string,
   on: (live: ReturnType<typeof checksFrom30166>) => void,
   now: () => number = () => Math.floor(Date.now() / 1000),
+  ready?: () => void,
 ): () => void {
   const filter = { kinds: [KIND_DISCOVERY], '#d': dVariants(url), since: now() }
-  const subs = [
-    rt.pool
-      .subscription(relays, filter)
-      .pipe(onlyEvents(), mapEventsToStore(rt.eventStore))
-      .subscribe({ error: () => {} }),
-    rt.eventStore.timeline(filter).subscribe((events) => {
-      const live = checksFrom30166(events, url)
+  // Live reports are merged straight from the relay subscription, so the table never waits on the persistent store
+  // (an OPFS/IDB timeline can be slow to load); they still go into the store. `ready` fires once the subscription
+  // is issued (the relay group does not surface EOSE).
+  const events = new Map<string, NostrEvent>()
+  const sub = rt.pool.subscription(relays, filter).subscribe({
+    next: (e: NostrEvent) => {
+      if (e.kind !== KIND_DISCOVERY || events.has(e.id) || !verifyEvent(e)) return
+      events.set(e.id, e)
+      void Promise.resolve()
+        .then(() => rt.eventStore.add(e))
+        .catch(() => {})
+      const live = checksFrom30166([...events.values()], url)
       if (live.size) on(live)
-    }),
-  ]
-  return () => subs.forEach((s) => s.unsubscribe())
+    },
+    error: () => {},
+  })
+  ready?.()
+  return () => sub.unsubscribe()
 }

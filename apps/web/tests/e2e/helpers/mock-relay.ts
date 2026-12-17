@@ -26,6 +26,8 @@ export async function startMockRelay(): Promise<MockRelay> {
   const subs = new Map<WebSocket, Map<string, Filter[]>>()
   const waiters: { kind: number; done: () => void }[] = []
   const sk = generateSecretKey()
+  // every pushed event, replayed to any later matching REQ (a relay stores events; a late subscriber still sees them)
+  const stored: NostrEvent[] = []
 
   const wake = () => {
     for (const w of [...waiters]) {
@@ -52,6 +54,8 @@ export async function startMockRelay(): Promise<MockRelay> {
       const [type, id, ...filters] = msg as [string, string, ...Filter[]]
       if (type === 'REQ') {
         subs.get(ws)!.set(id, filters)
+        for (const e of stored)
+          if (filters.some((f) => matches(f, e))) ws.send(JSON.stringify(['EVENT', id, e]))
         ws.send(JSON.stringify(['EOSE', id]))
         wake()
       } else if (type === 'CLOSE') subs.get(ws)!.delete(id)
@@ -81,6 +85,7 @@ export async function startMockRelay(): Promise<MockRelay> {
         },
         sk,
       )
+      stored.push(e)
       for (const [ws, m] of subs)
         for (const [id, fs] of m) if (fs.some((f) => matches(f, e))) ws.send(JSON.stringify(['EVENT', id, e]))
       return e

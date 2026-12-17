@@ -5,7 +5,7 @@ files that any static host can serve. There is no server and no server-side rend
 
 ## Run
 
-Requires Node ≥ 22 and pnpm 11. From the repo root, install once, then build the workspace packages
+Requires Node ≥ 22 and pnpm 10. From the repo root, install once, then build the workspace packages
 the site imports and the napplets it hosts:
 
 ```bash
@@ -139,9 +139,9 @@ at idle or on visibility.
 
 | Page | JS on load (gz) | Limit |
 |---|---|---|
-| Home | 8.9 KB | 35 KB |
+| Home | 9.0 KB | 35 KB |
 | Relay section page | 9.0 KB | 25 KB |
-| `/relays/` | 9.0 KB | 70 KB |
+| `/relays/` | 9.1 KB | 70 KB |
 | Prose (`/about/`) | 8.6 KB | 9 KB |
 
 The prose limit is the transition floor: Astro's ClientRouter (about 5.7 KB, needed for page transitions) plus about

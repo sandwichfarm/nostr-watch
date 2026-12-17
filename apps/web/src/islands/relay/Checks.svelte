@@ -47,27 +47,37 @@
       enabled: () => prefs().get('motion.flash') !== 'off',
     })
     let release: ReturnType<typeof setTimeout> | undefined
-    const stop = startChecksLive(getRuntime(), relays, url, async (live) => {
-      const { rows: next, changed } = mergeChecks(rows, live, (m) => ({
-        name: m.slice(0, 12),
-        href: monitorPath(m),
-      }))
-      if (!changed.size) return
-      frozen ??= shown.map((r) => r.monitor)
-      rows = next
-      await tick()
-      for (const [m, keys] of changed) {
-        const tr = tbody?.querySelector<HTMLElement>(`tr[data-monitor="${CSS.escape(m)}"]`)
-        if (!tr) continue
-        const cells = keys
-          .map((k) => tr.querySelector<HTMLElement>(`[data-col="${k}"]`))
-          .filter((c): c is HTMLElement => !!c)
-        flasher.flash(tr, cells)
-      }
-      clearTimeout(release)
-      release = setTimeout(() => (frozen = null), FLASH_MS + 50)
-    })
+    // readiness signal (data-checks-ready): the live subscription is issued on this mounted instance
+    const host = tbody?.closest<HTMLElement>('[data-checks-island]')
+    const stop = startChecksLive(
+      getRuntime(),
+      relays,
+      url,
+      async (live) => {
+        const { rows: next, changed } = mergeChecks(rows, live, (m) => ({
+          name: m.slice(0, 12),
+          href: monitorPath(m),
+        }))
+        if (!changed.size) return
+        frozen ??= shown.map((r) => r.monitor)
+        rows = next
+        await tick()
+        for (const [m, keys] of changed) {
+          const tr = tbody?.querySelector<HTMLElement>(`tr[data-monitor="${CSS.escape(m)}"]`)
+          if (!tr) continue
+          const cells = keys
+            .map((k) => tr.querySelector<HTMLElement>(`[data-col="${k}"]`))
+            .filter((c): c is HTMLElement => !!c)
+          flasher.flash(tr, cells)
+        }
+        clearTimeout(release)
+        release = setTimeout(() => (frozen = null), FLASH_MS + 50)
+      },
+      undefined,
+      () => host && (host.dataset.checksReady = 'on'),
+    )
     return () => {
+      if (host) delete host.dataset.checksReady
       clearTimeout(release)
       stop()
     }

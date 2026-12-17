@@ -1,4 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('applesauce-core/helpers/event', async (orig) => ({
+  ...(await orig<object>()),
+  verifyEvent: (e: { id?: string }) => e.id !== 'bad',
+}))
 import {
   checksFrom30166,
   dVariants,
@@ -114,30 +119,40 @@ describe('checks model (M8.1)', () => {
       'wss://d.example/',
     ])
   })
-  it('feeds plain rows from the store timeline and unsubscribes', () => {
+  it('feeds rows straight from the subscription, signals ready once subscribed, keeps the store fed and unsubscribes', async () => {
     const unsub = vi.fn()
-    let push: (e: unknown[]) => void = () => {}
+    let sink: { next: (m: unknown) => void } = { next: () => {} }
+    const add = vi.fn()
     const rt = {
-      pool: { subscription: vi.fn(() => ({ pipe: () => ({ subscribe: () => ({ unsubscribe: unsub }) }) })) },
-      eventStore: {
-        timeline: vi.fn(() => ({
-          subscribe: (f: (e: unknown[]) => void) => ((push = f), { unsubscribe: unsub }),
-        })),
+      pool: {
+        subscription: vi.fn(() => ({ subscribe: (s: typeof sink) => ((sink = s), { unsubscribe: unsub }) })),
       },
+      eventStore: { add },
     }
     const on = vi.fn()
-    const stop = startChecksLive(rt as never, ['wss://m.example'], 'wss://r.example/', on, () => 7)
+    const ready = vi.fn()
+    const stop = startChecksLive(rt as never, ['wss://m.example'], 'wss://r.example/', on, () => 7, ready)
     expect(rt.pool.subscription).toHaveBeenCalledWith(['wss://m.example'], {
       kinds: [30166],
       '#d': ['wss://r.example/', 'wss://r.example'],
       since: 7,
     })
-    push([])
+    expect(ready).toHaveBeenCalledTimes(1)
     expect(on).not.toHaveBeenCalled()
-    push([ev(A, 'wss://r.example/', 9)])
+    sink.next({ ...ev(A, 'wss://r.example/', 9), id: 'bad' }) // fails verification: ignored
+    expect(on).not.toHaveBeenCalled()
+    const good = { ...ev(A, 'wss://r.example/', 9), id: 'good' }
+    sink.next(good)
+    sink.next(good) // duplicate: ignored
+    expect(on).toHaveBeenCalledTimes(1)
     expect(on.mock.calls[0][0].get(A).open).toBe(50)
+    sink.next({ ...ev(A, 'wss://r.example/', 9), kind: 1, id: 'k1' }) // wrong kind: ignored
+    expect(on).toHaveBeenCalledTimes(1)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(add).toHaveBeenCalledWith(good)
     stop()
-    expect(unsub).toHaveBeenCalledTimes(2)
+    expect(unsub).toHaveBeenCalledTimes(1)
   })
 })
 

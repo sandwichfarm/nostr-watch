@@ -122,3 +122,33 @@ export function describeRule(r: Rule, label = r.f): string {
   const v = Array.isArray(r.v) ? r.v.join(', ') : String(r.v)
   return `${label} ${r.op} ${v}`
 }
+
+/** Operator wording (mockups js/table.js › OPS). */
+export const OP_LABEL: Record<string, string> = {
+  lt: '<',
+  le: '≤',
+  gt: '>',
+  ge: '≥',
+  eq: '=',
+  between: 'between',
+  in: 'is any of',
+  nin: 'is none of',
+  has: 'contains',
+  pre: 'starts with',
+  suf: 'ends with',
+  glob: 'matches',
+  is: 'is',
+  all: 'has all of',
+  any: 'has any of',
+  none: 'lacks',
+  within: 'within last',
+  older: 'older than',
+}
+
+/** A rule as the filter chip reads it (mockups js/table.js › describeRule), e.g. "state is any of online". */
+export function ruleText(r: Rule, label = r.f): string {
+  const v = r.v
+  const val =
+    r.op === 'between' && Array.isArray(v) ? `${v[0]}–${v[1]}` : Array.isArray(v) ? v.join(', ') : String(v)
+  return `${label.replace(/ \(.*\)$/, '')} ${OP_LABEL[r.op] ?? r.op} ${val}`
+}

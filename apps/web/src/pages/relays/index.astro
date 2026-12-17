@@ -1,13 +1,15 @@
 ---
 import App from '../../layouts/App.astro'
 import RelayTable from '../../layouts/RelayTable.astro'
-import PageHeader from '../../ui/PageHeader.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { config } from '../../config/index.ts'
 import { datasetLd } from '../../seo/meta.ts'
 const snap = getSnapshot()
 const title = 'Relays'
 const description = `${snap.network.online} online of ${snap.network.relays} nostr relays observed by NIP-66 monitors: latency, software, NIPs and uptime.`
+// "seen n/8": the nostr.watch monitor pool, as in the status bar's monitors segment
+const nw = snap.monitors.filter((m) => m.nostrwatch)
+const pool = (nw.length ? nw : snap.monitors).length
 ---
 
 <App
@@ -16,24 +18,27 @@ const description = `${snap.network.online} online of ${snap.network.relays} nos
   path="/relays/"
   section="relays"
   fixed
-  shown={`${snap.relays.length} shown of ${snap.network.relays}`}
+  bleed
+  shown={{ n: snap.relays.length, total: snap.network.relays, noun: 'relays' }}
   jsonld={datasetLd(config.site.url, 'nostr relays', description, '/relays/', snap.meta.snapshotAt)}
 >
-  <PageHeader title="relays" count={`${snap.relays.length} shown of ${snap.network.relays} observed`} />
-  <div class="viewhost" data-view="table">
-    <div data-static-relays>
+  <div
+    class="relays-host"
+    data-relays-island
+    data-src="data.json"
+    data-pool={pool}
+    data-total={snap.network.relays}
+    data-live={config.sources.nip66.relays.join(',')}
+  >
+    <!-- the complete no-JS page; the island replaces it with the same chrome plus the live, virtualised table -->
+    <div class="app-head" data-static-relays>
+      <div class="app-row"><h1 class="px-h1 app-title">relays</h1></div>
+    </div>
+    <div class="viewhost" data-view="table" data-static-relays>
       <RelayTable
         relays={snap.relays}
         limit={config.ui.tablePageSize > 100 ? 100 : config.ui.tablePageSize}
       />
-    </div>
-    <div
-      class="relays-host"
-      data-reveal="board"
-      data-relays-island
-      data-src="data.json"
-      data-live={config.sources.nip66.relays.join(',')}
-    >
     </div>
   </div>
 </App>
@@ -45,11 +50,81 @@ const description = `${snap.network.online} online of ${snap.network.relays} nos
   )
 </script>
 
-<style>
-  /* Reserve the island's space before it mounts, so the enter choreography
-     includes it (it isn't "shown" while empty) and nothing shifts when it fills. */
-  .relays-host {
+<style is:global>
+  /* the relays page (mockups relays.html): the island's nodes are the host's children, so the host is the
+     fixed viewport's flex column that the shell's .app-head / .viewhost rules expect */
+  .app-main > .relays-host {
     flex: 1 1 auto;
-    min-height: 60vh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* mockups pages.css, the rules this page uses. Wrapped in :where() so they keep pages.css's place in the
+     cascade (before the shell's .search-field.sm and the skin layer), whatever order the bundler emits them in. */
+  :where(.relays-host .search-field) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--control-h);
+    min-width: 240px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .relays-host .search-field input {
+    all: unset;
+    flex: 1;
+    min-width: 0;
+    color: var(--fg);
+    font-size: 12.5px;
+  }
+  .relays-host .search-field svg {
+    width: 14px;
+    height: 14px;
+  }
+  @media (max-width: 559px) {
+    :where(.relays-host .search-field) {
+      min-width: 0;
+      flex: 1 1 100%;
+    }
+  }
+  :where(.relays-host .viewhost) {
+    min-height: 0;
+  }
+  .dt tr.vspacer td {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  :where(.relays-host .compare-bar) {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0 0;
+  }
+  .relays-host .compare-bar[hidden] {
+    display: none;
+  }
+  :where(.relays-host .grid-2 > *) {
+    min-width: 0;
+  }
+  /* js/table.js sets these inline: the checkbox column's width, and the operator cell's 150 px ellipsis */
+  .relays-host .dt col.chk-col {
+    width: 34px;
+  }
+  /* an app extra (the mockup has sources only in the status bar): below 840 px the status bar's source dots
+     carry it, so the toolbar keeps the mockup's row */
+  @media (max-width: 839px) {
+    .relays-host [data-toolbar-sources] {
+      display: none;
+    }
+  }
+  .relays-host .dt .op-name {
+    max-width: 150px;
+    display: inline-block;
+    vertical-align: bottom;
   }
 </style>

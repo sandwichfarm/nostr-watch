@@ -20,7 +20,7 @@ describe('relays mount', () => {
     document.body.innerHTML =
       '<div data-relays-island data-src="data.json">static</div><div data-relays-island data-src="https://evil/x"></div>'
     expect(await mountRelaysIslands(document, fake({ data: [row] }))).toBe(1)
-    expect(document.querySelector('.relays-island')).not.toBeNull()
+    expect(document.querySelector('.app-head .app-title')).not.toBeNull()
     expect(await mountRelaysIslands(document, fake({ data: [row] }))).toBe(0)
     document.body.innerHTML = '<div data-relays-island>static</div>'
     expect(await mountRelaysIslands(document, fake({ data: [] }))).toBe(0)

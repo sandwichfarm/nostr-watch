@@ -23,10 +23,23 @@ export const RELAY_FILTERS: FilterPreset[] = [
   { id: 'all', name: 'all', pinned: true, builtin: true, filter: emptyFilter() },
   {
     id: 'fast',
-    name: 'fast (<400 ms)',
+    name: 'fast',
     pinned: true,
     builtin: true,
-    filter: { mode: 'and', items: [{ f: 'open', op: 'lt', v: 400 }] },
+    filter: {
+      mode: 'and',
+      items: [
+        { f: 'state', op: 'in', v: ['online'] },
+        { f: 'open', op: 'lt', v: 400 },
+      ],
+    },
+  },
+  {
+    id: 'community',
+    name: 'community · nip-29',
+    pinned: true,
+    builtin: true,
+    filter: { mode: 'and', items: [{ f: 'nips', op: 'all', v: [29] }] },
   },
   {
     id: 'paid',
@@ -37,14 +50,14 @@ export const RELAY_FILTERS: FilterPreset[] = [
   },
   {
     id: 'auth',
-    name: 'auth (nip-42)',
+    name: 'auth · nip-42',
     pinned: true,
     builtin: true,
     filter: { mode: 'and', items: [{ f: 'nips', op: 'all', v: [42] }] },
   },
   {
     id: 'search',
-    name: 'search (nip-50)',
+    name: 'search · nip-50',
     pinned: true,
     builtin: true,
     filter: { mode: 'and', items: [{ f: 'nips', op: 'all', v: [50] }] },
@@ -55,10 +68,15 @@ export const RELAY_COLUMNS: ColumnPreset[] = [
     id: 'default',
     name: 'default',
     builtin: true,
-    cols: ['host', 'state', 'open', 'read', 'software', 'nips', 'cc', 'access', 'seen'],
+    cols: ['host', 'state', 'open', 'read', 'software', 'nips', 'cc', 'operator', 'access', 'uptime', 'seen'],
   },
-  { id: 'latency', name: 'latency', builtin: true, cols: ['host', 'state', 'open', 'read', 'write', 'seen'] },
-  { id: 'compact', name: 'compact', builtin: true, cols: ['host', 'state', 'open', 'software'] },
+  {
+    id: 'latency',
+    name: 'latency',
+    builtin: true,
+    cols: ['host', 'state', 'open', 'read', 'cc', 'seen', 'last'],
+  },
+  { id: 'who', name: 'who runs it', builtin: true, cols: ['host', 'operator', 'software', 'cc', 'access'] },
 ]
 
 type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void }

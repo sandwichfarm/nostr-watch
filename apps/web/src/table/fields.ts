@@ -82,26 +82,53 @@ export function relayFields(now: () => number = () => Math.floor(Date.now() / 10
     },
     paid: { label: 'payment required', type: 'bool', indexed: true, get: (r) => r.requirements.payment },
     auth: { label: 'auth required', type: 'bool', indexed: true, get: (r) => access(r) === 'auth' },
+    operator: { label: 'operator', type: 'text', get: (r) => r.operator ?? '' },
+    uptime: { label: 'uptime 30d %', type: 'num', get: (r) => r.uptime30d ?? null },
     seen: { label: 'seen by (monitors)', type: 'num', get: (r) => r.seenBy },
     last: { label: 'last seen', type: 'date', get: (r) => now() - r.lastSeen },
   }
   return f
 }
 
-export type Column = { key: string; label: string; num?: boolean; width: number; align?: 'start' | 'end' }
+export type Column = {
+  key: string
+  label: string
+  unit?: string
+  num?: boolean
+  /** fixed pixel width (the div-grid tables in islands/tables); the relays table is a real table with auto layout */
+  width?: number
+  align?: 'start' | 'end'
+}
 
+// The mockup's relay columns, in its order (mockups js/table.js › COLUMNS), plus write ms (an app extra, off by default).
 export const COLUMNS: Column[] = [
-  { key: 'host', label: 'relay', width: 260 },
-  { key: 'state', label: 'state', width: 88 },
-  { key: 'open', label: 'open ms', num: true, width: 80, align: 'end' },
-  { key: 'read', label: 'read ms', num: true, width: 80, align: 'end' },
-  { key: 'write', label: 'write ms', num: true, width: 80, align: 'end' },
-  { key: 'software', label: 'software', width: 200 },
-  { key: 'nips', label: 'nips', num: true, width: 56, align: 'end' },
-  { key: 'cc', label: 'cc', width: 48 },
-  { key: 'access', label: 'access', width: 72 },
-  { key: 'seen', label: 'seen', num: true, width: 56, align: 'end' },
-  { key: 'last', label: 'last seen', num: true, width: 88, align: 'end' },
+  { key: 'host', label: 'relay' },
+  { key: 'state', label: 'state' },
+  { key: 'open', label: 'open', unit: 'ms', num: true },
+  { key: 'read', label: 'read', unit: 'ms', num: true },
+  { key: 'write', label: 'write', unit: 'ms', num: true },
+  { key: 'software', label: 'software' },
+  { key: 'nips', label: 'nips', num: true },
+  { key: 'cc', label: 'cc' },
+  { key: 'operator', label: 'operator' },
+  { key: 'access', label: 'access' },
+  { key: 'uptime', label: 'uptime 30d', num: true },
+  { key: 'seen', label: 'seen', num: true },
+  { key: 'last', label: 'last seen', num: true },
 ]
-export const DEFAULT_COLUMNS = ['host', 'state', 'open', 'read', 'software', 'nips', 'cc', 'access', 'seen']
+export const DEFAULT_COLUMNS = [
+  'host',
+  'state',
+  'open',
+  'read',
+  'software',
+  'nips',
+  'cc',
+  'operator',
+  'access',
+  'uptime',
+  'seen',
+]
+/** Below 840 px the mockup shows four columns (js/table.js › MOBILE_COLS). */
+export const MOBILE_COLUMNS = ['host', 'state', 'open', 'software']
 export const columnByKey = (k: string) => COLUMNS.find((c) => c.key === k)

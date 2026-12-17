@@ -19,6 +19,11 @@ export const liveRelaysOf = (raw: string | undefined): string[] =>
     .filter((s) => /^wss:\/\/[^\s/]+\/?$/i.test(s))
     .slice(0, 8)
 
+const intOf = (raw: string | undefined, fallback: number): number => {
+  const n = Number(raw)
+  return Number.isInteger(n) && n > 0 && n < 1e7 ? n : fallback
+}
+
 export async function mountRelaysIslands(
   root: ParentNode = document,
   load: typeof fetch = fetch,
@@ -36,7 +41,15 @@ export async function mountRelaysIslands(
       el.replaceChildren()
       live.set(
         el,
-        mount(RelaysView, { target: el, props: { relays, liveRelays: liveRelaysOf(el.dataset.live) } }),
+        mount(RelaysView, {
+          target: el,
+          props: {
+            relays,
+            liveRelays: liveRelaysOf(el.dataset.live),
+            pool: intOf(el.dataset.pool, 8),
+            total: intOf(el.dataset.total, relays.length),
+          },
+        }),
       )
       adoptLate(el)
       n++

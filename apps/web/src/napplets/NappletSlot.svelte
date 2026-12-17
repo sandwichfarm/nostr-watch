@@ -12,7 +12,15 @@
     type ThemeInput,
   } from './policy.ts'
 
-  let { id = 'monitors', initial = 'monitor-map' as NappletName, label = 'monitors' } = $props()
+  let {
+    id = 'monitors',
+    initial = 'monitor-map' as NappletName,
+    label = 'monitors',
+    // chrome: the map/globe switcher row (home); a page with its own view switcher turns it off.
+    // fill: the slot fills its pane (mockups components.css › .napplet-slot.fill).
+    chrome = true,
+    fill = false,
+  }: { id?: string; initial?: NappletName; label?: string; chrome?: boolean; fill?: boolean } = $props()
   const store = typeof localStorage === 'undefined' ? null : localStorage
   // Seeded once from the props (and the remembered choice); later switches go through choose().
   let current = $state<NappletName>(untrack(() => readSlot(store, id, initial)))
@@ -57,19 +65,19 @@
   })
 </script>
 
-<div class="napplet-slot" data-napplet-slot={id} data-current={current}>
-  <div class="slot-switch" role="tablist" aria-label={`${label} view`}>
-    {#each NAPPLETS as name (name)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={name === current}
-        class:on={name === current}
-        onclick={() => choose(name)}>{name === 'monitor-map' ? 'map' : 'globe'}</button
-      >
-    {/each}
-    <span class="badge" title="NIP-5D napplet">napplet</span>
-  </div>
+<div class={['napplet-slot', fill && 'fill']} data-napplet-slot={id} data-current={current}>
+  {#if chrome}<div class="slot-switch" role="tablist" aria-label={`${label} view`}>
+      {#each NAPPLETS as name (name)}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={name === current}
+          class:on={name === current}
+          onclick={() => choose(name)}>{name === 'monitor-map' ? 'map' : 'globe'}</button
+        >
+      {/each}
+      <span class="badge" title="NIP-5D napplet">napplet</span>
+    </div>{/if}
   {#if src}
     <iframe
       bind:this={frame}

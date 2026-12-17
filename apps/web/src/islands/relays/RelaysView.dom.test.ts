@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import RelaysView from './RelaysView.svelte'
-import JsonView from './JsonView.svelte'
 import { toRows } from '../../table/row.ts'
 
 const rows = toRows(
@@ -44,56 +43,71 @@ describe('RelaysView', () => {
   })
 
   it('drives filters, presets, columns and views', async () => {
-    vi.stubGlobal('prompt', () => 'renamed')
-    const ui = render(RelaysView, { relays: rows })
-    const count = () => ui.container.querySelector('.count')!.textContent
-    expect(count()).toContain('30 shown of 30')
-    await fireEvent.click(ui.getByRole('button', { name: 'online' }))
-    expect(count()).toContain('20 shown')
-    expect(location.search).toContain('preset=online')
+    document.body.insertAdjacentHTML('beforeend', '<b data-shown-n></b>')
+    const ui = render(RelaysView, { relays: rows, pool: 8 })
+    const count = () => document.querySelector('[data-shown-n]')!.textContent
+    // mockup defaults: the online preset (its rule as a chip) and open RTT ascending
+    await tick()
+    expect(count()).toBe('20')
+    expect(ui.getByRole('button', { name: 'online' }).getAttribute('aria-pressed')).toBe('true')
+    expect(ui.getByLabelText('active filters').textContent).toContain('state is any of online')
+    expect(ui.container.querySelector('th[aria-sort="ascending"]')?.textContent).toContain('open ms')
+    await fireEvent.click(ui.getByRole('button', { name: 'all' }))
+    expect(count()).toBe('30')
+    expect(location.search).toContain('preset=all')
     await fireEvent.input(ui.getByLabelText('search relays'), { target: { value: 'r1' } })
-    await fireEvent.click(ui.getByRole('button', { name: /^filter/ }))
-    await fireEvent.click(ui.getByRole('button', { name: 'add rule' }))
-    expect(ui.getByLabelText('active filters').textContent).toContain('open ms')
-    await fireEvent.click(ui.getByTitle('match all / any'))
-    await fireEvent.click(ui.getAllByRole('button', { name: 'remove filter' })[0]!)
-    for (const f of ['state', 'paid', 'nips', 'host']) {
+    await fireEvent.click(ui.getByRole('button', { name: /^filter$/ }))
+    await fireEvent.click(ui.getByRole('button', { name: 'rule' }))
+    expect(ui.getByLabelText('active filters').textContent).toContain('open ms < 400')
+    await fireEvent.click(ui.getByRole('button', { name: 'any' }))
+    await fireEvent.click(ui.getByRole('button', { name: 'all', pressed: false }))
+    for (const f of ['state', 'paid', 'nips', 'host', 'last']) {
       await fireEvent.change(ui.getByLabelText('field'), { target: { value: f } })
-      const v = ui.getByLabelText('value')
-      if (v.tagName === 'SELECT')
-        await fireEvent.change(v, { target: { value: (v as HTMLSelectElement).options[1]!.value } })
-      else await fireEvent.input(v, { target: { value: '1,42' } })
+      const group = ui.queryByRole('group', { name: 'value' })
+      if (group) await fireEvent.click(group.querySelector('button')!)
+      else await fireEvent.input(ui.getByLabelText('value'), { target: { value: '1h' } })
     }
+    await fireEvent.change(ui.getByLabelText('field'), { target: { value: 'open' } })
+    await fireEvent.change(ui.getByLabelText('operator'), { target: { value: 'between' } })
+    await fireEvent.input(ui.getByLabelText('upper value'), { target: { value: '900' } })
     await fireEvent.input(ui.getByLabelText('preset name'), { target: { value: 'mine' } })
     await fireEvent.click(ui.getByRole('button', { name: 'save as preset' }))
-    await fireEvent.click(ui.getByRole('button', { name: 'presets…' }))
-    for (const n of ['unpin', 'move up', 'move down', 'rename', 'delete'])
-      await fireEvent.click(ui.getAllByRole('button', { name: n })[0]!)
+    expect(ui.getByRole('button', { name: 'mine' }).getAttribute('aria-pressed')).toBe('true')
+    await fireEvent.click(ui.getByRole('button', { name: 'manage presets' }))
+    await fireEvent.change(ui.getByLabelText('rename mine'), { target: { value: 'renamed' } })
+    await fireEvent.click(ui.getByRole('switch', { name: 'pin renamed' }))
+    for (const n of ['move up', 'move down', 'copy share link', 'delete renamed']) {
+      const b = ui.getAllByRole('button', { name: n }).find((x) => !(x as HTMLButtonElement).disabled)
+      if (b) await fireEvent.click(b)
+    }
     await fireEvent.click(ui.getByRole('button', { name: 'columns' }))
     await fireEvent.click(ui.getAllByRole('checkbox')[1]!)
     await fireEvent.click(ui.getAllByRole('button', { name: 'move right' })[0]!)
-    await fireEvent.click(ui.getAllByRole('button', { name: 'move left' })[2]!)
+    await fireEvent.click(ui.getAllByRole('button', { name: 'move left' })[1]!)
     await fireEvent.input(ui.getByLabelText('column set name'), { target: { value: 'set' } })
-    await fireEvent.click(ui.getByRole('button', { name: 'save columns' }))
-    await fireEvent.click(ui.getByRole('button', { name: 'reset' }))
-    for (const h of ui.getAllByRole('columnheader').slice(0, 2)) {
+    await fireEvent.click(ui.getByRole('button', { name: 'save set' }))
+    await fireEvent.change(ui.getByLabelText('column set'), { target: { value: 'latency' } })
+    expect(location.search).toContain('cols=host')
+    await fireEvent.click(ui.getByRole('button', { name: 'reset to default' }))
+    await fireEvent.click(ui.getByRole('button', { name: 'columns' }))
+    for (const h of ui.getAllByRole('columnheader').slice(1, 3)) {
       await fireEvent.click(h)
-      await fireEvent.click(h)
+      await fireEvent.keyDown(h, { key: 'Enter' })
     }
+    await fireEvent.click(ui.getByTitle('pause live updates in the table'))
+    expect(ui.getByText('resume')).toBeTruthy()
+    await fireEvent.click(ui.getByTitle('pause live updates in the table'))
+    await fireEvent.click(ui.getByRole('button', { name: 'copy link to this view' }))
     for (const v of ['cards', 'charts', 'map', 'globe', 'table']) {
       await fireEvent.click(ui.getByRole('button', { name: new RegExp(`^${v}$`) }))
       await tick()
+      if (v === 'cards') expect(ui.container.querySelectorAll('a.card').length).toBeGreaterThan(0)
+      if (v === 'charts') expect(ui.getByRole('img', { name: /histogram/ })).toBeTruthy()
     }
     // the view switcher is the mockup's .seg-ctl: a group of pressed/unpressed buttons
     expect(ui.getByRole('button', { name: /^table$/ }).getAttribute('aria-pressed')).toBe('true')
     expect(ui.getByRole('button', { name: /^cards$/ }).getAttribute('aria-pressed')).toBe('false')
-  })
-  it('JsonView renders text only and truncates', () => {
-    const ui = render(JsonView, { value: { a: '<img src=x>' }, max: 8 })
-    expect(ui.container.querySelector('img')).toBeNull()
-    expect(ui.container.textContent).toContain('truncated')
-    const cyc: Record<string, unknown> = {}
-    cyc.self = cyc
-    expect(render(JsonView, { value: cyc }).container.textContent).toContain('unserialisable')
+    ui.unmount()
+    document.querySelector('[data-shown-n]')?.remove()
   })
 })

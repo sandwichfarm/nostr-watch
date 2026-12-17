@@ -1,6 +1,6 @@
 import type { Snapshot } from '../snapshot/schema.ts'
 import { relayPath } from '../domain/relay-path.ts'
-import { RELAY_TABS, monitorPath, operatorPath, pagedRelays, softwarePath } from '../seo/routes.ts'
+import { RELAY_TABS, monitorPath, npub, operatorPath, pagedRelays, softwarePath } from '../seo/routes.ts'
 import * as md from './md.ts'
 import { envelope } from './json.ts'
 
@@ -14,6 +14,13 @@ export interface AgentPage {
 /** Every HTML route that has md/json twins. One source of truth for twins, sitemap tests and llms.txt. */
 export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
   const relays = pagedRelays(snap, maxRelayPages)
+  // the relays table's operator column: the operator's name, else a short npub (mockups js/core.js › opName)
+  const opNames = new Map(snap.operators.map((o) => [o.pubkey, o.name]))
+  const opLabel = (pk: string | null) => {
+    if (!pk) return null
+    const n = npub(pk)
+    return opNames.get(pk) || `${n.slice(0, 10)}…${n.slice(-4)}`
+  }
   const pages: AgentPage[] = [
     {
       path: '/',
@@ -34,6 +41,7 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
             url: r.url,
             host: r.host,
             name: r.name,
+            description: r.description,
             network: r.network,
             requirements: r.requirements,
             state: r.state,
@@ -43,6 +51,7 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
             cc: r.cc,
             seenBy: r.seenBy,
             lastSeen: r.lastSeen,
+            operator: opLabel(r.operator),
           })),
         ),
     },

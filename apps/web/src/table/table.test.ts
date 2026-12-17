@@ -238,7 +238,8 @@ describe('presets', () => {
     const p = createPresets(mem(), fields, colKeys)
     const url = p.exportUrl('fast', 'https://example.test/relays/')!
     const imported = p.importParam(new URL(url).searchParams.get('import'))
-    expect(imported?.filter.items[0]).toEqual({ f: 'open', op: 'lt', v: 400 })
+    // the mockup's fast preset: online and open under 400 ms
+    expect(imported?.filter.items[1]).toEqual({ f: 'open', op: 'lt', v: 400 })
     expect(p.exportUrl('nope', 'https://example.test/')).toBeNull()
     expect(p.importParam('{bad')).toBeNull()
     expect(p.importParam(JSON.stringify({ filter: { f: 'x' } }))).toBeNull()

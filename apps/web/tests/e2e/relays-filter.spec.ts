@@ -4,18 +4,21 @@ test.describe('relays island', () => {
   test('filters, sorts, keeps state in the URL and saves a preset', async ({ page }) => {
     await page.goto('/relays/')
     const scroll = page.getByTestId('relays-scroll')
-    await expect(scroll.locator('[role="row"]').first()).toBeVisible()
+    await expect(scroll.locator('tbody tr[data-url]').first()).toBeVisible()
     await expect(page.locator('[data-static-relays]')).toBeHidden()
 
+    // the count lives in the status bar (mockups shell.js › setStatusCount)
+    const count = page.locator('[data-shown-n]')
+    const all = await count.textContent()
     await page.getByRole('button', { name: /^fast/ }).click()
     await expect(page).toHaveURL(/preset=fast/)
-    const count = page.locator('.count')
-    await expect(count).toContainText('shown of')
+    await expect(count).not.toHaveText(all ?? '')
 
+    // the mockup's default sort is open ascending, so the first click reverses it
     await page.getByRole('columnheader', { name: /open ms/ }).click()
-    await expect(page).toHaveURL(/sort=open%3Aasc|sort=open:asc/)
+    await expect(page).toHaveURL(/sort=open%3Adesc|sort=open:desc/)
 
-    await page.getByRole('button', { name: /^filter/ }).click()
+    await page.getByRole('button', { name: /^(filter|edit)$/ }).click()
     await page.getByLabel('preset name').fill('my test preset')
     await page.getByRole('button', { name: 'save as preset' }).click()
     await expect(page.getByRole('button', { name: 'my test preset' })).toBeVisible()
@@ -30,6 +33,8 @@ test.describe('relays island', () => {
     await expect(page.locator('.card').first()).toBeVisible()
     await page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'charts' }).click()
     await expect(page.getByRole('img', { name: /histogram/ })).toBeVisible()
+    await page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'map' }).click()
+    await expect(page.locator('.napplet-pane .napplet-slot')).toBeVisible()
     await page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'table' }).click()
     await page.getByRole('button', { name: 'columns' }).click()
     await page.getByRole('checkbox', { name: /^state/ }).uncheck()
@@ -39,6 +44,6 @@ test.describe('relays island', () => {
 
   test('ignores hostile URL state', async ({ page }) => {
     await page.goto('/relays/?f=%21%21&sort=evil:asc&view=%3Cscript%3E&cols=x')
-    await expect(page.getByTestId('relays-scroll').locator('[role="row"]').first()).toBeVisible()
+    await expect(page.getByTestId('relays-scroll').locator('tbody tr[data-url]').first()).toBeVisible()
   })
 })

@@ -100,3 +100,43 @@ const colors = pastelPairFromString("alice");
 colors.light; // "#f0bbca"
 colors.dark;  // "#da8199"
 */
+
+/**
+ * The relay's tint (mockups js/core.js › relayHue): the first two draws of the same seeded PRNG, over the
+ * relay's full URL. `h` is the hue (0–359), `j` a 0–1 jitter that nudges saturation and lightness per relay.
+ */
+export function relayTint(url: string): { h: number; j: number } {
+  const rand = mulberry32(fnv1a32(utf8Bytes(url)))
+  const h = Math.floor(rand() * 360)
+  return { h, j: rand() }
+}
+
+/** The relay's colour as CSS (mockups js/core.js › relayColor): readable on the table surface in either scheme. */
+export function relayTintColor(url: string, scheme: 'dark' | 'light'): string {
+  const { h, j } = relayTint(url)
+  return scheme === 'light'
+    ? `hsl(${h} ${48 + j * 6}% ${26 + j * 2}%)`
+    : `hsl(${h} ${55 + j * 15}% ${70 + j * 6}%)`
+}
+
+/** 32-bit FNV-1 over UTF-16 code units (mockups js/core.js › hash32), the identicon's cell hash. */
+function hash32(str: string): number {
+  let x = 2166136261
+  for (const c of str) {
+    x ^= c.charCodeAt(0)
+    x = Math.imul(x, 16777619)
+  }
+  return x >>> 0
+}
+
+/** Lit cells of the mirrored n×n identicon for a seed (mockups js/core.js › identicon), as [x, y] pairs. */
+export function identiconCells(seed: string, n = 5): [number, number][] {
+  const out: [number, number][] = []
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < Math.ceil(n / 2); x++)
+      if ((hash32(`${seed}${x},${y}`) & 3) > 1) {
+        out.push([x, y])
+        if (n - 1 - x !== x) out.push([n - 1 - x, y])
+      }
+  return out
+}

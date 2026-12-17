@@ -54,7 +54,7 @@ test('monitors filter preset saves under its own namespace and survives navigati
 
 test('relays toolbar source popover shares state with the status bar', async ({ page }) => {
   await page.goto('/relays/')
-  await expect(page.getByTestId('relays-scroll').locator('[role="row"]').first()).toBeVisible()
+  await expect(page.getByTestId('relays-scroll').locator('tbody tr[data-url]').first()).toBeVisible()
   await page.locator('[data-toolbar-sources]').click()
   const pop = page.getByTestId('toolbar-sources')
   const rest = pop.locator('[data-src="rest"] input[type="checkbox"]')

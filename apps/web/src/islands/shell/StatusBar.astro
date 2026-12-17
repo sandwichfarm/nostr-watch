@@ -3,7 +3,8 @@ import { getSnapshot } from '../../data/snapshot.ts'
 import { config } from '../../config/index.ts'
 interface Props {
   path: string
-  shown?: string
+  /** rows shown / total (mockups shell.js › setStatusCount); an island keeps `[data-shown-n]` current */
+  shown?: { n: number; total: number; noun: string }
 }
 const { path, shown } = Astro.props
 const snap = getSnapshot()
@@ -35,8 +36,11 @@ const onSchedule = pool.filter(
   </button>
   {
     shown && (
-      <span class="seg hide-sm" data-shown>
-        {shown}
+      <span class="seg hide-sm" data-shown title="rows shown / total">
+        <span>
+          <b data-shown-n>{shown.n.toLocaleString('en-US')}</b> / {shown.total.toLocaleString('en-US')}{' '}
+          {shown.noun}
+        </span>
       </span>
     )
   }

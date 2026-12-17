@@ -6,6 +6,8 @@ export type RelayRow = {
   host: string
   network: string
   name: string | null
+  /** NIP-11 description (cards view) */
+  description?: string | null
   software: { url: string | null; family: string | null; version: string | null }
   nips: number[]
   rtt: { open: number | null; read: number | null; write: number | null }
@@ -14,6 +16,11 @@ export type RelayRow = {
   seenBy: number
   lastSeen: number
   state: RelayState
+  /** operator display label (name, else a short npub), precomputed at build */
+  operator?: string | null
+  /** 30-day uptime percentage and per-day ratios, when a source provides history (the snapshot has none) */
+  uptime30d?: number | null
+  uptimeDays?: (number | null)[] | null
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -65,6 +72,12 @@ export function toRow(raw: unknown): RelayRow | null {
     seenBy: num(o.seenBy) ?? 0,
     lastSeen: num(o.lastSeen) ?? 0,
     state,
+    description: str(o.description, 280),
+    operator: str(o.operator, 64),
+    uptime30d: num(o.uptime30d),
+    uptimeDays: Array.isArray(o.uptimeDays)
+      ? o.uptimeDays.slice(0, 30).map((d) => (typeof d === 'number' && d >= 0 && d <= 1 ? d : null))
+      : null,
   }
 }
 

@@ -1,0 +1,44 @@
+/* Live-update flash (#13): the old nostr.watch row flash, verbatim values (apps/gui tailwind.config.ts:31-48). */
+@keyframes nw-flash {
+  0% {
+    background-color: rgba(238, 130, 238, 0);
+  }
+  5% {
+    background-color: rgba(238, 130, 238, 0.05);
+  }
+  100% {
+    background-color: rgba(238, 130, 238, 0);
+  }
+}
+/* the new part: changed fields' text tints in the same rhythm, then settles back to its own colour */
+@keyframes nw-flash-text {
+  0% {
+    color: inherit;
+  }
+  5% {
+    color: rgb(238, 130, 238);
+  }
+  100% {
+    color: inherit;
+  }
+}
+.nw-flash-row {
+  animation: nw-flash 1s ease-out;
+}
+.nw-flash-field {
+  animation: nw-flash-text 1s ease-out;
+}
+/* reduced motion: a brief static highlight, no animation */
+.nw-flash-static {
+  background-color: rgba(238, 130, 238, 0.05);
+}
+html[data-motion='off'] .nw-flash-row,
+html[data-motion='off'] .nw-flash-field {
+  animation: none;
+}
+
+/* hard loads with full motion: hide <main> until the enter chain has applied its hidden state (the head
+   script adds the class and removes it after 800 ms whatever happens; no-JS never gets it) */
+html.nw-pre-enter main:not(.choreo-ghost) {
+  opacity: 0;
+}

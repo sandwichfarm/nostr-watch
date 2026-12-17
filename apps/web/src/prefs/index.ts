@@ -1,0 +1,6 @@
+export { REGISTRY, SOURCES, defaults, defOf, coerce } from './registry'
+export type { PrefDef, PrefKey, Prefs, SourceId } from './registry'
+export { createPrefsStore, prefs, STORAGE_KEY, EXPORT_KIND } from './store'
+export type { PrefsStore } from './store'
+export { HEAD_SCRIPT, BOOT_CONFIG, bootPrefs } from './head-script'
+export { applyPrefsToRoot } from './apply'

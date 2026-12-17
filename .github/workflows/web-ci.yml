@@ -1,0 +1,77 @@
+name: web CI
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/napplets/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/web-ci.yml'
+  push:
+    branches: [main, next]
+    paths:
+      - 'apps/web/**'
+      - 'packages/napplets/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/web-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Check (types, svelte, module boundaries)
+        run: pnpm check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests with coverage
+        run: pnpm test:cov
+
+      - name: Build (static files only)
+        run: pnpm build
+
+      - name: Static-only guard and build output tests
+        run: |
+          node scripts/static-guard.mjs
+          pnpm test:dist
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: e2e
+        run: pnpm e2e
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          path: apps/web/coverage/
+          if-no-files-found: ignore

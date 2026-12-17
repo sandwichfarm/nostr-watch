@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { applyEnv, coerce, ConfigError, deepMerge, loadConfig, resolveConfig } from './load.ts'
+import { DEFAULTS } from './defaults.ts'
+import { defineConfig } from './schema.ts'
+import { config } from './index.ts'
+
+describe('config defaults', () => {
+  it('validates and matches the plan defaults', () => {
+    const c = resolveConfig()
+    expect(c.sources.defaultOrder).toEqual(['nip66', 'rest', 'cvm'])
+    expect(c.snapshot.order).toEqual(['nip66', 'last-good'])
+    expect(c.ui.skin).toBe('refined-graphite')
+    expect(c.ui.font).toBe('geist')
+    expect(c.monitors.defaults).toHaveLength(8)
+  })
+
+  it('is deeply frozen', () => {
+    const c = resolveConfig()
+    expect(Object.isFrozen(c)).toBe(true)
+    expect(Object.isFrozen(c.sources.enabled)).toBe(true)
+    expect(() => (c.sources.enabled as string[]).push('x')).toThrow()
+  })
+
+  it('exposes a module-level config and a node loader', () => {
+    expect(config.site.name).toBe('nostr.watch')
+    expect(loadConfig({}).site.url).toBe('https://nostr.watch')
+  })
+
+  it('defineConfig is an identity helper', () => {
+    const input = { site: { name: 'x' } }
+    expect(defineConfig(input)).toBe(input)
+  })
+})
+
+describe('env overrides', () => {
+  it('overrides arrays', () => {
+    const c = resolveConfig({}, { NW_SOURCES__ENABLED: 'nip66', NW_SOURCES__DEFAULT_ORDER: 'nip66' })
+    expect(c.sources.enabled).toEqual(['nip66'])
+  })
+
+  it('matches segments ignoring case and underscores', () => {
+    const c = resolveConfig({}, { NW_SOURCES__DEFAULTORDER: 'rest,nip66,cvm' })
+    expect(c.sources.defaultOrder).toEqual(['rest', 'nip66', 'cvm'])
+  })
+
+  it('coerces numbers and booleans', () => {
+    const c = resolveConfig(
+      {},
+      { NW_SNAPSHOT__SINCE_DAYS: '3', NW_SNAPSHOT__OFFLINE: 'true', NW_FEATURES__AUDIT: 'off' },
+    )
+    expect(c.snapshot.sinceDays).toBe(3)
+    expect(c.snapshot.offline).toBe(true)
+    expect(c.features.audit).toBe(false)
+  })
+
+  it('ignores non-NW keys, NW_PROFILE and NW_CONTRACT_*', () => {
+    const c = resolveConfig({}, { HOME: '/x', NW_CONTRACT_TARGET: 'local', NW_UNSET: undefined })
+    expect(c.site.name).toBe('nostr.watch')
+  })
+
+  it('rejects unknown keys and bad values with readable errors', () => {
+    expect(() => resolveConfig({}, { NW_NOPE: '1' })).toThrow(/unknown config key "nope"/)
+    expect(() => resolveConfig({}, { NW_SNAPSHOT__SINCE_DAYS: 'abc' })).toThrow(/expected a number/)
+    expect(() => resolveConfig({}, { NW_FEATURES__AUDIT: 'maybe' })).toThrow(/expected a boolean/)
+    expect(() => resolveConfig({}, { NW_SITE__NAME__X: 'a' })).toThrow(/is not an object/)
+    expect(() => resolveConfig({}, { NW_SOURCES__ENABLED: 'ftp' })).toThrow(ConfigError)
+  })
+
+  it('rejects a default order that uses a disabled source', () => {
+    expect(() => resolveConfig({}, { NW_SOURCES__ENABLED: 'nip66' })).toThrow(/"rest" is not enabled/)
+  })
+
+  it('rejects invalid input from nw.config.ts', () => {
+    expect(() => resolveConfig({ site: { url: 'ftp://x' } })).toThrow(/site\.url/)
+  })
+})
+
+describe('profiles', () => {
+  it('local points REST at loopback and widens connect-src', () => {
+    const c = resolveConfig({}, { NW_PROFILE: 'local' })
+    expect(c.sources.rest.base).toBe('http://127.0.0.1:3000/v2')
+    expect(c.security.extraConnectSrc).toContain('ws://127.0.0.1:*')
+  })
+
+  it('production adds no localhost', () => {
+    const c = resolveConfig({}, { NW_PROFILE: 'production' })
+    expect(JSON.stringify(c)).not.toMatch(/127\.0\.0\.1|localhost/)
+  })
+
+  it('rejects an unknown profile', () => {
+    expect(() => resolveConfig({}, { NW_PROFILE: 'staging' })).toThrow(/unknown profile/)
+  })
+})
+
+describe('helpers', () => {
+  it('deepMerge replaces arrays and merges objects', () => {
+    expect(deepMerge({ a: { b: 1, c: [1] } }, { a: { c: [2] } })).toEqual({ a: { b: 1, c: [2] } })
+    expect(deepMerge(1, undefined)).toBe(1)
+  })
+
+  it('coerce passes strings through', () => {
+    expect(coerce('x', 'y', 'K')).toBe('x')
+    expect(coerce(' a , b ,', [], 'K')).toEqual(['a', 'b'])
+  })
+
+  it('applyEnv leaves the base untouched', () => {
+    const base = structuredClone(DEFAULTS)
+    applyEnv(base, { NW_SITE__NAME: 'y' })
+    expect(base.site.name).toBe('nostr.watch')
+  })
+})

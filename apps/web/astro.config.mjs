@@ -1,0 +1,18 @@
+// Static only: no adapter, no SSR, no on-demand rendering.
+// tests/dist/static-only.test.ts fails the build if this changes.
+import { defineConfig } from 'astro/config'
+import svelte from '@astrojs/svelte'
+import sitemap from '@astrojs/sitemap'
+import { loadConfig } from './src/config/load.ts'
+
+const config = loadConfig()
+
+export default defineConfig({
+  output: 'static',
+  site: config.site.url,
+  trailingSlash: 'always',
+  build: { format: 'directory' },
+  integrations: [svelte(), sitemap()],
+  server: { host: '127.0.0.1' },
+  preview: { host: '127.0.0.1' },
+})

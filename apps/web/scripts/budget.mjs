@@ -13,7 +13,10 @@ export const BUDGETS = [
   { name: 'Home', route: '/', html: 30 * KB, js: 35 * KB, css: 14 * KB },
   { name: 'Relay section page', route: 'relay-section', html: 25 * KB, js: 25 * KB, css: null },
   { name: '/relays/', route: '/relays/', html: 60 * KB, js: 70 * KB, css: null },
-  { name: 'Prose (about)', route: '/about/', html: 15 * KB, js: 6 * KB, css: null },
+  // Prose pages sit at the client-transition floor: Astro's ClientRouter (~5.7 KB gz, required for page transitions)
+  // plus ~2.9 KB of navigation glue that must run synchronously (shell stub + attribute carry, morph + status-bar
+  // trigger, idle island loader + Vite preload helper). Everything else is deferred. Below ~9 KB means no transitions.
+  { name: 'Prose (about)', route: '/about/', html: 15 * KB, js: 9 * KB, css: null },
 ]
 
 /**

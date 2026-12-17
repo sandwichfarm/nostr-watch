@@ -130,6 +130,24 @@ serious or critical violations.
 `sanitized-html-firefox` aren't ported. They import source modules from a dev server, which a static
 build doesn't serve. They need a test-build hook or page-level fixtures instead. WebKit isn't run yet.
 
+## Performance
+
+`pnpm budget` gzips each budgeted page's HTML, its JS on load (entry scripts plus their static import graph;
+lazy `import()` chunks are not counted) and its CSS, and fails on any overrun or if a lazy-only chunk (GSAP,
+sqlite-wasm, workers, the napplet host) lands on the critical path. The runtime, the status bar and every island load
+at idle or on visibility.
+
+| Page | JS on load (gz) | Limit |
+|---|---|---|
+| Home | 8.9 KB | 35 KB |
+| Relay section page | 9.0 KB | 25 KB |
+| `/relays/` | 9.0 KB | 70 KB |
+| Prose (`/about/`) | 8.6 KB | 9 KB |
+
+The prose limit is the transition floor: Astro's ClientRouter (about 5.7 KB, needed for page transitions) plus about
+2.9 KB of navigation glue that has to run synchronously. Going lower would mean dropping client-side transitions on
+prose pages.
+
 ## Static only
 
 `scripts/static-guard.mjs` (also run by `pnpm test:dist` and CI) fails if the build is

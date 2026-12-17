@@ -15,7 +15,7 @@ const snap = getSnapshot()
   fixed
 >
   <PageHeader title="software" count={`${snap.software.length} families`} />
-  <div class="table-wrap scrollpane">
+  <div class="table-wrap scrollpane" data-static-table="software">
     <table class="data-table">
       <caption class="sr-only">software</caption>
       <thead
@@ -42,4 +42,20 @@ const snap = getSnapshot()
       </tbody>
     </table>
   </div>
+  <div class="table-host" data-reveal="board" data-table-island-host="software" data-src="data.json"></div>
+  <script>
+    import { installTableIslands } from '../../islands/tables/mount.ts'
+    installTableIslands()
+  </script>
+  <style>
+    .table-host {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .table-host:empty {
+      display: none;
+    }
+  </style>
 </App>

@@ -1,0 +1,283 @@
+// Monitors, operators and software tables (M6.8): row shapes, sanitizers, fields, columns and built-in
+// presets. Same engine and query language as the relays table; table/ stays independent of snapshot/.
+import { emptyFilter } from './query.ts'
+import type { Column, Field } from './fields.ts'
+import type { ColumnPreset, FilterPreset } from './presets.ts'
+
+export type MonitorRow = {
+  pubkey: string
+  name: string | null
+  path: string
+  nostrwatch: boolean
+  frequency: number | null
+  checks: string[]
+  networks: string[]
+  relaysSeen: number
+  lastReport: number | null
+}
+export type OperatorRow = { pubkey: string; name: string | null; path: string; relays: number }
+export type SoftwareRow = {
+  family: string
+  url: string | null
+  path: string
+  relays: number
+  versions: number
+}
+
+/** One table: everything the generic island needs. */
+export type TableSpec<R> = {
+  id: 'monitors' | 'operators' | 'software'
+  label: string
+  toRows: (raw: unknown) => R[]
+  fields: Record<string, Field<R>>
+  columns: Column[]
+  defaultCols: string[]
+  /** free-text search haystack */
+  text: (r: R) => string
+  /** the column that links to the row's page */
+  linkCol: string
+  title: (r: R) => string
+  path: (r: R) => string
+  cell: (r: R, key: string) => string
+  filters: FilterPreset[]
+  columnSets: ColumnPreset[]
+}
+
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const str = (v: unknown, max = 256): string | null => (typeof v === 'string' && v ? v.slice(0, max) : null)
+const hex64 = (v: unknown): string | null => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : null)
+/** Same-origin absolute path to one of our section pages; anything else is dropped. */
+const sitePath = (v: unknown, section: string): string | null => {
+  const s = str(v, 256)
+  return s && new RegExp(`^/${section}/[a-z0-9-]+/$`).test(s) ? s : null
+}
+const strList = (v: unknown, max = 32): string[] =>
+  Array.isArray(v) ? v.flatMap((x) => (typeof x === 'string' && x ? [x.slice(0, 32)] : [])).slice(0, max) : []
+const rowsOf = <R>(raw: unknown, f: (o: Record<string, unknown>) => R | null): R[] =>
+  (Array.isArray(raw) ? raw : []).slice(0, 20000).flatMap((x) => {
+    const r = x && typeof x === 'object' ? f(x as Record<string, unknown>) : null
+    return r ? [r] : []
+  })
+const ago = (now: () => number, t: number | null) => (t === null ? null : now() - t)
+const short = (hex: string) => `${hex.slice(0, 12)}…`
+const top = (values: string[], n: number) => {
+  const c = new Map<string, number>()
+  for (const v of values) c.set(v, (c.get(v) ?? 0) + 1)
+  return [...c.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, n)
+    .map(([k]) => k)
+}
+const all = (id = 'all'): FilterPreset => ({
+  id,
+  name: 'all',
+  pinned: true,
+  builtin: true,
+  filter: emptyFilter(),
+})
+const fmtAgo = (s: number | null) =>
+  s === null
+    ? '—'
+    : s < 3600
+      ? `${Math.max(0, Math.round(s / 60))}m`
+      : s < 86400
+        ? `${Math.round(s / 3600)}h`
+        : `${Math.round(s / 86400)}d`
+
+export const toMonitorRows = (raw: unknown): MonitorRow[] =>
+  rowsOf(raw, (o) => {
+    const pubkey = hex64(o.pubkey)
+    const path = sitePath(o.path, 'monitors')
+    if (!pubkey || !path) return null
+    return {
+      pubkey,
+      path,
+      name: str(o.name, 120),
+      nostrwatch: o.nostrwatch === true,
+      frequency: num(o.frequency),
+      checks: strList(o.checks),
+      networks: strList(o.networks, 8),
+      relaysSeen: num(o.relaysSeen) ?? 0,
+      lastReport: num(o.lastReport),
+    }
+  })
+
+export const toOperatorRows = (raw: unknown): OperatorRow[] =>
+  rowsOf(raw, (o) => {
+    const pubkey = hex64(o.pubkey)
+    const path = sitePath(o.path, 'operators')
+    if (!pubkey || !path) return null
+    return { pubkey, path, name: str(o.name, 120), relays: Array.isArray(o.relays) ? o.relays.length : 0 }
+  })
+
+export const toSoftwareRows = (raw: unknown): SoftwareRow[] =>
+  rowsOf(raw, (o) => {
+    const family = str(o.family, 64)
+    const path = sitePath(o.path, 'software')
+    if (!family || !path) return null
+    const v = o.versions && typeof o.versions === 'object' && !Array.isArray(o.versions) ? o.versions : {}
+    return {
+      family,
+      path,
+      url: str(o.url, 512),
+      relays: num(o.relays) ?? 0,
+      versions: Object.keys(v).length,
+    }
+  })
+
+export function monitorsSpec(now: () => number = () => Math.floor(Date.now() / 1000)): TableSpec<MonitorRow> {
+  const fields: Record<string, Field<MonitorRow>> = {
+    monitor: { label: 'monitor', type: 'text', get: (r) => r.name ?? r.pubkey },
+    official: { label: 'nostr.watch', type: 'bool', indexed: true, get: (r) => r.nostrwatch },
+    frequency: { label: 'frequency s', type: 'num', get: (r) => r.frequency },
+    checks: {
+      label: 'checks',
+      type: 'text',
+      get: (r) => r.checks.join(' '),
+    },
+    networks: { label: 'networks', type: 'text', get: (r) => r.networks.join(' ') },
+    seen: { label: 'relays seen', type: 'num', get: (r) => r.relaysSeen },
+    report: { label: 'last report', type: 'date', get: (r) => ago(now, r.lastReport) },
+  }
+  return {
+    id: 'monitors',
+    label: 'monitors',
+    toRows: toMonitorRows,
+    fields,
+    columns: [
+      { key: 'monitor', label: 'monitor', width: 240 },
+      { key: 'frequency', label: 'frequency', num: true, width: 96, align: 'end' },
+      { key: 'checks', label: 'checks', width: 220 },
+      { key: 'networks', label: 'networks', width: 140 },
+      { key: 'seen', label: 'relays seen', num: true, width: 104, align: 'end' },
+      { key: 'report', label: 'last report', num: true, width: 104, align: 'end' },
+    ],
+    defaultCols: ['monitor', 'frequency', 'checks', 'seen', 'report'],
+    text: (r) => `${r.name ?? ''} ${r.pubkey}`,
+    linkCol: 'monitor',
+    title: (r) => r.name ?? short(r.pubkey),
+    path: (r) => r.path,
+    cell: (r, k) =>
+      k === 'frequency'
+        ? r.frequency === null
+          ? '—'
+          : `${r.frequency}s`
+        : k === 'checks'
+          ? r.checks.join(' · ')
+          : k === 'networks'
+            ? r.networks.join(' · ')
+            : k === 'seen'
+              ? String(r.relaysSeen)
+              : k === 'report'
+                ? fmtAgo(ago(now, r.lastReport))
+                : '',
+    filters: [
+      all(),
+      {
+        id: 'active',
+        name: 'reported < 1h',
+        pinned: true,
+        builtin: true,
+        filter: { mode: 'and', items: [{ f: 'report', op: 'within', v: '1h' }] },
+      },
+      {
+        id: 'official',
+        name: 'nostr.watch',
+        pinned: true,
+        builtin: true,
+        filter: { mode: 'and', items: [{ f: 'official', op: 'is', v: true }] },
+      },
+    ],
+    columnSets: [
+      {
+        id: 'default',
+        name: 'default',
+        builtin: true,
+        cols: ['monitor', 'frequency', 'checks', 'seen', 'report'],
+      },
+      { id: 'compact', name: 'compact', builtin: true, cols: ['monitor', 'seen'] },
+    ],
+  }
+}
+
+export function operatorsSpec(): TableSpec<OperatorRow> {
+  return {
+    id: 'operators',
+    label: 'operators',
+    toRows: toOperatorRows,
+    fields: {
+      operator: { label: 'operator', type: 'text', get: (r) => r.name ?? r.pubkey },
+      named: { label: 'has name', type: 'bool', indexed: true, get: (r) => r.name !== null },
+      relays: { label: 'relays', type: 'num', get: (r) => r.relays },
+    },
+    columns: [
+      { key: 'operator', label: 'operator', width: 320 },
+      { key: 'relays', label: 'relays', num: true, width: 88, align: 'end' },
+    ],
+    defaultCols: ['operator', 'relays'],
+    text: (r) => `${r.name ?? ''} ${r.pubkey}`,
+    linkCol: 'operator',
+    title: (r) => r.name ?? short(r.pubkey),
+    path: (r) => r.path,
+    cell: (r, k) => (k === 'relays' ? String(r.relays) : ''),
+    filters: [
+      all(),
+      {
+        id: 'multi',
+        name: '2+ relays',
+        pinned: true,
+        builtin: true,
+        filter: { mode: 'and', items: [{ f: 'relays', op: 'ge', v: 2 }] },
+      },
+    ],
+    columnSets: [{ id: 'default', name: 'default', builtin: true, cols: ['operator', 'relays'] }],
+  }
+}
+
+export function softwareSpec(): TableSpec<SoftwareRow> {
+  return {
+    id: 'software',
+    label: 'software',
+    toRows: toSoftwareRows,
+    fields: {
+      software: {
+        label: 'software',
+        type: 'enum',
+        indexed: true,
+        get: (r) => r.family.toLowerCase(),
+        options: (rows) =>
+          top(
+            rows.map((r) => r.family.toLowerCase()),
+            24,
+          ),
+      },
+      relays: { label: 'relays', type: 'num', get: (r) => r.relays },
+      versions: { label: 'versions', type: 'num', get: (r) => r.versions },
+    },
+    columns: [
+      { key: 'software', label: 'software', width: 260 },
+      { key: 'relays', label: 'relays', num: true, width: 88, align: 'end' },
+      { key: 'versions', label: 'versions', num: true, width: 88, align: 'end' },
+    ],
+    defaultCols: ['software', 'relays', 'versions'],
+    text: (r) => r.family,
+    linkCol: 'software',
+    title: (r) => r.family,
+    path: (r) => r.path,
+    cell: (r, k) => (k === 'relays' ? String(r.relays) : k === 'versions' ? String(r.versions) : ''),
+    filters: [
+      all(),
+      {
+        id: 'popular',
+        name: '10+ relays',
+        pinned: true,
+        builtin: true,
+        filter: { mode: 'and', items: [{ f: 'relays', op: 'ge', v: 10 }] },
+      },
+    ],
+    columnSets: [{ id: 'default', name: 'default', builtin: true, cols: ['software', 'relays', 'versions'] }],
+  }
+}
+
+export const SPECS = { monitors: monitorsSpec, operators: operatorsSpec, software: softwareSpec } as const
+export type TableId = keyof typeof SPECS

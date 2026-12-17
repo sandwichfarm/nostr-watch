@@ -1,6 +1,8 @@
 // Preference registry (architecture preferences.md, ux preferences page). One definition per key drives the
 // store, validation, the URL overrides, the head script and (later) the generated preferences UI.
 import { DEFAULT_SKIN, FONTS, SKINS } from '../styles/skins'
+import { sanitizePresetsDoc } from '../table/presets-doc.ts'
+import { PRESETS_KEY } from '../table/presets.ts'
 
 export const SOURCES = ['nip66', 'rest', 'cvm'] as const
 export type SourceId = (typeof SOURCES)[number]
@@ -177,3 +179,29 @@ export function coerce(def: PrefDef, raw: unknown): Prefs[PrefKey] | undefined {
     }
   }
 }
+
+/**
+ * JSON-valued entries: documents kept under their own storage key (not in `nw.prefs.v1`) that still travel
+ * in the preferences export/import. Every import goes through `validate`; the preferences UI skips these.
+ */
+export type JsonDef = {
+  key: string
+  group: Base<unknown>['group']
+  label: string
+  type: 'json'
+  storageKey: string
+  validate: (raw: unknown) => unknown
+}
+export const JSON_REGISTRY: readonly JsonDef[] = [
+  {
+    key: 'table.presets',
+    group: 'table',
+    label: 'Table filter and column presets',
+    type: 'json',
+    storageKey: PRESETS_KEY,
+    validate: sanitizePresetsDoc,
+  },
+]
+export const jsonDefOf = (key: string): JsonDef | undefined => JSON_REGISTRY.find((d) => d.key === key)
+/** Validate an untrusted JSON entry value; undefined when unusable. */
+export const coerceJson = (def: JsonDef, raw: unknown): unknown => def.validate(raw) ?? undefined

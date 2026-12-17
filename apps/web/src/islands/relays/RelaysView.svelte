@@ -23,6 +23,8 @@
   import Identicon from '../../ui/Identicon.svelte'
   import StateDot from '../../ui/StateDot.svelte'
   import JsonView from './JsonView.svelte'
+  import SourcePopover from '../shell/SourcePopover.svelte'
+  import { healthBySource } from '../shell/statusbar-logic.ts'
   import { byKey, mergePatch, startLive } from './live.ts'
 
   let { relays, liveRelays = [] }: { relays: SnapshotRelay[]; liveRelays?: string[] } = $props()
@@ -33,12 +35,12 @@
   // svelte-ignore state_referenced_locally
   const engine = createEngine(relays, fields, search) // snapshot rows are fixed for the page; live data patches them
   const store = typeof localStorage === 'undefined' ? null : localStorage
-  const presets = createPresets(store, fields, colKeys)
+  const presets = createPresets(store, fields, colKeys, { ns: 'relays' })
 
   let st: TableState = $state(decodeState(new URLSearchParams(), fields, colKeys))
   let version = $state(0) // bumps when live data changes the rows
   let frozen: string[] | null = null // display order held while rows flash
-  let pop: 'filter' | 'cols' | 'presets' | null = $state(null)
+  let pop: 'filter' | 'cols' | 'presets' | 'sources' | null = $state(null)
   let draft: Rule = $state({ f: 'open', op: 'lt', v: 400 })
   let presetName = $state('')
   let presetList = $state(presets.filters())
@@ -62,6 +64,12 @@
     st = { ...st, ...next }
     const q = encodeState(st).toString()
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`)
+  }
+  type HealthLike = { get(): Record<string, { source: string; state: string }> }
+  /** Same health map the status bar passes to its popover (router health, when the shell installed it). */
+  const sourceHealth = (): Record<string, string> => {
+    const h = (globalThis as { __nwHealth?: HealthLike }).__nwHealth
+    return h ? healthBySource(h.get()) : {}
   }
   const sortBy = (key: string) =>
     push({
@@ -240,6 +248,12 @@
     <button class="tool" onclick={() => (pop = pop === 'cols' ? null : 'cols')} aria-expanded={pop === 'cols'}
       >columns</button
     >
+    <button
+      class="tool"
+      data-toolbar-sources
+      onclick={() => (pop = pop === 'sources' ? null : 'sources')}
+      aria-expanded={pop === 'sources'}>sources</button
+    >
     <div class="views" role="tablist" aria-label="view">
       {#each ['table', 'cards', 'map', 'globe', 'charts'] as const as v}
         <button role="tab" aria-selected={st.view === v} class:on={st.view === v} onclick={() => setView(v)}
@@ -303,6 +317,10 @@
       <span class="sep"></span>
       <input placeholder="preset name" aria-label="preset name" bind:value={presetName} maxlength="48" />
       <button class="tool" onclick={savePreset} disabled={!presetName.trim()}>save as preset</button>
+    </div>
+  {:else if pop === 'sources'}
+    <div class="pop" data-testid="toolbar-sources">
+      <SourcePopover health={sourceHealth()} />
     </div>
   {:else if pop === 'presets'}
     <div class="pop" role="dialog" aria-label="presets">

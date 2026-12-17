@@ -4,10 +4,15 @@ import { emptyFilter, sanitizeNode, type FieldLike, type Group } from './query.t
 
 export type FilterPreset = { id: string; name: string; filter: Group; pinned: boolean; builtin?: boolean }
 export type ColumnPreset = { id: string; name: string; cols: string[]; builtin?: boolean }
-type Doc = { v: 1; filters: FilterPreset[]; columns: ColumnPreset[] }
+type Section = { filters: FilterPreset[]; columns: ColumnPreset[] }
+type Doc = Section & { v: 1 }
+/** Stored document: relays presets at the top level (the v1 layout), other tables under `tables[ns]`. */
+type RawDoc = { v: 1; filters?: unknown; columns?: unknown; tables?: Record<string, unknown> }
 export const PRESETS_KEY = 'nw.presets.v1'
+export const DEFAULT_NS = 'relays'
+const NS_RE = /^[a-z]{1,24}$/
 
-export const BUILTIN_FILTERS: FilterPreset[] = [
+export const RELAY_FILTERS: FilterPreset[] = [
   {
     id: 'online',
     name: 'online',
@@ -45,7 +50,7 @@ export const BUILTIN_FILTERS: FilterPreset[] = [
     filter: { mode: 'and', items: [{ f: 'nips', op: 'all', v: [50] }] },
   },
 ]
-export const BUILTIN_COLUMNS: ColumnPreset[] = [
+export const RELAY_COLUMNS: ColumnPreset[] = [
   {
     id: 'default',
     name: 'default',
@@ -65,34 +70,107 @@ const slug = (s: string) =>
     .slice(0, 40) || 'preset'
 const name = (s: string) => String(s).trim().slice(0, 48) || 'untitled'
 
+export type PresetOptions = {
+  /** table namespace; 'relays' keeps the original top-level layout */
+  ns?: string
+  filters?: FilterPreset[]
+  columns?: ColumnPreset[]
+}
+
+const readRaw = (storage: KV | null): RawDoc => {
+  try {
+    const d = JSON.parse(storage?.getItem(PRESETS_KEY) ?? 'null') as RawDoc | null
+    return d && typeof d === 'object' && d.v === 1 ? d : { v: 1 }
+  } catch {
+    return { v: 1 }
+  }
+}
+
+/** Sanitize one table's section against its fields and column keys. */
+export function sanitizeSection<R>(
+  raw: unknown,
+  fields: Record<string, FieldLike<R>>,
+  columns: readonly string[],
+  /** ids already taken (built-ins); duplicates get a numeric suffix so keys stay unique */
+  reserved: readonly string[] = [],
+): Section {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { filters?: unknown; columns?: unknown }
+  const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 200) : []) as Record<string, unknown>[]
+  const taken = new Set(reserved)
+  const unique = (base: string) => {
+    let id = base
+    for (let i = 2; taken.has(id); i++) id = `${base}-${i}`
+    taken.add(id)
+    return id
+  }
+  const sec: Section = {
+    filters: list(o.filters).flatMap((p) => {
+      const f = p && sanitizeNode(p.filter, fields)
+      return f && 'items' in f
+        ? [
+            {
+              id: slug(String(p.id ?? p.name ?? '')),
+              name: name(String(p.name ?? '')),
+              filter: f,
+              pinned: !!p.pinned,
+            },
+          ]
+        : []
+    }),
+    columns: list(o.columns).flatMap((p) => {
+      const cols = (Array.isArray(p?.cols) ? p.cols : []).filter(
+        (c): c is string => typeof c === 'string' && columns.includes(c),
+      )
+      return cols.length
+        ? [
+            {
+              id: slug(String(p.id ?? p.name ?? '')),
+              name: name(String(p.name ?? '')),
+              cols: [...new Set(cols)],
+            },
+          ]
+        : []
+    }),
+  }
+  for (const p of [...sec.filters, ...sec.columns]) p.id = unique(p.id)
+  return sec
+}
+
 export function createPresets<R>(
   storage: KV | null,
   fields: Record<string, FieldLike<R>>,
   columns: readonly string[],
+  opts: PresetOptions = {},
 ) {
+  const ns = opts.ns && NS_RE.test(opts.ns) ? opts.ns : DEFAULT_NS
+  const BUILTIN_FILTERS = opts.filters ?? (ns === DEFAULT_NS ? RELAY_FILTERS : [])
+  const BUILTIN_COLUMNS = opts.columns ?? (ns === DEFAULT_NS ? RELAY_COLUMNS : [])
   const load = (): Doc => {
-    try {
-      const d = JSON.parse(storage?.getItem(PRESETS_KEY) ?? 'null') as Doc | null
-      if (!d || d.v !== 1) return { v: 1, filters: [], columns: [] }
-      return {
-        v: 1,
-        filters: (d.filters ?? []).flatMap((p) => {
-          const f = sanitizeNode(p.filter, fields)
-          return f && 'items' in f
-            ? [{ id: slug(p.id), name: name(p.name), filter: f, pinned: !!p.pinned }]
-            : []
-        }),
-        columns: (d.columns ?? []).flatMap((p) => {
-          const cols = (p.cols ?? []).filter((c) => columns.includes(c))
-          return cols.length ? [{ id: slug(p.id), name: name(p.name), cols }] : []
-        }),
-      }
-    } catch {
-      return { v: 1, filters: [], columns: [] }
+    const raw = readRaw(storage)
+    const sec = ns === DEFAULT_NS ? raw : raw.tables?.[ns]
+    return {
+      v: 1,
+      ...sanitizeSection(
+        sec,
+        fields,
+        columns,
+        [...BUILTIN_FILTERS, ...BUILTIN_COLUMNS].map((p) => p.id),
+      ),
     }
   }
   let doc = load()
-  const save = () => storage?.setItem(PRESETS_KEY, JSON.stringify(doc))
+  const save = () => {
+    // re-read so other tables' sections (possibly written by another island) survive
+    const raw = readRaw(storage)
+    const mine = { filters: doc.filters, columns: doc.columns }
+    const next: RawDoc =
+      ns === DEFAULT_NS ? { ...raw, ...mine } : { ...raw, tables: { ...(raw.tables ?? {}), [ns]: mine } }
+    try {
+      storage?.setItem(PRESETS_KEY, JSON.stringify(next))
+    } catch {
+      /* quota or privacy mode */
+    }
+  }
   const uniq = (base: string, taken: string[]) => {
     let id = slug(base)
     for (let i = 2; taken.includes(id); i++) id = `${slug(base)}-${i}`
@@ -178,3 +256,7 @@ export function createPresets<R>(
     },
   }
 }
+
+/** Back-compat names for the relays built-ins. */
+export const BUILTIN_FILTERS = RELAY_FILTERS
+export const BUILTIN_COLUMNS = RELAY_COLUMNS

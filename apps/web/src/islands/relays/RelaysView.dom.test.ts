@@ -20,6 +20,29 @@ const rows = toRows(
 )
 
 describe('RelaysView', () => {
+  it('opens the shared source popover from the toolbar', async () => {
+    const { prefs } = await import('../../prefs/store.ts')
+    vi.stubGlobal('__nwHealth', {
+      get: () => ({ 'rest:relays': { source: 'rest', state: 'down' } }),
+      subscribe: () => () => {},
+    })
+    const ui = render(RelaysView, { relays: rows })
+    const btn = ui.container.querySelector<HTMLButtonElement>('[data-toolbar-sources]')!
+    await fireEvent.click(btn)
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+    const pop = ui.getByTestId('toolbar-sources')
+    expect(pop.querySelector('[data-source-pop]')).not.toBeNull()
+    const box = pop.querySelector<HTMLInputElement>('[data-src="rest"] input[type="checkbox"]')!
+    const before = (prefs().get('sources.enabled') as string[]).includes('rest')
+    await fireEvent.click(box)
+    expect((prefs().get('sources.enabled') as string[]).includes('rest')).toBe(!before)
+    await fireEvent.click(box)
+    await fireEvent.click(btn)
+    expect(ui.queryByTestId('toolbar-sources')).toBeNull()
+    vi.unstubAllGlobals()
+    ui.unmount()
+  })
+
   it('drives filters, presets, columns and views', async () => {
     vi.stubGlobal('prompt', () => 'renamed')
     const ui = render(RelaysView, { relays: rows })

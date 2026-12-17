@@ -15,7 +15,7 @@ const snap = getSnapshot()
   fixed
 >
   <PageHeader title="operators" count={`${snap.operators.length} shown of ${snap.network.operators} known`} />
-  <div class="table-wrap scrollpane">
+  <div class="table-wrap scrollpane" data-static-table="operators">
     <table class="data-table">
       <caption class="sr-only">operators</caption>
       <thead><tr><th scope="col">operator</th><th scope="col" class="num">relays</th></tr></thead>
@@ -35,4 +35,20 @@ const snap = getSnapshot()
       </tbody>
     </table>
   </div>
+  <div class="table-host" data-reveal="board" data-table-island-host="operators" data-src="data.json"></div>
+  <script>
+    import { installTableIslands } from '../../islands/tables/mount.ts'
+    installTableIslands()
+  </script>
+  <style>
+    .table-host {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .table-host:empty {
+      display: none;
+    }
+  </style>
 </App>

@@ -15,7 +15,7 @@ const snap = getSnapshot()
   fixed
 >
   <PageHeader title="monitors" count={`${snap.monitors.length} announced`} />
-  <div class="table-wrap scrollpane">
+  <div class="table-wrap scrollpane" data-static-table="monitors">
     <table class="data-table">
       <caption class="sr-only">monitors</caption>
       <thead
@@ -40,9 +40,25 @@ const snap = getSnapshot()
       </tbody>
     </table>
   </div>
+  <div class="table-host" data-reveal="board" data-table-island-host="monitors" data-src="data.json"></div>
   <section class="monitor-slot" data-slot-mount="monitors" data-initial="monitor-globe" data-label="monitors">
   </section>
   <script>
     import '../../napplets/mount.ts'
   </script>
+  <script>
+    import { installTableIslands } from '../../islands/tables/mount.ts'
+    installTableIslands()
+  </script>
+  <style>
+    .table-host {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .table-host:empty {
+      display: none;
+    }
+  </style>
 </App>

@@ -1,7 +1,17 @@
 // Preference store: validated, persisted (localStorage), URL-overridable, observable, exportable.
 // Framework-free; Svelte islands wrap it (`$state` from subscribe) and the status-bar popover and the
 // preferences page share this one instance, so they can never disagree.
-import { coerce, defaults, defOf, REGISTRY, type PrefKey, type Prefs } from './registry'
+import {
+  coerce,
+  coerceJson,
+  defaults,
+  defOf,
+  jsonDefOf,
+  JSON_REGISTRY,
+  REGISTRY,
+  type PrefKey,
+  type Prefs,
+} from './registry'
 
 export const STORAGE_KEY = 'nw.prefs.v1'
 export const EXPORT_KIND = 'nostr.watch/preferences'
@@ -18,7 +28,7 @@ export interface PrefsStore {
   /** keys currently forced by the URL for this visit only (not persisted) */
   overridden(): PrefKey[]
   exportJson(): string
-  importJson(text: string): { applied: PrefKey[]; rejected: string[] }
+  importJson(text: string): { applied: string[]; rejected: string[] }
 }
 
 function readStored(storage: KV | null): Partial<Prefs> {
@@ -102,9 +112,22 @@ export function createPrefsStore({
       return () => listeners.delete(fn)
     },
     overridden: () => Object.keys(session) as PrefKey[],
-    exportJson: () => JSON.stringify({ kind: EXPORT_KIND, version: 1, prefs: persisted }, null, 2),
+    exportJson() {
+      const out: Record<string, unknown> = { ...persisted }
+      for (const def of JSON_REGISTRY) {
+        let v: unknown
+        try {
+          v = coerceJson(def, JSON.parse(storage?.getItem(def.storageKey) ?? 'null'))
+        } catch {
+          v = undefined
+        }
+        if (v !== undefined) out[def.key] = v
+      }
+      return JSON.stringify({ kind: EXPORT_KIND, version: 1, prefs: out }, null, 2)
+    },
     importJson(text) {
       const applied: PrefKey[] = []
+      const appliedJson: string[] = []
       const rejected: string[] = []
       let obj: unknown
       try {
@@ -119,12 +142,24 @@ export function createPrefsStore({
       if (!prefs || typeof prefs !== 'object')
         return { applied, rejected: ['(not a nostr.watch preferences file)'] }
       for (const [k, v] of Object.entries(prefs)) {
-        if (defOf(k) && apply(k as PrefKey, v)) applied.push(k as PrefKey)
+        const jd = jsonDefOf(k)
+        if (jd) {
+          const ok = coerceJson(jd, v)
+          let stored = false
+          try {
+            if (ok !== undefined && storage) storage.setItem(jd.storageKey, JSON.stringify(ok))
+            stored = ok !== undefined && !!storage
+          } catch {
+            stored = false
+          }
+          if (stored) appliedJson.push(k)
+          else rejected.push(k)
+        } else if (defOf(k) && apply(k as PrefKey, v)) applied.push(k as PrefKey)
         else rejected.push(k)
       }
       save()
       emit(applied)
-      return { applied, rejected }
+      return { applied: [...applied, ...appliedJson], rejected }
     },
   }
 }

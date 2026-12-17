@@ -32,6 +32,10 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
           snap,
           snap.relays.map((r) => ({
             url: r.url,
+            host: r.host,
+            name: r.name,
+            network: r.network,
+            requirements: r.requirements,
             state: r.state,
             rtt: r.rtt,
             software: r.software,
@@ -46,13 +50,25 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
       path: '/monitors/',
       title: 'Monitors',
       md: () => md.monitorsMd(snap),
-      json: () => envelope('monitors', '/monitors/', snap, snap.monitors),
+      json: () =>
+        envelope(
+          'monitors',
+          '/monitors/',
+          snap,
+          snap.monitors.map((m) => ({ ...m, path: monitorPath(m) })),
+        ),
     },
     {
       path: '/operators/',
       title: 'Operators',
       md: () => md.operatorsMd(snap),
-      json: () => envelope('operators', '/operators/', snap, snap.operators),
+      json: () =>
+        envelope(
+          'operators',
+          '/operators/',
+          snap,
+          snap.operators.map((o) => ({ ...o, path: operatorPath(o) })),
+        ),
     },
     {
       path: '/sources/',
@@ -72,7 +88,13 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
       path: '/software/',
       title: 'Software',
       md: () => md.softwareListMd(snap),
-      json: () => envelope('software', '/software/', snap, snap.software),
+      json: () =>
+        envelope(
+          'software',
+          '/software/',
+          snap,
+          snap.software.map((s) => ({ ...s, path: softwarePath(s) })),
+        ),
     },
   ]
   for (const r of relays)

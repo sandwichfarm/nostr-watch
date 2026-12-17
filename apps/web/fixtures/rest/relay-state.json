@@ -1,0 +1,143 @@
+{
+  "relay": {
+    "geo": {
+      "geohash": "ws1078q10",
+      "lat": 22.545511722564697,
+      "lon": 114.06831979751587,
+      "precision": 9,
+      "support": 1
+    },
+    "labels": {
+      "countryCode": [
+        "CN",
+        "CHN",
+        "156"
+      ],
+      "countryName": [
+        "China"
+      ],
+      "dns.ipv4": [
+        "ws://47.120.69.102:6969/"
+      ],
+      "host.as": [
+        "AS37963 Hangzhou Alibaba Advertising Co.,Ltd."
+      ],
+      "host.asn": [
+        "ALIBABA-CN-NET"
+      ],
+      "host.isp": [
+        "Hangzhou Alibaba Advertising Co., Ltd."
+      ],
+      "nip11.version": [
+        "1.14"
+      ],
+      "nip66.draft": [
+        "draft7"
+      ]
+    },
+    "lastOpenAt": 1797515853,
+    "lastSeenAt": 1797515853,
+    "network": {
+      "lastUpdated": 0,
+      "sampleSize": 1,
+      "support": 1,
+      "value": "clearnet"
+    },
+    "nip11": {
+      "contact": "julian@47.120.69.102",
+      "description": "julian 给暖暖搭的 Nostr relay (国内, ws 不带 SSL)",
+      "name": "julian-暖",
+      "pubkey": "4fe442b25f237b21d14db20ede51652f559dcf4e33829e706b185fdf19ac28d5",
+      "software": "https://code.pobblelabs.org/fossil/nostr_relay",
+      "supported_nips": [
+        1,
+        2,
+        5,
+        9,
+        11,
+        12,
+        15,
+        20,
+        26,
+        33,
+        40
+      ],
+      "version": "1.14"
+    },
+    "nips": {
+      "list": [
+        1,
+        2,
+        5,
+        9,
+        11,
+        12,
+        15,
+        20,
+        26,
+        33,
+        40
+      ],
+      "support": {
+        "1": 1,
+        "2": 1,
+        "5": 1,
+        "9": 1,
+        "11": 1,
+        "12": 1,
+        "15": 1,
+        "20": 1,
+        "26": 1,
+        "33": 1,
+        "40": 1
+      }
+    },
+    "observationCount": 1,
+    "relayUrl": "ws://47.120.69.102:6969",
+    "requirements": {
+      "auth": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 0,
+        "value": false
+      },
+      "payment": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 0,
+        "value": false
+      },
+      "pow": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 0,
+        "value": false
+      }
+    },
+    "rtt": {
+      "open": {
+        "lastUpdated": 0,
+        "mad": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": 2029
+      },
+      "read": {
+        "lastUpdated": 0,
+        "mad": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": 255
+      }
+    },
+    "software": {
+      "family": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "https://code.pobblelabs.org/fossil/nostr_relay"
+      }
+    },
+    "updated_at": 0
+  }
+}

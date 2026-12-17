@@ -1,4 +1,4 @@
-dist/
+/dist/
 .astro/
 coverage/
 test-results/
@@ -6,3 +6,6 @@ playwright-report/
 .cache/
 src/generated/
 public/napplets/
+/dist-e2e/
+# the repo-wide **/dist ignore must not hide the build-output test suite
+!/tests/dist/

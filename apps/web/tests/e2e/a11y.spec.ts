@@ -1,0 +1,71 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+
+// M10.3: 0 serious or critical axe violations on the key routes, dark and light (default refined skin), plus a
+// pass on a second skin. Uses the URL prefs (?scheme, ?skin) the head script applies before first paint.
+const ROUTES = [
+  '/',
+  '/relays/',
+  '/relays/wss/2-25-5-92.sslip.io/',
+  '/relays/wss/2-25-5-92.sslip.io/checks/',
+  '/relays/wss/2-25-5-92.sslip.io/info/',
+  '/monitors/',
+  '/operators/',
+  '/software/',
+  '/software/strfry/',
+  '/about/',
+  '/sources/',
+  '/preferences/',
+]
+
+// Island routes: analyze the mounted UI, not just the static fallback it replaces.
+const MOUNTED: Record<string, string> = {
+  '/relays/': '[data-toolbar-sources]',
+  '/monitors/': '[data-testid="monitors-scroll"] [role="row"]',
+  '/operators/': '[data-testid="operators-scroll"] [role="row"]',
+  '/software/': '[data-testid="software-scroll"] [role="row"]',
+  '/relays/wss/2-25-5-92.sslip.io/checks/': '[data-checks-island][data-checks-live]',
+}
+
+async function serious(page: import('@playwright/test').Page, route: string) {
+  await expect(page.locator('main')).toBeVisible()
+  if (MOUNTED[route]) await expect(page.locator(MOUNTED[route]).first()).toBeVisible()
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  return violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map(
+      (v) =>
+        `${v.id} (${v.impact}): ${v.nodes
+          .map((n) => n.target.join(' '))
+          .slice(0, 5)
+          .join(' | ')}`,
+    )
+}
+
+for (const scheme of ['dark', 'light'] as const)
+  test(`axe: key routes, ${scheme}`, async ({ page }) => {
+    test.setTimeout(120_000)
+    const found: Record<string, string[]> = {}
+    for (const r of ROUTES) {
+      await page.goto(`${r}?scheme=${scheme}&motion=off`)
+      await expect(page.locator('html')).toHaveAttribute('data-scheme', scheme)
+      const v = await serious(page, r)
+      if (v.length) found[r] = v
+    }
+    expect(found).toEqual({})
+  })
+
+test('axe: second skin (paper), dark and light', async ({ page }) => {
+  test.setTimeout(60_000)
+  const found: Record<string, string[]> = {}
+  for (const scheme of ['dark', 'light'])
+    for (const r of ['/', '/relays/', '/relays/wss/2-25-5-92.sslip.io/']) {
+      await page.goto(`${r}?skin=paper&scheme=${scheme}&motion=off`)
+      await expect(page.locator('html')).toHaveAttribute('data-skin', 'paper')
+      const v = await serious(page, r)
+      if (v.length) found[`${scheme} ${r}`] = v
+    }
+  expect(found).toEqual({})
+})

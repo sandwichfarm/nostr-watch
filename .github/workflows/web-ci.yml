@@ -67,14 +67,23 @@ jobs:
           node scripts/static-guard.mjs
           pnpm test:dist
 
+      - name: Build for e2e (test overrides on, dist-e2e/)
+        run: pnpm build:e2e
+
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium firefox
 
       - name: Contrast gate (10 skins × 2 schemes)
         run: pnpm contrast
 
-      - name: e2e
+      - name: e2e (chromium, firefox, static host)
         run: pnpm e2e
+
+      # Last, so a budget overrun doesn't hide the other gates. The table also lands in the job summary.
+      - name: Size budgets (fails on overrun)
+        run: |
+          set -o pipefail
+          pnpm budget | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage
         if: always()

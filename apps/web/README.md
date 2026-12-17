@@ -3,21 +3,135 @@
 The nostr.watch website: an Astro static build with Svelte 5 islands. It builds to plain
 files that any static host can serve. There is no server and no server-side rendering.
 
+## Run
+
+Requires Node ≥ 22 and pnpm 11. From the repo root, install once, then build the workspace packages
+the site imports and the napplets it hosts:
+
 ```bash
-pnpm --filter @nostrwatch/web dev       # 127.0.0.1:4321
-pnpm --filter @nostrwatch/web build     # static files in apps/web/dist/
-pnpm --filter @nostrwatch/web preview   # serve dist/ on 127.0.0.1
-pnpm --filter @nostrwatch/web test      # unit + dom tests
-pnpm --filter @nostrwatch/web e2e       # Playwright (builds must exist)
+pnpm install
+pnpm --filter "@nostrwatch/web^..." build      # workspace dependencies
+pnpm --filter @nostrwatch/web napplets:build   # napplets → public/napplets/
 ```
+
+| Command (`pnpm --filter @nostrwatch/web …`) | What it does |
+|---|---|
+| `dev` | Astro dev server on 127.0.0.1:4321 (copies napplets if they are built) |
+| `build` | Production build: static files in `dist/` |
+| `build:e2e` | Test build (`PUBLIC_NW_TEST_OVERRIDES=1`) in `dist-e2e/`, used by Playwright only |
+| `preview` | Serve `dist/` on 127.0.0.1 |
+| `dev:services` | Local rstate (REST + CVM) and a local relay in Docker, see below |
 
 ## Build parameters
 
-`nw.config.ts` plus `NW_*` environment overrides (path segments joined with `__`), e.g.
-`NW_SOURCES__ENABLED=nip66` or `NW_SOURCES__DEFAULT_ORDER=rest,nip66,cvm`. `NW_PROFILE=local`
-points the REST/CVM sources at a locally running rstate.
+`nw.config.ts` plus `NW_*` environment overrides read at build time. Path segments are joined with
+`__` and matched case-insensitively against the config tree (`src/config/defaults.ts`). An unknown
+`NW_*` key fails the build, so only export the keys below in the shell that runs Astro.
+
+| Key | Example | Effect |
+|---|---|---|
+| `NW_PROFILE` | `local` \| `production` (default) | Preset from `src/config/profiles.ts`. `local` points REST at `http://127.0.0.1:3000` and adds it and `ws://127.0.0.1:*` to the CSP `connect-src` |
+| `NW_SOURCES__ENABLED` | `nip66` | Which data sources exist at all |
+| `NW_SOURCES__DEFAULT_ORDER` | `rest,nip66,cvm` | Source preference order |
+| `NW_SOURCES__REST__BASE` | `http://127.0.0.1:3000` | REST API base |
+| `NW_SOURCES__CVM__PUBKEY` | hex pubkey | CVM server identity |
+| `NW_SOURCES__CVM__RELAYS` | `ws://127.0.0.1:6969` | CVM transport relays |
+| `NW_SITE__URL` | `https://nostr.watch` | Canonical origin for links, sitemap and JSON-LD |
+
+Any other leaf in the config tree can be overridden the same way. Values are coerced to the type of
+the default (lists are comma-separated, booleans are `true`/`false`).
+
+Two keys are not config overrides:
+
+- `NW_CONTRACT_TARGET=fixtures|local|production` picks the contract-test target (default `fixtures`).
+- `PUBLIC_NW_TEST_OVERRIDES=1` makes a test build. It turns on the `?e2e` choreography hook and the
+  `?nw-test-relay=ws://127.0.0.1:PORT` live-relay override, and adds `ws://127.0.0.1:*` to the CSP.
+  Never set it for a deployed build. `tests/dist/test-overrides.test.ts` and `tests/dist/csp.test.ts`
+  prove that the production build has none of these.
+
+## Developing against the API and CVM
+
+The REST API and the CVM server are one service, `apps/rstate` (`@nostr-watch/rstate`). You don't
+need the production service to work on any source adapter.
+
+**rstate from source** (REST on 127.0.0.1:3000):
+
+```bash
+pnpm --filter @nostr-watch/rstate dev
+```
+
+**rstate in Docker**, built from the repo, with a local relay for the CVM transport (both bound to
+127.0.0.1; payments stay off):
+
+```bash
+NW_RSTATE_NSEC=<throwaway hex key> pnpm --filter @nostrwatch/web dev:services
+```
+
+| Variable (compose only) | Meaning |
+|---|---|
+| `NW_RSTATE_NSEC` | Required. A throwaway hex secret key for the local server identity. Its pubkey goes in `NW_SOURCES__CVM__PUBKEY` |
+| `NW_RSTATE_INGEST_RELAYS` | Optional. NIP-66 relays rstate ingests from (defaults to public NIP-66 relays) |
+
+Set these for the `docker compose` command only. They aren't web config keys, and the web build
+rejects unknown `NW_*` keys.
+
+The compose file (`dev/rstate.compose.yml`) also sets `CVM_RELAYS=ws://relay:6969`,
+`CVM_AUTH_ALLOW_ANY=true` (so the browser's ephemeral signer is accepted), `CVM_ENCRYPTION_MODE=OPTIONAL`
+and no payment settings. See `apps/rstate/config.sample.yaml` for everything else.
+
+Then point the site at it:
+
+```bash
+NW_PROFILE=local \
+NW_SOURCES__CVM__PUBKEY=<pubkey of NW_RSTATE_NSEC> \
+NW_SOURCES__CVM__RELAYS=ws://127.0.0.1:6969 \
+  pnpm --filter @nostrwatch/web dev
+```
+
+Switch sources from the status-bar popover; stop the container to watch failover to NIP-66.
+
+- `NW_CONTRACT_TARGET=local pnpm --filter @nostrwatch/web test:contract` runs the adapter contract suite
+  against the running service. CI runs it against `fixtures/`.
+- `pnpm --filter @nostrwatch/web fixtures:record -- --target local` re-records `fixtures/rest` and
+  `fixtures/cvm`. They are always recorded, never hand-written.
+- `NW_PROFILE=production` / `NW_CONTRACT_TARGET=production` is an explicit opt-in against the public
+  service. It is never part of CI. A 402 there reads as "unavailable", not as a failure.
+
+## Testing
+
+| Command | What |
+|---|---|
+| `check` | `astro check`, `svelte-check`, module boundaries |
+| `lint` | Prettier |
+| `test` / `test:cov` | Unit and DOM tests (vitest). `test:cov` enforces the per-directory coverage thresholds in `vitest.config.ts` |
+| `test:dist` | Reads `dist/`: twins, SEO, CSP, redirects, static-only, no test overrides, lazy boundary |
+| `e2e` | Playwright. Needs both `build` (static-host project) and `build:e2e` (everything else) |
+| `contrast` | WCAG AA contrast for every skin × scheme |
+| `budget` | Gzipped HTML, JS-on-load and CSS per page against the performance budgets; prints a table, exits 1 on overrun |
+
+Playwright projects (all servers bind to 127.0.0.1):
+
+- **chromium** runs every spec against `astro preview` of `dist-e2e/` on :4321.
+- **firefox** runs a smoke and security pass (`smoke`, `no-js`, `pages` (CSP-clean), `relay-section`
+  (including the `/relays/_/` private-host refusal)).
+- **static-host** serves the production `dist/` from a plain file server on :4322, to prove the files
+  work on any static host.
+
+```bash
+pnpm build && pnpm build:e2e
+pnpm exec playwright install chromium firefox
+pnpm exec playwright test --workers=1
+```
+
+`tests/e2e/a11y.spec.ts` runs axe on the key routes (dark, light, and a second skin) and fails on
+serious or critical violations.
+
+**Follow-ups.** The `apps/gui` Firefox specs `nip05-redirect-firefox`, `nip11-redirect-firefox` and
+`sanitized-html-firefox` aren't ported. They import source modules from a dev server, which a static
+build doesn't serve. They need a test-build hook or page-level fixtures instead. WebKit isn't run yet.
 
 ## Static only
 
 `scripts/static-guard.mjs` (also run by `pnpm test:dist` and CI) fails if the build is
-configured for a server, uses on-demand rendering, or emits server entries.
+configured for a server, uses on-demand rendering, or emits server entries. Deploy `dist/` to any
+static host. The CSP is a `<meta>` tag, so it needs no server headers.

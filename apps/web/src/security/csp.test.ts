@@ -38,6 +38,17 @@ describe('csp', () => {
     expect(csp).toContain("connect-src 'self' wss: ws://127.0.0.1:*;")
   })
 
+  it('adds the loopback ws source only for test builds', () => {
+    expect(buildCsp({ scriptHashes: [] })).not.toContain('127.0.0.1')
+    expect(buildCsp({ scriptHashes: [], testBuild: false })).not.toContain('127.0.0.1')
+    expect(buildCsp({ scriptHashes: [], testBuild: true })).toContain(
+      "connect-src 'self' wss: ws://127.0.0.1:*;",
+    )
+    expect(buildCsp({ scriptHashes: [], testBuild: true, extraConnectSrc: ['ws://127.0.0.1:*'] })).toContain(
+      "connect-src 'self' wss: ws://127.0.0.1:*;",
+    )
+  })
+
   it('never includes loopback origins in the production profile', async () => {
     const { PROFILES } = await import('../config/profiles.ts')
     const prod = (PROFILES as Record<string, { security?: { extraConnectSrc?: string[] } }>).production

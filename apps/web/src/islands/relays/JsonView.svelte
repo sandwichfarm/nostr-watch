@@ -11,6 +11,8 @@
   })
 </script>
 
+<!-- A scrollable region must be keyboard-focusable so its overflow can be scrolled without a mouse (WCAG 2.1.1). -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <pre class="json" role="region" aria-label="raw json" tabindex="0">{text}</pre>
 
 <style>

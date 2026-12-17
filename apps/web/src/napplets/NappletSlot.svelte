@@ -1,7 +1,7 @@
 <script lang="ts">
   // A switchable napplet slot (mockup notes #7, #8): flat map or globe, remembered per slot id,
   // re-themed live from the page's computed skin colours.
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import {
     NAPPLETS,
     readSlot,
@@ -14,7 +14,8 @@
 
   let { id = 'monitors', initial = 'monitor-map' as NappletName, label = 'monitors' } = $props()
   const store = typeof localStorage === 'undefined' ? null : localStorage
-  let current = $state<NappletName>(readSlot(store, id, initial))
+  // Seeded once from the props (and the remembered choice); later switches go through choose().
+  let current = $state<NappletName>(untrack(() => readSlot(store, id, initial)))
   let frame: HTMLIFrameElement | undefined = $state()
   let src = $state('')
 

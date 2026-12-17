@@ -3,9 +3,8 @@ import { startMockRelay, type MockRelay } from './helpers/mock-relay'
 
 // M8.1 + #13 on the built site: a mock NIP-66 relay pushes kind-30166 reports to the relay checks tab.
 // Needs a test build (PUBLIC_NW_TEST_OVERRIDES=1) so ?nw-test-relay is honoured; production refuses it
-// (tests/dist/test-overrides.test.ts). The page CSP only allows wss:, so this spec bypasses CSP to reach the
-// loopback ws:// relay; everything else about the page is the real build.
-test.use({ bypassCSP: true })
+// (tests/dist/test-overrides.test.ts). The test build's CSP adds ws://127.0.0.1:* (and only that) so the page
+// reaches the loopback mock relay under its real policy; production CSP has no loopback source (tests/dist/csp).
 
 const PAGE = '/relays/wss/2-25-5-92.sslip.io/checks/'
 let relay: MockRelay

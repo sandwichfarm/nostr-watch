@@ -8,13 +8,23 @@ export interface CspInput {
   scriptHashes: string[]
   restBase?: string
   extraConnectSrc?: string[]
+  /** Test builds only (PUBLIC_NW_TEST_OVERRIDES=1): let e2e reach a loopback mock relay over plain ws://. */
+  testBuild?: boolean
 }
+
+/** The one extra source a test build allows. Production builds never pass `testBuild`. */
+export const TEST_CONNECT_SRC = 'ws://127.0.0.1:*'
 
 /**
  * The page CSP, delivered as a <meta http-equiv> tag (the floor on any static host).
  * Header-only directives (frame-ancestors, report-uri) are ignored in meta, so they are omitted.
  */
-export function buildCsp({ scriptHashes, restBase, extraConnectSrc = [] }: CspInput): string {
+export function buildCsp({
+  scriptHashes,
+  restBase,
+  extraConnectSrc = [],
+  testBuild = false,
+}: CspInput): string {
   const origin = (u?: string) => {
     if (!u) return null
     try {
@@ -25,7 +35,7 @@ export function buildCsp({ scriptHashes, restBase, extraConnectSrc = [] }: CspIn
     }
   }
   // Extra sources (local services in dev) must be plain ws(s)/http(s) origins: nothing else reaches the policy.
-  const extra = extraConnectSrc.filter((u) =>
+  const extra = [...extraConnectSrc, ...(testBuild ? [TEST_CONNECT_SRC] : [])].filter((u) =>
     /^(?:wss?|https?):\/\/[a-z0-9.\-[\]]+(?::(?:\d{1,5}|\*))?$/i.test(u),
   )
   const connect = ["'self'", 'wss:', origin(restBase), ...extra].filter(Boolean)

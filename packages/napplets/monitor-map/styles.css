@@ -1,0 +1,11 @@
+.mm-stage { position: absolute; inset: 0; overflow: hidden; }
+.mm-canvas { display: block; width: 100%; height: 100%; }
+.mm-tip { position: absolute; z-index: 5; pointer-events: none; padding: 3px 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); white-space: nowrap; font-size: 11.5px; }
+.mm-legend { position: absolute; left: 8px; bottom: 6px; display: flex; gap: 12px; color: var(--muted); font-size: 11px; pointer-events: none; }
+.mm-legend .k { display: inline-block; width: 6px; height: 6px; margin-right: 5px; vertical-align: 0; }
+.mm-legend .k.mon { background: var(--accent); }
+.mm-legend .k.sel { background: var(--accent); outline: 1px solid var(--accent); outline-offset: 2px; }
+.mm-legend .k.rel { background: var(--fg); opacity: .6; }
+.mm [data-testid='selected'] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mm [data-testid='selected'] .who { vertical-align: -3px; }
+@container (max-width: 360px) { .mm-legend { display: none; } }

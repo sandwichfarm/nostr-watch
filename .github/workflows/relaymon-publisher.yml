@@ -12,7 +12,7 @@ on:
       - apps/relaymon/deno.json
       - .github/workflows/relaymon-publisher.yml
   push:
-    branches: [next]
+    branches: [main]
     paths:
       - internal/publisher/**
       - internal/logger/**

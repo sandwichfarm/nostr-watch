@@ -7,7 +7,7 @@ on:
       - "scripts/run-actionlint.sh"
       - "package.json"
   push:
-    branches: [next]
+    branches: [main]
     paths:
       - ".github/workflows/**"
       - "scripts/run-actionlint.sh"

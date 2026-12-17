@@ -9,7 +9,7 @@ on:
       - pnpm-workspace.yaml
       - .github/workflows/nostrawl-cache.yml
   push:
-    branches: [next]
+    branches: [main]
     paths:
       - libraries/nostrawl/**
       - package.json

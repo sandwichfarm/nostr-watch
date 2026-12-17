@@ -21,6 +21,33 @@ const description = `${snap.network.online} online of ${snap.network.relays} nos
 >
   <PageHeader title="relays" count={`${snap.relays.length} shown of ${snap.network.relays} observed`} />
   <div class="viewhost" data-view="table">
-    <RelayTable relays={snap.relays} limit={config.ui.tablePageSize > 100 ? 100 : config.ui.tablePageSize} />
+    <div data-static-relays>
+      <RelayTable
+        relays={snap.relays}
+        limit={config.ui.tablePageSize > 100 ? 100 : config.ui.tablePageSize}
+      />
+    </div>
+    <div
+      class="relays-host"
+      data-reveal="board"
+      data-relays-island
+      data-src="data.json"
+      data-live={config.sources.nip66.relays.join(',')}
+    >
+    </div>
   </div>
 </App>
+
+<script>
+  import { installRelaysIslands } from '../../islands/relays/mount.ts'
+  installRelaysIslands()
+</script>
+
+<style>
+  /* Reserve the island's space before it mounts, so the enter choreography
+     includes it (it isn't "shown" while empty) and nothing shifts when it fills. */
+  .relays-host {
+    flex: 1 1 auto;
+    min-height: 60vh;
+  }
+</style>

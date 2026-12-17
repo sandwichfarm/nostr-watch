@@ -11,7 +11,7 @@ export {
   domGeometry,
 } from './choreo'
 export type { Concept, Geometry } from './choreo'
-export { installChoreoRouter, dirOf } from './router'
+export { installChoreoRouter, dirOf, adoptLate } from './router'
 export type { Mode } from './router'
 export { createFlasher, changedKeys, FLASH_MS } from './flash'
 export { reveal } from './reveal'

@@ -38,3 +38,10 @@ flasher.isFlashing(rowEl)            // hold sort position while true
 ## Tokens
 `EASE`, `TIME` (exitScale 1.8, overlap 0.45, enterAfterExit 0.5) and `PRIM` (role primitives). Only
 compositor properties animate (#19).
+
+## Late-mounting islands
+
+Islands that mount after the page's enter timeline was built (they fetch data first)
+call `adoptLate(el)` from `motion/router` right after mounting. If an enter is still
+running, the island root joins it with a short fade-up at the current playhead, so it
+never pops in outside the choreography. With no enter running (or motion off) it's a no-op.

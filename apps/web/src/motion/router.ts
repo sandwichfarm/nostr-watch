@@ -57,6 +57,17 @@ export function freeze(el: HTMLElement, r: DOMRect, vpH: number) {
   el.querySelectorAll('iframe').forEach((f) => f.remove()) // napplets stop at once
 }
 
+let adoptHook: ((el: HTMLElement) => boolean) | null = null
+
+/**
+ * Late-mounting islands (mounted after the enter timeline was built) call this so their
+ * content joins the running choreography instead of popping in. Returns false when no
+ * enter is running (nothing to join), or when motion is off.
+ */
+export function adoptLate(el: HTMLElement): boolean {
+  return adoptHook ? adoptHook(el) : false
+}
+
 export function installChoreoRouter(deps: RouterDeps) {
   const doc = deps.doc ?? document
   const geo = deps.geo ?? domGeometry
@@ -155,6 +166,17 @@ export function installChoreoRouter(deps: RouterDeps) {
     })
   }
 
+  adoptHook = (el) => {
+    const tl = enter as (Timeline & { fromTo?: Function; time?: () => number }) | null
+    if (!tl || typeof tl.fromTo !== 'function') return false
+    tl.fromTo(
+      el,
+      { opacity: 0, y: 6 },
+      { opacity: 1, y: 0, duration: 0.24, ease: EASE.enter },
+      Math.max(0, tl.time ? tl.time() : 0),
+    )
+    return true
+  }
   doc.addEventListener('astro:before-preparation', onPrep)
   doc.addEventListener('astro:before-swap', onSwap)
   doc.addEventListener('astro:page-load', onLoad)
@@ -162,6 +184,7 @@ export function installChoreoRouter(deps: RouterDeps) {
     /** current enter timeline (e2e audit hook) */
     current: () => enter,
     uninstall() {
+      adoptHook = null
       doc.removeEventListener('astro:before-preparation', onPrep)
       doc.removeEventListener('astro:before-swap', onSwap)
       doc.removeEventListener('astro:page-load', onLoad)

@@ -1,0 +1,57 @@
+import { adoptLate } from '../../motion/router'
+/**
+ * Mounts the relays island into `[data-relays-island]` placeholders. Astro `client:*` directives
+ * inject inline scripts that the static CSP blocks, so this module is bundled same-origin
+ * (pattern from islands/relay/mount.ts) and re-runs after each ClientRouter swap.
+ * Rows come from the page's own data.json twin, sanitized through table/row.ts.
+ */
+import { mount, unmount } from 'svelte'
+import RelaysView from './RelaysView.svelte'
+import { toRows } from '../../table/row.ts'
+
+type Mounted = ReturnType<typeof mount>
+const live = new Map<Element, Mounted>()
+
+export const liveRelaysOf = (raw: string | undefined): string[] =>
+  (raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^wss:\/\/[^\s/]+\/?$/i.test(s))
+    .slice(0, 8)
+
+export async function mountRelaysIslands(
+  root: ParentNode = document,
+  load: typeof fetch = fetch,
+): Promise<number> {
+  let n = 0
+  for (const el of root.querySelectorAll<HTMLElement>('[data-relays-island]')) {
+    if (live.has(el)) continue
+    const src = el.dataset.src ?? 'data.json'
+    if (!/^[a-z0-9/_.-]+$/i.test(src)) continue // same-origin relative paths only
+    try {
+      const res = await load(src)
+      const body = (await res.json()) as { data?: unknown }
+      const relays = toRows(body.data)
+      if (!relays.length || live.has(el)) continue
+      el.replaceChildren()
+      live.set(
+        el,
+        mount(RelaysView, { target: el, props: { relays, liveRelays: liveRelaysOf(el.dataset.live) } }),
+      )
+      adoptLate(el)
+      n++
+    } catch {
+      /* keep the static table */
+    }
+  }
+  return n
+}
+
+export function installRelaysIslands(): void {
+  void mountRelaysIslands()
+  document.addEventListener('astro:before-swap', () => {
+    for (const [, m] of live) void unmount(m)
+    live.clear()
+  })
+  document.addEventListener('astro:page-load', () => void mountRelaysIslands())
+}

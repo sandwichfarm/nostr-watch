@@ -1,0 +1,44 @@
+import { test, expect } from '@playwright/test'
+
+test.describe('relays island', () => {
+  test('filters, sorts, keeps state in the URL and saves a preset', async ({ page }) => {
+    await page.goto('/relays/')
+    const scroll = page.getByTestId('relays-scroll')
+    await expect(scroll.locator('[role="row"]').first()).toBeVisible()
+    await expect(page.locator('[data-static-relays]')).toBeHidden()
+
+    await page.getByRole('button', { name: /^fast/ }).click()
+    await expect(page).toHaveURL(/preset=fast/)
+    const count = page.locator('.count')
+    await expect(count).toContainText('shown of')
+
+    await page.getByRole('columnheader', { name: /open ms/ }).click()
+    await expect(page).toHaveURL(/sort=open%3Aasc|sort=open:asc/)
+
+    await page.getByRole('button', { name: /^filter/ }).click()
+    await page.getByLabel('preset name').fill('my test preset')
+    await page.getByRole('button', { name: 'save as preset' }).click()
+    await expect(page.getByRole('button', { name: 'my test preset' })).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'my test preset' })).toBeVisible()
+    await expect(page).toHaveURL(/sort=open/)
+  })
+
+  test('switches views and hides empty columns via the picker', async ({ page }) => {
+    await page.goto('/relays/?view=cards')
+    await expect(page.locator('.card').first()).toBeVisible()
+    await page.getByRole('tab', { name: 'charts' }).click()
+    await expect(page.getByRole('img', { name: /histogram/ })).toBeVisible()
+    await page.getByRole('tab', { name: 'table' }).click()
+    await page.getByRole('button', { name: 'columns' }).click()
+    await page.getByRole('checkbox', { name: /^state/ }).uncheck()
+    await expect(page).toHaveURL(/cols=/)
+    await expect(page.getByRole('columnheader', { name: /^state/ })).toHaveCount(0)
+  })
+
+  test('ignores hostile URL state', async ({ page }) => {
+    await page.goto('/relays/?f=%21%21&sort=evil:asc&view=%3Cscript%3E&cols=x')
+    await expect(page.getByTestId('relays-scroll').locator('[role="row"]').first()).toBeVisible()
+  })
+})

@@ -1,0 +1,55 @@
+// Live layer for the relays views: NIP-66 30166 events from the shared runtime, merged over snapshot rows.
+// Events stay in the applesauce EventStore; only derived plain rows reach Svelte state.
+import { onlyEvents } from 'applesauce-relay/operators'
+import { mapEventsToStore } from 'applesauce-core'
+import type { Runtime } from '../../runtime/store.ts'
+import { KIND_DISCOVERY, patchesFrom30166 } from '../../sources/nip66.ts'
+import { relayKey, type RelayPatch } from '../../sources/contract.ts'
+import type { RelayRow as SnapshotRelay } from '../../table/row.ts'
+
+/** Keys whose change flashes a cell (the old trigger watched lastSeen; fields flash individually). */
+export const WATCHED = ['state', 'rtt', 'nips', 'seenBy', 'lastSeen', 'software'] as const
+
+/** Apply a patch; return the merged row and the watched keys that actually changed. */
+export function mergePatch(row: SnapshotRelay, p: RelayPatch): { row: SnapshotRelay; changed: string[] } {
+  const next: SnapshotRelay = {
+    ...row,
+    ...(p.state ? { state: p.state } : {}),
+    ...(p.rtt ? { rtt: p.rtt } : {}),
+    ...(p.nips ? { nips: p.nips } : {}),
+    ...(p.seenBy !== undefined ? { seenBy: p.seenBy } : {}),
+    ...(p.lastSeen !== undefined ? { lastSeen: Math.max(p.lastSeen, row.lastSeen) } : {}),
+    ...(p.software ? { software: { ...row.software, ...p.software } } : {}),
+  }
+  const changed = WATCHED.filter((k) => JSON.stringify(row[k]) !== JSON.stringify(next[k]))
+  return { row: next, changed }
+}
+
+/** Index rows by normalised relay key. */
+export const byKey = (rows: SnapshotRelay[]) => new Map(rows.map((r) => [relayKey(r.url), r]))
+
+/**
+ * Subscribe the shared pool to new 30166 reports and feed them through the shared store.
+ * `onPatches` receives patches derived from the store timeline (never raw events in component state).
+ */
+export function startLive(
+  rt: Runtime,
+  relays: string[],
+  onPatches: (p: RelayPatch[]) => void,
+  now: () => number = () => Math.floor(Date.now() / 1000),
+): () => void {
+  const subs: { unsubscribe(): void }[] = []
+  const since = now()
+  subs.push(
+    rt.pool
+      .subscription(relays, { kinds: [KIND_DISCOVERY], since })
+      .pipe(onlyEvents(), mapEventsToStore(rt.eventStore))
+      .subscribe({ error: () => {} }),
+  )
+  subs.push(
+    rt.eventStore.timeline({ kinds: [KIND_DISCOVERY], since }).subscribe((events) => {
+      if (events.length) onPatches(patchesFrom30166(events, now()))
+    }),
+  )
+  return () => subs.forEach((s) => s.unsubscribe())
+}

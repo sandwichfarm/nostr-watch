@@ -1,0 +1,166 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/svelte'
+import Slot from './fixtures/Slot.svelte'
+import FillHost from './fixtures/FillHost.svelte'
+import PanelHost from './fixtures/PanelHost.svelte'
+import PopHost from './fixtures/PopHost.svelte'
+import Button from './Button.svelte'
+import Chip from './Chip.svelte'
+import Collapsible from './Collapsible.svelte'
+import CardGrid from './CardGrid.svelte'
+import VitalsStrip from './VitalsStrip.svelte'
+import Tabs from './Tabs.svelte'
+import Sparkline from './Sparkline.svelte'
+import UptimeStrip from './UptimeStrip.svelte'
+import StateDot from './StateDot.svelte'
+import Identicon from './Identicon.svelte'
+import Kbd from './Kbd.svelte'
+import Lockup from './Lockup.svelte'
+import TipHost from './fixtures/TipHost.svelte'
+
+beforeAll(() => {
+  // jsdom has no ResizeObserver (used by bind:clientHeight)
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+})
+
+describe('controls', () => {
+  it('Button fires and supports variants and labels', async () => {
+    const onclick = vi.fn()
+    render(Slot, { is: Button, variant: 'primary', label: 'save', onclick, text: 'Save' })
+    const b = screen.getByRole('button', { name: 'save' })
+    expect(b.className).toContain('primary')
+    await fireEvent.click(b)
+    expect(onclick).toHaveBeenCalledOnce()
+  })
+  it('Chip is a toggle button when clickable, a span otherwise', () => {
+    render(Slot, { is: Chip, pressed: true, onclick: () => {}, text: 'online' })
+    expect(screen.getByRole('button', { name: 'online' }).getAttribute('aria-pressed')).toBe('true')
+    const { container } = render(Slot, { is: Chip, text: 'tag' })
+    expect(container.querySelector('span.chip')?.textContent).toBe('tag')
+  })
+})
+
+describe('layout', () => {
+  it('Panel keeps its label in its own header row and PageHeader renders title, count, actions, toolbar', () => {
+    const { container } = render(PanelHost, { title: 'top movers · 24h' })
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('top movers · 24h')
+    expect(container.querySelector('.panel-head .end a')?.getAttribute('href')).toBe('/x/')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('relays')
+    expect(container.textContent).toContain('189 of 1,545')
+    expect(container.querySelectorAll('.panel-row > .panel')).toHaveLength(2)
+    expect(container.querySelectorAll('.panel')[1]!.querySelector('.panel-head')).toBeNull()
+  })
+  it('CardGrid sets its min track', () => {
+    const { container } = render(Slot, { is: CardGrid, min: 300 })
+    expect((container.querySelector('.cards') as HTMLElement).style.getPropertyValue('--card-min')).toBe(
+      '300px',
+    )
+  })
+  it('FillList renders all rows before measuring', () => {
+    const { container } = render(FillHost, { items: ['a', 'b', 'c'] })
+    expect(container.querySelectorAll('li')).toHaveLength(3)
+  })
+  it('VitalsStrip renders a joined strip with sparkline or note', () => {
+    const { container } = render(VitalsStrip, {
+      items: [
+        { label: 'open', value: '419', unit: 'ms', spark: [1, 3, 2] },
+        { label: 'nips', value: '6', note: '12 known' },
+        { label: 'seen', value: 'now' },
+      ],
+    })
+    expect(container.querySelectorAll('.vitals > .tile')).toHaveLength(3)
+    expect(container.querySelector('.tile svg.spark path')).not.toBeNull()
+    expect(container.textContent).toContain('12 known')
+  })
+  it('Tabs mark the current page', () => {
+    render(Tabs, {
+      tabs: [
+        { href: '/a/', label: 'overview' },
+        { href: '/b/', label: 'checks' },
+      ],
+      current: '/b/',
+    })
+    expect(screen.getByRole('link', { name: 'checks' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'overview' }).getAttribute('aria-current')).toBeNull()
+  })
+})
+
+describe('data glyphs', () => {
+  it('Sparkline is hidden without a label and an image with one', () => {
+    const { container } = render(Sparkline, { values: [1, 2, 3] })
+    expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    render(Sparkline, { values: [], label: 'rtt' })
+    expect(screen.getByRole('img', { name: 'rtt' }).querySelector('path')).toBeNull()
+  })
+  it('UptimeStrip classifies cells and labels the mean', () => {
+    const { container } = render(UptimeStrip, { days: [1, 0.8, 0, null], small: true })
+    expect([...container.querySelectorAll('.uptime i')].map((i) => i.className)).toEqual([
+      'up',
+      'part',
+      'down',
+      'none',
+    ])
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('uptime 60.0%')
+    render(UptimeStrip, { days: [null] })
+    expect(screen.getByRole('img', { name: 'no uptime data' })).toBeTruthy()
+  })
+  it('StateDot shows state text', () => {
+    const { container } = render(StateDot, { state: 'stale' })
+    expect(container.querySelector('.state.stale')?.textContent).toBe('stale')
+  })
+  it('Identicon is deterministic, mirrored and honours a supplied hue', () => {
+    const a = render(Identicon, { seed: 'wss://nos.lol' }).container.innerHTML
+    const b = render(Identicon, { seed: 'wss://nos.lol' }).container.innerHTML
+    expect(a).toBe(b)
+    const { container } = render(Identicon, { seed: 'x', hue: 120 })
+    expect((container.querySelector('svg') as SVGElement).style.color).toBe('rgb(98, 218, 98)')
+  })
+  it('Kbd and Lockup render', () => {
+    const { container } = render(Kbd, { keys: ['⌘', 'K'] })
+    expect(container.querySelectorAll('kbd')).toHaveLength(2)
+    render(Lockup, {})
+    const link = screen.getByRole('link', { name: 'nostr.watch home' })
+    expect(link.querySelectorAll('rect')).toHaveLength(9)
+    expect(link.textContent).toContain('nostr.watch')
+    const c = render(Lockup, { compact: true }).container
+    expect(c.querySelector('.wordmark')).toBeNull()
+  })
+})
+
+describe('disclosure', () => {
+  it('Collapsible and Tooltip render accessible structure', () => {
+    const { container } = render(Slot, { is: Collapsible, summary: 'location', text: 'why' })
+    expect(container.querySelector('details summary')?.textContent).toBe('location')
+    render(TipHost)
+    expect(screen.getByRole('tooltip').textContent).toBe('copied')
+  })
+  it('Popover toggles, closes on Escape and when focus leaves; Drawer closes on Escape, scrim and button', async () => {
+    const { container } = render(PopHost, { drawer: true })
+    const trigger = screen.getByRole('button', { name: 'via nip-66' })
+    await fireEvent.click(trigger)
+    expect(screen.getByRole('dialog', { name: 'sources' })).toBeTruthy()
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    await fireEvent.keyDown(trigger, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'sources' })).toBeNull()
+    await fireEvent.click(trigger)
+    await fireEvent.focusOut(trigger, { relatedTarget: container.querySelector('#outside') })
+    expect(screen.queryByRole('dialog', { name: 'sources' })).toBeNull()
+
+    const drawer = screen.getByRole('dialog', { name: 'preferences' })
+    await fireEvent.keyDown(drawer, { key: 'Escape' })
+    expect(container.querySelector('#dstate')?.textContent).toBe('closed')
+  })
+  it('Drawer closes from its button and scrim', async () => {
+    const one = render(PopHost, { drawer: true })
+    await fireEvent.click(one.getByRole('button', { name: 'close' }))
+    expect(one.container.querySelector('#dstate')?.textContent).toBe('closed')
+    one.unmount()
+    const two = render(PopHost, { drawer: true })
+    await fireEvent.click(two.container.querySelector('.drawer-scrim')!)
+    expect(two.container.querySelector('#dstate')?.textContent).toBe('closed')
+  })
+})

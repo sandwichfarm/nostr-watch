@@ -1,0 +1,43 @@
+/* nostr.watch · skin: brutal (r3). Loaded on demand: the head script preloads it when it is the stored skin,
+   core.js ensureSkinCss() injects it when chosen. Every rule is scoped to [data-skin='brutal'], so a loaded file is inert until
+   its skin is selected; :is(:root, .skin-scope) lets preference swatches render it in place. */
+/* ---- brutal: black and white, one signal colour, 2px rules, no radius, inverted panel headers and a hard
+   offset shadow on cards. loud, unmistakable, very legible. ------------------------------------------- */
+:is(:root, .skin-scope)[data-skin='brutal'] { --blk-r: 0; --nest-r: 0; --ctl-r: 0; --chip-r: 0; --radius: 0; --radius-s: 0; --blk-bw: 2px; --nest-bw: 2px; }
+:is(:root, .skin-scope)[data-skin='brutal'][data-scheme='dark'] {
+  --bg: #000000; --fg: #ffffff; --surface: #000000; --surface-2: #161616;
+  --border: #ffffff; --rule: rgb(255 255 255 / .22);
+  --muted: #b3b3b3; --faint: #7a7a7a;
+  --primary: #b6ff3b; --primary-text: #b6ff3b; --live: #b6ff3b; --live-text: #b6ff3b;
+  --state-online: #b6ff3b; --state-stale: #ffd400; --state-offline: #ff3b3b;
+  --glow: none; --glow-live: none; --glow-filter: none; --scan-opacity: 0;
+  --blk-bc: #ffffff; --nest-bg: #000; --nest-bc: #ffffff; --div: #ffffff; --ctl-bg: #000; --ctl-bc: #ffffff;
+  --blk-shadow: 4px 4px 0 #b6ff3b; --ovl-bg: #000; --ovl-shadow: 6px 6px 0 #b6ff3b;
+  --mark-lit: #ffffff; --mark-live: #b6ff3b; --mark-dim: #3a3a3a; --mark-off: #1a1a1a; --mark-word: #ffffff;
+}
+:is(:root, .skin-scope)[data-skin='brutal'][data-scheme='light'] {
+  --bg: #ffffff; --fg: #000000; --surface: #ffffff; --surface-2: #eeeeee;
+  --border: #000000; --rule: rgb(0 0 0 / .2);
+  --muted: #4d4d4d; --faint: #8a8a8a;
+  --primary: #0047ff; --primary-text: #0040e6; --live: #0047ff; --live-text: #0040e6;
+  --state-online: #0a7d32; --state-stale: #9a6700; --state-offline: #d10000;
+  --blk-bc: #000000; --nest-bg: #fff; --nest-bc: #000000; --div: #000000; --ctl-bg: #fff; --ctl-bc: #000000;
+  --blk-shadow: 4px 4px 0 #000000; --ovl-bg: #fff; --ovl-shadow: 6px 6px 0 #0047ff;
+  --mark-lit: #000000; --mark-live: #0047ff; --mark-dim: #c4c4c4; --mark-off: #e6e6e6; --mark-word: #000000;
+}
+:is(:root, .skin-scope)[data-skin='brutal'] :is(.panel, .flow-box, .section) :is(.napplet-slot, .table-wrap, .map, .raw, .card, .panel, .srcrow, .specimen) { box-shadow: none; }
+:is(:root, .skin-scope)[data-skin='brutal'] .vitals { box-shadow: none; }
+:is(:root, .skin-scope)[data-skin='brutal'] :is(.table-wrap, .napplet-slot, .map) { box-shadow: none; }
+:is(:root, .skin-scope)[data-skin='brutal'] .panel:not(.flush) > .panel-head {
+  margin: calc(var(--card-pad) * -1) calc(var(--card-pad) * -1) var(--sp-3); padding: 6px var(--card-pad);
+  background: var(--fg); color: var(--bg); min-height: 32px;
+}
+:is(:root, .skin-scope)[data-skin='brutal'] .panel.flush > .panel-head { background: var(--fg); color: var(--bg); border-bottom: 0; }
+:is(:root, .skin-scope)[data-skin='brutal'] .panel > .panel-head :is(.px-label, .muted, .end, a, .badge, .ok-text, .warn-text, .live-text) { color: var(--bg); border-color: var(--bg); }
+:is(:root, .skin-scope)[data-skin='brutal'] .panel > .panel-head :is(.btn, .seg-ctl) { background: var(--bg); color: var(--fg); border-color: var(--bg); }
+:is(:root, .skin-scope)[data-skin='brutal'] .panel > .panel-head .seg-ctl :is(button, a) { color: var(--fg); }
+:is(:root, .skin-scope)[data-skin='brutal'] .px-label { font-weight: 700; letter-spacing: .08em; }
+:is(:root, .skin-scope)[data-skin='brutal'] .chip[aria-pressed='true'], :is(:root, .skin-scope)[data-skin='brutal'] .seg-ctl :is([aria-pressed='true'], [aria-current='true']) { background: var(--fg); color: var(--bg); }
+:is(:root, .skin-scope)[data-skin='brutal'] .shell-header { border-bottom: 2px solid var(--fg); background: var(--bg); }
+:is(:root, .skin-scope)[data-skin='brutal'] .nav a[aria-current='page']::after { height: 4px; box-shadow: none; }
+:is(:root, .skin-scope)[data-skin='brutal'] .grid-2, :is(:root, .skin-scope)[data-skin='brutal'] .entries, :is(:root, .skin-scope)[data-skin='brutal'] .cards { gap: 14px; }

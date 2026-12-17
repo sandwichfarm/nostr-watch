@@ -1,0 +1,10 @@
+Vendored fonts for nostr.watch web. All SIL OFL 1.1 except NW Matrix (the project's own pixel face).
+Each family's licence file sits next to it. IBM Plex ("Plex" reserved name) is used unmodified.
+file                                     role      source
+geist-latin-wght-normal.woff2            UI        npm @fontsource-variable/geist 5.3.1
+geist-mono-latin-wght-normal.woff2       NUM       npm @fontsource-variable/geist-mono 5.3.1
+ibm-plex-sans-latin-wght-normal.woff2    UI        npm @fontsource-variable/ibm-plex-sans 5.3.1
+ibm-plex-mono-latin-400/500-normal.woff2 NUM       npm @fontsource/ibm-plex-mono 5.3.2
+jetbrains-mono-latin-wght.woff2          UI+NUM    npm @fontsource-variable/jetbrains-mono 5.3.1
+inter-latin-wght-normal.woff2            UI        npm @fontsource-variable/inter 5.3.2
+NWMatrix-Pixel.woff2                     WORDMARK  nostr.watch brand (5x7 pixel matrix), generated in the brand work

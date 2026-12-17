@@ -1,0 +1,10 @@
+/* nostr.watch · skin: phosphor (r3). Loaded on demand: the head script preloads it when it is the stored skin,
+   core.js ensureSkinCss() injects it when chosen. Every rule is scoped to [data-skin='phosphor'], so a loaded file is inert until
+   its skin is selected; :is(:root, .skin-scope) lets preference swatches render it in place. The r2 look: the brand colours in tokens.css and the
+   default surface tokens in base.css already are this skin, so the file only carries its glow/scanline effects. */
+:is(:root, .skin-scope)[data-skin='phosphor'][data-scheme='dark'] {
+  --glow: 0 0 6px color-mix(in srgb, var(--primary) 55%, transparent);
+  --glow-live: 0 0 8px color-mix(in srgb, var(--live) 60%, transparent);
+  --glow-filter: drop-shadow(0 0 2px color-mix(in srgb, var(--primary) 45%, transparent));
+  --scan-opacity: .045;
+}

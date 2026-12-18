@@ -102,8 +102,11 @@ for (const projection of ['globe', 'flat']) {
     const [x, y] = await middle(n);
     await page.mouse.move(x, y);
     await expect(n.frame.getByTestId('tip')).toBeVisible();
+    await shot(page, `beacon-${projection}-hover`);
     await page.mouse.click(x, y); // the first is at the centre: a click takes it away, another brings it back
     await expect(chip(n)).toHaveAttribute('data-monitors', b);
+    await settle(page);
+    await shot(page, `beacon-${projection}-clicked`);
     await page.mouse.click(x, y);
     await expect(chip(n)).toHaveAttribute('data-monitors', `${b},${a}`);
   });
@@ -145,15 +148,20 @@ test.describe('NAP-CONFIG', () => {
     await n.frame.getByTestId('projections').getByText('flat').click();
     await n.frame.getByTestId('list-toggle').click();
     await n.frame.getByTestId('list-toggle').click();
+    await settle(page);
+    await shot(page, 'config-live-before');
     await n.configure({ 'relays-list': 'hide', mode: 'many' });
     await expect(n.frame.getByTestId('relays-list')).toBeHidden();
     await expect(root(n)).toHaveAttribute('data-mode', 'many');
     // the keys that did not change in the shell stay the user's
     await expect(globe(n)).toHaveAttribute('data-projection', 'flat');
     await settle(page);
+    await shot(page, 'config-live-after');
     n = await start(page);
     await expect(n.frame.getByTestId('relays-list')).toBeHidden();
     await expect(root(n)).toHaveAttribute('data-mode', 'many');
+    await settle(page);
+    await shot(page, 'config-live-reloaded');
   });
 
   test('every setting is in one schema of the core subset', async ({ page }) => {
@@ -185,6 +193,7 @@ test.describe('modes', () => {
     await n.frame.locator(`[data-pick="${last}"]`).click({ force: true });
     expect(await shownIn(n)).toEqual([last]);
     await expect(n.frame.getByTestId('status')).toContainText('at least one monitor');
+    await shot(page, 'mode-many-last-stays');
   });
 
   test('cycle: the next monitor every n seconds; its setting shows only in cycle mode; pause stops it', async ({ page }) => {
@@ -198,9 +207,14 @@ test.describe('modes', () => {
     await shot(page, 'mode-cycle-panel');
     const first = await chip(n).getAttribute('data-monitor');
     await every.fill('3');
+    await n.frame.getByTestId('gear').click();
     await expect(chip(n)).not.toHaveAttribute('data-monitor', first!, { timeout: 5000 });
+    await page.waitForTimeout(700);
+    await shot(page, 'mode-cycle-1');
     const second = await chip(n).getAttribute('data-monitor');
     await expect(chip(n)).not.toHaveAttribute('data-monitor', second!, { timeout: 5000 });
+    await page.waitForTimeout(700);
+    await shot(page, 'mode-cycle-2');
     await n.frame.getByTestId('pause').click();
     const held = await chip(n).getAttribute('data-monitor');
     await page.waitForTimeout(3500);

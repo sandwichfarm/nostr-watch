@@ -34,4 +34,5 @@ test('a beacon is clicked on the 2D canvas fallback', async ({ page }) => {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   // it is the only one shown, so it stays, and says so
   await expect(n.frame.getByTestId('status')).toContainText('at least one monitor');
+  await page.screenshot({ path: new URL('../screenshots/beacon-2d-clicked.png', import.meta.url).pathname });
 });

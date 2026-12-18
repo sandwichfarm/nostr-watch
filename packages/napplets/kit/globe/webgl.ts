@@ -368,6 +368,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     return color;
   };
 
+  let width = 0;
   let height = 1;
   /** How far the camera stands from the globe's centre, and from the map. */
   const globeDistance = () => Math.max(1.4, (1 + 3.2 / view.zoom) * (camera.aspect < 1 ? 0.95 / camera.aspect : 1));
@@ -391,7 +392,8 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = container;
-    if (w === 0 || h === 0) return;
+    if (w === 0 || h === 0 || (w === width && h === height)) return;
+    width = w;
     renderer.setSize(w, h, false);
     height = h;
     camera.aspect = w / h;
@@ -420,7 +422,11 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
 
   function pickAt(x: number, y: number): string | null {
     const rect = canvas.getBoundingClientRect();
+    // as it is now, not as the last frame drew it
+    resize();
+    aim();
     earth.updateMatrixWorld();
+    camera.updateMatrixWorld();
     return nearest(x - rect.left, y - rect.top, beacons, [...fixed, ...fading], (at) => {
       const [lon, lat, r] = placeOf(at);
       const placed = unroll(turn(lon - shared.centre.value), lat, r, view.flatness);

@@ -36,6 +36,8 @@ export function deferIslands(
   load: () => Promise<unknown>,
   how: 'now' | 'idle' | 'visible' = 'idle',
   doc: Document = document,
+  /** also load at once on a press in the static markup (layouts/press-queue.ts), so no click is ever dead */
+  wake?: (selector: string, go: () => void, doc: Document) => void,
 ): void {
   let started = false
   const go = () => {
@@ -53,4 +55,5 @@ export function deferIslands(
   }
   check()
   doc.addEventListener('astro:page-load', check)
+  wake?.(selector, go, doc)
 }

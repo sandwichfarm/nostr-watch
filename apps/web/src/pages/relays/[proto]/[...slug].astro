@@ -51,8 +51,13 @@ const requirements = { auth: r.requirements.auth, payment: r.requirements.paymen
 
 <script>
   import { deferIslands } from '../../../layouts/idle.ts'
-  deferIslands('[data-audit-island],[data-nip11-island],[data-checks-island],[data-fallback-live]', () =>
-    import('../../../islands/relay/mount').then((m) => m.installRelayIslands()),
+  import { queuePresses } from '../../../layouts/press-queue.ts'
+  deferIslands(
+    '[data-audit-island],[data-nip11-island],[data-checks-island],[data-fallback-live]',
+    () => import('../../../islands/relay/mount').then((m) => m.installRelayIslands()),
+    'idle',
+    document,
+    queuePresses, // "run audit" pressed before the island mounts loads it at once and starts the audit
   )
   deferIslands('[data-slot-mount]', () => import('../../../napplets/mount.ts'), 'visible')
 </script>

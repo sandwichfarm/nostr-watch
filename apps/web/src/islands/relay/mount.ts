@@ -66,6 +66,7 @@ export function mountRelayIslands(root: ParentNode = document): number {
     if (live.has(el) || el.closest('.choreo-ghost')) return // never into a leaving page's inert copy
     el.replaceChildren()
     live.set(el, make())
+    el.setAttribute('data-hydrated', '') // from here clicks reach the island (layouts/idle › deferIslands)
     flushSync() // onMount and its first render run now, so the enter adopts the island's real DOM
     adoptLate(el as HTMLElement) // joins a running enter instead of popping in
     count++
@@ -73,7 +74,15 @@ export function mountRelayIslands(root: ParentNode = document): number {
   root.querySelectorAll<HTMLElement>('[data-audit-island]').forEach((el) => {
     const url = el.dataset.relay
     if (!isAuditableRelayUrl(url)) return
-    once(el, () => mount(Audit, { target: el, props: { url, supportedNips: parseNips(el.dataset.nips) } }))
+    // a press of the static "run audit" before the island mounted (layouts/idle › deferIslands) starts it now
+    const queued = el.dataset.queuedClick === '1'
+    delete el.dataset.queuedClick
+    once(el, () =>
+      mount(Audit, {
+        target: el,
+        props: { url, supportedNips: parseNips(el.dataset.nips), autostart: queued },
+      }),
+    )
   })
   root.querySelectorAll<HTMLElement>('[data-nip11-island]').forEach((el) => {
     const url = el.dataset.relay

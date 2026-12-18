@@ -9,7 +9,7 @@ export interface GlobeParams {
   cooldown: number;
   /** Point size in CSS px. */
   pointSize: number;
-  /** Atmosphere glow, 0–1. */
+  /** Atmosphere glow around the globe, 0–1 (the flat map has no edge to glow). */
   glow: number;
   /** Graticule mesh. */
   mesh: boolean;
@@ -21,7 +21,7 @@ export interface GlobeParams {
   animation: Animation;
   /** A globe, or the same surface unrolled into a flat map (kit/globe/unroll.ts). */
   projection: Projection;
-  /** 1 fits the globe or the whole map in the frame. */
+  /** 1 fits the globe in the frame, or covers the frame with the flat map, which goes no further out. */
   zoom: number;
 }
 
@@ -118,7 +118,8 @@ export interface Globe {
   focus(at: LonLat, smooth?: boolean): void;
   /** What it is looking at now. */
   view(): GlobeView;
-  setView(view: Partial<GlobeView>): void;
+  /** `whole`: `zoom` is of a box (360 over its width in degrees, 2:1), and the flat map shows all of it. */
+  setView(view: Partial<GlobeView> & { whole?: boolean }): void;
   /** The user dragged or zoomed (heard when the drag ends, and on every zoom step). */
   onView(handler: (view: GlobeView) => void): void;
   /** Pause or resume the spin (the user can also drag). */
@@ -229,15 +230,17 @@ export function reducedMotion(): boolean {
 const REACH = { beacon: 14, point: 7 };
 
 /** The beacon nearest (x, y), or the nearest point when no beacon is near; points without an id of their own (landings) are passed over. */
-export function nearest(x: number, y: number, beacons: readonly Beacon[], points: readonly GlobePoint[], screenOf: (at: LonLat) => { x: number; y: number; front: boolean }): string | null {
+export function nearest(x: number, y: number, beacons: readonly Beacon[], points: readonly GlobePoint[], screensOf: (at: LonLat) => { x: number; y: number; front: boolean }[]): string | null {
   const search = (items: readonly { id: string; at: LonLat }[], reach: number) => {
     let best: string | null = null;
     let near = reach;
     for (const item of items) {
       if (!item.id) continue;
-      const s = screenOf(item.at);
-      const d = Math.hypot(s.x - x, s.y - y);
-      if (s.front && d < near) [best, near] = [item.id, d];
+      // the flat map shows a place once in every world in the frame
+      for (const s of screensOf(item.at)) {
+        const d = Math.hypot(s.x - x, s.y - y);
+        if (s.front && d < near) [best, near] = [item.id, d];
+      }
     }
     return best;
   };

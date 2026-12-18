@@ -158,7 +158,8 @@ test('empty, then relays added and removed by keyboard', async ({ page }) => {
 test('phone: the table scrolls and the field names stay', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await offline(page, reported())
-  await page.goto(`/compare/?r=wss/${A}&r=wss/${B}&r=wss/${LIVE}`)
+  // motion off: the entrance moves the whole table sideways, which would count as the names moving
+  await page.goto(`/compare/?r=wss/${A}&r=wss/${B}&r=wss/${LIVE}&motion=off`)
   await ready(page)
   const name = field(page, 'open').locator('th')
   const before = (await name.boundingBox())!.x

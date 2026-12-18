@@ -105,21 +105,30 @@ export function offlineRelays(snap: Pick<Snapshot, 'relays' | 'meta'>, n = 4) {
     .map((r) => ({ url: r.url, host: r.host, ago: agoS(snap.meta.snapshotAt - r.lastSeen) }))
 }
 
-/** The home vitals' counts: countries reported, and the nostr.watch monitors among those announced. */
-export function homeCounts(snap: Pick<Snapshot, 'relays' | 'monitors'>) {
+/** The default monitors (config monitors.defaults) when given, else the nostr.watch fleet. */
+const inSet = (m: { pubkey: string; nostrwatch: boolean }, defaults?: ReadonlySet<string>) =>
+  defaults ? defaults.has(m.pubkey) : m.nostrwatch
+
+/** The home vitals' counts: countries reported, and the default monitors among those announced. */
+export function homeCounts(snap: Pick<Snapshot, 'relays' | 'monitors'>, defaults?: ReadonlySet<string>) {
   return {
     countries: new Set(snap.relays.map((r) => r.cc?.toLowerCase()).filter(Boolean)).size,
-    nostrwatch: snap.monitors.filter((m) => m.nostrwatch).length,
+    nostrwatch: snap.monitors.filter((m) => inSet(m, defaults)).length,
     announced: snap.monitors.length,
   }
 }
 
-/** The nostr.watch monitors' schedule, judged as of `at` (the snapshot): on schedule, behind, overdue. */
-export function scheduleCounts(snap: Pick<Snapshot, 'monitors'>, at: number) {
+/** The default monitors' schedule, judged as of `at` (the snapshot): on schedule, behind, overdue. */
+export function scheduleCounts(
+  snap: Pick<Snapshot, 'monitors'>,
+  at: number,
+  defaults?: ReadonlySet<string>,
+  multiplier?: number,
+) {
   const out = { on: 0, behind: 0, overdue: 0 }
   for (const m of snap.monitors) {
-    if (!m.nostrwatch) continue
-    const k = monitorState(m, at).key
+    if (!inSet(m, defaults)) continue
+    const k = monitorState(m, at, multiplier).key
     if (k === 'on') out.on++
     else if (k === 'behind') out.behind++
     else out.overdue++

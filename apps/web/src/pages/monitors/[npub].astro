@@ -35,7 +35,8 @@ const key = npub(m.pubkey)
 const name = text(m.name ?? shortKey(key), 80)
 const st = monitorState(m, now, config.nip66.freshnessMultiplier)
 const stats = monitorStats(snap.relays, m.pubkey)
-const nw = snap.monitors.filter((x) => x.nostrwatch)
+const defaults = new Set(config.monitors.defaults)
+const nw = snap.monitors.filter((x) => defaults.has(x.pubkey))
 const pool = (nw.length ? nw : snap.monitors).length
 const cells = scheduleCells(st.key)
 const netMedian = snap.network.medianOpen
@@ -78,7 +79,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
       <span class="hero-facts">
         <span class={`state ${st.cls} big`}>{st.label}</span>
         <span class="muted">every {freqLabel(m.frequency)}</span>
-        {m.nostrwatch && <span class="badge live">build default</span>}
+        {defaults.has(m.pubkey) && <span class="badge live">used by default</span>}
       </span>
     </div>
     <div class="hero-sub" data-reveal="toolbar">

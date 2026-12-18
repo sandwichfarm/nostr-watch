@@ -232,6 +232,17 @@ prose pages.
 configured for a server, uses on-demand rendering, or emits server entries. Deploy `dist/` to any
 static host. The CSP is a `<meta>` tag, so it needs no server headers.
 
+## Napplet shell
+
+`/napplets/shell/` (`src/napplets/host.ts`) hosts the sandboxed napplets. It has no signed-in user.
+
+- **Profiles:** `common.getProfile` ([NAP-COMMON](https://github.com/napplet/naps/pull/67)) reads kind 0 from
+  `sources.nip66.indexers` and `sources.nip66.relays`, checks signatures and returns the newest event. It never contacts the
+  relays an `nprofile` names. With NIP-66 turned off in the visitor's preferences it opens no connection.
+- **Connections:** the shell's CSP lists exactly those relays. The napplet's own document has `connect-src 'none'`.
+- **Other `common` operations:** NIP-19 helpers work. `follows`, `follow`, `unfollow`, `react` and `report` answer
+  `not-signed-in`.
+
 ## Known Limitations
 
 - The `apps/gui` Firefox specs `nip05-redirect-firefox`, `nip11-redirect-firefox` and

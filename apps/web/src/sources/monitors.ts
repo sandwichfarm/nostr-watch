@@ -110,3 +110,25 @@ export function selectMonitors(
   if (!selected.length) return { selected, mode: 'empty', inactiveDefaults }
   return { selected, mode: activeDefaults.length ? 'degraded' : 'fallback', inactiveDefaults }
 }
+
+/**
+ * The announced monitors' frequencies (kind 10166, seconds) for the browser's freshness judgement, written to
+ * `data-monitor-freqs` as `pk8:seconds,…` (a monitor key's first 8 hex). Monitors without a valid frequency are left
+ * out: their reports are never judged (domain/freshness.ts).
+ */
+export const monitorFreqs = (monitors: readonly { pubkey: string; frequency: number | null }[]): string =>
+  monitors
+    .filter((m) => HEX.test(m.pubkey) && Number.isInteger(m.frequency) && m.frequency! > 0)
+    .map((m) => `${m.pubkey.slice(0, 8)}:${m.frequency}`)
+    .join(',')
+
+/** Reads `data-monitor-freqs` back; malformed entries are dropped. */
+export function parseFreqs(raw: unknown): Map<string, number> {
+  const out = new Map<string, number>()
+  if (typeof raw !== 'string') return out
+  for (const part of raw.split(',').slice(0, 500)) {
+    const m = /^([0-9a-f]{8}):(\d{1,7})$/.exec(part)
+    if (m && Number(m[2]) > 0 && Number(m[2]) <= 30 * 86400) out.set(m[1]!, Number(m[2]))
+  }
+  return out
+}

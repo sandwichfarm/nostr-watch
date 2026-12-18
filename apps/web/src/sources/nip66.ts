@@ -2,6 +2,8 @@ import { RelayDiscovery, RelayMonitor } from 'applesauce-common/casts'
 import type { NostrEvent, Filter } from 'applesauce-core/helpers'
 import { relayKey, type DataSource, type MonitorInfo, type RelayPatch } from './contract.ts'
 import { CAPABILITIES } from './matrix.ts'
+import { MULTIPLIER } from '../domain/freshness.ts'
+import { judgeReports, type Report } from '../table/row.ts'
 
 export const KIND_DISCOVERY = 30166
 export const KIND_MONITOR = 10166
@@ -14,6 +16,8 @@ export type Nip66Io = {
   monitors(): string[]
   /** Window for "recent" discovery events, in seconds. */
   windowSec: number
+  /** Per-monitor freshness (frequencies and the visitor's multiplier); without it patches carry no state. */
+  judge?: () => Judge
   now?: () => number
 }
 
@@ -23,8 +27,19 @@ const median = (xs: number[]): number | null => {
   return s[Math.floor((s.length - 1) / 2)]!
 }
 
-/** Newest 30166 per (relay, monitor) → one relay patch, using the applesauce casts for parsing. */
-export function patchesFrom30166(events: NostrEvent[], now: number): RelayPatch[] {
+/** How the browser judges NIP-66 freshness: each monitor's announced frequency, and the visitor's multiplier. */
+export type Judge = { freqs: ReadonlyMap<string, number>; multiplier: number }
+
+/**
+ * Newest 30166 per (relay, monitor) → one relay patch, using the applesauce casts for parsing. State and seenBy are
+ * judged per monitor (domain/freshness.ts): a report counts only when its monitor's 10166 frequency is known, from
+ * `judge.freqs` (keyed by the monitor key's first 8 hex) or a 10166 in `events`. With no judgeable report the patch
+ * carries no state, never a guess from a fixed window.
+ */
+export function patchesFrom30166(events: NostrEvent[], now: number, judge?: Judge): RelayPatch[] {
+  const freqs = new Map(judge?.freqs ?? [])
+  for (const m of monitorsFrom10166(events)) if (m.frequency) freqs.set(m.pubkey.slice(0, 8), m.frequency)
+  const multiplier = judge?.multiplier ?? MULTIPLIER.default
   const newest = new Map<string, NostrEvent>()
   for (const e of events) {
     if (e.kind !== KIND_DISCOVERY) continue
@@ -46,7 +61,11 @@ export function patchesFrom30166(events: NostrEvent[], now: number): RelayPatch[
       median(casts.map(f).filter((v): v is number => typeof v === 'number'))
     const lastSeen = Math.max(...evs.map((e) => e.created_at))
     const latest = casts[evs.findIndex((e) => e.created_at === lastSeen)]!
-    const age = now - lastSeen
+    const reports = evs.flatMap((e): Report[] => {
+      const f = freqs.get(e.pubkey.slice(0, 8))
+      return f ? [[f, e.created_at, e.pubkey.slice(0, 8)]] : []
+    })
+    const judged = reports.length ? judgeReports(reports, multiplier, now) : null
     const reqs = latest.requirements
     out.push({
       url,
@@ -56,8 +75,7 @@ export function patchesFrom30166(events: NostrEvent[], now: number): RelayPatch[
         .sort((a, b) => a - b),
       rtt: { open: pick((c) => c.rttOpen), read: pick((c) => c.rttRead), write: pick((c) => c.rttWrite) },
       lastSeen,
-      seenBy: evs.length,
-      state: age <= 2 * 3600 ? 'online' : age <= 24 * 3600 ? 'stale' : 'offline',
+      ...(judged ? { seenBy: judged.seenBy, state: judged.state, reports } : {}),
       requirements: {
         auth: reqs.includes('auth'),
         payment: reqs.includes('payment'),
@@ -104,11 +122,13 @@ export function nip66Source(io: Nip66Io): DataSource {
   return {
     id: 'nip66',
     capabilities: new Set(CAPABILITIES.nip66),
-    listRelays: async (signal) => patchesFrom30166(await io.request(filter(), signal), now()),
+    listRelays: async (signal) => patchesFrom30166(await io.request(filter(), signal), now(), io.judge?.()),
     relayState: async (url, signal) => {
       const key = relayKey(url)
       const variants = [...new Set([key, key.replace(/\/$/, ''), url])]
-      return patchesFrom30166(await io.request(filter({ '#d': variants }), signal), now())[0] ?? null
+      return (
+        patchesFrom30166(await io.request(filter({ '#d': variants }), signal), now(), io.judge?.())[0] ?? null
+      )
     },
     listMonitors: async (signal) => monitorsFrom10166(await io.request([{ kinds: [KIND_MONITOR] }], signal)),
   }

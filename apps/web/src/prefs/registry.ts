@@ -3,6 +3,7 @@
 import { DEFAULT_SKIN, DISPLAYS, FONTS, SKINS } from '../styles/skins'
 import { sanitizePresetsDoc } from '../table/presets-doc.ts'
 import { PRESETS_KEY } from '../table/presets.ts'
+import { MULTIPLIER } from '../domain/freshness.ts'
 
 export const SOURCES = ['nip66', 'rest', 'cvm'] as const
 export type SourceId = (typeof SOURCES)[number]
@@ -19,9 +20,18 @@ type Base<T> = {
 }
 export type EnumDef = Base<string> & { type: 'enum'; options: readonly string[] }
 export type BoolDef = Base<boolean> & { type: 'bool' }
-export type NumberDef = Base<number> & { type: 'number'; min: number; max: number }
+export type NumberDef = Base<number> & { type: 'number'; min: number; max: number; step?: number }
 export type ListDef = Base<string[]> & { type: 'list'; options?: readonly string[]; ordered?: boolean }
 export type PrefDef = EnumDef | BoolDef | NumberDef | ListDef
+
+/**
+ * The build's freshness multiplier (config nip66.freshnessMultiplier, published as <html data-freshness>) is the
+ * preference's default in the browser; elsewhere (build, tests) the domain default.
+ */
+export function buildFreshness(root: { dataset: DOMStringMap } | null | undefined): number {
+  const n = Number(root?.dataset.freshness)
+  return Number.isFinite(n) && n >= MULTIPLIER.min && n <= MULTIPLIER.max ? n : MULTIPLIER.default
+}
 
 export const REGISTRY = [
   {
@@ -166,6 +176,17 @@ export const REGISTRY = [
     default: 3,
   },
   {
+    // NIP-66 only (domain/freshness.ts): the API and CVM judge freshness server-side and are never re-filtered.
+    key: 'nip66.freshness',
+    group: 'monitors',
+    label: 'Freshness multiplier',
+    type: 'number',
+    min: MULTIPLIER.min,
+    max: MULTIPLIER.max,
+    step: MULTIPLIER.step,
+    default: buildFreshness(globalThis.document?.documentElement),
+  },
+  {
     key: 'storage.backend',
     group: 'storage',
     label: 'Local storage',
@@ -215,7 +236,9 @@ export function coerce(def: PrefDef, raw: unknown): Prefs[PrefKey] | undefined {
     case 'number': {
       const n =
         typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN
-      return Number.isFinite(n) ? Math.min(def.max, Math.max(def.min, n)) : undefined
+      if (!Number.isFinite(n)) return undefined
+      const c = Math.min(def.max, Math.max(def.min, n))
+      return def.step ? Math.round(Math.round(c / def.step) * def.step * 1e6) / 1e6 : c
     }
     case 'list': {
       const arr = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : null

@@ -26,6 +26,7 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
   // the relays table's operator column: the operator's name, else a short npub (mockups js/core.js › opName)
   const opNames = new Map(snap.operators.map((o) => [o.pubkey, o.name]))
   const opLabel = (pk: string | null) => (pk ? operatorLabel(pk, opNames.get(pk)) : null)
+  const monFreq = new Map(snap.monitors.map((m) => [m.pubkey, m.frequency]))
   const pages: AgentPage[] = [
     {
       path: '/',
@@ -58,6 +59,17 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
             seenBy: r.seenBy,
             lastSeen: r.lastSeen,
             operator: opLabel(r.operator),
+            uptime30d: r.uptime30d ?? null,
+            uptimeDays: r.uptimeDays ?? null,
+            // NIP-66 snapshots only: what the browser needs to re-judge freshness with the visitor's multiplier
+            ...(snap.meta.mode === 'nip66' || snap.meta.source === 'fixture'
+              ? {
+                  reports: r.observations.flatMap((o) => {
+                    const f = monFreq.get(o.monitor)
+                    return f ? [[f, o.at, o.monitor.slice(0, 8)]] : []
+                  }),
+                }
+              : {}),
           })),
         ),
     },

@@ -10,6 +10,8 @@
     NAPPLET_ROW,
     SOURCE_ROW,
     differs,
+    freshnessNote,
+    stepValue,
     filterRows,
     moveItem,
     panelGroups,
@@ -22,6 +24,11 @@
   const store = prefs()
   const groups = $derived(panelGroups(first))
   const DEF = defaults() as Record<string, unknown>
+  const freshness = () =>
+    typeof values['nip66.freshness'] === 'number'
+      ? (values['nip66.freshness'] as number)
+      : (DEF['nip66.freshness'] as number)
+  const bumpFreshness = (dir: -1 | 1) => set('nip66.freshness', stepValue(freshness(), dir, 1, 2, 0.05))
   const HOME_SLOT = 'home'
   const ls = () => {
     try {
@@ -64,6 +71,7 @@
         differs(values['sources.order'], DEF['sources.order']) ||
         differs(values['sources.enabled'], DEF['sources.enabled'])
       )
+    if (r.kind === 'stepper') return differs(freshness(), DEF[r.key])
     return differs(values[r.key], DEF[r.key])
   }
   const choose = (name: string) => {
@@ -177,6 +185,24 @@
                 {/each}
                 <div class="muted sub">then the build snapshot (always on, never disabled)</div>
               </div>
+            {:else if r.kind === 'stepper'}
+              {@const note = freshnessNote(list('sources.enabled'), list('sources.order'))}
+              <div class="seg-ctl" role="group" aria-labelledby={lbl} class:inactive={note !== null}>
+                <button
+                  type="button"
+                  aria-label="less late"
+                  disabled={freshness() <= 1}
+                  onclick={() => bumpFreshness(-1)}>−</button
+                >
+                <output class="num" aria-live="polite" data-freshness-value>{freshness().toFixed(2)}×</output>
+                <button
+                  type="button"
+                  aria-label="more late"
+                  disabled={freshness() >= 2}
+                  onclick={() => bumpFreshness(1)}>+</button
+                >
+              </div>
+              {#if note}<div class="muted sub" data-freshness-note>{note}</div>{/if}
             {:else}
               <div
                 class="seg-ctl"
@@ -207,6 +233,25 @@
 </div>
 
 <style>
+  /* the freshness stepper: the mockup's segmented control, its value between − and + */
+  .seg-ctl output {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    min-width: 46px;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--text);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+  .seg-ctl.inactive output {
+    color: var(--muted);
+  }
+  .seg-ctl button:disabled {
+    cursor: default;
+    color: var(--faint);
+  }
   /* the inline styles of mockups js/prefs.js */
   .pref-group-title {
     margin: 18px 0 2px;

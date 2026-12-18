@@ -42,11 +42,13 @@
   import NappletSlot from '../../napplets/NappletSlot.svelte'
   import { byKey, mergePatch, startLive } from './live.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
+  import { rejudge } from '../../table/row.ts'
 
   let {
     relays,
     liveRelays = [],
     defaultMonitors = [],
+    freqs = new Map(),
     pool = 8,
     total: networkTotal,
   }: {
@@ -54,11 +56,17 @@
     liveRelays?: string[]
     /** The build's monitors: the live layer's authors until the visitor chooses their own. */
     defaultMonitors?: string[]
+    /** announced monitors' frequencies by key prefix (sources/monitors.ts › parseFreqs), for NIP-66 freshness */
+    freqs?: ReadonlyMap<string, number>
     pool?: number
     total?: number
   } = $props()
 
   const VIEWS: View[] = ['table', 'cards', 'map', 'globe', 'charts']
+  const nowS = () => Math.floor(Date.now() / 1000)
+  /** the visitor's NIP-66 freshness multiplier (its default is the build's: prefs/registry.ts › buildFreshness) */
+  const multiplier = () => prefs().get('nip66.freshness') as number
+
   const DEFAULT_SORT = { key: 'open', dir: 'asc' } as const
   const fields = relayFields()
   const colKeys = COLUMNS.map((c) => c.key)
@@ -386,7 +394,7 @@
         const k = relayKey(p.url)
         const cur = idx.get(k)
         if (!cur) continue
-        const { row, changed } = mergePatch(cur, p)
+        const { row, changed } = mergePatch(cur, p, { multiplier: multiplier(), now: nowS() })
         if (!changed.length) continue
         idx.set(k, row)
         changes.push({ key: k, changed })
@@ -432,14 +440,29 @@
           },
           undefined,
           liveAuthors(prefs().get('monitors.selected'), defaultMonitors),
+          () => ({ freqs, multiplier: multiplier() }),
         )
     }
     goLive()
+    // NIP-66 freshness is judged in the browser: the visitor's multiplier, and the clock moving on, re-judge every
+    // row that carries per-monitor reports (API rows were judged server-side and are left alone)
+    const reJudge = () => {
+      const rows = engine.rows()
+      const next = rejudge(rows, multiplier(), nowS())
+      if (next === rows) return
+      applyPatches(
+        next.flatMap((r, i) => (r === rows[i] ? [] : [{ url: r.url, state: r.state, seenBy: r.seenBy }])),
+      )
+    }
+    reJudge()
+    const tick = setInterval(reJudge, 60_000)
     const offSelection = prefs().subscribe((_, changed) => {
       if (changed.includes('monitors.selected')) goLive()
+      if (changed.includes('nip66.freshness')) reJudge()
     })
     return () => {
       cleanup()
+      clearInterval(tick)
       offSelection()
       stopLive()
       so.disconnect()

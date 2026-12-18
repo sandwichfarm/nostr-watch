@@ -1,5 +1,5 @@
 ---
-import { monitorFill } from '../../sources/monitors.ts'
+import { monitorFill, monitorFreqs } from '../../sources/monitors.ts'
 import App from '../../layouts/App.astro'
 import RelayTable from '../../layouts/RelayTable.astro'
 import { getSnapshot } from '../../data/snapshot.ts'
@@ -31,6 +31,7 @@ const pool = (nw.length ? nw : snap.monitors).length
     data-total={snap.network.relays}
     data-live={config.sources.nip66.relays.join(',')}
     data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-freqs={monitorFreqs(snap.monitors)}
     data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
   >
     <!-- the complete no-JS page; the island replaces it with the same chrome plus the live, virtualised table -->

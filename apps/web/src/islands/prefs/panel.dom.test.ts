@@ -224,3 +224,33 @@ describe('PrefsPanel', () => {
     expect(shown.map((r) => r.dataset.pref)).toEqual(['sources.failover'])
   })
 })
+
+describe('PrefsPanel › nip-66 freshness', () => {
+  it('steps the multiplier, persists it, notes when nip-66 is not serving, and round-trips export/import', () => {
+    const { container } = render(PrefsPanel)
+    const r = row(container, 'nip66.freshness')
+    const out = () => r.querySelector('[data-freshness-value]')!.textContent
+    const [less, more] = [...r.querySelectorAll<HTMLButtonElement>('.seg-ctl button')]
+    expect(out()).toBe('1.10×')
+    expect(r.querySelector('[data-freshness-note]')).toBeNull()
+    fireEvent.click(more!)
+    flushSync()
+    expect(out()).toBe('1.15×')
+    expect(stored()['nip66.freshness']).toBe(1.15)
+    expect(visible(r.querySelector('.reset'))).toBe(true)
+    for (let i = 0; i < 30; i++) fireEvent.click(less!)
+    flushSync()
+    expect(out()).toBe('1.00×')
+    expect(less!.disabled).toBe(true)
+
+    prefs().set('sources.enabled', ['rest', 'cvm'])
+    flushSync()
+    expect(r.querySelector('[data-freshness-note]')!.textContent).toMatch(/inactive/)
+
+    const json = prefs().exportJson()
+    prefs().reset()
+    expect(prefs().get('nip66.freshness')).toBe(1.1)
+    expect(prefs().importJson(json).applied).toContain('nip66.freshness')
+    expect(prefs().get('nip66.freshness')).toBe(1)
+  })
+})

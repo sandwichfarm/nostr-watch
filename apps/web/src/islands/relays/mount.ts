@@ -8,7 +8,7 @@ import { adoptLate } from '../../motion/router'
 import { mount, unmount } from 'svelte'
 import RelaysView from './RelaysView.svelte'
 import { toRows } from '../../table/row.ts'
-import { liveAuthors, parseFill } from '../../sources/monitors.ts'
+import { liveAuthors, parseFill, parseFreqs } from '../../sources/monitors.ts'
 import { prefs } from '../../prefs/store.ts'
 
 type Mounted = ReturnType<typeof mount>
@@ -55,6 +55,7 @@ export async function mountRelaysIslands(
               parseFill(el.dataset.monitorFill),
               prefs().get('monitors.minActive'),
             ),
+            freqs: parseFreqs(el.dataset.monitorFreqs),
             pool: intOf(el.dataset.pool, 8),
             total: intOf(el.dataset.total, relays.length),
           },

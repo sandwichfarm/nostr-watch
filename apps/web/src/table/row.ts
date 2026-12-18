@@ -1,6 +1,8 @@
 // The row shape the relays table works on. A structural subset of the snapshot relay (snapshot/schema.ts),
 // declared here because table/ must stay independent of snapshot/. Snapshot relays are assignable to it.
+import { relayLiveness, verdict } from '../domain/freshness.ts'
 export type RelayState = 'online' | 'stale' | 'offline'
+export type Report = [frequency: number, at: number, monitor: string]
 export type RelayRow = {
   url: string
   host: string
@@ -20,9 +22,13 @@ export type RelayRow = {
   state: RelayState
   /** operator display label (name, else a short npub), precomputed at build */
   operator?: string | null
-  /** 30-day uptime percentage and per-day ratios, when a source provides history (the snapshot has none) */
+  /** 30-day uptime percentage and per-day ratios, when a source provides history */
   uptime30d?: number | null
   uptimeDays?: (number | null)[] | null
+  /** NIP-66 only: each monitor's newest report as [that monitor's frequency (s), report time, monitor key's first
+      8 hex], so the state can be re-judged in the browser with the visitor's freshness multiplier
+      (domain/freshness.ts) and live reports can replace a monitor's entry */
+  reports?: Report[] | null
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -85,6 +91,22 @@ export function toRow(raw: unknown): RelayRow | null {
     uptimeDays: Array.isArray(o.uptimeDays)
       ? o.uptimeDays.slice(0, 30).map((d) => (typeof d === 'number' && d >= 0 && d <= 1 ? d : null))
       : null,
+    reports: Array.isArray(o.reports)
+      ? o.reports
+          .slice(0, 64)
+          .filter(
+            (x): x is Report =>
+              Array.isArray(x) &&
+              Number.isInteger(x[0]) &&
+              x[0] > 0 &&
+              x[0] <= 30 * 86400 &&
+              Number.isInteger(x[1]) &&
+              x[1] > 0 &&
+              typeof x[2] === 'string' &&
+              /^[0-9a-f]{8}$/.test(x[2]),
+          )
+          .map((x) => [x[0], x[1], x[2]] as Report)
+      : null,
   }
 }
 
@@ -93,3 +115,46 @@ export const toRows = (raw: unknown): RelayRow[] =>
     const x = toRow(r)
     return x ? [x] : []
   })
+
+/**
+ * Re-judge NIP-66 rows at `now` with `multiplier` (the visitor's freshness setting, domain/freshness.ts). Rows without
+ * reports (an API snapshot: freshness is applied server-side) keep their state. Returns the same array when nothing
+ * changed, so callers can skip a repaint.
+ */
+export function rejudge(rows: RelayRow[], multiplier: number, now: number): RelayRow[] {
+  let changed = false
+  const out = rows.map((r) => {
+    if (!r.reports?.length) return r
+    const { state, seenBy } = judgeReports(r.reports, multiplier, now)
+    if (state === r.state && seenBy === r.seenBy) return r
+    changed = true
+    return { ...r, state, seenBy }
+  })
+  return changed ? out : rows
+}
+
+/** A relay's state and the number of monitors that are current for it, from its per-monitor reports. */
+export function judgeReports(
+  reports: readonly Report[],
+  multiplier: number,
+  now: number,
+): { state: RelayState; seenBy: number } {
+  const xs = reports.map(([frequency, at]) => ({ frequency, at }))
+  return {
+    state: relayLiveness(xs, multiplier, now),
+    seenBy: xs.filter((x) => verdict(x.at, x.frequency, multiplier, now) === 'current').length,
+  }
+}
+
+/** Newest report per monitor: `incoming` replaces a monitor's entry only when it is newer. */
+export function mergeReports(
+  current: readonly Report[] | null | undefined,
+  incoming: readonly Report[],
+): Report[] {
+  const by = new Map((current ?? []).map((r) => [r[2], r]))
+  for (const r of incoming) {
+    const prev = by.get(r[2])
+    if (!prev || r[1] > prev[1]) by.set(r[2], r)
+  }
+  return [...by.values()]
+}

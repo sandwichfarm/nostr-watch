@@ -6,13 +6,26 @@ import type { Runtime } from '../../runtime/store.ts'
 import { KIND_DISCOVERY, patchesFrom30166 } from '../../sources/nip66.ts'
 import { relayKey, type RelayPatch } from '../../sources/contract.ts'
 import { watchNip66 } from '../../sources/nip66-watch.ts'
-import type { RelayRow as SnapshotRelay } from '../../table/row.ts'
+import { judgeReports, mergeReports, type RelayRow as SnapshotRelay } from '../../table/row.ts'
+import type { Judge } from '../../sources/nip66.ts'
 
 /** Keys whose change flashes a cell (the old trigger watched lastSeen; fields flash individually). */
 export const WATCHED = ['state', 'rtt', 'nips', 'seenBy', 'lastSeen', 'software'] as const
 
-/** Apply a patch; return the merged row and the watched keys that actually changed. */
-export function mergePatch(row: SnapshotRelay, p: RelayPatch): { row: SnapshotRelay; changed: string[] } {
+/**
+ * Apply a patch; return the merged row and the watched keys that actually changed. A patch with NIP-66 reports
+ * merges them into the row's per-monitor reports, and state and seenBy are re-judged over all of them at `at`
+ * (now, seconds) with `multiplier` (the visitor's freshness setting).
+ */
+export function mergePatch(
+  row: SnapshotRelay,
+  p: RelayPatch,
+  at?: { multiplier: number; now: number },
+): { row: SnapshotRelay; changed: string[] } {
+  if (p.reports?.length && at) {
+    const reports = mergeReports(row.reports, p.reports)
+    p = { ...p, ...judgeReports(reports, at.multiplier, at.now), reports }
+  }
   const next: SnapshotRelay = {
     ...row,
     ...(p.state ? { state: p.state } : {}),
@@ -21,6 +34,7 @@ export function mergePatch(row: SnapshotRelay, p: RelayPatch): { row: SnapshotRe
     ...(p.seenBy !== undefined ? { seenBy: p.seenBy } : {}),
     ...(p.lastSeen !== undefined ? { lastSeen: Math.max(p.lastSeen, row.lastSeen) } : {}),
     ...(p.software ? { software: { ...row.software, ...p.software } } : {}),
+    ...(p.reports ? { reports: p.reports } : {}),
   }
   const changed = WATCHED.filter((k) => JSON.stringify(row[k]) !== JSON.stringify(next[k]))
   return { row: next, changed }
@@ -40,6 +54,7 @@ export function startLive(
   onPatches: (p: RelayPatch[]) => void,
   now: () => number = () => Math.floor(Date.now() / 1000),
   authors: readonly string[] = [],
+  judge?: () => Judge,
 ): () => void {
   const subs: { unsubscribe(): void }[] = []
   const since = now()
@@ -53,7 +68,7 @@ export function startLive(
   )
   subs.push(
     rt.eventStore.timeline(filter).subscribe((events) => {
-      if (events.length) onPatches(patchesFrom30166(events, now()))
+      if (events.length) onPatches(patchesFrom30166(events, now(), judge?.()))
     }),
   )
   return () => subs.forEach((s) => s.unsubscribe())

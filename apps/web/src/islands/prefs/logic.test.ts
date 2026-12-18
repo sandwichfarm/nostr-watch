@@ -12,7 +12,9 @@ import {
   sourceLabel,
   toggleItem,
 } from './logic.ts'
-import { REGISTRY, type PrefDef } from '../../prefs/index.ts'
+import { REGISTRY, coerce, type PrefDef } from '../../prefs/index.ts'
+import { buildFreshness } from '../../prefs/registry.ts'
+import { freshnessNote, stepValue } from './logic.ts'
 import { cycle, healthBySource, relativeAge, sourceDots } from '../shell/statusbar-logic.ts'
 import { invert, shouldMorph } from '../shell/morph-logic.ts'
 
@@ -130,5 +132,31 @@ describe('morph logic', () => {
     expect(shouldMorph('full', 'off', 'k')).toBe(false)
     expect(shouldMorph('full', 'cascade', null)).toBe(false)
     expect(shouldMorph('full', 'cascade', '<x>')).toBe(false)
+  })
+})
+
+describe('freshness multiplier preference', () => {
+  const def = REGISTRY.find((d) => d.key === 'nip66.freshness') as PrefDef & { type: 'number' }
+  it('is a number from 1.0 to 2.0 in 0.05 steps, defaulting to the build value', () => {
+    expect(def).toMatchObject({ type: 'number', min: 1, max: 2, step: 0.05, default: 1.1 })
+    expect(coerce(def, 1.234)).toBe(1.25)
+    expect(coerce(def, '1.15')).toBe(1.15)
+    expect(coerce(def, 9)).toBe(2)
+    expect(coerce(def, 0)).toBe(1)
+    expect(coerce(def, 'x')).toBeUndefined()
+    expect(buildFreshness({ dataset: { freshness: '1.3' } })).toBe(1.3)
+    expect(buildFreshness({ dataset: { freshness: '7' } })).toBe(1.1)
+    expect(buildFreshness(null)).toBe(1.1)
+  })
+  it('steps on the grid without float drift and stops at the bounds', () => {
+    expect(stepValue(1.1, 1, 1, 2, 0.05)).toBe(1.15)
+    expect(stepValue(1.1, -1, 1, 2, 0.05)).toBe(1.05)
+    expect(stepValue(2, 1, 1, 2, 0.05)).toBe(2)
+    expect(stepValue(1, -1, 1, 2, 0.05)).toBe(1)
+  })
+  it('explains when NIP-66 is not the active source', () => {
+    expect(freshnessNote(['nip66', 'rest'], ['nip66', 'rest', 'cvm'])).toBeNull()
+    expect(freshnessNote(['rest'], ['nip66', 'rest', 'cvm'])).toMatch(/inactive/)
+    expect(freshnessNote(['nip66', 'rest'], ['rest', 'nip66', 'cvm'])).toMatch(/the api is ahead/)
   })
 })

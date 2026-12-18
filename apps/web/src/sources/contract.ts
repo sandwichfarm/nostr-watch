@@ -1,4 +1,5 @@
 import type { SnapshotRelay } from '../snapshot/schema.ts'
+import type { Report } from '../table/row.ts'
 
 export type SourceId = 'snapshot' | 'nip66' | 'rest' | 'cvm'
 
@@ -11,7 +12,11 @@ export type Capability = 'relays.list' | 'relay.state' | 'monitors.list'
  */
 export type RelayPatch = { url: string } & Partial<
   Pick<SnapshotRelay, 'network' | 'nips' | 'rtt' | 'lastSeen' | 'seenBy' | 'state' | 'requirements' | 'cc'>
-> & { software?: { family: string | null; version: string | null } }
+> & {
+    software?: { family: string | null; version: string | null }
+    /** NIP-66: the newest report per monitor in this batch ([frequency, at, monitor8]); the merge re-judges state */
+    reports?: Report[]
+  }
 
 export type MonitorInfo = {
   pubkey: string

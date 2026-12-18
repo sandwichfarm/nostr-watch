@@ -1,7 +1,7 @@
 // Pure helpers behind the preferences UI and the status-bar source popover (one shared prefs store).
 
 /** A row of the preferences panel (mockups js/prefs.js › REGISTRY), backed by a registry key or the home slot. */
-export type RowKind = 'seg' | 'skin' | 'toggle' | 'sources' | 'monitors' | 'napplet'
+export type RowKind = 'seg' | 'skin' | 'toggle' | 'sources' | 'monitors' | 'napplet' | 'stepper'
 export type PanelRow = {
   key: string
   label: string
@@ -219,6 +219,12 @@ export const PANEL: readonly PanelGroup[] = [
           ['custom', 'custom'],
         ],
       },
+      {
+        key: 'nip66.freshness',
+        label: 'freshness',
+        desc: 'how late a monitor’s report may be, as a multiple of its stated frequency. nip-66 only: the api and cvm judge freshness themselves.',
+        kind: 'stepper',
+      },
     ],
   },
   {
@@ -329,4 +335,19 @@ export function importSummary(r: ImportResult): string {
   if (!r.applied.length && !r.rejected.length) return 'nothing to import'
   const a = r.applied.length ? `applied ${r.applied.length}` : 'applied none'
   return r.rejected.length ? `${a}; ignored ${r.rejected.length} (${r.rejected.slice(0, 3).join(', ')})` : a
+}
+
+/** One step up or down within the bounds, on the step grid (no float drift: 1.1 + 0.05 is 1.15). */
+export function stepValue(v: number, dir: -1 | 1, min: number, max: number, step: number): number {
+  const next = Math.round((v + dir * step) / step) * step
+  return Math.round(Math.min(max, Math.max(min, next)) * 100) / 100
+}
+
+/** Why the freshness setting may not be in effect: NIP-66 disabled, or another source ahead of it. */
+export function freshnessNote(enabled: readonly string[], order: readonly string[]): string | null {
+  if (!enabled.includes('nip66')) return 'inactive: nip-66 is switched off, so nothing is judged by it'
+  const first = order.find((s) => enabled.includes(s))
+  if (first && first !== 'nip66')
+    return `applies only while nip-66 serves the data; ${first === 'rest' ? 'the api' : first} is ahead of it`
+  return null
 }

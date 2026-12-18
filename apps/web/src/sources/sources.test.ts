@@ -206,50 +206,83 @@ const e = (over: Partial<NostrEvent>): NostrEvent => ({
 })
 
 describe('NIP-66 adapter', () => {
-  it('merges the newest event per monitor and derives state', () => {
-    const ps = patchesFrom30166(
-      [
-        e({
-          tags: [
-            ['d', 'wss://R.example'],
-            ['rtt-open', '100'],
-            ['N', '1'],
-            ['R', 'auth'],
-            ['n', 'clearnet'],
-          ],
-        }),
-        e({
-          created_at: 900,
-          tags: [
-            ['d', 'wss://r.example/'],
-            ['rtt-open', '999'],
-          ],
-        }),
-        e({
-          pubkey: 'b'.repeat(64),
-          created_at: 1100,
-          tags: [
-            ['d', 'wss://r.example/'],
-            ['rtt-open', '300'],
-            ['N', '11'],
-            ['R', '!writes'],
-          ],
-        }),
-        e({ tags: [] }),
-        e({ kind: 1, tags: [['d', 'wss://x/']] }),
-        e({ created_at: -90_000, tags: [['d', 'wss://old.example/']] }),
-      ],
-      1100 + 3 * 3600,
-    )
+  it('merges the newest event per monitor and judges state per monitor frequency', () => {
+    const events = [
+      e({
+        tags: [
+          ['d', 'wss://R.example'],
+          ['rtt-open', '100'],
+          ['N', '1'],
+          ['R', 'auth'],
+          ['n', 'clearnet'],
+        ],
+      }),
+      e({
+        created_at: 900,
+        tags: [
+          ['d', 'wss://r.example/'],
+          ['rtt-open', '999'],
+        ],
+      }),
+      e({
+        pubkey: 'b'.repeat(64),
+        created_at: 1100,
+        tags: [
+          ['d', 'wss://r.example/'],
+          ['rtt-open', '300'],
+          ['N', '11'],
+          ['R', '!writes'],
+        ],
+      }),
+      e({ tags: [] }),
+      e({ kind: 1, tags: [['d', 'wss://x/']] }),
+      e({ created_at: -90_000, tags: [['d', 'wss://old.example/']] }),
+    ]
+    const hourly = {
+      freqs: new Map([
+        ['aaaaaaaa', 3600],
+        ['bbbbbbbb', 3600],
+      ]),
+      multiplier: 1.1,
+    }
+    // two hours on: both hourly monitors missed their 3960 s window, by less than one more window → stale
+    const ps = patchesFrom30166(events, 1100 + 2 * 3600, hourly)
     expect(ps.map((p) => p.url)).toEqual(['wss://old.example/', 'wss://r.example/'])
     const r = ps[1]!
     expect(r.rtt?.open).toBe(100)
-    expect(r.seenBy).toBe(2)
+    expect(r.seenBy).toBe(0)
     expect(r.nips).toEqual([1, 11])
     expect(r.state).toBe('stale')
+    expect(r.reports).toEqual([
+      [3600, 1000, 'aaaaaaaa'],
+      [3600, 1100, 'bbbbbbbb'],
+    ])
     expect(r.requirements).toMatchObject({ writes: false })
     expect(ps[0]!.state).toBe('offline')
-    expect(patchesFrom30166([e({ tags: [['d', 'wss://n/']] })], 1000)[0]!.state).toBe('online')
+    // mixed frequencies: the six-hourly monitor is still current, so the relay is online, seen by one
+    const mixed = patchesFrom30166(events, 1100 + 2 * 3600, {
+      freqs: new Map([
+        ['aaaaaaaa', 3600],
+        ['bbbbbbbb', 21600],
+      ]),
+      multiplier: 1.1,
+    })[1]!
+    expect(mixed).toMatchObject({ state: 'online', seenBy: 1 })
+    // the multiplier is the visitor's: at 2.0 the hourly monitor's 7200 s window still covers 7100 s
+    expect(patchesFrom30166(events, 1000 + 7100, { ...hourly, multiplier: 2 })[1]).toMatchObject({
+      state: 'online',
+      seenBy: 2,
+    })
+    // no known frequency: no state at all, never a guess from a fixed window
+    const blind = patchesFrom30166([e({ tags: [['d', 'wss://n/']] })], 1000)[0]!
+    expect(blind.state).toBeUndefined()
+    expect(blind.seenBy).toBeUndefined()
+    // a 10166 in the same batch supplies the frequency
+    const withAnn = patchesFrom30166(
+      [e({ tags: [['d', 'wss://n/']] }), e({ kind: 10166, tags: [['frequency', '600']] })],
+      1000,
+    )
+    expect(withAnn[0]).toMatchObject({ state: 'online', seenBy: 1, reports: [[600, 1000, 'aaaaaaaa']] })
   })
 
   it('reads monitors and queries through io', async () => {

@@ -1,5 +1,6 @@
 // Monitors, operators and software tables (M6.8): row shapes, sanitizers, fields, columns and built-in
 // presets. Same engine and query language as the relays table; table/ stays independent of snapshot/.
+import { nip05Display } from '../domain/nip05.ts'
 import { emptyFilter } from './query.ts'
 import type { Column, Field } from './fields.ts'
 import type { ColumnPreset, FilterPreset } from './presets.ts'
@@ -291,7 +292,9 @@ export function operatorsSpec(): TableSpec<OperatorRow> {
               : k === 'hosting'
                 ? r.hosting.map(([s]) => s).join(' · ')
                 : k === 'nip05'
-                  ? (r.nip05 ?? '')
+                  ? r.nip05
+                    ? nip05Display(r.nip05)
+                    : ''
                   : '',
     filters: [
       all(),

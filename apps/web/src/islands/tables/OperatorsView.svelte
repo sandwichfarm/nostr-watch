@@ -11,6 +11,7 @@
   // whole numbers in the visitor's digit grouping (preferences › numbers)
   const fmtN = (n: number | null | undefined) => fmtNum(n, numMode())
   import { SHARE_COLORS, softwareMix } from '../../domain/operator-view.ts'
+  import { nip05Display } from '../../domain/nip05.ts'
   import OperatorAvatar from '../../ui/OperatorAvatar.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
 
@@ -138,7 +139,7 @@
               ><a href={r.path} class="row op-link"
                 ><OperatorAvatar pubkey={r.pubkey} /><span
                   ><span class="ellipsis op-name">{nameOf(r)}</span><span class="sub"
-                    >{r.name ? shortKey(npubOf(r)) : (r.nip05 ?? 'no profile')}</span
+                    >{r.name ? shortKey(npubOf(r)) : r.nip05 ? nip05Display(r.nip05) : 'no profile'}</span
                   ></span
                 ></a
               ></td
@@ -160,7 +161,7 @@
             <td
               >{#if r.nip05}<span
                   class="badge"
-                  title={`${r.nip05}: claimed in the operator's profile, not verified by this build`}
+                  title={`${nip05Display(r.nip05)}: claimed in the operator's profile, not verified by this build`}
                   >nip-05</span
                 >{:else}<span class="badge">unverified</span>{/if}</td
             >

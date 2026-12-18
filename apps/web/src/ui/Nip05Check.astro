@@ -1,0 +1,118 @@
+---
+// A claimed NIP-05 identifier, checked live in the browser (layouts/operator-head.ts › checkNip05).
+// Every state is rendered here and the script only flips `data-checked`, so nothing is built from strings:
+// - none yet (the script hasn't run): nothing shows, so the claim is never presented as if it were checked;
+// - `pending`: "Checking identifier…" with a small stepping square;
+// - `ok`: the identifier in green with a green ✓;
+// - `failed`: the identifier in red with a red ✗ and a recheck button (each recheck waits longer).
+// Without JavaScript the plain identifier shows, uncoloured, inside <noscript>.
+import { nip05Display } from '../domain/nip05.ts'
+
+interface Props {
+  /** the raw claim from the profile (already length-capped and validated by the snapshot) */
+  nip05: string
+  /** the hex pubkey it must resolve to */
+  pubkey: string
+}
+const { nip05, pubkey } = Astro.props
+const shown = nip05Display(nip05)
+---
+
+<span class="nip05" data-nip05={nip05} data-pubkey={pubkey} role="status">
+  <span class="nip05-state nip05-checking"
+    ><i class="nip05-spin" aria-hidden="true"></i>Checking identifier…</span
+  ><span class="nip05-state nip05-ok" title={`${nip05} resolves to this operator's key`}
+    ><span class="nip05-mark" aria-hidden="true">✓</span>{shown}<span class="sr-only"> (verified)</span></span
+  ><span class="nip05-state nip05-bad"
+    ><span class="nip05-mark" aria-hidden="true">✗</span><span class="nip05-bad-id">{shown}</span><span
+      class="sr-only"
+    >
+      (not verified)</span
+    ><button
+      type="button"
+      class="nip05-recheck"
+      data-nip05-recheck
+      aria-label={`recheck ${shown}`}
+      title="recheck (waits longer each time)"
+      ><svg
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+        stroke-linecap="square"><path d="M13 8a5 5 0 1 1-1.46-3.54M12 1.5v3h-3"></path></svg
+      ></button
+    ></span
+  ><noscript><span title={`${nip05}: claimed in the operator's profile, not checked`}>{shown}</span></noscript
+  >
+</span>
+
+<style is:global>
+  .nip05 {
+    display: inline-flex;
+    align-items: center;
+  }
+  .nip05 .nip05-state {
+    display: none;
+    align-items: center;
+    gap: 5px;
+  }
+  .nip05[data-checked='pending'] .nip05-checking,
+  .nip05[data-checked='ok'] .nip05-ok,
+  .nip05[data-checked='failed'] .nip05-bad {
+    display: inline-flex;
+  }
+  .nip05 .nip05-checking {
+    color: var(--muted);
+  }
+  .nip05 .nip05-ok {
+    color: var(--primary-text);
+  }
+  .nip05 .nip05-bad {
+    color: var(--bad-text);
+  }
+  .nip05 .nip05-mark {
+    font-weight: 600;
+  }
+  /* mockups pages.css › .spin: an 8px square that steps round */
+  .nip05 .nip05-spin {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: var(--live);
+    animation: nip05-spin-step 0.8s steps(4) infinite;
+  }
+  @keyframes nip05-spin-step {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nip05 .nip05-spin {
+      animation: none;
+    }
+  }
+  :root[data-motion='off'] .nip05 .nip05-spin {
+    animation: none;
+  }
+  /* the hero's .copy button look (components.css) */
+  .nip05 .nip05-recheck {
+    all: unset;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 4px;
+    border-radius: 2px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .nip05 .nip05-recheck:hover {
+    color: var(--live-text);
+  }
+  .nip05 .nip05-recheck:focus-visible {
+    outline: 2px solid var(--live);
+  }
+  .nip05 .nip05-recheck svg {
+    width: 12px;
+    height: 12px;
+  }
+</style>

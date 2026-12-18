@@ -2,12 +2,13 @@
 // operator (mockups js/pages/operator.js): crumb, the entity hero (avatar, name, relays; nip-05 and npub), the
 // profile's about text, five vitals, the operator's relays (the compact relay table), software beside hosting,
 // then where the relays are. Everything comes from the snapshot: the kind-0 profile's name, nip-05 and about, and
-// the relays it runs. The nip-05 is a claim until the page checks it live (operator-head.ts).
+// the relays it runs. The nip-05 is a claim, shown only once the page has checked it live (ui/Nip05Check.astro).
 import type { GetStaticPaths } from 'astro'
 import App from '../../layouts/App.astro'
 import RelayDt from '../../layouts/RelayDt.astro'
 import Glyph from '../../ui/Glyph.astro'
 import Icon from '../../ui/Icon.astro'
+import Nip05Check from '../../ui/Nip05Check.astro'
 import OperatorAvatar from '../../ui/OperatorAvatar.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { npub, operatorPath, softwarePath } from '../../seo/routes.ts'
@@ -71,23 +72,7 @@ const vitals: { label: string; value: string; unit?: string }[] = [
       </span>
     </div>
     <div class="hero-sub" data-reveal="toolbar">
-      {
-        nip05 ? (
-          <span>
-            nip-05: {nip05}{' '}
-            <span
-              class="badge"
-              data-nip05={nip05}
-              data-pubkey={o.pubkey}
-              title="claimed in the operator's profile; checked live when the page loads"
-            >
-              nip-05
-            </span>
-          </span>
-        ) : (
-          <span class="badge">no nip-05</span>
-        )
-      }
+      {nip05 ? <Nip05Check nip05={nip05} pubkey={o.pubkey} /> : <span class="badge">no nip-05</span>}
       <span class="faint">·</span>
       <code title={key}>{shortKey(key)}</code>
       <button type="button" class="copy" data-copy={key} aria-label="copy npub"

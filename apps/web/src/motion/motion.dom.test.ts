@@ -292,6 +292,29 @@ describe('router (ClientRouter spike)', () => {
     expect(r.current()).toBeNull()
     r.uninstall()
   })
+  it('a next page slower than the exit is still held hidden from the swap until its enter is built', async () => {
+    page()
+    const G = fakeG()
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => {} })
+    try {
+      const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+      document.dispatchEvent(prep)
+      await (prep as unknown as { loader: () => Promise<void> }).loader()
+      G.made.at(-1)!.cbs.onReverseComplete!() // the exit ended: the ghost is gone before the page arrives
+      expect(document.querySelector('.choreo-ghost')).toBeNull()
+      const swap = nav('astro:before-swap', {
+        swap: () => (document.body.innerHTML = '<main><h1>late</h1><p>page</p></main>'),
+      })
+      document.dispatchEvent(swap)
+      ;(swap as unknown as { swap: () => void }).swap()
+      expect(document.documentElement.classList.contains('nw-pre-enter')).toBe(true)
+      document.dispatchEvent(nav('astro:page-load'))
+      await vi.waitFor(() => expect(document.documentElement.classList.contains('nw-pre-enter')).toBe(false))
+    } finally {
+      r.uninstall()
+      document.documentElement.classList.remove('nw-pre-enter')
+    }
+  })
   it('interrupts, fades in reduced mode, and stays out of the way when off', async () => {
     page()
     const G = fakeG()
@@ -370,6 +393,49 @@ describe('router (ClientRouter spike)', () => {
       'shared',
       'next',
     ])
+  })
+  it('the leaving page’s own <link> is never taken out of <head> (a re-inserted link reloads: the ghost re-flows)', async () => {
+    document.head.innerHTML =
+      '<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/page-a.css"><style id="a"></style>'
+    const pageA = document.head.querySelector('link[href="/page-a.css"]')!
+    page()
+    const G = fakeG()
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => {} })
+    const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const next = document.implementation.createHTMLDocument('')
+    next.head.innerHTML = '<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/page-b.css">'
+    next.body.innerHTML = '<main><h1>b</h1></main>'
+    const removed: Element[] = []
+    new MutationObserver((ms) =>
+      ms.forEach((m) => removed.push(...(Array.from(m.removedNodes) as Element[]))),
+    ).observe(document.head, { childList: true })
+    // what Astro's swapHeadElements does: keep what the new head also has (same href), drop the rest, append new
+    const astroSwap = () => {
+      for (const el of Array.from(document.head.children)) {
+        const href = el.matches('link[rel=stylesheet]') ? el.getAttribute('href') : null
+        const twin = href ? next.head.querySelector(`link[rel=stylesheet][href="${href}"]`) : null
+        if (twin) twin.remove()
+        else el.remove()
+      }
+      document.head.append(...Array.from(next.head.children))
+      document.body.replaceWith(next.body)
+    }
+    const swap = nav('astro:before-swap', { swap: astroSwap, newDocument: next })
+    try {
+      document.dispatchEvent(swap)
+      ;(swap as unknown as { swap: () => void }).swap()
+      await Promise.resolve()
+      expect(removed).not.toContain(pageA)
+      expect(pageA.isConnected).toBe(true)
+      // the new page's own sheet comes after it (wins a tie) and nothing is doubled
+      const hrefs = Array.from(document.head.querySelectorAll('link'), (l) => l.getAttribute('href'))
+      expect(hrefs).toEqual(['/app.css', '/page-a.css', '/page-b.css'])
+      expect(document.head.querySelector('style#a')).not.toBeNull() // <style>s are put back as before
+    } finally {
+      r.uninstall()
+    }
   })
   it('snapshot: an inert copy takes the live page’s place', () => {
     document.body.innerHTML = '<main id="main"><p>x</p><canvas width="5" height="5"></canvas></main>'

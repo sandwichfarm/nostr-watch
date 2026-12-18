@@ -100,7 +100,8 @@ export function bootPrefs(
   if (out.motion === 'full' && c.pre) {
     root.classList.add('nw-pre-enter')
     setTimeout(function () {
-      root.classList.remove('nw-pre-enter')
+      // a soft navigation's hold (motion/router › hold, marked nw-held) is the router's to release, not this one's
+      if (!root.classList.contains('nw-held')) root.classList.remove('nw-pre-enter')
     }, 800)
   }
   return out

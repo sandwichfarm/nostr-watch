@@ -19,7 +19,7 @@ const open = async (page: Page, query: string) => {
     (pk) => localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'monitors.selected': [pk] })),
     pubkey,
   )
-  await page.goto(`/relays/?preset=all&${query}&nw-test-relay=${encodeURIComponent(relay.url)}`)
+  await page.goto(`/relays/?e2e&preset=all&${query}&nw-test-relay=${encodeURIComponent(relay.url)}`)
   await expect(page.locator('.viewhost [data-key]').first()).toBeVisible()
   await relay.subscribed(30166)
 }
@@ -68,6 +68,14 @@ for (const view of ['table', 'cards'] as const) {
   for (const motion of ['full', 'reduced', 'off'] as const) {
     test(`a live report flashes the ${view} view (motion ${motion})`, async ({ page }, info) => {
       await open(page, `motion=${motion}&view=${view}`)
+      if (motion === 'full') {
+        // The entrance can still be translating and hiding rows after the relay subscribes.
+        // Measure the live flash on the settled view and capture its visible peak.
+        await page.waitForFunction(() => {
+          const w = window as unknown as { __nwChoreo?: { current(): unknown } }
+          return w.__nwChoreo?.current() === null
+        })
+      }
       const el = page.locator('.viewhost [data-key]').nth(3)
       const url = (await el.getAttribute('data-url'))!
       const key = (await el.getAttribute('data-key'))!
@@ -93,6 +101,7 @@ for (const view of ['table', 'cards'] as const) {
         await row.evaluate((r) =>
           r.getAnimations({ subtree: true }).forEach((a) => (a.pause(), (a.currentTime = 50))),
         )
+        expect(await row.evaluate((r) => r.checkVisibility({ opacityProperty: true }))).toBe(true)
         await page.screenshot({ path: info.outputPath(`flash-${view}.png`) })
         await row.evaluate((r) => r.getAnimations({ subtree: true }).forEach((a) => a.play()))
       }

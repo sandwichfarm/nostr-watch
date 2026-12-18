@@ -5,7 +5,7 @@
 import { WORLD_LINES, type LonLat } from '../geo.ts';
 import { colours, onColours } from '../theme.ts';
 import { age, arcPoints, DEFAULT_GLOBE, nearest, pulseAt, reducedMotion, surfacePath, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
-import { placeOf, smoothstep, toPlace, turn, unroll, type Vec3 } from './unroll.ts';
+import { MIN_CURVATURE, placeOf, reach, repeats, smoothstep, toPlace, turn, unroll, type Vec3 } from './unroll.ts';
 import { ViewControl } from './view.ts';
 
 export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobeParams> = {}): Globe {
@@ -41,14 +41,12 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
   resize();
 
   const globeRadius = () => Math.min(W, H) * 0.42 * view.zoom;
-  /** Pixels per radian on the flat map; at zoom 1 the whole world fits. */
-  const mapRadius = () => (Math.min(W / (2 * Math.PI), H / Math.PI) / 1.06) * view.zoom;
-  const radius = () => globeRadius() * (1 - view.flatness) + mapRadius() * view.flatness;
+  const radius = () => globeRadius() * (1 - view.flatness) + view.mapScale() * view.flatness;
   const view: ViewControl = new ViewControl(
     canvas,
     {
       perPixel: () => 1 / Math.max(1, radius()),
-      panLimit: () => view.limit((Math.max(0, (Math.PI / 2) * 1.06 - H / 2 / Math.max(1, mapRadius())) * 180) / Math.PI),
+      size: () => ({ width: W, height: H }),
       tap: (x, y) => pickHandler?.(pickAt(x, y)),
       hover(at) {
         const id = at && hoverHandler ? pickAt(at.x, at.y) : null;
@@ -70,33 +68,47 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     return [W / 2 + at[0] * scale, H / 2 - (at[1] * cos - at[2] * sin - seen * f) * scale, normal[1] * sin + normal[2] * cos];
   }
   const fromCentre = (lon: number) => turn(lon - (view.lon * Math.PI) / 180);
-  const project = ([lon, lat, r]: Vec3): Vec3 => screen(fromCentre(lon), lat, r);
-  const ll = (at: LonLat): Vec3 => project(placeOf(at));
+  /** How far east and west (radians) something can be seen: to the globe's limb, or past the frame's edge by `over` pixels. */
+  function inSight(over = 0): number {
+    if (view.flatness === 1) return W / 2 / radius() + over / radius();
+    return Math.min(reach(view.flatness), (Math.PI / 2 + 0.02) / Math.max(MIN_CURVATURE, 1 - view.flatness));
+  }
+  /** Where a place is on the canvas: once on the globe, and in every world in the frame on the map. Only what faces the viewer. */
+  const spots = ([lon, lat, r]: Vec3): Vec3[] => repeats(fromCentre(lon), inSight(30)).map((l) => screen(l, lat, r)).filter(([, , z]) => z > 0);
+  const ll = (at: LonLat): Vec3[] => spots(placeOf(at));
 
-  /** A line of [lon, lat, radius], left out where it is behind the globe or crosses the map's seam. */
+  /** A line of [lon, lat, radius] through every world in the frame, left out where it is behind the globe. */
   function polyline(points: readonly Vec3[]): void {
-    let pen = false;
-    let before = 0;
+    if (points.length < 2) return;
+    // followed from point to point, so it crosses the antimeridian into the next world
+    const lons: number[] = [fromCentre(points[0][0])];
+    for (let i = 1; i < points.length; i++) lons.push(lons[i - 1] + turn(points[i][0] - points[i - 1][0]));
+    const [west, east] = lons.reduce(([a, b], l) => [Math.min(a, l), Math.max(b, l)], [Infinity, -Infinity]);
+    const sight = inSight(2);
+    const turns = Math.PI * 2;
     ctx.beginPath();
-    for (const [lon, lat, r] of points) {
-      const l = fromCentre(lon);
-      const [x, y, z] = screen(l, lat, r);
-      if (Math.abs(l - before) > Math.PI) pen = false;
-      before = l;
-      if (z > -0.02) {
-        if (pen) ctx.lineTo(x, y);
-        else ctx.moveTo(x, y);
-        pen = true;
-      } else pen = false;
+    for (let shift = turns * Math.ceil((-sight - east) / turns); west + shift <= sight; shift += turns) {
+      let pen = false;
+      for (let i = 0; i < points.length; i++) {
+        const l = lons[i] + shift;
+        // a point further than its neighbours is kept when either is in sight, so a line runs off the frame's edge
+        const near = Math.abs(l) <= sight || (view.flatness === 1 && (Math.abs((lons[i - 1] ?? Infinity) + shift) <= sight || Math.abs((lons[i + 1] ?? Infinity) + shift) <= sight));
+        const [x, y, z] = near ? screen(l, points[i][1], points[i][2]) : [0, 0, -1];
+        if (z > -0.02) {
+          if (pen) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+          pen = true;
+        } else pen = false;
+      }
     }
     ctx.stroke();
   }
   const graticule: Vec3[][] = [];
   for (let lon = -180; lon < 180; lon += 15) graticule.push(Array.from({ length: 37 }, (_, i) => placeOf([lon, -90 + i * 5])));
-  for (let lat = -90; lat <= 90; lat += 15) graticule.push(Array.from({ length: 73 }, (_, i) => placeOf([-180 + i * 5, lat])));
+  for (let lat = -75; lat <= 75; lat += 15) graticule.push(Array.from({ length: 73 }, (_, i) => placeOf([-180 + i * 5, lat])));
   const borders = WORLD_LINES.map((line) => line.map((at) => placeOf(at)));
 
-  /** The surface's outline: the globe's limb, or the sheet's edge as far round as it faces the viewer. */
+  /** The surface's outline: the globe's limb, or the sheet from pole to pole as far round as it faces the viewer. */
   function outline(): void {
     const f = view.flatness;
     ctx.beginPath();
@@ -104,7 +116,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
       ctx.arc(W / 2, H / 2, radius(), 0, Math.PI * 2);
       return;
     }
-    const side = Math.min(Math.PI, Math.PI / 2 / Math.max(1e-3, 1 - f));
+    const side = Math.min(reach(f), Math.PI / 2 / Math.max(MIN_CURVATURE, 1 - f));
     const steps = 24;
     const edge: Vec3[] = [];
     for (let i = 0; i <= steps; i++) edge.push(screen(side, -Math.PI / 2 + (Math.PI * i) / steps, 1));
@@ -117,10 +129,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
 
   function pickAt(clientX: number, clientY: number): string | null {
     const rect = canvas.getBoundingClientRect();
-    return nearest(clientX - rect.left, clientY - rect.top, beacons, [...fixed, ...fading], (at) => {
-      const [x, y, z] = ll(at);
-      return { x, y, front: z > 0 };
-    });
+    return nearest(clientX - rect.left, clientY - rect.top, beacons, [...fixed, ...fading], (at) => ll(at).map(([x, y]) => ({ x, y, front: true })));
   }
 
   let last = performance.now();
@@ -152,18 +161,16 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    // the same halo around the map, as a shadow of the sheet
-    const sheet = params.glow * smoothstep(0.8, 1, view.flatness);
     outline();
     ctx.fillStyle = palette.background;
-    ctx.shadowColor = sheet > 0 ? `${pri}${Math.round(sheet * 0x88).toString(16).padStart(2, '0')}` : 'transparent';
-    ctx.shadowBlur = sheet > 0 ? R * 0.4 * dpr : 0;
     ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = `${pri}66`;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    if (globe > 0) {
+      ctx.strokeStyle = `${pri}66`;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = globe;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     if (params.mesh) {
       ctx.strokeStyle = `${pri}26`;
       ctx.lineWidth = 0.6;
@@ -184,35 +191,35 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     const life = params.cooldown * 1000;
     fading = fading.filter((p) => age(p.born, now, life) < 1);
     for (const p of fixed) {
-      const [x, y, z] = ll(p.at);
-      if (z <= 0) continue;
       ctx.fillStyle = pick(p.color);
       ctx.globalAlpha = p.alpha ?? 0.9;
-      ctx.beginPath();
-      ctx.arc(x, y, (p.size ?? params.pointSize) * 0.8, 0, Math.PI * 2);
-      ctx.fill();
+      for (const [x, y] of ll(p.at)) {
+        ctx.beginPath();
+        ctx.arc(x, y, (p.size ?? params.pointSize) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     for (const p of fading) {
-      const [x, y, z] = ll(p.at);
-      if (z <= 0) continue;
       const a = 1 - age(p.born, now, life);
       ctx.fillStyle = pick(p.color);
       ctx.globalAlpha = 0.15 + 0.85 * a;
-      ctx.beginPath();
-      ctx.arc(x, y, (p.size ?? params.pointSize) * (0.6 + a * 0.7), 0, Math.PI * 2);
-      ctx.fill();
+      for (const [x, y] of ll(p.at)) {
+        ctx.beginPath();
+        ctx.arc(x, y, (p.size ?? params.pointSize) * (0.6 + a * 0.7), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
     for (const b of beacons) {
-      const [x, y, z] = ll(b.at);
-      if (z <= 0) continue;
       ctx.fillStyle = ctx.strokeStyle = b.color ?? (b.selected ? warn : acc);
-      ctx.beginPath();
-      ctx.arc(x, y, b.selected ? 5 : 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y, b.selected ? 11 : 7, 0, Math.PI * 2);
-      ctx.stroke();
+      for (const [x, y] of ll(b.at)) {
+        ctx.beginPath();
+        ctx.arc(x, y, b.selected ? 5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, b.selected ? 11 : 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     for (let i = flights.length - 1; i >= 0; i--) {
       const f = flights[i];
@@ -226,11 +233,10 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
         ctx.globalAlpha = 0.9 * fade;
         ctx.lineWidth = 1.4;
         polyline(f.path.points.slice(0, Math.max(2, pulse.lit)).map(toPlace));
-        const [hx, hy, hz] = project(toPlace(pulse.head));
-        if (t < 1 && hz > 0) {
-          ctx.globalAlpha = 1;
+        ctx.globalAlpha = 1;
+        for (const [x, y] of t < 1 ? spots(toPlace(pulse.head)) : []) {
           ctx.beginPath();
-          ctx.arc(hx, hy, params.pointSize * 1.1, 0, Math.PI * 2);
+          ctx.arc(x, y, params.pointSize * 1.1, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
@@ -252,14 +258,14 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     }
     landed = landed.filter((r) => now - r.born < 1400);
     for (const r of landed) {
-      const [x, y, z] = ll(r.at);
-      if (z <= 0) continue;
       const t = (now - r.born) / 1400;
       ctx.strokeStyle = pick(r.color);
       ctx.globalAlpha = 1 - t;
-      ctx.beginPath();
-      ctx.arc(x, y, 4 + t * 14, 0, Math.PI * 2);
-      ctx.stroke();
+      for (const [x, y] of ll(r.at)) {
+        ctx.beginPath();
+        ctx.arc(x, y, 4 + t * 14, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -299,8 +305,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     },
     view: () => view.view(),
     setView(next) {
-      if (next.zoom !== undefined) view.apply({ zoom: next.zoom });
-      view.focus(next.lon ?? view.lon, next.lat ?? view.lat, false);
+      view.look(next);
     },
     onView(handler) {
       view.onChange(handler);

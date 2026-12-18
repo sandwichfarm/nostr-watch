@@ -2,8 +2,11 @@
 // open intent, the remembered selection, and links to `relay`.
 
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
-import { open } from '../../harness/napplet.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { open as openNapplet, type OpenOptions } from '../../harness/napplet.ts';
+
+/** One monitor and the list of its reports: the defaults (flat.spec.ts) cycle and show none. */
+const open = (page: Page, name: string, { config, ...options }: OpenOptions = {}) => openNapplet(page, name, { config: { mode: 'one', 'relays-list': 'show', ...config }, ...options });
 
 type Ev = { kind: number; pubkey: string; created_at: number; tags: string[][] };
 const events = JSON.parse(readFileSync(new URL('../../harness/fixtures/nip66.json', import.meta.url), 'utf8')) as Ev[];

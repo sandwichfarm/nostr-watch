@@ -12,7 +12,8 @@ const relay = events.find((e) => e.kind === 30166 && e.tags.some((t) => t[0] ===
 const OPEN = 'napplet:monitor-globe/open';
 const SIZE: [number, number] = [900, 600];
 
-const start = (page: Page, options: OpenOptions = {}) => open(page, 'monitor-globe', { size: SIZE, ...options });
+// one monitor and the list, unless a test says otherwise: the defaults (flat.spec.ts) cycle and show none
+const start = (page: Page, { config, ...options }: OpenOptions = {}) => open(page, 'monitor-globe', { size: SIZE, config: { mode: 'one', 'relays-list': 'show', ...config }, ...options });
 const shot = (page: Page, name: string) => page.screenshot({ path: new URL(`../screenshots/${name}.png`, import.meta.url).pathname });
 const chip = (n: Opened) => n.frame.getByTestId('selected');
 const globe = (n: Opened) => n.frame.getByTestId('globe');

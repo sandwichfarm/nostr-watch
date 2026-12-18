@@ -8,7 +8,8 @@ import { preparedNapplets } from '../../../napplets/srcdoc-build.ts'
 const hashes = [...new Set(preparedNapplets().flatMap((p) => p.hashes))]
 const csp = [
   "default-src 'self'",
-  `script-src 'self' ${hashes.join(' ')}`.trim(),
+  // `astro dev` only: Vite's injected inline scripts (no hash then, or 'unsafe-inline' would be ignored)
+  import.meta.env.DEV ? "script-src 'self' 'unsafe-inline'" : `script-src 'self' ${hashes.join(' ')}`.trim(),
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "connect-src 'self'",

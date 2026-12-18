@@ -26,6 +26,8 @@ const csp = buildCsp({
   // e2e builds (`pnpm build:e2e`) only: the live-flash spec's mock relay is ws://127.0.0.1. tests/dist/csp.test.ts
   // proves the production build has no loopback source.
   testBuild: import.meta.env.PUBLIC_NW_TEST_OVERRIDES === '1',
+  // `astro dev` only: Vite's injected inline scripts (item 9). Builds keep the strict, hashed policy.
+  dev: import.meta.env.DEV,
 })
 const ld = [websiteLd(site, config.site.name), ...(jsonld ? (Array.isArray(jsonld) ? jsonld : [jsonld]) : [])]
 const twinBase = path.endsWith('/') ? path : `${path}/`

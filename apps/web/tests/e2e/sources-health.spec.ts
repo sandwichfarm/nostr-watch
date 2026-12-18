@@ -49,7 +49,7 @@ test('a live NIP-66 subscription is recorded, and /sources/ shows its health', a
     await expect(last).toHaveText('just now', { timeout: 1500 })
   }).toPass()
   expect(Date.now() - Date.parse((await last.getAttribute('datetime')) ?? '')).toBeLessThan(60_000)
-  // healthy: nip-66 serves, and the status bar's dot says live
-  await expect(card.locator('[data-src-state]')).toHaveText('serving')
+  // healthy: nip-66 is live, third in line behind the api, and the status bar's dot says live
+  await expect(card.locator('[data-src-state]')).toHaveText('live')
   await expect(page.locator('.statusbar .src-seg .dot[data-src="nip66"]')).toHaveClass(/\blive\b/)
 })

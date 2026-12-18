@@ -16,7 +16,7 @@ export type StateChainOptions = {
   restBase?: string
   /** NIP-66: the reports since the snapshot, as patches */
   nip66: (signal?: AbortSignal) => Promise<RelayPatch[]>
-  /** the CVM transport; the browser build has none yet, so the slot reports itself unavailable */
+  /** the CVM transport (undefined when the build disables it: the slot is then not in the chain) */
   callTool?: CallTool
   log?: HealthLog
   fetch?: typeof fetch
@@ -37,12 +37,9 @@ const NAME: Record<string, string> = {
   nip66: 'nip-66',
   snapshot: 'the build snapshot',
 }
-const SOURCES: SourceId[] = ['nip66', 'rest', 'cvm']
-const noCvm: CallTool = async () => {
-  throw new SourceError('cvm: no transport in this build', 'unavailable')
-}
+const SOURCES: SourceId[] = ['rest', 'cvm', 'nip66']
 
-/** "current state via nip-66 · api: payment required · cvm: no transport in this build" */
+/** "current state via nip-66 · api: payment required · cvm: timeout relays/online" */
 export function stateNote(source: string, skipped: { source: string; reason: string }[]): string {
   const why = skipped.map(
     (s) => `${NAME[s.source] ?? s.source}: ${s.reason.replace(/^(rest|cvm|nip66): /, '')}`,
@@ -51,7 +48,9 @@ export function stateNote(source: string, skipped: { source: string; reason: str
 }
 
 export async function runStateChain(o: StateChainOptions): Promise<StateOutcome> {
-  const enabled = SOURCES.filter((s) => o.enabled.includes(s) && (s !== 'rest' || o.restBase))
+  const enabled = SOURCES.filter(
+    (s) => o.enabled.includes(s) && (s !== 'rest' || o.restBase) && (s !== 'cvm' || o.callTool),
+  )
   const order = o.order.filter((s): s is SourceId => enabled.includes(s as SourceId))
   const sources: DataSource[] = [
     { id: 'nip66', capabilities: new Set(CAPABILITIES.nip66), listRelays: o.nip66 },
@@ -60,13 +59,12 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
           restSource({
             base: o.restBase,
             timeoutMs: o.timeoutMs ?? 8000,
-            rps: 2,
+            rps: 8,
             fetch: o.fetch,
-            pageSize: 500,
           }),
         ]
       : []),
-    cvmSource({ callTool: o.callTool ?? noCvm, timeoutMs: o.timeoutMs ?? 8000 }),
+    ...(o.callTool ? [cvmSource({ callTool: o.callTool, timeoutMs: o.timeoutMs ?? 8000 })] : []),
   ]
   const router = new SourceRouter({ sources, enabled, order })
   const t0 = Date.now()

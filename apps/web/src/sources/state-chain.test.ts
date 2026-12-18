@@ -5,8 +5,27 @@ import { createHealthLog } from './health-log.ts'
 
 const patch = { url: 'wss://r.example/', state: 'online' as const }
 
+/** An rstate with `n` relays that enforces the real page limit: above 200 it answers 400. */
+function rstate(n: number) {
+  const urls = Array.from({ length: n }, (_, i) => `wss://r${i}.example`)
+  return {
+    fetch: (async (input: RequestInfo | URL) => {
+      const u = new URL(String(input))
+      if (u.pathname.endsWith('/relays/online')) return Response.json({ relays: urls })
+      if (u.pathname.endsWith('/relays/offline')) return Response.json({ relays: [] })
+      const limit = Number(u.searchParams.get('limit'))
+      const offset = Number(u.searchParams.get('offset'))
+      if (limit > 200) return Response.json({ error: { code: 'VALIDATION_ERROR' } }, { status: 400 })
+      return Response.json({
+        relays: urls.slice(offset, offset + limit).map((relayUrl) => ({ relayUrl })),
+        total: n,
+      })
+    }) as typeof fetch,
+  }
+}
+
 describe('browser current-state chain', () => {
-  it('api 402 and no cvm transport → nip-66 serves, the log and the note say why', async () => {
+  it('api 402 and cvm down → nip-66 serves, the log and the note say why', async () => {
     const log = createHealthLog(null, () => 1000)
     const f = vi.fn(async () => new Response('{}', { status: 402 }))
     const out = await runStateChain({
@@ -15,18 +34,17 @@ describe('browser current-state chain', () => {
       restBase: 'https://api.test/v2',
       nip66: async () => [patch],
       fetch: f as unknown as typeof fetch,
+      callTool: async () => Promise.reject(new Error('relay gone')),
       log,
     })
     expect(out.source).toBe('nip66')
     expect(out.patches).toEqual([patch])
-    expect(out.note).toBe(
-      'current state via nip-66 · api: payment required · cvm: no transport in this build',
-    )
+    expect(out.note).toBe('current state via nip-66 · api: payment required · cvm: relay gone')
     expect(f).toHaveBeenCalledTimes(1)
     const msgs = log.recent(1000).map((e) => `${e.src} ${e.kind}`)
     expect(msgs).toEqual(expect.arrayContaining(['rest bad', 'cvm bad', 'nip66 ok']))
   })
-  it('the default order asks nip-66 first and never contacts the api', async () => {
+  it('nip-66 moved first never contacts the api', async () => {
     const f = vi.fn()
     const out = await runStateChain({
       order: ['nip66', 'rest', 'cvm'],
@@ -42,10 +60,50 @@ describe('browser current-state chain', () => {
     const out = await runStateChain({
       order: ['nip66', 'cvm'],
       enabled: ['nip66', 'cvm'],
+      callTool: async () => Promise.reject(new Error('relay gone')),
       nip66: async () => Promise.reject(new Error('relays unreachable')),
     })
     expect(out.source).toBe('snapshot')
     expect(out.note).toMatch(/^current state via the build snapshot · nip-66: relays unreachable · cvm:/)
+  })
+  it('nip-66 third is not asked while the api answers', async () => {
+    const nip66 = vi.fn(async () => [patch])
+    const callTool = vi.fn()
+    const out = await runStateChain({
+      order: ['rest', 'cvm', 'nip66'],
+      enabled: ['rest', 'cvm', 'nip66'],
+      restBase: 'https://api.test/v2',
+      nip66,
+      callTool,
+      fetch: rstate(450).fetch,
+    })
+    expect(out).toMatchObject({ source: 'rest', skipped: [], note: 'current state via api' })
+    expect(out.patches).toHaveLength(450)
+    expect(nip66).not.toHaveBeenCalled()
+    expect(callTool).not.toHaveBeenCalled()
+  })
+  it('api down → cvm serves, nip-66 is not asked', async () => {
+    const nip66 = vi.fn(async () => [patch])
+    const out = await runStateChain({
+      order: ['rest', 'cvm', 'nip66'],
+      enabled: ['rest', 'cvm', 'nip66'],
+      restBase: 'https://api.test/v2',
+      nip66,
+      fetch: (async () => new Response('', { status: 502 })) as typeof fetch,
+      callTool: async (name) => ({
+        structuredContent: { relays: name === 'relays/online' ? ['wss://r.example'] : [], total: 1 },
+      }),
+    })
+    expect(out).toMatchObject({ source: 'cvm', patches: [patch] })
+    expect(nip66).not.toHaveBeenCalled()
+  })
+  it('a build without cvm leaves the slot out of the chain', async () => {
+    const out = await runStateChain({
+      order: ['cvm', 'nip66'],
+      enabled: ['cvm', 'nip66'],
+      nip66: async () => [patch],
+    })
+    expect(out).toMatchObject({ source: 'nip66', skipped: [] })
   })
   it('formats the note', () => {
     expect(stateNote('rest', [])).toBe('current state via api')

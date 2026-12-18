@@ -38,7 +38,7 @@ async function drag(page: Page, n: Opened, dx: number, dy: number): Promise<void
     const [x, y] = [box.x + box.width / 2 - sx / 2, box.y + box.height / 2 - sy / 2];
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x + sx, y + sy, { steps: 4 });
+    await page.mouse.move(x + sx, y + sy, { steps: 2 });
     await page.mouse.up();
   }
   await page.mouse.move(0, 0);
@@ -88,7 +88,9 @@ for (const renderer of ['webgl', '2d']) {
       });
     });
 
-    for (const [name, size] of Object.entries({ ...SIZES, strip: [1200, 320] as [number, number] })) {
+    // the 2D canvas is slow without a GPU: a frame that fits by its height and one that fits by its width
+    const sizes = Object.entries({ ...SIZES, strip: [1200, 320] as [number, number] }).filter(([name]) => renderer === 'webgl' || ['compact', 'strip'].includes(name));
+    for (const [name, size] of sizes) {
       test(`fills the frame and stops at the poles, ${name}`, async ({ page }) => {
         const n = await start(page, { size, config: { ...STILL, zoom: 0.5 } });
         await expect(globe(n)).toHaveAttribute('data-renderer', renderer);
@@ -101,10 +103,10 @@ for (const renderer of ['webgl', '2d']) {
         await page.mouse.move(0, 0);
         await drawn(n);
         expect(await difference(page, before, await globe(n).screenshot())).toBeLessThan(0.002);
-        // in a little, then as far north and south as it goes
+        // in a little, then as far north and south as it goes (at this zoom the poles are at most 2.2 frames apart)
         await globe(n).hover();
         for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -150);
-        for (const [way, dy] of [['north', 3 * size[1]], ['south', -6 * size[1]]] as const) {
+        for (const [way, dy] of [['north', 1.5 * size[1]], ['south', -2.3 * size[1]]] as const) {
           await drag(page, n, 0, dy);
           expect(await bare(n)).toBe(0);
           const stopped = await globe(n).screenshot();

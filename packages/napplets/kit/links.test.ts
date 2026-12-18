@@ -104,3 +104,9 @@ test('the badge says where a request stands, the error cut short', () => {
 test('feedback is keyed by the intent URI', () => {
   expect(uriOf('relay', { url: 'wss://a/' })).toBe('napplet:relay/open?url=wss%3A%2F%2Fa%2F');
 });
+
+test('a payload value is read as its text; what has none is null', async () => {
+  const { textOf } = await import('./links.ts');
+  expect([textOf('a'), textOf(1.5), textOf(true), textOf(['a', 2])]).toEqual(['a', '1.5', 'true', 'a,2']);
+  expect([textOf(null), textOf({}), textOf(NaN), textOf(['a', {}]), textOf([['a']])]).toEqual([null, null, null, null, null]);
+});

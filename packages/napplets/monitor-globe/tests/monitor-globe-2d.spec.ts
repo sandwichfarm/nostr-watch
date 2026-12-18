@@ -18,3 +18,12 @@ test('fibre mode runs on the 2D canvas fallback', async ({ page }) => {
   await page.waitForTimeout(3000);
   await page.screenshot({ path: new URL('../screenshots/fibre-2d-dark.png', import.meta.url).pathname });
 });
+
+test('the 2D canvas fallback has the flat projection too', async ({ page }) => {
+  const n = await open(page, 'monitor-globe', { size: [900, 600], scheme: 'dark' });
+  await expect(n.frame.getByTestId('globe')).toHaveAttribute('data-renderer', '2d');
+  await n.frame.getByTestId('projections').getByText('flat').click();
+  await expect(n.frame.getByTestId('globe')).toHaveAttribute('data-flatness', '1');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: new URL('../screenshots/flat-2d-dark.png', import.meta.url).pathname });
+});

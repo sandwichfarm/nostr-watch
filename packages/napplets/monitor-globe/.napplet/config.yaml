@@ -25,8 +25,8 @@ signing:
 metadata:
   name: monitor-globe
   title: Monitor Globe
-  description: Pick a geo-located NIP-66 monitor on a 3D globe and watch its relay
-    reports fly out on great-circle arcs to where it places each relay.
+  description: Watch geo-located NIP-66 monitors report relays on a 3D globe that
+    unrolls into a flat map. Show one monitor, several, or cycle through them all.
   topics:
     - nostr-watch
     - nip66

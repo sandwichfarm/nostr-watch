@@ -27,7 +27,9 @@ export interface Opened {
   /** NAP envelopes the napplet sent, in order. */
   sent(type?: string): Promise<{ type: string; [key: string]: unknown }[]>;
   /** Deliver an intent to the napplet, as the runtime would after accepting one. */
-  deliver(convention: string, payload: Record<string, string>): Promise<void>;
+  deliver(convention: string, payload: Record<string, unknown>): Promise<void>;
+  /** Change the napplet's settings in the shell while it runs (NAP-CONFIG); the rest go back to what it was opened with. */
+  configure(values: Record<string, unknown>): Promise<void>;
 }
 
 export const SIZES: Record<string, [number, number]> = { tiny: [200, 160], compact: [320, 560], regular: [900, 600], wide: [1600, 1000] };
@@ -61,6 +63,13 @@ export async function open(page: Page, name: string, options: OpenOptions = {}):
         },
         { convention, payload },
       ),
+    configure: (values) =>
+      page.evaluate((next) => {
+        const config = window.harness!.env.get('config') as unknown as { mock: { state(): { schemas: Map<string, unknown> } }; commit(id: string, values: Record<string, unknown>): unknown };
+        const [id] = [...config.mock.state().schemas.keys()];
+        if (!id) throw new Error('The napplet registered no settings');
+        config.commit(id, next);
+      }, { ...options.config, ...values }),
   };
 }
 

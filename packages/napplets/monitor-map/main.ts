@@ -1,3 +1,5 @@
+// DEPRECATED: monitor-globe does this with `projection: flat` and the same settings (its README).
+//
 // Monitor map: the flat sibling of monitor-globe. Every active NIP-66 monitor that publishes a
 // geohash is a cell on an equirectangular world map; the selected monitor's 30166 reports ping out
 // in straight pixel runs and land where it places each relay. Click a monitor to select it, click a

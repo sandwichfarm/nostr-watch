@@ -27,7 +27,8 @@ signing:
 metadata:
   name: monitor-map
   title: Monitor Map
-  description: "Every geo-located NIP-66 monitor on a flat world map; pick one and watch its relay reports ping out to where it places each relay."
+  description: >-
+    Deprecated, use monitor-globe (projection: flat). Every geo-located NIP-66 monitor on a flat world map; pick one and watch its relay reports ping out to where it places each relay.
   topics:
     - nostr-watch
     - nip66

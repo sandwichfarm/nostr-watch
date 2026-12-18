@@ -111,6 +111,11 @@ test('declining automatic fallback keeps the relay snapshot without starting loc
   await dialog.getByRole('button', { name: 'allow local probes' }).click()
   await expect(page.getByText('fallback active', { exact: true })).toBeVisible()
   await expect.poll(() => workers.length).toBe(2)
+  const menu = page.locator('[data-probe-menu]')
+  await expect(menu.locator('.probe-switch')).toContainText('fallback')
+  await menu.locator('.probe-switch').click()
+  await expect(menu.getByRole('button', { name: 'off default' })).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
 })
 
 test('a failed permission dialog download cannot start a worker', async ({ page }) => {
@@ -132,7 +137,10 @@ test('a one-time sweep does not grant permission to a persistent mode', async ({
   await expect(dialog).toContainText('one-time check')
   expect(workers).toEqual([])
   await allow.click()
+  const trigger = page.locator('[data-probe-menu] .probe-switch')
+  await expect(trigger).toContainText('running')
   await page.getByRole('button', { name: 'stop checks' }).click()
+  await expect(trigger).toContainText('off')
   const before = workers.length
   await passive.click()
   await expect(dialog).toContainText('Passive mode')

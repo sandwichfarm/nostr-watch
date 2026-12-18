@@ -105,7 +105,17 @@
       </div>
     </div>
   {/each}
-  <a href="/monitors/local/">local tests <span aria-hidden="true">→</span></a>
+  <a href="/monitors/local/">
+    local tests
+    <span>
+      {#if $localMonitor.pending}
+        {$localMonitor.pending.toLocaleString()} remaining
+      {:else if $localMonitor.fallback && !$localMonitor.error}
+        fallback active
+      {/if}
+      <span aria-hidden="true">→</span>
+    </span>
+  </a>
 </div>
 
 <style>

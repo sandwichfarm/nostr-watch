@@ -2,14 +2,22 @@
 // source dots, motion/skin quick switches, the source popover and the preferences drawer. The Svelte
 // components themselves load only when their popover/drawer opens.
 import { prefs, REGISTRY, SOURCES, applyPrefsToRoot, type PrefKey } from '../../prefs/index.ts'
-import { localMonitor } from '../../local/monitor.ts'
-import { modeLabel } from '../../local/modes.ts'
+import { localMonitor, type LocalState } from '../../local/monitor.ts'
 import { cycle, sourceDots } from './statusbar-logic.ts'
 import { healthLog } from '../../sources/health-log.ts'
 import { healthStates } from '../../sources/view.ts'
 
 // per-source state from the runtime health record (sources/health-log.ts: the NIP-66 subscriptions' answers)
 const health = (): Record<string, string> => healthStates(healthLog().get())
+
+// The supplemental setting can be off while a separately approved check is running.
+// A requested mode is only active after consent, even if it already appears in preferences.
+function probeStatus({ mode, pending, stopped }: LocalState, fallback: boolean) {
+  if (mode !== 'fallback' && !stopped) return mode
+  if (fallback) return 'fallback'
+  if (pending) return 'running'
+  return mode === 'fallback' ? 'off' : 'paused'
+}
 
 /** Dots and quick switches. Returns a disposer. */
 export function installPrefsSegments(bar: HTMLElement, doc: Document = document): () => void {
@@ -43,16 +51,14 @@ export function installPrefsSegments(bar: HTMLElement, doc: Document = document)
   if (probes) offs.push(installProbeMenu(bar, probes, doc))
   offs.push(
     localMonitor.subscribe((state) => {
+      const active = state.fallback && !state.stopped && !state.error
       if (probes && label) {
-        // A preference change can still be awaiting consent. Display the accepted mode.
-        const enabled = state.mode !== 'fallback'
-        const value = enabled && state.stopped ? 'paused' : modeLabel(state.mode)
+        const value = probeStatus(state, active)
         if (label.textContent !== value) {
           label.textContent = value
-          probes.toggleAttribute('data-enabled', enabled && !state.stopped)
+          probes.toggleAttribute('data-enabled', value !== 'off' && value !== 'paused')
         }
       }
-      const active = state.fallback && !state.stopped && !state.error
       if (local === active) return
       local = active
       paintDots()

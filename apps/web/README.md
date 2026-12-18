@@ -135,6 +135,8 @@ that permission and stop running checks. Permission is excluded from preference 
 Open **probes** in the fixed bottom bar to change supplemental checks. Hover over a mode
 to reveal its info button, then hover over or focus that button for an explanation.
 On touchscreens, tap the info button. Preferences and Local tests share the same setting.
+With supplemental checks off, the bar shows **fallback** during an approved outage or
+**running** while a one-time check is in progress.
 
 | Mode | When checks run |
 |---|---|

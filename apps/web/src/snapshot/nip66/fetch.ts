@@ -60,6 +60,8 @@ export interface FetchResult {
   relays: RelayStat[]
   /** relays the history (1066) came from */
   historyRelays: string[]
+  /** active monitors outside `monitors` whose current reports couldn't all be read: their relay count is unknown */
+  uncounted?: string[]
   counts: Record<string, number>
 }
 
@@ -260,6 +262,60 @@ export async function fetchNip66(o: FetchOptions): Promise<FetchResult> {
       rejected,
     )
 
+    // 2b. every other announced monitor: its newest report (so the monitors page knows at build time which are active,
+    // judged on each one's own frequency × the multiplier), then, for the active ones, its current reports, so the page
+    // can say how many relays each reports. Read from the seeds only. Aggregate keeps these out of the relay rows and
+    // only tallies them per monitor. NIP-45 COUNT would be cheaper, but the NIP-66 seeds don't offer it.
+    const others = valid.filter((e) => !monitors.includes(e.pubkey)).map((e) => e.pubkey)
+    const otherReports: RawEvent[] = []
+    const uncounted = new Set<string>()
+    if (o.reports !== false && others.length && Date.now() < deadline) {
+      const probeJobs = others.flatMap((pk) => seeds.map((url) => ({ url, pk })))
+      const newest = new Map<string, RawEvent>()
+      await pooled(probeJobs, o.concurrency, async ({ url, pk }) => {
+        const r = await io.req(url, { kinds: [KIND.report], authors: [pk], limit: 1 }, budget())
+        for (const e of r.events)
+          if (e.kind === KIND.report && e.pubkey === pk && (newest.get(pk)?.created_at ?? -1) < e.created_at)
+            newest.set(pk, e)
+      })
+      const freq = (pk: string) => parseFrequency(tag(announcements.get(pk)!, 'frequency'))!
+      const active = [...newest.values()].filter(
+        (e) => e.created_at <= now + 300 && now - e.created_at <= windowOf(freq(e.pubkey), o.multiplier),
+      )
+      const current = new Map<string, RawEvent>()
+      if (Date.now() >= deadline) active.forEach((e) => uncounted.add(e.pubkey))
+      else
+        await pooled(
+          active.flatMap((e) => seeds.map((url) => ({ url, pk: e.pubkey }))),
+          o.concurrency,
+          async ({ url, pk }) => {
+            const r = await pageReq(
+              io,
+              url,
+              { kinds: [KIND.report], authors: [pk], since: now - windowOf(freq(pk), o.multiplier) },
+              { timeoutMs: budget(), pageSize: 500, untilS: now + 600 },
+            )
+            if (!r.complete) uncounted.add(pk)
+            for (const e of r.events) if (e.kind === KIND.report && e.pubkey === pk) current.set(e.id, e)
+          },
+        )
+      otherReports.push(
+        ...newestVerified(
+          [...newest.values(), ...current.values()],
+          (e) => {
+            const d = tag(e, 'd')
+            const u = d ? normUrl(d) : null
+            return u ? `${e.pubkey} ${u}` : null
+          },
+          verify,
+          rejected,
+        ),
+      )
+      log(
+        `nip66: ${others.length} other monitors probed: ${newest.size} have reports, ${active.length} active, ${current.size} current reports`,
+      )
+    }
+
     // 3. history: which relays carry 1066 at all (a cheap probe), then transitions and heartbeats there
     const probes = await pooled(relays, o.concurrency, (url) =>
       io.req(url, { kinds: [KIND.history, KIND.network], authors: monitors, limit: 1 }, budget()),
@@ -333,6 +389,7 @@ export async function fetchNip66(o: FetchOptions): Promise<FetchResult> {
       ...announcements.values(),
       ...lists.values(),
       ...keptReports,
+      ...otherReports,
       ...keptHistory,
     ].sort((a, b) => a.kind - b.kind || b.created_at - a.created_at || (a.id < b.id ? -1 : 1))
     return {
@@ -340,12 +397,14 @@ export async function fetchNip66(o: FetchOptions): Promise<FetchResult> {
       degraded,
       relays: stats,
       historyRelays,
+      uncounted: [...uncounted].sort(),
       counts: {
         monitorsAnnounced: announcements.size,
         monitorsValid: monitors.length,
         syncRelays: relays.length,
         syncRelaysNip77: stats.filter((s) => s.method === 'nip77').length,
         reportsFetched: reports.size,
+        otherMonitorReports: otherReports.length,
         historyEvents: keptHistory.length,
         invalidSignatures: rejected.n,
       },

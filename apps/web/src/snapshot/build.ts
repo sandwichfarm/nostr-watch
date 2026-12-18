@@ -157,6 +157,7 @@ async function viaNip66(
   const counts = r.counts
   const snapshot = aggregate(r.events, {
     ...o.aggregate,
+    uncounted: r.uncounted,
     now,
     source: 'nip66',
     mode: 'nip66',

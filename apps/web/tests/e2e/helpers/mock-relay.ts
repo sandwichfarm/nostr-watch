@@ -4,6 +4,7 @@
 import { WebSocketServer, type WebSocket } from 'ws'
 import { finalizeEvent, generateSecretKey, type NostrEvent } from 'applesauce-core/helpers'
 
+// authors are not matched on purpose: specs push reports from the mock's own key to pages that ask for other monitors
 type Filter = { kinds?: number[]; since?: number; '#d'?: string[] }
 const matches = (f: Filter, e: NostrEvent) =>
   (!f.kinds || f.kinds.includes(e.kind)) &&
@@ -16,8 +17,16 @@ export type MockRelay = {
   subscribed(kind: number, timeoutMs?: number): Promise<void>
   /** sign (with the mock monitor's key) and push a kind-30166 report for `relay` */
   push30166(relay: string, rtt: { open: number; read: number; write: number }, at: number): NostrEvent
+  /** sign any event with `sk` (default: the mock monitor's key), store it and push it to matching subscriptions */
+  publish(
+    template: { kind: number; tags: string[][]; content?: string; created_at: number },
+    sk?: Uint8Array,
+  ): NostrEvent
   close(): Promise<void>
 }
+
+/** a fresh secret key, for an event from another author */
+export const newKey = (): Uint8Array => generateSecretKey()
 
 export async function startMockRelay(): Promise<MockRelay> {
   const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 })
@@ -62,8 +71,17 @@ export async function startMockRelay(): Promise<MockRelay> {
     })
   })
 
+  const publish: MockRelay['publish'] = (template, key = sk) => {
+    const e = finalizeEvent({ content: '', ...template }, key)
+    stored.push(e)
+    for (const [ws, m] of subs)
+      for (const [id, fs] of m) if (fs.some((f) => matches(f, e))) ws.send(JSON.stringify(['EVENT', id, e]))
+    return e
+  }
+
   return {
     url: `ws://127.0.0.1:${port}`,
+    publish,
     subscribed: (kind, timeoutMs = 15_000) =>
       new Promise<void>((res, rej) => {
         const t = setTimeout(() => rej(new Error(`no subscription for kind ${kind}`)), timeoutMs)

@@ -176,14 +176,15 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
   const scroll = page.getByTestId('monitors-scroll')
   await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
   await monitorsMounted(page)
-  // the build's nostr.watch monitors are used automatically
-  await expect(page.locator('.mode-note')).toContainText('auto:')
-  await expect(scroll.locator('tbody .badge.live').first()).toHaveText('auto')
+  // the default monitors are used automatically
+  await expect(page.locator('.mode-note')).toContainText('using the default monitors')
+  await expect(scroll.getByRole('checkbox').first()).toBeChecked()
 
-  // ticking one makes a custom selection, saved in the preferences store
-  const box = scroll.getByRole('checkbox').first()
+  // ticking another (shown once "hide inactive" is off) makes a choice of their own, saved in the preferences store
+  await page.getByLabel('hide inactive').uncheck()
+  const box = scroll.locator('tbody input[type=checkbox]:not(:checked)').first()
   await box.check()
-  await expect(page.locator('.mode-note')).toContainText('custom selection')
+  await expect(page.locator('.mode-note')).toContainText('your choice')
   const selected = () =>
     page.evaluate(
       () =>
@@ -192,9 +193,9 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
   await expect.poll(async () => (await selected())?.length ?? 0).toBeGreaterThan(1)
   await page.reload()
   await monitorsMounted(page)
-  await expect(page.locator('.mode-note')).toContainText('custom selection')
-  await page.getByRole('button', { name: 'back to auto' }).click()
-  await expect(page.locator('.mode-note')).toContainText('auto:')
+  await expect(page.locator('.mode-note')).toContainText('your choice')
+  await page.getByRole('button', { name: 'use the defaults' }).click()
+  await expect(page.locator('.mode-note')).toContainText('using the default monitors')
   await expect.poll(async () => (await selected()) ?? []).toEqual([])
 
   // the map view: the monitor-map napplet's monitors layer in the mockup's panel

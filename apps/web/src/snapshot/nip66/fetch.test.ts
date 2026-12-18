@@ -209,7 +209,18 @@ describe('fetchNip66', () => {
     const { opts, calls } = base(relays())
     const r = await fetchNip66(opts)
     const reports = r.events.filter((e) => e.kind === 30166)
-    expect(reports.map((e) => e.tags[0]![1]).sort()).toEqual(['ws://x.onion/', 'wss://a.example/'])
+    const by = (pks: string[]) =>
+      reports
+        .filter((e) => pks.includes(e.pubkey))
+        .map((e) => e.tags[0]![1])
+        .sort()
+    expect(by([NW1, NW2])).toEqual(['ws://x.onion/', 'wss://a.example/'])
+    // the other valid announcer is probed (its newest report, then its current ones) for its activity and relay
+    // count only; one without a valid frequency is not
+    expect(by([OTHER])).toEqual(['wss://third.example/'])
+    expect(by([NOFREQ])).toEqual([])
+    expect(r.uncounted).toEqual([])
+    expect(r.counts.otherMonitorReports).toBe(1)
     expect(r.relays.map((s) => [s.url, s.method])).toEqual([
       ['wss://seed.example', 'req'],
       ['wss://outbox.example', 'nip77'],

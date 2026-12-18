@@ -32,8 +32,9 @@ const snap = getSnapshot()
 const n = snap.network
 const at = snap.meta.snapshotAt
 const description = `Live nostr relay monitoring: ${n.online} of ${n.relays} relays online, measured by ${n.monitors} NIP-66 monitors.`
-const counts = homeCounts(snap)
-const sched = scheduleCounts(snap, at)
+const inUse = new Set(config.monitors.defaults)
+const counts = homeCounts(snap, inUse)
+const sched = scheduleCounts(snap, at, inUse, config.nip66.freshnessMultiplier)
 const feed = recentReports(snap, 6)
 const offline = offlineRelays(snap, 4)
 const names = JSON.stringify(Object.fromEntries([...monitorNames(snap)].map(([k, v]) => [k, text(v, 60)])))

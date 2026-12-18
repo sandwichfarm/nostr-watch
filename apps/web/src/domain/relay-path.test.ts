@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isBlockedRelay, normalizeRelayUrl, parseRelayUrl, relayFromPath, relayPath } from './relay-path'
+import { networkOf, relayUrlKey } from '../snapshot/aggregate'
 
 const CORPUS = [
   'wss://relay.damus.io',
@@ -56,4 +57,22 @@ describe('relay path codec', () => {
     expect(isBlockedRelay('nope')).toBe(true)
     expect(isBlockedRelay('wss://relay.damus.io')).toBe(false)
   })
+})
+
+describe('overlay networks (tor, i2p, fips): routes round-trip', () => {
+  const npub = `npub1${'q'.repeat(58)}` // a FIPS host label is a whole npub: 63 characters, the DNS label limit
+  const cases = [
+    ['ws://5vrchllyokmawlpyggq57cq3yllpljzjbkljloybnywm2kvqw45pioqd.onion/', 'tor'],
+    ['ws://villagejvc2bc3l35rb4he4x5dmvehnpatttc7oz2wgpllsrheq5lwyd.onion:3052/', 'tor'],
+    ['ws://ukeu3k5oycgaauneqgtnvselmt4yemvoilkln7jpvamvfx7dnkdq.b32.i2p', 'i2p'],
+    [`ws://${npub}.fips:7777`, 'fips'],
+  ] as const
+  for (const [url, net] of cases)
+    it(`${net}: ${url.slice(0, 40)}…`, () => {
+      const path = relayPath(url)
+      expect(path).not.toBeNull()
+      expect(relayFromPath(path)).toBe(normalizeRelayUrl(url))
+      expect(networkOf(url)).toBe(net)
+      expect(relayUrlKey(url)).not.toBeNull()
+    })
 })

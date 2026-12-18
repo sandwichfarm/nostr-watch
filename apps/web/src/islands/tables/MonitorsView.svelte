@@ -1,40 +1,110 @@
 <script lang="ts">
-  import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
+  import { numMode } from '../../prefs/modes.svelte.ts'
   // The monitors page (mockups js/pages/monitors.js): the .app-head (title, schedule statline, table/map switch;
-  // the "auto" note, then filter), the monitors table.dt and the map view, which is the monitor-map napplet in
-  // the mockup's .map panel. Filters, presets, sort and view live in the URL and local presets (the relays
-  // table's engine, namespace `monitors`). Rendered at build time for no-JS (`ssr`) and again on mount.
+  // the "in use" note and the hide-inactive toggle, then filter), the monitors table.dt (MonitorsTable) and the map
+  // view, which is the monitor-map napplet in the mockup's .map panel. Filters, presets, sort and view live in the URL
+  // and local presets (the relays table's engine, namespace `monitors`). Rendered at build time for no-JS (`ssr`) and
+  // again on mount.
+  // Rows never move under the visitor: the order (in use, then activity) is taken once, on mount; live results restyle
+  // rows in place; monitors found later wait while the pointer or focus is in the table, then go below the others.
   import { onMount } from 'svelte'
   import { createEngine } from '../../table/engine.ts'
   import { OPS, isGroup, type Group, type Rule } from '../../table/query.ts'
   import { decodeState, encodeState, type TableState } from '../../table/url-state.ts'
   import { createPresets } from '../../table/presets.ts'
   import { monitorsSpec, type MonitorRow } from '../../table/others.ts'
-  import { ago } from '../../domain/format.ts'
-  import { fmtN as fmtNum, freqLabel, monitorState, monitorTitle } from '../../domain/monitor-view.ts'
+  import { fmtN as fmtNum, monitorState, shortKey, type MonitorState } from '../../domain/monitor-view.ts'
+  import { MULTIPLIER, clampMultiplier } from '../../domain/freshness.ts'
   import { liveAuthors, monitorFill, parseFill } from '../../sources/monitors.ts'
+  import { initialOrder, insertionQueue, keptRows, relayCount } from './monitors-model.ts'
   // whole numbers in the visitor's digit grouping (preferences › numbers)
   const fmtN = (n: number | null | undefined) => fmtNum(n, numMode())
   import { prefs } from '../../prefs/index.ts'
-  import SectionGlyph from '../../ui/SectionGlyph.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
+  import MonitorsTable, { type RowInfo } from './MonitorsTable.svelte'
 
   let {
     rows: given,
     at,
     ssr = false,
+    defaults: givenDefaults,
+    multiplier: givenMultiplier,
   }: {
     rows: MonitorRow[]
-    /** the snapshot's time (unix seconds): schedule state is judged as of it, like the status bar */
+    /** the snapshot's time (unix seconds): schedule state is judged as of it until live reports arrive */
     at: number
     /** the build-time render: marks the no-JS table so the mounted island can replace it */
     ssr?: boolean
+    /** the default monitor set (config monitors.defaults); mounted, read from the host's data-monitors */
+    defaults?: string[]
+    /** the build's freshness multiplier; mounted, the visitor's preference */
+    multiplier?: number
   } = $props()
 
-  // the mockup's order: most relays seen first
+  const HEX = /^[0-9a-f]{64}$/
+  const list = (s: string | null | undefined) => (s ?? '').split(',').filter(Boolean)
   // svelte-ignore state_referenced_locally
-  const rows = [...given].sort((a, b) => b.relaysSeen - a.relaysSeen)
+  const browser = typeof document !== 'undefined' && !ssr
+  const host = browser ? document.querySelector<HTMLElement>('[data-table-island-host="monitors"]') : null
+  // svelte-ignore state_referenced_locally
+  const defaults = givenDefaults ?? list(host?.dataset.monitors)
+  /** the monitors whose reports the build read: their relay count is the snapshot's */
+  const inBuild = new Set(defaults)
+  const store = browser ? prefs() : null
+  const readSelected = (): string[] => {
+    const v = store?.get('monitors.selected')
+    return Array.isArray(v) ? v.filter((p): p is string => typeof p === 'string' && HEX.test(p)) : []
+  }
+
+  let selected: string[] = $state(readSelected())
+  let minActive = $state((store?.get('monitors.minActive') as number | undefined) ?? 3)
+  // svelte-ignore state_referenced_locally
+  let multiplier = $state(
+    store ? clampMultiplier(store.get('nip66.freshness')) : (givenMultiplier ?? MULTIPLIER.default),
+  )
+  const custom = $derived(selected.length > 0)
+
+  /** what the browser learned: a newer report, a live relay count */
+  type Live = {
+    lastReport?: number
+    count?: number | null
+    partial?: boolean
+    counting?: boolean
+    /** a live count got no answer */
+    failed?: boolean
+  }
+  let live: Map<string, Live> = $state.raw(new Map())
+  const setLive = (pk: string, patch: Live) => {
+    const next = new Map(live)
+    next.set(pk, { ...live.get(pk), ...patch })
+    live = next
+  }
+  /** the time activity is judged at (unix s): the snapshot's until live reports arrive, then now */
+  // svelte-ignore state_referenced_locally
+  let judgeAt = $state(at)
+  const lastOf = (r: MonitorRow) => Math.max(r.lastReport ?? 0, live.get(r.pubkey)?.lastReport ?? 0) || null
+  const stateOf = (r: MonitorRow): MonitorState =>
+    monitorState({ lastReport: lastOf(r), frequency: r.frequency }, judgeAt, multiplier)
+
+  /** automatic selection (sources/monitors.ts › liveAuthors): the defaults, topped up with the best other active
+   *  monitors while fewer than `monitors.minActive` defaults were active at the snapshot */
+  const auto = $derived(
+    new Set(
+      liveAuthors([], defaults, parseFill(monitorFill(given, defaults, at, 20, multiplier)), minActive),
+    ),
+  )
+  const isUsed = (pk: string) => (custom ? selected.includes(pk) : auto.has(pk))
+  const countOf = (r: MonitorRow) => relayCount(r, inBuild.has(r.pubkey), live.get(r.pubkey)?.count)
+
+  // the one-time order: in use first, then activity, then the most relays (never re-sorted on live data)
+  // svelte-ignore state_referenced_locally
+  const rows = initialOrder(
+    given,
+    (r) => isUsed(r.pubkey),
+    (r) => stateOf(r).key,
+    countOf,
+  )
   // svelte-ignore state_referenced_locally
   const spec = monitorsSpec(() => at)
   const { fields, columns } = spec
@@ -46,23 +116,45 @@
     columns: spec.columnSets,
   })
   const fieldKeys = Object.keys(fields)
-  const states = rows.map((r) => [r.pubkey, monitorState(r, at)] as const)
-  const stateOf = new Map(states)
-  const count = (k: string) => states.filter(([, s]) => s.key === k).length
-  const reporting = rows.filter((r) => r.relaysSeen > 0).length
   const located = rows.filter((r) => r.located)
 
-  /** the table's columns: label, the field a header click sorts by (none: not sortable), right-aligned */
-  const COLS: { label: string; sort?: string; num?: boolean }[] = [
-    { label: 'monitor', sort: 'monitor' },
-    { label: 'state' },
-    { label: 'freq', sort: 'frequency', num: true },
-    { label: 'last report', sort: 'report' },
-    { label: 'networks', sort: 'networks' },
-    { label: 'checks', sort: 'checks' },
-    { label: 'relays', sort: 'seen', num: true },
-    { label: 'use' },
-  ]
+  /** monitors announced after the snapshot (live); appended to the engine's rows */
+  let extra: MonitorRow[] = $state.raw([])
+  const all = $derived([...rows, ...extra])
+  const isActive = (r: MonitorRow) => stateOf(r).key === 'on'
+
+  // "hide inactive" (on by default; the visitor's last choice is kept on this device)
+  const HIDE_KEY = 'nw.monitors.hideInactive'
+  let hide = $state(browser ? localStorage.getItem(HIDE_KEY) !== 'off' : true)
+  /** the rows "hide inactive" keeps; fixed until the visitor sorts or flips the toggle */
+  // svelte-ignore state_referenced_locally
+  let kept: Set<string> = $state.raw(keptRows(rows, hide, isActive, (r) => isUsed(r.pubkey)))
+  /** rows added after the last re-order, shown below the others in arrival order */
+  let appended: string[] = $state.raw([])
+  /** the pointer or keyboard focus is in the table: new rows wait */
+  let interacting = false
+  const queue = insertionQueue(() => interacting)
+  let waiting = $state(0)
+  /** a monitor that should now be shown (announced live, or found active while hidden): queue it, append when free */
+  function offer(pk: string) {
+    if (kept.has(pk) || appended.includes(pk)) return
+    queue.add(pk)
+    flush()
+  }
+  function flush() {
+    const pks = queue.flush()
+    waiting = queue.size()
+    if (!pks.length) return
+    appended = [...appended, ...pks]
+    kept = new Set([...kept, ...pks])
+  }
+  /** a re-order point (the visitor's own action): everything shown joins the normal order */
+  function rekeep() {
+    kept = keptRows(all, hide, isActive, (r) => isUsed(r.pubkey))
+    appended = []
+    queue.flush()
+    waiting = 0
+  }
 
   let st: TableState = $state(decodeState(new URLSearchParams(), fields, colKeys))
   let pop = $state(false)
@@ -71,20 +163,53 @@
   let presetList = $state(presets.filters())
   // svelte-ignore state_referenced_locally
   let now = $state(at * 1000)
-  let selected: string[] = $state([])
-  const custom = $derived(selected.length > 0)
-  const shown = $derived(engine.run({ filter: st.filter, search: st.q, sort: st.sort }))
+  const ran = $derived.by(() => {
+    void all // the engine's rows change when monitors are announced live
+    return engine.run({ filter: st.filter, search: st.q, sort: st.sort })
+  })
+  /** what the table shows: the kept rows in the engine's order, then the appended ones in arrival order */
+  const shown = $derived.by(() => {
+    const app = new Set(appended)
+    const byKey = new Map(ran.map((r) => [r.pubkey, r]))
+    return [
+      ...ran.filter((r) => kept.has(r.pubkey) && !app.has(r.pubkey)),
+      ...appended.flatMap((pk) => byKey.get(pk) ?? []),
+    ]
+  })
   const nRules = $derived(st.filter.items.length)
+  const states = $derived(all.map((r) => stateOf(r).key))
+  const count = (k: string) => states.filter((s) => s === k).length
+  const inUse = $derived(custom ? selected.length : auto.size)
+  const hidden = $derived(ran.length - shown.length)
+
+  const info = (r: MonitorRow): RowInfo => {
+    const s = stateOf(r)
+    const used = isUsed(r.pubkey)
+    const l = live.get(r.pubkey)
+    return {
+      state: s,
+      used,
+      kind: used ? 'used' : s.key === 'on' ? 'idle' : 'inactive',
+      count: countOf(r),
+      partial: !!l?.partial,
+      counting: !!l?.counting,
+      failed: !!l?.failed,
+      fresh: appended.includes(r.pubkey) && extra.some((x) => x.pubkey === r.pubkey),
+      lastReport: lastOf(r),
+    }
+  }
 
   function push(next: Partial<TableState>) {
     st = { ...st, ...next }
     const q = encodeState(st).toString()
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`)
   }
-  const sortBy = (key: string) =>
+  const sortBy = (key: string) => {
     push({
       sort: st.sort?.key === key ? { key, dir: st.sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
     })
+    rekeep()
+  }
   const applyPreset = (pid: string) => {
     const p = presets.filters().find((x) => x.id === pid)
     if (p) push({ filter: structuredClone($state.snapshot(p.filter) as Group), preset: p.id })
@@ -127,31 +252,65 @@
     pop = true
   }
   const setView = (view: 'table' | 'map') => push({ view })
+  function setHide(on: boolean) {
+    hide = on
+    try {
+      localStorage.setItem(HIDE_KEY, on ? 'on' : 'off')
+    } catch {
+      /* private mode: this visit only */
+    }
+    rekeep()
+  }
 
-  /** The monitors NIP-66 queries use (preference `monitors.selected`); empty means the build's defaults. */
+  // ---- live (monitors-live.ts, loaded on mount when NIP-66 is enabled) ----
+  type LiveMod = typeof import('./monitors-live.ts')
+  let liveMod: Promise<{ mod: LiveMod; pool: import('./monitors-live.ts').LivePool }> | null = null
+  let relays: string[] = []
+  const loadLive = () =>
+    (liveMod ??= Promise.all([import('./monitors-live.ts'), import('../../runtime/store.ts')]).then(
+      ([mod, rt]) => ({
+        mod,
+        pool: rt.getRuntime().pool as unknown as import('./monitors-live.ts').LivePool,
+      }),
+    ))
+
+  /** Count the relays one monitor reports now (the `?` button, and a monitor just ticked). */
+  async function countNow(pk: string) {
+    const r = all.find((x) => x.pubkey === pk)
+    if (!r || !relays.length || live.get(pk)?.counting) return
+    setLive(pk, { counting: true })
+    try {
+      const { mod, pool } = await loadLive()
+      const res = await mod.countRelays(
+        pool,
+        relays,
+        pk,
+        r.frequency,
+        multiplier,
+        Math.floor(Date.now() / 1000),
+      )
+      setLive(
+        pk,
+        res ? { counting: false, count: res.n, partial: !res.complete } : { counting: false, failed: true },
+      )
+    } catch {
+      setLive(pk, { counting: false, failed: true })
+    }
+  }
+
+  /** The monitors NIP-66 queries use (preference `monitors.selected`); empty means the defaults. */
   function choose(pubkey: string, on: boolean) {
     const base = custom ? selected : [...auto]
     const next = on ? [...new Set([...base, pubkey])] : base.filter((p) => p !== pubkey)
     // an empty custom set would read as "auto": keep the choice explicit by never saving it empty
     selected = next.length ? next : selected
-    prefs().set('monitors.selected', $state.snapshot(selected))
+    store?.set('monitors.selected', $state.snapshot(selected))
+    const r = all.find((x) => x.pubkey === pubkey)
+    if (on && r && countOf(r) === null) void countNow(pubkey)
   }
   function backToAuto() {
     selected = []
-    prefs().set('monitors.selected', [])
-  }
-  /** automatic selection (sources/monitors.ts › liveAuthors): the nostr.watch defaults, topped up with the best other
-   *  active monitors while fewer than `monitors.minActive` defaults were active at the snapshot */
-  let minActive = $state(3)
-  const auto = $derived.by(() => {
-    const defaults = rows.filter((r) => r.nostrwatch).map((r) => r.pubkey)
-    return new Set(liveAuthors([], defaults, parseFill(monitorFill(rows, defaults, at)), minActive))
-  })
-  const checked = (r: MonitorRow) => (custom ? selected.includes(r.pubkey) : auto.has(r.pubkey))
-
-  function open(e: MouseEvent, tr: HTMLTableRowElement) {
-    if ((e.target as Element).closest('input, a, button')) return
-    tr.querySelector<HTMLAnchorElement>('a')?.click()
+    store?.set('monitors.selected', [])
   }
 
   $effect(() => {
@@ -163,23 +322,78 @@
     st = decodeState(new URLSearchParams(location.search), fields, colKeys)
     if (st.view !== 'map') st.view = 'table'
     now = Date.now()
-    const store = prefs()
-    const read = () => {
-      minActive = store.get('monitors.minActive') as number
-      const v = store.get('monitors.selected')
-      selected = Array.isArray(v) ? v.filter((p) => rows.some((r) => r.pubkey === p)) : []
-    }
-    read()
-    const off = store.subscribe(
-      (_, changed) =>
-        (changed.includes('monitors.selected') || changed.includes('monitors.minActive')) && read(),
-    )
+    const off = store!.subscribe((_, changed) => {
+      if (changed.includes('monitors.selected')) selected = readSelected()
+      if (changed.includes('monitors.minActive')) minActive = store!.get('monitors.minActive') as number
+      if (changed.includes('nip66.freshness')) multiplier = clampMultiplier(store!.get('nip66.freshness'))
+    })
     document
       .querySelectorAll<HTMLElement>('[data-static-table="monitors"]')
       .forEach((el) => (el.hidden = true))
     const close = (e: KeyboardEvent) => e.key === 'Escape' && (pop = false)
     addEventListener('keydown', close)
+
+    // live: each monitor's newest report (activity judged again, now), then announcements of new monitors
+    let stopped = false
+    let unwatch = () => {}
+    // test builds only (relay/test-overrides.ts's rule, inlined so a production build folds it away entirely):
+    // ?nw-test-relay=ws://127.0.0.1:PORT replaces the live relays
+    const testRelay =
+      import.meta.env.DEV || import.meta.env.PUBLIC_NW_TEST_OVERRIDES === '1'
+        ? (new URLSearchParams(location.search).get('nw-test-relay') ?? '')
+        : ''
+    relays = /^ws:\/\/127\.0\.0\.1:\d{2,5}\/?$/.test(testRelay) ? [testRelay] : list(host?.dataset.live)
+    const enabled = store!.get('sources.enabled') as string[]
+    if (relays.length && enabled.includes('nip66') && store!.get('table.live') !== false)
+      void loadLive()
+        .then(async ({ mod, pool }) => {
+          const known = (pk: string) => all.some((r) => r.pubkey === pk)
+          const learn = async (pks: string[]) => {
+            const newest = await mod.newestReports(pool, relays, pks)
+            // nothing came back (relays down, sockets blocked): keep judging as of the snapshot, or every
+            // monitor would turn overdue against reports the snapshot already had
+            if (stopped || !newest.size) return
+            const next = new Map(live)
+            for (const [pk, t] of newest) next.set(pk, { ...next.get(pk), lastReport: t })
+            live = next
+            judgeAt = Math.floor(Date.now() / 1000)
+            now = Date.now()
+            // a monitor "hide inactive" left out that turns out to be active now is offered like a new one
+            if (hide) for (const r of all) if (pks.includes(r.pubkey) && isActive(r)) offer(r.pubkey)
+          }
+          await learn(rows.map((r) => r.pubkey))
+          if (stopped) return
+          unwatch = mod.watchAnnouncements(pool, relays, at, known, (m) => {
+            if (known(m.pubkey)) return
+            extra = [
+              ...extra,
+              {
+                pubkey: m.pubkey,
+                name: shortKey(m.npub),
+                path: '',
+                nostrwatch: false,
+                frequency: m.frequency,
+                checks: m.checks,
+                networks: m.networks,
+                relaysSeen: 0,
+                relaysReported: null,
+                lastReport: null,
+                located: false,
+              },
+            ]
+            engine.setRows([...rows, ...extra])
+            void learn([m.pubkey]).then(() => {
+              const r = extra.find((x) => x.pubkey === m.pubkey)
+              if (r && (!hide || isActive(r))) offer(m.pubkey)
+            })
+          })
+          if (host) host.dataset.monitorsLive = 'on'
+        })
+        .catch(() => {})
+
     return () => {
+      stopped = true
+      unwatch()
       off()
       removeEventListener('keydown', close)
     }
@@ -197,10 +411,11 @@
         ><b class="num warn-text">{fmtN(count('behind'))}</b> <span class="muted">behind</span></span
       >
       <span class="stat" data-reveal="1"
-        ><b class="num bad-text">{fmtN(count('overdue'))}</b> <span class="muted">overdue</span></span
+        ><b class="num bad-text">{fmtN(count('overdue') + count('silent'))}</b>
+        <span class="muted">inactive</span></span
       >
       <span class="stat" data-reveal="1"
-        ><b class="num">{fmtN(reporting)}</b> <span class="muted">reporting</span></span
+        ><b class="num" data-in-use>{fmtN(inUse)}</b> <span class="muted">in use</span></span
       >
     </div>
     <span class="spacer"></span>
@@ -213,20 +428,29 @@
     {#if custom}
       <span
         class="muted ellipsis mode-note"
-        title="your choice is saved in preferences. clear it to fall back to the build defaults."
-        >custom selection · {selected.length} monitors<button class="btn ghost xs" onclick={backToAuto}
-          >back to auto</button
+        title="your choice is saved in your preferences on this device. go back to the defaults at any time."
+        >your choice · {selected.length} monitors<button class="btn ghost xs" onclick={backToAuto}
+          >use the defaults</button
         ></span
       >
     {:else}
       <span
         class="muted ellipsis mode-note"
-        title="nostr.watch monitors are used by default (set by build parameters). if they go quiet, the site degrades to other monitors covering the same relays. tick any monitor to choose your own set."
-        >auto: the build’s default monitors · tick any to choose your own</span
+        title="by default the site reads the nostr.watch monitors and Fisherman. if too few of them are reporting, it adds the best other active monitors. tick any monitor to choose your own set."
+        >using the default monitors · tick any to choose your own</span
+      >
+    {/if}
+    {#if waiting}
+      <span class="muted mon-waiting" role="status"
+        >{waiting} new {waiting === 1 ? 'monitor' : 'monitors'} found · added below when you leave the table</span
       >
     {/if}
     <span class="spacer"></span>
     {#if st.view !== 'map'}
+      <label class="mon-hide" title="inactive: no report within its own schedule (frequency × the multiplier)"
+        ><input type="checkbox" checked={hide} onchange={(e) => setHide(e.currentTarget.checked)} />hide
+        inactive{#if hide && hidden > 0}<span class="muted"> ({fmtN(hidden)})</span>{/if}</label
+      >
       <button
         class={['btn ghost xs mon-filter', nRules && 'on']}
         aria-expanded={pop}
@@ -364,76 +588,21 @@
       <p class="muted note">{located.length} of {rows.length} monitors publish a geohash</p>
     </div>
   {:else}
-    <div
-      class="table-wrap"
-      data-reveal="2"
-      data-testid="monitors-scroll"
-      data-static-table={ssr ? 'monitors' : undefined}
-    >
-      <table class="dt mon-dt" aria-label="monitors">
-        <thead>
-          <tr>
-            {#each COLS as c (c.label)}
-              {@const sorted = !!c.sort && st.sort?.key === c.sort}
-              <th
-                scope="col"
-                class={[c.num && 'num', c.sort && 'sortable']}
-                data-reveal="1"
-                aria-sort={sorted ? (st.sort?.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-                tabindex={c.sort ? 0 : undefined}
-                onclick={c.sort ? () => sortBy(c.sort!) : undefined}
-                onkeydown={c.sort ? (e) => e.key === 'Enter' && sortBy(c.sort!) : undefined}
-                >{c.label}{#if sorted}<span class="arr" aria-hidden="true"
-                    >{st.sort?.dir === 'asc' ? '↑' : '↓'}</span
-                  >{/if}</th
-              >
-            {/each}
-          </tr>
-        </thead>
-        <tbody>
-          {#each shown as r (r.pubkey)}
-            {@const s = stateOf.get(r.pubkey)!}
-            <tr data-reveal="2" onclick={(e) => open(e, e.currentTarget)}>
-              <td
-                ><a href={r.path} class="row"
-                  ><SectionGlyph section="monitors" mono={!r.nostrwatch} /><span class="ellipsis mon-name"
-                    >{monitorTitle(r)}</span
-                  >{#if r.nostrwatch}<span class="badge">nostr.watch</span>{/if}</a
-                ></td
-              >
-              <td><span class="state {s.cls}">{s.label}</span></td>
-              <td class="num">{freqLabel(r.frequency)}</td>
-              <td class="muted">{r.lastReport ? ago(r.lastReport * 1000, now, timeMode()) : '—'}</td>
-              <td>{r.networks.join(' ')}</td>
-              <td class="muted ellipsis mon-checks">{r.checks.join(' ') || '—'}</td>
-              <td class="num">{fmtN(r.relaysSeen)}</td>
-              <td
-                >{#if r.nostrwatch && !custom}<span
-                    class="badge live"
-                    title="build default (auto) · never saved">auto</span
-                  >{:else}<input
-                    type="checkbox"
-                    aria-label={`use ${monitorTitle(r)}`}
-                    checked={checked(r)}
-                    onchange={(e) => {
-                      choose(r.pubkey, e.currentTarget.checked)
-                      e.currentTarget.checked = checked(r)
-                    }}
-                  />{/if}</td
-              >
-            </tr>
-          {:else}
-            <tr>
-              <td colspan={COLS.length}>
-                <div class="empty">
-                  <div>no monitors match these filters.</div>
-                  <button class="btn" onclick={() => applyPreset('all')}>clear filters</button>
-                </div>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+    <MonitorsTable
+      rows={shown}
+      {info}
+      sort={st.sort}
+      {now}
+      {fmtN}
+      {ssr}
+      onSort={sortBy}
+      onUse={choose}
+      onCount={(pk) => void countNow(pk)}
+      onInteract={(on) => {
+        interacting = on
+        flush()
+      }}
+      onClear={() => applyPreset('all')}
+    />
   {/if}
 </div>

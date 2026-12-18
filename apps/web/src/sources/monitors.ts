@@ -1,4 +1,5 @@
 import type { MonitorInfo } from './contract.ts'
+import { MULTIPLIER, verdict } from '../domain/freshness.ts'
 
 export type MonitorPolicy = { defaults: string[]; minActive: number; fallback: 'rank' | 'none' }
 export type MonitorSelection = {
@@ -43,6 +44,7 @@ export function monitorFill(
   defaults: readonly string[],
   now: number,
   max = 20,
+  multiplier: number = MULTIPLIER.default,
 ): string {
   const info = monitors.map((m) => ({
     pubkey: m.pubkey,
@@ -51,7 +53,7 @@ export function monitorFill(
     checks: [],
     geo: null,
   }))
-  const active = info.filter((m) => isActive(m, now))
+  const active = info.filter((m) => isActive(m, now, multiplier))
   const def = new Set(defaults)
   const n = active.filter((m) => def.has(m.pubkey)).length
   const ranked = active
@@ -69,11 +71,13 @@ export function parseFill(raw: unknown): MonitorFill | null {
   return { active: Number(m[1]), ranked: m[2]!.split(',').filter((x) => HEX.test(x)) }
 }
 
-/** A monitor is active when it reported within `graceFactor` × its own announced frequency. */
-export function isActive(m: MonitorInfo, now: number, graceFactor = 3): boolean {
-  if (m.lastSeen === null) return false
-  const freq = m.frequency ?? 3600
-  return now - m.lastSeen <= freq * graceFactor
+/**
+ * A monitor is active when it reported within its own announced frequency × the NIP-66 freshness multiplier
+ * (domain/freshness.ts; the same rule as monitor-view › monitorState). Without a frequency it can't be judged.
+ */
+export function isActive(m: MonitorInfo, now: number, multiplier: number = MULTIPLIER.default): boolean {
+  if (m.lastSeen === null || !m.frequency || m.frequency <= 0) return false
+  return verdict(m.lastSeen, m.frequency, multiplier, now) !== 'lapsed'
 }
 
 /** Rank: most recent report first, then shortest frequency, then pubkey for determinism. */
@@ -92,19 +96,22 @@ export function selectMonitors(
   monitors: MonitorInfo[],
   now: number,
   user?: string[],
+  multiplier: number = MULTIPLIER.default,
 ): MonitorSelection {
   const wanted = user && user.length ? user : policy.defaults
   const byKey = new Map(monitors.map((m) => [m.pubkey, m]))
   const activeDefaults = wanted.filter((pk) => {
     const m = byKey.get(pk)
-    return m ? isActive(m, now) : false
+    return m ? isActive(m, now, multiplier) : false
   })
   const inactiveDefaults = wanted.filter((pk) => !activeDefaults.includes(pk))
   if (activeDefaults.length >= policy.minActive && activeDefaults.length > 0)
     return { selected: activeDefaults, mode: 'defaults', inactiveDefaults }
   if (policy.fallback === 'none')
     return { selected: activeDefaults, mode: activeDefaults.length ? 'degraded' : 'empty', inactiveDefaults }
-  const others = monitors.filter((m) => !activeDefaults.includes(m.pubkey) && isActive(m, now)).sort(rank)
+  const others = monitors
+    .filter((m) => !activeDefaults.includes(m.pubkey) && isActive(m, now, multiplier))
+    .sort(rank)
   const need = Math.max(policy.minActive, 1) - activeDefaults.length
   const selected = [...activeDefaults, ...others.slice(0, need).map((m) => m.pubkey)]
   if (!selected.length) return { selected, mode: 'empty', inactiveDefaults }

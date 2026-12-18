@@ -6,8 +6,24 @@ import MonitorsView from '../../islands/tables/MonitorsView.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { monitorPath } from '../../seo/routes.ts'
 import { toMonitorRows } from '../../table/others.ts'
+import { config } from '../../config/index.ts'
+import { isActiveMonitor } from '../../domain/monitor-view.ts'
+import { liveAuthors, monitorFill, parseFill } from '../../sources/monitors.ts'
 const snap = getSnapshot()
 const rows = toMonitorRows(snap.monitors.map((m) => ({ ...m, path: monitorPath(m) })))
+const defaults = config.monitors.defaults
+const mult = config.nip66.freshnessMultiplier
+const at = snap.meta.snapshotAt
+// what the island shows first, "hide inactive" being on by default: the active monitors and those in use
+const used = new Set(
+  liveAuthors(
+    [],
+    defaults,
+    parseFill(monitorFill(snap.monitors, defaults, at, 20, mult)),
+    config.monitors.minActive,
+  ),
+)
+const kept = rows.filter((r) => used.has(r.pubkey) || isActiveMonitor(r, at, mult)).length
 ---
 
 <App
@@ -16,15 +32,17 @@ const rows = toMonitorRows(snap.monitors.map((m) => ({ ...m, path: monitorPath(m
   path="/monitors/"
   section="monitors"
   fixed
-  shown={{ n: rows.length, total: rows.length, noun: 'monitors' }}
+  shown={{ n: kept, total: rows.length, noun: 'monitors' }}
 >
   <div
     class="monitors-host"
     data-table-island-host="monitors"
     data-src="data.json"
-    data-at={snap.meta.snapshotAt}
+    data-at={at}
+    data-monitors={defaults.join(',')}
+    data-live={config.sources.nip66.relays.join(',')}
   >
-    <MonitorsView rows={rows} at={snap.meta.snapshotAt} ssr />
+    <MonitorsView rows={rows} at={at} defaults={[...defaults]} multiplier={mult} ssr />
   </div>
   <script>
     import { deferIslands } from '../../layouts/idle.ts'
@@ -68,8 +86,48 @@ const rows = toMonitorRows(snap.monitors.map((m) => ({ ...m, path: monitorPath(m
         display: none;
       }
     }
+    /* the note's button, like the filter button, never makes the row taller: ticking a monitor swaps the note
+       ("your choice"), and the table below must not move */
     .monitors-host .mode-note .btn {
       flex: none;
+      margin-block: -3px;
+    }
+    /* the use column (the relays table's select column) */
+    .monitors-host .mon-dt .mon-use {
+      width: 44px;
+      text-align: center;
+    }
+    /* three looks: in use (accent edge), active but not in use (plain), inactive (muted, grey glyph) */
+    .monitors-host .mon-dt tr.mon-used > td:first-child {
+      box-shadow: inset 2px 0 0 var(--accent);
+    }
+    .monitors-host .mon-dt tr.mon-used .mon-name {
+      font-weight: 600;
+    }
+    .monitors-host .mon-dt tr.mon-inactive > td,
+    .monitors-host .mon-dt tr.mon-inactive .mon-name {
+      color: var(--muted);
+    }
+    .monitors-host .mon-dt .mon-q {
+      min-width: 24px;
+      padding-inline: 6px;
+    }
+    .monitors-host .mon-dt .badge.mon-new {
+      margin-left: 6px;
+    }
+    .monitors-host .mon-hide {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      cursor: pointer;
+      margin-right: 8px;
+    }
+    .monitors-host .mon-waiting {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
     }
     .mon-presets {
       margin-bottom: 10px;

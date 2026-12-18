@@ -97,6 +97,27 @@ describe('common.getProfile', () => {
     expect(r.result).toEqual({ event, sidecar: { relayHints: [A, B] } })
     expect(verify).toHaveBeenCalledTimes(1)
   })
+  it('checks only the profiles that are asked for, not all that arrive', async () => {
+    const other = generateSecretKey()
+    const req = relays({ [A]: [kind0({ name: 'a' }), kind0({ name: 'b' }, 1, other)] })
+    const verify = vi.fn(verifyEvent)
+    const get = lookup(req, { verify, alongside: () => [getPublicKey(other)] })
+    expect((await get(pk)).profile).toEqual({ name: 'a' })
+    expect(verify).toHaveBeenCalledTimes(1)
+    expect((await get(getPublicKey(other))).profile).toEqual({ name: 'b' })
+    expect(verify).toHaveBeenCalledTimes(2)
+  })
+  it('passes over a newer forged event for the newest real one', async () => {
+    const real = kind0({ name: 'real' }, 100)
+    const forged = { ...JSON.parse(JSON.stringify(real)), created_at: 900, content: '{"name":"forged"}' }
+    expect((await lookup(relays({ [A]: [forged], [B]: [real] }))(pk)).profile).toEqual({ name: 'real' })
+    // the same id, signature and content with another date, seen first
+    const redated = { ...JSON.parse(JSON.stringify(real)), created_at: 900 }
+    expect((await lookup(relays({ [A]: [redated], [B]: [real] }))(pk)).result).toEqual({
+      event: real,
+      sidecar: { relayHints: [B] },
+    })
+  })
   it('refuses an invalid target without asking a relay', async () => {
     const req = relays({})
     expect(await lookup(req)('nsec1x')).toEqual({ ok: false, pubkey: '', error: 'invalid-profile-target' })

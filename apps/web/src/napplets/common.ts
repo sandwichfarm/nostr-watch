@@ -71,38 +71,35 @@ export function profileData(content: string): Record<string, unknown> | null {
 }
 
 /**
- * `common.getProfile`: asks every relay at once, checks each event, and keeps the newest per pubkey. Lookups share
+ * `common.getProfile`: asks every relay at once and answers with the newest event that checks out. Lookups share
  * requests and answers; a lookup that no relay answered is forgotten, so the next one tries again.
  */
 export function createProfileLookup(o: ProfileLookupOptions): (target: unknown) => Promise<ProfileResult> {
   const timeoutMs = o.timeoutMs ?? 4500
   const graceMs = o.graceMs ?? 600
-  const found = new Map<string, { event: NostrEvent; relays: Set<string> }>()
+  /**
+   * kind 0 events by pubkey, not checked yet. A check blocks the page's main thread for milliseconds, and one request
+   * brings every monitor's profile, so only what is asked for is checked (`newest`).
+   */
+  const found = new Map<string, { event: NostrEvent; same: string; relays: Set<string>; valid?: boolean }[]>()
   /** per pubkey: resolves to whether any relay answered */
   const lookups = new Map<string, Promise<boolean>>()
-  /** checked events by signature: relays hold the same ones, and a check is slow */
-  const checked = new Map<string, NostrEvent>()
-  const valid = (e: NostrEvent): NostrEvent | null => {
-    const was = checked.get(e.sig)
-    if (was) return was.id === e.id && was.pubkey === e.pubkey && was.content === e.content ? was : null
-    if (!o.verify(e)) return null
-    checked.set(e.sig, e)
-    return e
+  const take = (event: NostrEvent, relay: string | null) => {
+    const { id, sig, created_at, tags, content } = event
+    // the whole event, not its id: an unchecked copy with one field changed must not swallow the real one
+    const same = JSON.stringify([id, sig, created_at, tags, content])
+    const held = found.get(event.pubkey) ?? []
+    found.set(event.pubkey, held)
+    const copy = held.find((c) => c.same === same)
+    if (!copy) held.push({ event, same, relays: new Set(relay ? [relay] : []) })
+    else if (relay) copy.relays.add(relay)
   }
 
-  const take = (event: NostrEvent, relay: string | null) => {
-    const was = found.get(event.pubkey)
-    if (was?.event.id === event.id) {
-      if (relay) was.relays.add(relay)
-      return
-    }
-    // newest wins; NIP-01 breaks a tie with the lower id
-    const newer =
-      !was ||
-      event.created_at > was.event.created_at ||
-      (event.created_at === was.event.created_at && event.id < was.event.id)
-    if (newer) found.set(event.pubkey, { event, relays: new Set(relay ? [relay] : []) })
-  }
+  /** The newest event of a pubkey with a good signature; NIP-01 breaks a tie with the lower id. */
+  const newest = (pubkey: string) =>
+    [...(found.get(pubkey) ?? [])]
+      .sort((a, b) => b.event.created_at - a.event.created_at || (a.event.id < b.event.id ? -1 : 1))
+      .find((c) => (c.valid ??= o.verify(c.event)))
 
   function ask(pubkey: string): void {
     const authors = [pubkey]
@@ -132,10 +129,9 @@ export function createProfileLookup(o: ProfileLookupOptions): (target: unknown) 
       if (r.eose) answered = true
       const got = new Set<string>()
       for (const e of r.events) {
-        // a relay can send anything: only a signed kind 0 of someone we asked for counts
-        const event = e.kind === 0 && wanted.has(e.pubkey) ? valid(e) : null
-        if (!event) continue
-        take(event, relay)
+        // a relay can send anything: only a kind 0 of someone we asked for counts, once its signature is checked
+        if (e.kind !== 0 || !wanted.has(e.pubkey)) continue
+        take(e, relay)
         got.add(e.pubkey)
       }
       if (got.size) setTimeout(() => got.forEach((p) => settle(p, true)), graceMs)
@@ -153,7 +149,7 @@ export function createProfileLookup(o: ProfileLookupOptions): (target: unknown) 
       if (!lookups.has(pubkey)) ask(pubkey)
       answered = await lookups.get(pubkey)!
     }
-    const hit = found.get(pubkey)
+    const hit = newest(pubkey)
     if (!hit)
       return answered
         ? { ok: true, pubkey, profile: null }

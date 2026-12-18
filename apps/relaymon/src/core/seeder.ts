@@ -20,7 +20,7 @@ export interface SeederOptions {
     db?: { path: string; enableWAL?: boolean };
     static?: { path: string };
     config?: string[];
-    api?: { rest_api: string };
+    api?: { url?: string; rest_api?: string };
     events?: { pubkeys: string[]; relays: string[] };
     logLevel?: LogLevel;
   };
@@ -274,49 +274,65 @@ export class RelaySeeder {
   }
 
   async seedFromAPI(): Promise<[string[], number]> {
-    if (!this.options.api?.rest_api) {
+    const previous = this.lastSeedTimestamps.api ?? 0;
+    const api = this.options.api;
+    const url = api?.url ?? (api?.rest_api ? `${api.rest_api}/online` : undefined);
+    if (!url || typeof url !== "string") {
       this.logger.warn("seedFromAPI: No REST API specified in options.");
-      return [[], nostrNow()];
+      return [[], previous];
     }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
       this.logger.debug("seedFromAPI: Fetching relay data from API...");
-      const response = await fetch(`${this.options.api.rest_api}/online`, { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) {
         this.logger.warn(`seedFromAPI: API response not OK: ${response.status}`);
-        return [[], nostrNow()];
+        await response.body?.cancel();
+        return [[], previous];
       }
       const responseData = await response.json();
-      let relays: string[] = [];
-      if (Array.isArray(responseData)) {
-        relays = responseData;
-      } else if (typeof responseData === "object" && responseData !== null) {
-        relays = responseData.relays || [];
+      const entries = Array.isArray(responseData) ? responseData : responseData?.relays;
+      if (!Array.isArray(entries)) {
+        this.logger.warn("seedFromAPI: Expected an array of relay URLs.");
+        return [[], previous];
+      }
+      const relays = entries.filter((entry) => typeof entry === "string");
+      if (relays.length !== entries.length) {
+        this.logger.warn(`seedFromAPI: Ignoring ${entries.length - relays.length} non-string entries.`);
+        if (!relays.length) return [[], previous];
       }
       this.logger.debug(`seedFromAPI: Received ${relays.length} relays from API.`);
       return [relays, nostrNow()];
     } catch (e) {
       this.logger.error(`seedFromAPI: Error fetching from API: ${e}`);
-      return [[], nostrNow()];
+      return [[], previous];
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
   async seedFromEvents(): Promise<[string[], number]> {
-    if (!this.options.events?.pubkeys) {
+    if (!Array.isArray(this.options.events?.pubkeys)) {
       throw new Error("seedFromEvents: No pubkeys specified in events options.");
     }
-    if (!this.options.events?.relays) {
+    if (!Array.isArray(this.options.events.relays) || !this.options.events.relays.length) {
       throw new Error("seedFromEvents: No relays specified in events options.");
     }
-    
-    let since = this.lastSeedTimestamps.events || 0;
-    this.logger.debug(`Events: Starting with timestamp ${since}`);
-    
+
+    // One bad author can cause a relay to reject the whole REQ.
+    const since = this.lastSeedTimestamps.events ?? 0;
+    const { pubkeys, relays: fetchFromRelays } = this.options.events;
+    const valid = pubkeys.filter((key) => typeof key === "string" && /^[0-9a-f]{64}$/i.test(key));
+    if (valid.length < pubkeys.length) {
+      this.logger.warn(`seedFromEvents: Ignoring ${pubkeys.length - valid.length} invalid author(s). Expected 64 hex characters.`);
+    }
+    if (!valid.length) {
+      this.logger.error("seedFromEvents: No valid authors. Skipping event discovery.");
+      return [[], since];
+    }
+    const authors = [...new Set(valid.map((key) => key.toLowerCase()))];
     const kinds = [30166];
-    const authors = this.options.events.pubkeys;
-    const fetchFromRelays = this.options.events.relays;
 
     this.logger.debug(`Fetching events from relays: ${fetchFromRelays.join(', ')}`);
     this.logger.debug(`Looking for kind ${kinds[0]} events from authors: ${authors.join(', ')}`);
@@ -351,15 +367,15 @@ export class RelaySeeder {
       }
 
       this.logger.debug(`Processed ${eventCount} events`);
-      fetcher.shutdown();
       this.logger.debug(`seedFromEvents: Extracted ${relays.length} relays from events.`);
       this.logger.debug(`Events: Updating timestamp from ${since} to ${newest}`);
       
       return [[...new Set(relays)], newest];
     } catch (error) {
       this.logger.error(`Error in seedFromEvents: ${error}`);
-      fetcher.shutdown();
       return [[], since];
+    } finally {
+      fetcher.shutdown();
     }
   }
 

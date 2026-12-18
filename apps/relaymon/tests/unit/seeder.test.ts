@@ -1,8 +1,9 @@
 import { assertEquals, assertExists, assert } from "https://deno.land/std@0.218.2/assert/mod.ts";
 import { RelaySeeder, SeederOptions } from "../../src/core/seeder.ts";
 import { DB } from "https://deno.land/x/sqlite/mod.ts";
-import * as nostrwatchDB from "npm:@nostrwatch/db";
-import { getPublicKey, nip19 } from "nostr-tools";
+import * as nostrwatchDB from "../../src/db/db.ts";
+import { finalizeEvent, generateSecretKey, getPublicKey, nip19 } from "nostr-tools";
+import { NostrFetcher } from "npm:nostr-fetch@0.17.0";
 
 // Initialize a global test database once
 const GLOBAL_TEST_DB_PATH = `/tmp/test-seeder-global-${Date.now()}.db`;
@@ -334,6 +335,126 @@ seederTest("RelaySeeder - seedFromAPI handles missing API config", async () => {
 
   const relays = seeder.getRelays();
   assertEquals(relays.length, 0, "Should have no relays when API config is missing");
+});
+
+seederTest("RelaySeeder - explicit API URL takes precedence and legacy bases still use /online", async () => {
+  const original = globalThis.fetch;
+  const requests: string[] = [];
+  const rest_api = "https://api.invalid/v1";
+  const url = "https://api.invalid/v2/relays";
+  globalThis.fetch = (input) => {
+    requests.push(String(input));
+    return Promise.resolve(String(input) === url
+      ? Response.json({ relays: ["wss://v2.invalid/"], total: 1 })
+      : Response.json(["wss://v1.invalid/"]));
+  };
+  try {
+    const options = createMockSeederOptions(["api"]);
+    for (const api of [{ rest_api }, { rest_api, url }, { url }]) {
+      options.options.api = api;
+      const seeder = new RelaySeeder(options);
+      await seeder.seed();
+      assertEquals(seeder.getRelays(), [api.url ? "wss://v2.invalid/" : "wss://v1.invalid/"]);
+    }
+    assertEquals(requests, [rest_api + "/online", url, url]);
+    options.options.api = { url };
+    const seeder = new RelaySeeder(options);
+    const lastSuccess = seeder.getLastSeedTimestamps().api;
+    for (const body of [{ error: "unavailable" }, { relays: [{ url: "wss://bad.invalid/" }] }]) {
+      globalThis.fetch = () => Promise.resolve(Response.json(body));
+      assertEquals(await seeder.seedFromAPI(), [[], lastSuccess]);
+    }
+    globalThis.fetch = () => Promise.resolve(Response.json({ relays: [null, "wss://v2.invalid/"] }));
+    assertEquals((await seeder.seedFromAPI())[0], ["wss://v2.invalid/"]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+seederTest("RelaySeeder - a failed API and one malformed author cannot starve valid event seeds", async () => {
+  const report = finalizeEvent({
+    kind: 30166,
+    created_at: Math.floor(Date.now() / 1000) - 30,
+    tags: [["d", "wss://from-report.invalid/"]],
+    content: "",
+  }, generateSecretKey());
+  const requests: string[][] = [];
+  class SeedSocket extends EventTarget {
+    declare addEventListener: WebSocket["addEventListener"];
+    declare removeEventListener: WebSocket["removeEventListener"];
+    readyState = 0;
+    constructor(readonly url: string) {
+      super();
+      queueMicrotask(() => {
+        this.readyState = 1;
+        this.dispatchEvent(new Event("open"));
+      });
+    }
+    emit(frame: unknown[]) {
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(frame) })));
+    }
+    send(data: string) {
+      const [type, sub, filter] = JSON.parse(data);
+      if (type !== "REQ") return;
+      requests.push(filter.authors);
+      if (filter.authors?.some((key: string) => !/^[0-9a-f]{64}$/.test(key))) {
+        this.emit(["CLOSED", sub, "invalid: malformed authors"]);
+        return;
+      }
+      if (filter.authors?.includes(report.pubkey) && filter.kinds.includes(30166) && report.created_at <= filter.until) {
+        this.emit(["EVENT", sub, report]);
+      }
+      this.emit(["EOSE", sub]);
+    }
+    close() {
+      this.readyState = 3;
+      this.dispatchEvent(new CloseEvent("close", { code: 1000 }));
+    }
+  }
+  const init = NostrFetcher.init;
+  const fetch = globalThis.fetch;
+  NostrFetcher.init = () => init({ webSocketConstructor: SeedSocket });
+  globalThis.fetch = () => Promise.resolve(new Response(null, { status: 502 }));
+  try {
+    nostrwatchDB.saveSeederTimestamp("api", 123);
+    nostrwatchDB.saveSeederTimestamp("events", 0);
+    const options = createMockSeederOptions(["events", "api"]);
+    options.options.api = { rest_api: "https://api.invalid/v1" };
+    options.options.events = {
+      pubkeys: [report.pubkey, report.pubkey + "e", "A".repeat(64), report.pubkey, "z".repeat(64)],
+      relays: ["wss://seed.invalid"],
+    };
+    await new RelaySeeder(options).seed();
+    assertEquals(requests[0], [report.pubkey, "a".repeat(64)]);
+    assertEquals(nostrwatchDB.db.query("SELECT url FROM relay_status WHERE url = ?", [report.tags[0][1]]),
+      [[report.tags[0][1]]]);
+    assertEquals(nostrwatchDB.getSeederTimestamps().events, report.created_at);
+    assertEquals(nostrwatchDB.getSeederTimestamps().api, 123);
+  } finally {
+    NostrFetcher.init = init;
+    globalThis.fetch = fetch;
+  }
+});
+
+seederTest("RelaySeeder - empty or invalid author lists never request unrestricted reports", async () => {
+  const init = NostrFetcher.init;
+  let fetchers = 0;
+  NostrFetcher.init = () => {
+    fetchers++;
+    throw new Error("must not start an unscoped subscription");
+  };
+  try {
+    nostrwatchDB.saveSeederTimestamp("events", 42);
+    for (const pubkeys of [[], ["a".repeat(65), "g".repeat(64)]]) {
+      const options = createMockSeederOptions(["events"]);
+      options.options.events = { pubkeys, relays: ["wss://seed.invalid"] };
+      await new RelaySeeder(options).seed();
+      assertEquals(nostrwatchDB.getSeederTimestamps().events, 42);
+    }
+    assertEquals(fetchers, 0);
+  } finally {
+    NostrFetcher.init = init;
+  }
 });
 
 seederTest("RelaySeeder - getLastSeedTimestamps returns timestamp record", () => {

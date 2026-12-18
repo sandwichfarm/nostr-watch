@@ -66,8 +66,9 @@ jobs:
           node scripts/static-guard.mjs
           test -s dist/index.html && test -s dist/404.html
 
-      # Hashed assets go first, so no page ever points at a file that isn't there yet. Old hashed assets
-      # are kept for visitors who still have an earlier page open; every other stale file is deleted.
+      # Nothing may link to a file that isn't there yet: hashed assets go first, then the detail pages, and
+      # the entry pages last. Old hashed assets are kept for visitors who still have an earlier page open;
+      # every other stale file is deleted at the end.
       - name: Publish
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.DEPLOY_S3_ACCESS_KEY_ID }}
@@ -84,7 +85,10 @@ jobs:
           aws configure set default.s3.max_concurrent_requests 48
           aws configure set default.s3.addressing_style path
           aws s3 sync dist/_astro "s3://$BUCKET/_astro" --only-show-errors
-          aws s3 sync dist "s3://$BUCKET" --exclude '_astro/*' --delete --only-show-errors
+          aws s3 sync dist "s3://$BUCKET" --only-show-errors --exclude '_astro/*' --exclude index.html \
+            --exclude relays/index.html --exclude monitors/index.html --exclude operators/index.html \
+            --exclude software/index.html --exclude 'sitemap*'
+          aws s3 sync dist "s3://$BUCKET" --only-show-errors --exclude '_astro/*' --delete
 
       # Pages are cached at the edge for a minute, so the new home page has to show up shortly after.
       - name: Check the live site

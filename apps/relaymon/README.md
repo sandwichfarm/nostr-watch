@@ -164,7 +164,7 @@ relaymon:
       static:
         path: "./seed.yaml"
       api:
-        remote: ""
+        url: "https://api.nostr.watch/v2/relays"
   checks:
     enabled:
       - open
@@ -204,6 +204,8 @@ queue:
 | `relaymon.networks` | Network types to monitor: `clearnet`, `tor`, `i2p`, `fips` |
 | `relaymon.retry.expiry` | Stepped retry backoff rules (max retries + delay per step) |
 | `relaymon.seed.sources` | Where to discover relays: `config`, `static`, `api`, `events`, `db` |
+| `relaymon.seed.options.api.url` | Full URL returning a list of relay URL strings, either directly or in a `relays` array. Overrides the legacy `rest_api` base, which appends `/online`. |
+| `relaymon.seed.options.events.pubkeys` | Monitor public keys for kind 30166 discovery. Relaymon skips malformed entries and sends no request if none are valid. Use 64 hexadecimal characters per key. |
 | `relaymon.checks.enabled` | Which check types to run (e.g., `open`, `read`) |
 | `relaymon.trustedRelayAssertions` | Optional kind `30385` Trusted Relay Assertion publishing controls |
 | `queue.workerConcurrency` | Maximum parallel relay checks |

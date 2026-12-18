@@ -1,0 +1,94 @@
+---
+// Two views in one place, for an address the site has no page for (404.html) and for /relays/_/: the live relay lookup
+// and "404 · no signal". layouts/not-found.ts picks one before the visitor sees either: a relay's address is looked up
+// first and reads "no signal" only when no monitor reported it. Without JavaScript the 404 shows.
+import NotFound from './NotFound.astro'
+import { config } from '../config/index.ts'
+import './hero.css'
+import './relay-section.css'
+
+interface Props {
+  /** always a lookup, whatever the path (/relays/_/) */
+  lookup?: boolean
+}
+const { lookup = false } = Astro.props
+---
+
+<div data-nf data-nf-lookup={lookup ? '' : undefined}>
+  <div
+    class="relay-fallback"
+    data-nf-live
+    data-live={config.sources.nip66.relays.join(',')}
+    data-indexers={config.sources.nip66.indexers.join(',')}
+    data-monitors={config.monitors.defaults.join(',')}
+  >
+    <p class="muted" role="status">loading relay…</p>
+    <div class="vitals" aria-hidden="true">
+      {
+        [0, 1, 2, 3, 4, 5].map(() => (
+          <div class="tile skeleton">
+            <div class="px-label">·</div>
+            <div class="sk-bar" />
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <NotFound />
+</div>
+
+<script>
+  import { installNotFound } from './not-found.ts'
+  installNotFound()
+</script>
+
+<style is:global>
+  [data-nf]:not([data-nf='relay']) > [data-nf-live],
+  [data-nf='relay'] > .notfound {
+    display: none;
+  }
+  /* until not-found.ts has read the address neither view shows; if it never runs, the 404 does after a moment */
+  @media (scripting: enabled) {
+    [data-nf=''] > .notfound {
+      visibility: hidden;
+      animation: nf-late 0s 3s forwards;
+    }
+  }
+  @keyframes nf-late {
+    to {
+      visibility: visible;
+    }
+  }
+  /* mockups js/pages/relay-fallback.js and pages.css › .skeleton */
+  .relay-fallback .empty {
+    text-align: center;
+  }
+  .relay-fallback .fallback-live > .vitals,
+  .relay-fallback .fallback-live > .tabs {
+    margin-top: 14px;
+  }
+  .relay-fallback .skeleton .sk-bar {
+    height: 22px;
+    margin-top: 10px;
+    background: linear-gradient(
+      90deg,
+      var(--surface-2) 0 30%,
+      color-mix(in srgb, var(--primary) 10%, var(--surface-2)) 50%,
+      var(--surface-2) 70%
+    );
+    background-size: 300% 100%;
+    animation: relay-sk 1.2s steps(8) infinite;
+  }
+  @keyframes relay-sk {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+  :root[data-motion='off'] .relay-fallback .skeleton .sk-bar,
+  :root[data-motion='reduced'] .relay-fallback .skeleton .sk-bar {
+    animation: none;
+  }
+</style>

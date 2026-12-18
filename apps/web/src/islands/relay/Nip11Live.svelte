@@ -231,8 +231,7 @@
     <section class="panel flush" data-reveal="card">
       <div class="panel-head">
         <h2 class="px-label">document</h2>
-        <span class="end">{live ? 'live · as your browser fetched it' : 'the fields the snapshot keeps'}</span
-        >
+        <span class="end">{live ? 'live · as your browser fetched it' : 'as monitors reported it'}</span>
       </div>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable region must take keyboard focus: axe scrollable-region-focusable) -->
       <pre

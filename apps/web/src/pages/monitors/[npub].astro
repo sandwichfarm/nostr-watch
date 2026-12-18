@@ -55,7 +55,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
     ...(m.lastReport ? { at: m.lastReport } : {}),
   },
   { label: 'relays seen', value: fmtN(m.relaysSeen) },
-  { label: 'in snapshot', value: fmtN(stats.seen.length) },
+  { label: 'relays listed', value: fmtN(stats.seen.length) },
   { label: 'median open', value: fmtN(stats.median), unit: 'ms' },
   { label: 'agreement', value: (stats.agreement ?? 0).toFixed(2) },
 ]
@@ -117,9 +117,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   <section class="section">
     <div class="section-head">
       <h2 class="px-label">schedule · last 24 expected reports</h2>
-      <span class="badge" title="the snapshot keeps each monitor's last report only"
-        >history not in this snapshot</span
-      >
+      <span class="badge" title="only each monitor's last report is shown">no history yet</span>
       <span class="end"
         ><span class="ok-text">■ on time </span><span class="warn-text"> ■ late </span><span class="muted">
           □ missed
@@ -157,7 +155,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
             ))}
           </svg>
         ) : (
-          <p class="faint">no reports in this snapshot</p>
+          <p class="faint">no reports found</p>
         )
       }
     </div>

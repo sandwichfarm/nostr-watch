@@ -50,15 +50,16 @@ test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed
   const t0 = now()
   const first = relay.push30166(target, { open: 90_000, read: 40, write: 50 }, t0)
   const row = island.locator(`tr[data-monitor="${first.pubkey}"]`)
-  await expect(row).toHaveClass(/nw-flash-row/)
-  await expect(row).not.toHaveClass(/nw-flash-row/, { timeout: 3000 })
+  await expect(row).toHaveClass(/animate-flash/)
+  await expect(row).not.toHaveClass(/animate-flash/, { timeout: 3000 })
   await expect.poll(async () => (await order(page)).at(-1)).toBe(first.pubkey)
 
   // 2nd report: open becomes the fastest; only open and at change
   relay.push30166(target, { open: 1, read: 40, write: 50 }, t0 + 1)
-  await expect(row).toHaveClass(/nw-flash-row/)
+  await expect(row).toHaveClass(/animate-flash/)
   const flash = await row.evaluate((tr) => {
     const cs = getComputedStyle(tr)
+    tr.getAnimations().forEach((x) => (x.currentTime = 50)) // the peak, whatever frame this runs in
     const cell = (k: string) => tr.querySelector(`[data-col="${k}"]`)!.className
     let keyframe = ''
     for (const sheet of Array.from(document.styleSheets))
@@ -69,20 +70,22 @@ test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed
       duration: cs.animationDuration,
       ease: cs.animationTimingFunction,
       keyframe,
+      painted: getComputedStyle((tr as HTMLTableRowElement).cells[0]!).backgroundImage, // the sticky cell paints it too
       open: cell('open'),
       read: cell('read'),
       write: cell('write'),
       at: cell('at'),
     }
   })
-  expect(flash.name).toBe('nw-flash')
+  expect(flash.name).toBe('flash')
   expect(flash.duration).toBe('1s')
   expect(flash.ease).toBe('ease-out')
-  expect(flash.keyframe).toContain('rgba(238, 130, 238, 0.05)')
-  expect(flash.open).toContain('nw-flash-field')
-  expect(flash.at).toContain('nw-flash-field')
-  expect(flash.read).not.toContain('nw-flash-field')
-  expect(flash.write).not.toContain('nw-flash-field')
+  expect(flash.keyframe).toMatch(/--flash-bg: ?rgb\(var\(--flash-violet\) ?\/ ?0?\.05\)/)
+  expect(flash.painted).toContain('238, 130, 238')
+  expect(flash.open).toContain('changed')
+  expect(flash.at).toContain('changed')
+  expect(flash.read).not.toContain('changed')
+  expect(flash.write).not.toContain('changed')
   await expect(row.locator('[data-col="open"]')).toHaveText('1')
 
   // while it flashes, the row holds its place (still last, although it now sorts first)
@@ -91,7 +94,7 @@ test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed
   await expect.poll(async () => (await order(page))[0], { timeout: 3000 }).toBe(first.pubkey)
   expect(external).toEqual([])
   await expect(page.getByRole('dialog', { name: 'Allow local probes?' })).toHaveCount(0)
-  await expect(row).not.toHaveClass(/nw-flash-row/)
+  await expect(row).not.toHaveClass(/animate-flash/)
 })
 
 test('the live relay override is refused for non-loopback relays', async ({ page }) => {

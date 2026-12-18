@@ -27,6 +27,7 @@ export type StateChainOptions = {
   /** A healthy empty delta leaves a prerendered relay's snapshot intact. */
   hasSnapshot?: boolean
   log?: HealthLog
+  signal?: AbortSignal
   fetch?: typeof fetch
   timeoutMs?: number
 }
@@ -58,7 +59,11 @@ export function stateNote(source: string, skipped: { source: string; reason: str
   return [`current state via ${NAME[source] ?? source}`, ...why].join(' · ')
 }
 
+const cancelled = (): StateOutcome => ({ source: 'snapshot', patches: [], skipped: [], note: '' })
+
 export async function runStateChain(o: StateChainOptions): Promise<StateOutcome> {
+  const { signal } = o
+  if (signal?.aborted) return cancelled()
   const session = o.cvm && !o.callTool ? lazyCvmCallTool(o.cvm.pubkey, o.cvm.relays) : undefined
   const callTool = o.callTool ?? session
   const enabled = SOURCES.filter(
@@ -90,8 +95,8 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
       ? await router.request<RelayPatch[]>(
           'relay.state',
           async (source) => {
-            if (source.id === 'nip66') return o.nip66()
-            const patch = await source.relayState!(url)
+            if (source.id === 'nip66') return o.nip66(signal)
+            const patch = await source.relayState!(url, signal)
             return patch ? [patch] : []
           },
           (rows, source) => {
@@ -99,9 +104,11 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
             if (!rows.length) return { empty: 'no report for this relay' }
             return relayKey(rows[0]!.url) === relayKey(url) ? null : { invalid: 'wrong relay' }
           },
+          signal,
         )
-      : await router.listRelays()
+      : await router.listRelays(signal)
   } catch (e) {
+    if (signal?.aborted) return cancelled()
     const skipped = e instanceof NoSourceAvailable ? e.skipped : []
     for (const s of skipped) o.log?.fail(s.source as HealthSource, s.reason)
     // The static rows stay visible. A worker result is a browser observation, never a signed patch.
@@ -109,11 +116,16 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
     const log = o.log
     const from = skipped[0]?.source as HealthSource | undefined
     const confirmLocal =
-      source === 'local' && log && from ? () => log.failover(capability, from, 'local') : undefined
+      source === 'local' && log && from
+        ? () => {
+            if (!signal?.aborted) log.failover(capability, from, 'local')
+          }
+        : undefined
     return { source, patches: [], skipped, note: stateNote(source, skipped), confirmLocal }
   } finally {
     session?.close()
   }
+  if (signal?.aborted) return cancelled()
   for (const s of r.skipped) o.log?.fail(s.source as HealthSource, s.reason)
   o.log?.ok(r.source as HealthSource, Date.now() - t0, `${r.value.length} relays`)
   if (r.skipped.length)

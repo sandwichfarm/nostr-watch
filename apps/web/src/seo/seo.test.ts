@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canonical, datasetLd, metaText, safeJsonLd, websiteLd } from './meta.ts'
 import { njumpTarget, SIMPLE_REDIRECTS } from './redirects.ts'
-import { notFoundTarget, relayGuess } from './not-found.ts'
+import { isRelayAddress, notFoundTarget, relayGuess } from './not-found.ts'
 import {
   monitorPath,
   npub,
@@ -63,10 +63,11 @@ describe('redirects', () => {
     expect(notFoundTarget(`/note/${HEX}/`)).toBe(`https://njump.me/${HEX}`)
     expect(notFoundTarget('/note/javascript:alert(1)')).toBe('/')
     expect(notFoundTarget('/note/%2F%2Fevil.com')).toBe('/')
-    expect(notFoundTarget('/relays/wss/new.relay.example/')).toBe(
-      '/relays/_/?url=wss%3A%2F%2Fnew.relay.example',
-    )
-    expect(notFoundTarget('/relays/wss/user@evil.com/')).toBeNull()
+    expect(notFoundTarget('/relays/wss/new.relay.example/')).toBeNull() // looked up in place
+    expect(isRelayAddress('/relays/wss/new.relay.example/')).toBe(true)
+    expect(isRelayAddress('/relays/wss/new.relay.example/checks/')).toBe(true)
+    expect(isRelayAddress('/relays/wss/user@evil.com/')).toBe(false)
+    expect(isRelayAddress('/nothing/')).toBe(false)
     expect(notFoundTarget('//evil.com')).toBeNull()
     expect(notFoundTarget('/nothing/')).toBeNull()
   })

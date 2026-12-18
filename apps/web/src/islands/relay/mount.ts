@@ -108,11 +108,16 @@ export function mountRelayIslands(root: ParentNode = document): number {
           live: el.dataset.live ?? '',
           restBase: el.dataset.rest,
           cvm: parseCvm(el.dataset.cvm),
-          cadence: /^\d+ [mhd]$/.test(el.dataset.cadence ?? '') ? el.dataset.cadence : '',
+          indexers: el.dataset.indexers ?? '',
+          monitors: el.dataset.monitors ?? '',
+          onnone: () => el.closest<HTMLElement>('[data-nf]')?.setAttribute('data-nf', '404'),
+          onfound: () => el.closest<HTMLElement>('[data-nf]')?.setAttribute('data-nf', 'relay'),
         },
       }),
     )
   })
+  if (root.querySelector('[data-history-part]'))
+    void import('./history-live.ts').then((m) => m.fillHistory(root)).catch(() => {})
   return count
 }
 

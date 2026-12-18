@@ -178,6 +178,28 @@ test('a press before hydration waits for permission and can be cancelled', async
   expect(frames).toEqual([])
 })
 
+test('declining a scoped fallback keeps the manual probe available on the no-signal page', async ({
+  page,
+}) => {
+  const { workers, frames } = await probeFixture(page)
+  await page.addInitScript(() =>
+    localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'sources.enabled': [] })),
+  )
+  await page.goto('/relays/wss/unknown.example/')
+  const dialog = prompt(page)
+  await expect(dialog.locator('code')).toHaveText('wss://unknown.example')
+  await dialog.getByRole('button', { name: 'cancel' }).click()
+  await expect(page.locator('[data-fallback="ok"][data-phase="none"]')).toBeVisible()
+  expect(workers).toEqual([])
+  expect(frames).toEqual([])
+  await page.getByRole('button', { name: 'probe locally' }).click()
+  await expect(dialog).toContainText('this relay once')
+  await dialog.getByRole('button', { name: 'allow local probes' }).click()
+  await expect(page.locator('[data-phase="complete"] .local-action')).toContainText('checked by local tests')
+  expect(workers).toHaveLength(1)
+  expect(frames.filter((f) => f === 'REQ')).toHaveLength(1)
+})
+
 test('fallback for an address outside the snapshot asks about that relay only', async ({ page }) => {
   const { workers, frames } = await probeFixture(page)
   await page.addInitScript(() =>

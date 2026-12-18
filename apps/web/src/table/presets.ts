@@ -1,6 +1,7 @@
 // Filter and column presets (#4, #5): built-ins plus user presets with save, rename, delete,
 // reorder, pin and export/import as a URL. Versioned local storage; every input is sanitized.
 import { emptyFilter, sanitizeNode, type FieldLike, type Group } from './query.ts'
+import { DEFAULT_COLUMNS } from './fields.ts'
 import { filterHash, setHash } from './preset-hash.ts'
 
 export type FilterPreset = { id: string; name: string; filter: Group; pinned: boolean; builtin?: boolean }
@@ -76,7 +77,7 @@ export const RELAY_COLUMNS: ColumnPreset[] = [
     id: 'default',
     name: 'default',
     builtin: true,
-    cols: ['host', 'state', 'open', 'read', 'software', 'nips', 'cc', 'operator', 'access', 'uptime', 'seen'],
+    cols: [...DEFAULT_COLUMNS],
   },
   {
     id: 'latency',

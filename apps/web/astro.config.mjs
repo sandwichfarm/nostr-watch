@@ -16,7 +16,8 @@ export default defineConfig({
   integrations: [
     svelte(),
     sitemap({
-      filter: (page) => !['/monitors/local/', '/for-you/', '/lists/'].includes(new URL(page).pathname),
+      filter: (page) =>
+        !['/monitors/local/', '/for-you/', '/lists/', '/compare/'].includes(new URL(page).pathname),
     }),
     devTwins,
   ],

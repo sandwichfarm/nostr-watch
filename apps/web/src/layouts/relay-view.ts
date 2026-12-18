@@ -5,6 +5,7 @@ import { num, type NumMode } from '../domain/format.ts'
 import { encodeState, defaultState } from '../table/url-state.ts'
 import { monitorPath, operatorLabel, operatorPath, softwarePath } from '../seo/routes.ts'
 import { relayPath } from '../domain/relay-path.ts'
+import { uptimeCell } from '../ui/svg.ts'
 import type { Observation, Snapshot, SnapshotMonitor, SnapshotRelay } from '../snapshot/schema.ts'
 
 /** The NIPs the overview's nips tile draws as cells (mockups js/pages/relay.js › nipCells). */
@@ -103,7 +104,7 @@ export interface SumRow {
   tone: Tone
 }
 
-/** The overview's checks summary. The snapshot keeps no NIP-11 hashes or DNS answers per monitor. */
+/** The overview's checks summary. The site keeps no NIP-11 hashes or DNS answers per monitor. */
 export function checkSummary(r: SnapshotRelay): SumRow[] {
   const n = r.observations.length
   const open = r.observations.filter((o) => o.open != null).length
@@ -116,8 +117,8 @@ export function checkSummary(r: SnapshotRelay): SumRow[] {
       v: r.rtt.write == null ? 'not tested by any monitor' : `${fmtN(r.rtt.write)} ms`,
       tone: 'muted',
     },
-    { k: 'info', v: 'per-monitor documents not in this snapshot', tone: 'muted' },
-    { k: 'dns', v: 'not in this snapshot', tone: 'muted' },
+    { k: 'info', v: 'see the info tab for the live document', tone: 'muted' },
+    { k: 'dns', v: 'not shown yet', tone: 'muted' },
     { k: 'ssl', v: 'not in NIP-66 reports yet', tone: 'muted' },
   ]
 }
@@ -176,9 +177,9 @@ export function checkStrip(r: SnapshotRelay): CheckTile[] {
     rtt('open', 'WebSocket connects'),
     rtt('read', 'a REQ returns EOSE'),
     rtt('write', 'an EVENT is accepted (OK true)'),
-    na('info', 'not in this snapshot'),
-    na('dns', 'not in this snapshot'),
-    na('geo', 'not in this snapshot'),
+    na('info', 'not shown per monitor'),
+    na('dns', 'not shown per monitor'),
+    na('geo', 'not shown per monitor'),
     na('ssl', 'not in NIP-66 yet'),
   ]
 }
@@ -227,3 +228,31 @@ export function distanceRows(r: SnapshotRelay, snap: Snapshot): DistRow[] {
 /** The located monitors that reported this relay (the geo map's squares). */
 export const reportingMonitors = (r: SnapshotRelay, snap: Snapshot): SnapshotMonitor[] =>
   snap.monitors.filter((m) => m.geo && r.observations.some((o) => o.monitor === m.pubkey))
+
+export interface HistoryView {
+  /** 30 daily cells, oldest first; null = unknown */
+  days: (number | null)[]
+  uptime: number | null
+  outageDays: number
+  /** open RTT over the last 24 h, from the monitor with the most checks; null without at least two readings */
+  open: { points: number[]; by: string } | null
+}
+
+/** What the overview draws over time. Only real readings over time: without them there is no line. */
+export function historyView(
+  r: Pick<SnapshotRelay, 'uptimeDays' | 'uptime30d' | 'rttSeries'> | null,
+  nameOf: (monitor: string) => string,
+): HistoryView {
+  const days: (number | null)[] =
+    r?.uptimeDays?.length === 30 ? r.uptimeDays : Array.from({ length: 30 }, () => null)
+  const best = (r?.rttSeries ?? [])
+    .map((x) => ({ by: nameOf(x.monitor), points: x.points.filter((p): p is number => p != null) }))
+    .sort((a, b) => b.points.length - a.points.length)[0]
+  return {
+    days,
+    uptime: r?.uptime30d ?? null,
+    // counted as the strip draws them (ui/svg.ts › uptimeCell): a day under 99 % up is a day with an outage
+    outageDays: days.filter((d) => uptimeCell(d) === 'part' || uptimeCell(d) === 'down').length,
+    open: best && best.points.length > 1 ? best : null,
+  }
+}

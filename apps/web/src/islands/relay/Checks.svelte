@@ -186,7 +186,7 @@
       <tr class="raw-row" hidden={open !== o.monitor}>
         <td colspan="9">
           <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable region must take keyboard focus: axe scrollable-region-focusable) -->
-          <pre class="raw" tabindex="0" aria-label="the report as kept in the snapshot">{kept(o)}</pre></td
+          <pre class="raw" tabindex="0" aria-label="the report's main fields">{kept(o)}</pre></td
         >
       </tr>
     {/each}

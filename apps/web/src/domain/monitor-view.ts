@@ -111,6 +111,6 @@ export const SCHED_TITLE: Record<SchedCell, string> = {
   '': 'on time',
   late: 'late',
   miss: 'missed',
-  unk: 'no report history in this snapshot',
+  unk: 'no data yet',
   now: 'next',
 }

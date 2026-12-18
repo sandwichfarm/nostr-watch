@@ -23,6 +23,21 @@ export type Routed<T> = { source: SourceId; value: T; skipped: { source: SourceI
  */
 export type Accept<T> = (value: T, source: SourceId) => null | { empty: string } | { invalid: string }
 
+/** A transport may finish late even after cancellation. Do not wait for it to release the chain. */
+async function untilAbort<T>(response: Promise<T>, signal: AbortSignal) {
+  let abort!: () => void
+  const cancelled = new Promise<never>((_, reject) => {
+    abort = () => reject(signal.reason)
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+  })
+  try {
+    return await Promise.race([response, cancelled])
+  } finally {
+    signal.removeEventListener('abort', abort)
+  }
+}
+
 export class NoSourceAvailable extends Error {
   constructor(
     readonly capability: Capability,
@@ -84,6 +99,7 @@ export class SourceRouter {
     cap: Capability,
     call: (s: DataSource) => Promise<T>,
     accept: Accept<T> = () => null,
+    signal?: AbortSignal,
   ): Promise<Routed<T>> {
     const skipped: Routed<T>['skipped'] = []
     const chain = this.chain(cap)
@@ -92,13 +108,16 @@ export class SourceRouter {
       if (!chain.includes(id) && this.enabled.has(id) && NOT_OFFERED[id]?.[cap])
         skipped.push({ source: id, reason: NOT_OFFERED[id]![cap]! })
     for (const id of chain) {
+      signal?.throwIfAborted()
       const b = this.breaker(id, cap)
       if (!b.canRequest()) {
         skipped.push({ source: id, reason: `breaker ${b.state}` })
         continue
       }
       try {
-        const value = await call(this.sources.get(id)!)
+        const response = call(this.sources.get(id)!)
+        const value = signal ? await untilAbort(response, signal) : await response
+        signal?.throwIfAborted()
         const verdict = accept(value, id)
         if (verdict && 'invalid' in verdict) throw new SourceError(`${id}: ${verdict.invalid}`, 'invalid')
         if (verdict && 'empty' in verdict) {
@@ -111,6 +130,7 @@ export class SourceRouter {
         this.report(id, cap, b, this.now())
         return { source: id, value, skipped }
       } catch (e) {
+        signal?.throwIfAborted()
         const err =
           e instanceof SourceError ? e : new SourceError(String((e as Error)?.message ?? e), 'unavailable')
         if (err.kind === 'payment')
@@ -143,20 +163,21 @@ export class SourceRouter {
    * Current relay state. The API and CVM judge freshness server-side and answer the whole list, so an empty list
    * from them falls through; NIP-66 answers what changed since the snapshot, where empty is a valid answer.
    */
-  listRelays() {
+  listRelays(signal?: AbortSignal) {
     return this.request(
       'relays.list',
-      (s) => s.listRelays!(),
+      (s) => s.listRelays!(signal),
       (v, id) =>
         !Array.isArray(v)
           ? { invalid: 'not a list' }
           : !v.length && (id === 'rest' || id === 'cvm')
             ? { empty: 'empty relay list' }
             : null,
+      signal,
     )
   }
-  relayState(url: string) {
-    return this.request('relay.state', (s) => s.relayState!(url))
+  relayState(url: string, signal?: AbortSignal) {
+    return this.request('relay.state', (s) => s.relayState!(url, signal), undefined, signal)
   }
   listMonitors() {
     return this.request('monitors.list', (s) => s.listMonitors!())

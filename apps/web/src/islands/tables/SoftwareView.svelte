@@ -175,7 +175,7 @@
         {:else}
           <tr>
             <td colspan={COLS.length}>
-              <div class="empty"><div>no software families in this snapshot.</div></div>
+              <div class="empty"><div>no software found.</div></div>
             </td>
           </tr>
         {/each}

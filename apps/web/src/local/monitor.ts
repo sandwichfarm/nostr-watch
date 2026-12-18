@@ -430,8 +430,9 @@ export class LocalMonitor {
       if (this.singleFallback?.url !== url) this.endVisit()
       this.current = url
     }
-    if (url && this.ready && !this.state.stopped && (this.state.mode !== 'fallback' || this.state.fallback))
-      this.queue([url], true)
+    // A directory outage says nothing about the next address. Only its own
+    // source chain may request fallback for a visit outside the directory.
+    if (url && this.ready && !this.state.stopped && this.state.mode !== 'fallback') this.queue([url], true)
   }
 
   private fresh(url: string, now = Date.now()) {

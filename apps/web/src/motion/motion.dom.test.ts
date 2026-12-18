@@ -26,7 +26,7 @@ import {
   snapshot,
 } from './router'
 import { lateralEnter, lateralExit, lateralParts, lateralSign, SLIDE_PX } from './lateral'
-import { changedKeys, createFlasher, FIELD_CLASS, ROW_CLASS, STATIC_CLASS } from './flash'
+import { changedKeys, createFlasher, FIELD_CLASS, FLASH_MS, ROW_CLASS } from './flash'
 import { reveal } from './reveal'
 import { loadGsap, gsapNow, _resetGsap, type Gsap } from './gsap'
 import { ANIMATABLE, PRIM, ROLES, TIME } from './tokens'
@@ -493,13 +493,15 @@ describe('flash (#13)', () => {
     expect(row.classList.contains(ROW_CLASS)).toBe(false)
     expect(f.isFlashing(row)).toBe(false)
   })
-  it('reduced = static highlight, off = nothing, detached rows skipped', () => {
+  it('reduced = the same classes for the same second (static by CSS), off = nothing, detached rows skipped', () => {
     let mode: 'full' | 'reduced' | 'off' = 'reduced'
-    const f = createFlasher({ mode: () => mode, frame: (fn) => fn(), later: () => 0 })
+    const waits: number[] = []
+    const f = createFlasher({ mode: () => mode, frame: (fn) => fn(), later: (_, ms) => waits.push(ms) })
     const row = document.createElement('tr')
     document.body.append(row)
     f.flash(row)
-    expect(row.classList.contains(STATIC_CLASS)).toBe(true)
+    expect(row.classList.contains(ROW_CLASS)).toBe(true)
+    expect(waits).toEqual([FLASH_MS])
     const detached = document.createElement('tr')
     f.flash(detached)
     expect(detached.className).toBe('')

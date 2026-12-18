@@ -49,7 +49,7 @@ test('presets: duplicates are refused with open and rename', async ({ page }) =>
   await name.fill('again')
   await pop.getByRole('button', { name: 'save set' }).click()
   await note.getByRole('button', { name: 'open it' }).click()
-  await expect(page).toHaveURL(/cols=host%2Cstate%2Copen|cols=host,state,open/)
+  await expect(page).toHaveURL(/cols=host%2Cstate%2Clast%2Copen|cols=host,state,last,open/)
 })
 
 test('presets: an imported link that duplicates a preset opens it and says so', async ({ page }) => {

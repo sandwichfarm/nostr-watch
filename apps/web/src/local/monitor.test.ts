@@ -479,6 +479,24 @@ describe('permission for direct connections', () => {
     expect(h.workers).toHaveLength(0)
   })
 
+  it('does not extend a directory fallback to an unlisted relay on navigation', () => {
+    const h = harness()
+    const m = h.monitor
+    m.setCatalog(catalog.slice(0, 1))
+    m.useFallback(true)
+    m.allowProbes(false)
+    expect(h.requests).toEqual([first])
+    h.reply(first)
+    m.visit(second)
+    expect(h.requests).toEqual([first])
+    expect(get(m).consent).toBeNull()
+    m.check(second, false)
+    expect(get(m).consent).toEqual({ reason: 'fallback', url: second })
+    m.allowProbes(false)
+    expect(h.requests).toEqual([first, second])
+    m.useFallback(false)
+  })
+
   it('revokes scoped fallback requests when a visit ends or a source recovers', () => {
     const h = harness()
     const m = h.monitor

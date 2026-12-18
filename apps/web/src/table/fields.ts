@@ -8,6 +8,8 @@ export type Field<R> = {
   label: string
   type: FieldType
   get: (r: R) => unknown
+  /** what the column sorts by, when it differs from the value filters compare (a date filters by its age) */
+  sort?: (r: R) => unknown
   /** enum options (or a function of the rows) */
   options?: (rows: R[]) => string[]
   /** inverted-index key for enum/bool fields */
@@ -207,7 +209,7 @@ function defs(now: () => number): Def[] {
       group: 'status',
       num: true,
       fmt: (r) => utc(r.lastSeen),
-      field: { label: 'last seen', type: 'date', get: (r) => now() - r.lastSeen },
+      field: { label: 'last seen', type: 'date', get: (r) => now() - r.lastSeen, sort: (r) => r.lastSeen },
     },
     text('monitor', 'monitor', 'status', (r) => r.monitor, { title: 'monitor of the newest report' }),
     // performance
@@ -373,6 +375,7 @@ export const COLUMNS: Column[] = defs(() => 0).map(strip)
 export const DEFAULT_COLUMNS = [
   'host',
   'state',
+  'last',
   'open',
   'read',
   'software',
@@ -383,6 +386,11 @@ export const DEFAULT_COLUMNS = [
   'uptime',
   'seen',
 ]
+/** Newest report first: the relays table and cards, on the static page and in the island. Never written to the URL. */
+export const DEFAULT_SORT = { key: 'last', dir: 'desc' } as const
+/** The relays the page opens with (the `online` preset in the default sort; ties keep the data's order). */
+export const defaultRows = <R extends Pick<SnapshotRelay, 'state' | 'lastSeen'>>(relays: readonly R[]): R[] =>
+  relays.filter((r) => r.state === 'online').sort((a, b) => b.lastSeen - a.lastSeen)
 /** Below 840 px the mockup shows four columns (js/table.js › MOBILE_COLS). */
 export const MOBILE_COLUMNS = ['host', 'state', 'open', 'software']
 const BY_KEY = new Map(COLUMNS.map((c) => [c.key, c]))

@@ -5,6 +5,7 @@
   import { reachable } from '../../local/protocol.ts'
   import { ago } from '../../domain/format.ts'
   import { timeMode } from '../../prefs/modes.svelte.ts'
+  import { applyMeasurements } from './measurements.ts'
   import AddButton from './AddButton.svelte'
 
   let { url }: { url: string } = $props()
@@ -16,30 +17,10 @@
     return localMonitor.busy(url)
   })
   let action: HTMLDivElement
-  // Keep the overview's monitor tile and RTT comparison in step with the per-monitor checks.
+  // The static overview and checks page keep their build-time markup.
   $effect(() => {
-    const main = action?.closest('main')
-    if (!main) return
-    const current = result
-    for (const row of main.querySelectorAll<HTMLElement>('[data-local-breakdown]')) {
-      row.hidden = !current
-      if (!current) continue
-      const value = row.dataset.localBreakdown === 'read' ? current.read : current.open
-      row.querySelector<HTMLElement>('.bar i')!.style.width =
-        Math.min(100, (100 * (value ?? 0)) / Number(row.dataset.scale)) + '%'
-      row.querySelector('[data-local-ms]')!.textContent = value === null ? current.outcome : `${value} ms`
-      const time = row.querySelector('[data-local-time]')
-      if (time) time.textContent = ago(current.at, Date.now(), timeMode())
-    }
-    const count = main.querySelector<HTMLElement>('[data-local-count]')
-    if (!count) return
-    const total = main.querySelector<HTMLElement>('[data-local-total]')!
-    const indicator = main.querySelector<HTMLElement>('[data-local-indicator]')!
-    const active = !!current || $localMonitor.fallback || $localMonitor.mode !== 'fallback'
-    count.textContent = String(Number(count.dataset.localCount) + Number(!!current))
-    total.textContent = '/' + (Number(total.dataset.localTotal) + Number(active))
-    indicator.hidden = !active
-    indicator.classList.toggle('on', !!current)
+    const main = action?.closest('[data-local-relay]')?.closest('main')
+    if (main) applyMeasurements(main, url, $localMonitor)
   })
   onMount(() => {
     localMonitor.visit(url)

@@ -205,6 +205,187 @@ describe('browser current-state chain', () => {
   })
 })
 
+describe('superseded state lookups', () => {
+  const cancelled = { source: 'snapshot', patches: [], skipped: [], note: '' }
+  const all = ['rest', 'cvm', 'nip66']
+  const restBase = 'https://api.test/v2'
+
+  it('does not start a provider for an already aborted signal', async () => {
+    const fetch = vi.fn(rstate(1).fetch)
+    const callTool = vi.fn()
+    const nip66 = vi.fn()
+    const log = createHealthLog()
+    const result = await runStateChain({
+      order: all,
+      enabled: all,
+      restBase,
+      fetch,
+      callTool,
+      nip66,
+      log,
+      signal: AbortSignal.abort(),
+    })
+    expect(result).toEqual(cancelled)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(callTool).not.toHaveBeenCalled()
+    expect(nip66).not.toHaveBeenCalled()
+    expect(log.recent()).toEqual([])
+  })
+
+  it.each([undefined, patch.url])('aborts an API request without failing over (%s)', async (relay) => {
+    const controller = new AbortController()
+    const callTool = vi.fn()
+    const nip66 = vi.fn()
+    const log = createHealthLog()
+    let started!: (signal: AbortSignal) => void
+    const request = new Promise<AbortSignal>((resolve) => (started = resolve))
+    const pending = runStateChain({
+      order: all,
+      enabled: all,
+      relay,
+      restBase,
+      callTool,
+      nip66,
+      log,
+      signal: controller.signal,
+      fetch: (_url, init) =>
+        new Promise<Response>((_, reject) => {
+          const signal = init!.signal!
+          signal.addEventListener('abort', () => reject(signal.reason))
+          started(signal)
+        }),
+    })
+    const signal = await request
+    controller.abort()
+    expect(signal.aborted).toBe(true)
+    expect(await pending).toEqual(cancelled)
+    expect(callTool).not.toHaveBeenCalled()
+    expect(nip66).not.toHaveBeenCalled()
+    expect(log.recent()).toEqual([])
+  })
+
+  it('discards a late answer from a provider that ignores cancellation', async () => {
+    const controller = new AbortController()
+    const log = createHealthLog()
+    let finish!: () => void
+    const response = new Promise<(typeof patch)[]>((resolve) => (finish = () => resolve([patch])))
+    const pending = runStateChain({
+      order: all,
+      enabled: ['nip66'],
+      nip66: () => response,
+      log,
+      signal: controller.signal,
+    })
+    controller.abort()
+    expect(await pending).toEqual(cancelled)
+    finish()
+    await response
+    expect(log.recent()).toEqual([])
+  })
+
+  it('ignores a fallback confirmation after the lookup was superseded', async () => {
+    const controller = new AbortController()
+    const log = createHealthLog()
+    const out = await runStateChain({
+      order: all,
+      enabled: ['nip66'],
+      nip66: async () => {
+        throw new Error('offline')
+      },
+      log,
+      signal: controller.signal,
+    })
+    expect(out.confirmLocal).toBeDefined()
+    controller.abort()
+    out.confirmLocal?.()
+    expect(log.recent().map((e) => e.src)).toEqual(['nip66'])
+  })
+
+  it('cancels the throttled pages of a directory response', async () => {
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      const fetch = vi.fn(rstate(450).fetch)
+      const pending = runStateChain({
+        order: all,
+        enabled: all,
+        restBase,
+        fetch,
+        nip66: vi.fn(),
+        signal: controller.signal,
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(fetch).toHaveBeenCalledOnce()
+      expect(vi.getTimerCount()).toBeGreaterThan(0)
+      controller.abort()
+      expect(await pending).toEqual(cancelled)
+      expect(vi.getTimerCount()).toBe(0)
+      await vi.runAllTimersAsync()
+      expect(fetch).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('closes a pending CVM session without waiting for the tool or asking NIP-66', async () => {
+    const controller = new AbortController()
+    const close = vi.fn()
+    const send = vi.fn(() => new Promise<never>(() => {}))
+    const session = vi.spyOn(cvm, 'lazyCvmCallTool').mockReturnValue(Object.assign(send, { close }))
+    const nip66 = vi.fn()
+    const log = createHealthLog()
+    try {
+      const pending = runStateChain({
+        order: all,
+        enabled: all,
+        relay: patch.url,
+        nip66,
+        log,
+        signal: controller.signal,
+        cvm: { pubkey: 'a'.repeat(64), relays: ['wss://server.example'] },
+      })
+      expect(send).toHaveBeenCalledWith('relays/state', { relayUrl: patch.url }, controller.signal)
+      controller.abort()
+      expect(await pending).toEqual(cancelled)
+      expect(close).toHaveBeenCalledOnce()
+      expect(nip66).not.toHaveBeenCalled()
+      expect(log.recent()).toEqual([])
+    } finally {
+      session.mockRestore()
+    }
+  })
+
+  it.each([undefined, patch.url])(
+    'unsubscribes from NIP-66 without offering local probes (%s)',
+    async (relay) => {
+      const controller = new AbortController()
+      const unsubscribe = vi.fn()
+      const pool = { req: () => ({ subscribe: () => ({ unsubscribe }) }) } as unknown as RequestPool
+      const nip66 = nip66Since(
+        pool,
+        ['wss://r.example'],
+        [],
+        1,
+        () => [],
+        () => true,
+      )
+      const log = createHealthLog()
+      const pending = runStateChain({
+        order: all,
+        enabled: all,
+        relay,
+        nip66,
+        log,
+        signal: controller.signal,
+      })
+      controller.abort()
+      expect(await pending).toEqual(cancelled)
+      expect(unsubscribe).toHaveBeenCalledOnce()
+      expect(log.recent()).toEqual([])
+    },
+  )
+})
+
 describe('nip66Since', () => {
   const ev = (id: string): NostrEvent =>
     ({ id, kind: 30166, pubkey: 'm', created_at: 500, tags: [], content: '', sig: '' }) as NostrEvent

@@ -19,12 +19,12 @@ import { TEST_OVERRIDES, testRelayOverride } from '../relay/test-overrides.ts'
 /** Signed-in visitors may never open /relays/. Run the same fallback decision for their network. */
 function watchSources(header: HTMLElement) {
   let lastOwner = ''
-  let revision = 0
+  let lookup: AbortController | undefined
   function refresh() {
-    const id = ++revision
+    lookup?.abort()
     const main = document.querySelector('main:not(.choreo-ghost)')
     // The directory and the page for an unknown address each run their own source lookup.
-    if (!main || main.querySelector('[data-relays-island], [data-fallback-live]')) return
+    if (!main || main.querySelector('[data-relays-island], [data-nf-live], [data-fallback-live]')) return
     const state = get(localMonitor)
     const relay = main.querySelector<HTMLElement>('[data-local-relay]')
     const url = relay ? probeTarget(relay.dataset.localRelay) : undefined
@@ -37,7 +37,10 @@ function watchSources(header: HTMLElement) {
       (header.dataset.live ?? '').split(',').flatMap((r) => probeTarget(r) ?? [])
     const defaults = document.querySelector<HTMLElement>('[data-mon-seg]')?.dataset.monitors?.split(',') ?? []
     const authors = liveAuthors(p.get('monitors.selected'), defaults)
+    lookup = new AbortController()
+    const { signal } = lookup
     void runStateChain({
+      signal,
       relay: url ?? undefined,
       hasSnapshot: !!url,
       restBase: header.dataset.rest,
@@ -57,7 +60,7 @@ function watchSources(header: HTMLElement) {
       ),
       log: healthLog(),
     }).then((out) => {
-      if (id !== revision || !main.isConnected || main.classList.contains('choreo-ghost')) return
+      if (signal.aborted || !main.isConnected || main.classList.contains('choreo-ghost')) return
       if (relay && url) {
         if (!relay.isConnected || !main.contains(relay)) return
         if (out.source === 'local') localMonitor.check(url, false, out.confirmLocal)
@@ -83,7 +86,7 @@ function watchSources(header: HTMLElement) {
     )
       refresh()
   })
-  document.addEventListener('astro:before-swap', () => revision++)
+  document.addEventListener('astro:before-swap', () => lookup?.abort())
   document.addEventListener('astro:page-load', () => {
     if (
       location.pathname === '/monitors/local/' ||

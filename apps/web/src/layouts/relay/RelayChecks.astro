@@ -8,7 +8,7 @@ import { text } from '../../domain/format.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { config } from '../../config/index.ts'
 import { monitorPath } from '../../seo/routes.ts'
-import LocalLatency from './LocalLatency.astro'
+import LocalLatency from '../../islands/relay/LocalLatency.svelte'
 import Checks from '../../islands/relay/Checks.svelte'
 import { checkStrip, fmtN, monitorName, monRows, outlier, spread, upperMedian } from '../relay-view.ts'
 import type { SnapshotRelay } from '../../snapshot/schema.ts'
@@ -129,8 +129,8 @@ const geo = relayPath(r.url, 'geo')!
       <span class="end"><a href={info}>the document →</a></span>
     </div>
     <p class="muted">
-      The snapshot keeps the relay's NIP-11 fields, not each monitor's copy of the document, so it can't show
-      whether monitors received the same bytes. The info page fetches the document live and validates it.
+      This page doesn't compare the documents each monitor received. The info page fetches the document live
+      and validates it.
     </p>
   </section>
 </div>
@@ -138,24 +138,21 @@ const geo = relayPath(r.url, 'geo')!
   <section class="panel section" id="check-dns" data-reveal="card">
     <div class="panel-head">
       <h2 class="px-label">dns · ipv4</h2>
-      <span class="end">not in this snapshot</span>
+      <span class="end">not shown per monitor</span>
     </div>
     <div class="sum-row">
       <span class="px-label">host</span><span>{text(r.isp ?? '—', 80)}</span><span class="muted"
         >{text(r.asn ?? '', 80)}</span
       >
     </div>
-    <p class="muted note">The snapshot keeps no DNS answers from monitors yet.</p>
+    <p class="muted note">DNS answers aren't shown here yet.</p>
   </section>
   <section class="panel section" id="check-geo" data-reveal="card">
     <div class="panel-head">
       <h2 class="px-label">geo · geohash</h2>
       <span class="end"><a href={geo}>map →</a></span>
     </div>
-    <p class="muted">
-      The snapshot keeps one location per relay, not each monitor's geohash. Where monitors place it is on the
-      geo page.
-    </p>
+    <p class="muted">Where monitors place this relay is on the geo page.</p>
   </section>
 </div>
 <section class="panel section" id="check-ssl" data-reveal="card">
@@ -172,12 +169,7 @@ const geo = relayPath(r.url, 'geo')!
 <section class="section">
   <div class="section-head">
     <h2 class="px-label">reports · one per monitor</h2>
-    <span class="end"
-      >click a row for what the snapshot keeps of the report · 24h column <span
-        class="badge"
-        title="the snapshot keeps each monitor's latest report only">not in this snapshot</span
-      ></span
-    >
+    <span class="end">click a row for the report's details</span>
   </div>
   <div
     class="table-wrap"

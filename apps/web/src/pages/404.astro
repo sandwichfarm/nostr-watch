@@ -1,52 +1,9 @@
 ---
-// Not found (mockups 404.html, js/pages/404.js): the mark as a board with every relay down except the live cell,
-// "404 · no signal", the relay fallback, browse and home buttons, and the search hint.
+// Any address the site has no page for. A relay's address is looked up live, in place (layouts/LiveRelay.astro).
 import App from '../layouts/App.astro'
-import Glyph from '../ui/Glyph.astro'
-import { GRIDS } from '../ui/glyphs.ts'
-const board = GRIDS.mark.map((r) => r.replace(/#/g, 'u'))
+import LiveRelay from '../layouts/LiveRelay.astro'
 ---
 
 <App title="Not found" description="Page not found." path="/404/" noindex>
-  <div class="notfound">
-    <div data-reveal="0"><Glyph rows={board} scale={8} class="glow" /></div>
-    <h1 class="px-h1" data-reveal="title">404 · no signal</h1>
-    <p class="prose muted" data-reveal="1">
-      nothing is published at this address. if it was a relay, it may not be in the snapshot yet.
-    </p>
-    <div class="row wrap nf-actions" data-reveal="2">
-      <a class="btn primary" href="/relays/_/" data-try-relay>try it as a relay</a>
-      <a class="btn" href="/relays/">browse relays</a>
-      <a class="btn ghost" href="/">home</a>
-    </div>
-    <p class="faint nf-hint" data-reveal="2">press ⌘K to search everything</p>
-  </div>
-  <script>
-    import { notFoundTarget, relayGuess } from '../seo/not-found.ts'
-    const to = notFoundTarget(location.pathname)
-    if (to) location.replace(to)
-    // "try it as a relay": the path's first segment as a relay host, looked up live on the fallback page
-    const guess = relayGuess(location.pathname)
-    const a = document.querySelector<HTMLAnchorElement>('[data-try-relay]')
-    if (a && guess) a.href = `/relays/_/?url=${encodeURIComponent(guess)}`
-  </script>
+  <LiveRelay />
 </App>
-
-<style is:global>
-  /* mockups pages.css › 404, and the inline styles of js/pages/404.js */
-  .notfound {
-    display: grid;
-    justify-items: center;
-    text-align: center;
-    gap: 18px;
-    padding: 48px 0;
-  }
-  .notfound .nf-actions {
-    justify-content: center;
-  }
-  /* the mockup's .faint is under 4.5:1 on the page colour for text this size (axe, WCAG AA): muted's colour instead */
-  .notfound .nf-hint {
-    margin-top: 18px;
-    color: var(--muted);
-  }
-</style>

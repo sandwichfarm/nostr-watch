@@ -83,7 +83,7 @@ export function createEngine<R>(
         out.push({ r, i })
       })
       if (sort && fields[sort.key]) {
-        const g = fields[sort.key]!.get
+        const g = fields[sort.key]!.sort ?? fields[sort.key]!.get
         const d = sort.dir === 'desc' ? -1 : 1
         out.sort((a, b) => {
           const va = g(a.r)

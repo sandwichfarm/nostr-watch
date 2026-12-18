@@ -4,6 +4,7 @@ import App from '../../layouts/App.astro'
 import RelayTable from '../../layouts/RelayTable.astro'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { browserCvm, config } from '../../config/index.ts'
+import { defaultRows } from '../../table/fields.ts'
 import { datasetLd } from '../../seo/meta.ts'
 const snap = getSnapshot()
 const title = 'Relays'
@@ -43,7 +44,7 @@ const pool = (nw.length ? nw : snap.monitors).length
     </div>
     <div class="viewhost" data-view="table" data-static-relays>
       <RelayTable
-        relays={snap.relays}
+        relays={defaultRows(snap.relays)}
         limit={config.ui.tablePageSize > 100 ? 100 : config.ui.tablePageSize}
       />
     </div>
@@ -111,6 +112,13 @@ const pool = (nw.length ? nw : snap.monitors).length
     align-items: center;
     gap: 8px;
     padding: 6px 0 0;
+  }
+  .relays-host .compare-bar .btn:disabled {
+    color: var(--muted);
+    border-style: dashed;
+    border-color: var(--border);
+    background: none;
+    cursor: not-allowed;
   }
   .relays-host .compare-bar[hidden] {
     display: none;

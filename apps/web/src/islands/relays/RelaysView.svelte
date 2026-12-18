@@ -23,7 +23,12 @@
   import { createEngine } from '../../table/engine.ts'
   import { OPS, OP_LABEL, countRules, isGroup, ruleText, type Group, type Rule } from '../../table/query.ts'
   import { decodeState, encodeState, type TableState, type View } from '../../table/url-state.ts'
-  import { createPresets, DEFAULT_CARD_FIELDS } from '../../table/presets.ts'
+  import {
+    createPresets,
+    DEFAULT_CARD_FIELDS,
+    type ColumnPreset,
+    type FilterPreset,
+  } from '../../table/presets.ts'
   import {
     SHARE_COLORS,
     countBy,
@@ -144,7 +149,8 @@
   let setsVersion = $state(0)
   const colSets = $derived.by(() => {
     void setsVersion
-    return presets.columnSets(cards ? 'cards' : 'table')
+    // copies: a rename changes a stored preset in place, and the list must see the new name
+    return presets.columnSets(cards ? 'cards' : 'table').map((p) => ({ ...p }))
   })
   let scrollEl: HTMLDivElement | undefined = $state()
   let items: { index: number; start: number; end: number; key: string | number | bigint }[] = $state([])
@@ -229,10 +235,35 @@
       .slice(0, 24)
       .map((p) => p.label),
   )
+  /** a save (or an imported link) that matched an existing preset: shown with "open it" and "rename it" */
+  let dupNote: { where: 'filter' | 'cols'; preset: FilterPreset | ColumnPreset } | null = $state(null)
+  let notice = $state('')
+  const whose = (p: { builtin?: boolean; name: string }) =>
+    `${p.builtin ? 'the built-in' : 'your'} preset “${p.name}”`
+  function openDup() {
+    const d = dupNote
+    if (!d) return
+    if ('filter' in d.preset) push({ filter: d.preset.filter, preset: d.preset.id })
+    else setPicked([...d.preset.cols])
+    dupNote = null
+  }
+  function renameDup() {
+    const d = dupNote
+    const n = (d?.where === 'filter' ? presetName : colSetName).trim()
+    if (!d || d.preset.builtin || !n) return
+    presets.rename(d.preset.id, n)
+    presetList = presets.filters().map((p) => ({ ...p }))
+    setsVersion++
+    presetName = ''
+    colSetName = ''
+    dupNote = null
+  }
   const savePreset = () => {
     if (!presetName.trim()) return
+    const dup = presets.duplicateOf($state.snapshot(st.filter) as Group)
+    if (dup) return void (dupNote = { where: 'filter', preset: dup })
     const p = presets.saveFilter(presetName, $state.snapshot(st.filter) as Group)
-    presetList = presets.filters()
+    presetList = presets.filters().map((p) => ({ ...p }))
     presetName = ''
     push({ preset: p.id })
     pop = null
@@ -253,12 +284,15 @@
   }
   const saveCols = () => {
     if (!colSetName.trim()) return
+    const dup = presets.duplicateSetOf([...picked], cards ? 'cards' : 'table')
+    if (dup) return void (dupNote = { where: 'cols', preset: dup })
     presets.saveColumns(colSetName, [...picked], cards ? 'cards' : 'table')
     setsVersion++
     colSetName = ''
   }
   /** Open a popover under its button (js/table.js › placeUnder): fixed, so a scrolling toolbar never clips it. */
   function openPop(which: NonNullable<typeof pop>, e: MouseEvent) {
+    dupNote = null
     if (pop === which) {
       pop = null
       return
@@ -364,8 +398,10 @@
     st = initialState(new URLSearchParams(location.search))
     const imp = presets.importParam(new URLSearchParams(location.search).get('import'))
     if (imp) {
-      presetList = presets.filters()
+      presetList = presets.filters().map((p) => ({ ...p }))
       push({ filter: imp.filter, preset: imp.id })
+      if (imp.duplicate)
+        notice = `This link's preset matches ${whose(imp)}, so that one is open; nothing new was saved.`
     }
     const readRoot = () => {
       scheme = document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'
@@ -819,6 +855,7 @@
       />
       <button class="btn primary xs" onclick={savePreset} disabled={!presetName.trim()}>save as preset</button
       >
+      {#if dupNote?.where === 'filter'}{@render dupBox()}{/if}
       <span class="spacer"></span>
       <button class="btn ghost xs" onclick={() => setFilter({ ...st.filter, items: [] })}>clear</button>
       <button class="btn xs" onclick={() => (pop = null)}>done</button>
@@ -848,7 +885,7 @@
             disabled={p.builtin}
             onclick={() => {
               presets.pin(p.id, !p.pinned)
-              presetList = presets.filters()
+              presetList = presets.filters().map((p) => ({ ...p }))
             }}
           ></button>
           {#if p.builtin}
@@ -861,7 +898,7 @@
               aria-label={`rename ${p.name}`}
               onchange={(e) => {
                 presets.rename(p.id, e.currentTarget.value.trim() || p.name)
-                presetList = presets.filters()
+                presetList = presets.filters().map((p) => ({ ...p }))
               }}
             />
           {/if}
@@ -872,7 +909,7 @@
             disabled={i === 0 || p.builtin}
             onclick={() => {
               presets.move(p.id, -1)
-              presetList = presets.filters()
+              presetList = presets.filters().map((p) => ({ ...p }))
             }}>↑</button
           >
           <button
@@ -881,7 +918,7 @@
             disabled={i === presetList.length - 1 || p.builtin}
             onclick={() => {
               presets.move(p.id, 1)
-              presetList = presets.filters()
+              presetList = presets.filters().map((p) => ({ ...p }))
             }}>↓</button
           >
           <button
@@ -899,7 +936,7 @@
               aria-label={`delete ${p.name}`}
               onclick={() => {
                 presets.remove(p.id)
-                presetList = presets.filters()
+                presetList = presets.filters().map((p) => ({ ...p }))
               }}><UiIcon name="x" /></button
             >
           {/if}
@@ -981,12 +1018,33 @@
         bind:value={colSetName}
       />
       <button class="btn primary xs" onclick={saveCols} disabled={!colSetName.trim()}>save set</button>
+      {#if dupNote?.where === 'cols'}{@render dupBox()}{/if}
       <span class="spacer"></span>
       <button class="btn ghost xs" onclick={() => push(cards ? { fields: null } : { cols: null })}
         >reset to default</button
       >
     </div>
   </div>
+{/if}
+
+{#snippet dupBox()}
+  {#if dupNote}
+    <div class="dup-note" role="status" data-dup={dupNote.preset.id}>
+      <span>This matches {whose(dupNote.preset)}; it was not saved again.</span>
+      <button class="btn xs" onclick={openDup}>open it</button>
+      {#if !dupNote.preset.builtin}<button
+          class="btn ghost xs"
+          onclick={renameDup}
+          disabled={!(dupNote.where === 'filter' ? presetName : colSetName).trim()}
+          >rename it to “{(dupNote.where === 'filter' ? presetName : colSetName).trim()}”</button
+        >{/if}
+    </div>
+  {/if}
+{/snippet}
+{#if notice}
+  <p class="dup-note banner" role="status">
+    <span>{notice}</span><button class="btn ghost xs" onclick={() => (notice = '')}>dismiss</button>
+  </p>
 {/if}
 
 <div class="viewhost" data-view={st.view}>

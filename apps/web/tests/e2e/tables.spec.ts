@@ -152,7 +152,11 @@ test('monitors island mounts, sorts and keeps state in the URL', async ({ page }
 })
 
 test('monitors filter preset saves under its own namespace and survives navigation', async ({ page }) => {
-  await page.goto('/monitors/')
+  // a filter of its own: the default one is the built-in "all", and a copy of a preset is refused (item 14)
+  const f = Buffer.from(JSON.stringify({ mode: 'and', items: [{ f: 'seen', op: 'gt', v: 3 }] })).toString(
+    'base64url',
+  )
+  await page.goto(`/monitors/?f=${f}`)
   await expect(page.getByTestId('monitors-scroll').locator('tbody tr').nth(1)).toBeVisible()
   await monitorsMounted(page)
   await page.getByRole('button', { name: /^filter/ }).click()

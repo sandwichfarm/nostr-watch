@@ -209,8 +209,13 @@ describe('presets', () => {
     const kv = mem()
     const p = createPresets(kv, fields, colKeys)
     const a = p.saveFilter('My Fast', { mode: 'and', items: [{ f: 'open', op: 'lt', v: 100 }] })
-    const b = p.saveFilter('My Fast', { mode: 'and', items: [] })
+    const b = p.saveFilter('My Fast', { mode: 'and', items: [{ f: 'read', op: 'lt', v: 50 }] })
     expect(b.id).toBe('my-fast-2')
+    // same content as the built-in "all": refused, that preset comes back flagged
+    expect(p.saveFilter('everything', { mode: 'and', items: [] })).toMatchObject({
+      id: 'all',
+      duplicate: true,
+    })
     p.rename(a.id, '  renamed ')
     p.move(b.id, -1)
     p.move(b.id, -5)
@@ -238,13 +243,16 @@ describe('presets', () => {
     const p = createPresets(mem(), fields, colKeys)
     const url = p.exportUrl('fast', 'https://example.test/relays/')!
     const imported = p.importParam(new URL(url).searchParams.get('import'))
-    // the mockup's fast preset: online and open under 400 ms
+    // the mockup's fast preset: online and open under 400 ms; importing it back matches the built-in
     expect(imported?.filter.items[1]).toEqual({ f: 'open', op: 'lt', v: 400 })
+    expect(imported).toMatchObject({ id: 'fast', duplicate: true })
     expect(p.exportUrl('nope', 'https://example.test/')).toBeNull()
     expect(p.importParam('{bad')).toBeNull()
     expect(p.importParam(JSON.stringify({ filter: { f: 'x' } }))).toBeNull()
     expect(p.importParam(null)).toBeNull()
-    expect(p.importParam(JSON.stringify({ filter: { items: [] } }))?.name).toBe('imported')
+    expect(p.importParam(JSON.stringify({ filter: { items: [{ f: 'open', op: 'lt', v: 9 }] } }))?.name).toBe(
+      'imported',
+    )
   })
   it('survives corrupt or foreign storage', () => {
     const kv = mem()
@@ -257,7 +265,7 @@ describe('presets', () => {
       JSON.stringify({
         v: 1,
         filters: [
-          { id: 'X Y', name: '', filter: { items: [] } },
+          { id: 'X Y', name: '', filter: { items: [{ f: 'open', op: 'lt', v: 5 }] } },
           { id: 'z', filter: 5 },
         ],
         columns: [{ id: 'c', name: 'c', cols: ['bogus'] }],

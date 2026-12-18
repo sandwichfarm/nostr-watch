@@ -1,6 +1,7 @@
 // Filter and column presets (#4, #5): built-ins plus user presets with save, rename, delete,
 // reorder, pin and export/import as a URL. Versioned local storage; every input is sanitized.
 import { emptyFilter, sanitizeNode, type FieldLike, type Group } from './query.ts'
+import { filterHash, setHash } from './preset-hash.ts'
 
 export type FilterPreset = { id: string; name: string; filter: Group; pinned: boolean; builtin?: boolean }
 /** A column set (the table's columns) or, with `view: 'cards'`, a card field set: the views keep separate sets,
@@ -8,6 +9,9 @@ export type FilterPreset = { id: string; name: string; filter: Group; pinned: bo
 export type ColumnPreset = { id: string; name: string; cols: string[]; builtin?: boolean; view?: 'cards' }
 export type SetView = 'table' | 'cards'
 const viewOf = (p: { view?: string }): SetView => (p.view === 'cards' ? 'cards' : 'table')
+/** A save or import that matched an existing preset: that preset, flagged, and nothing stored. */
+export type Saved<T> = T & { duplicate?: true }
+const hashOfSet = (p: ColumnPreset) => setHash(p.cols, viewOf(p))
 type Section = { filters: FilterPreset[]; columns: ColumnPreset[] }
 type Doc = Section & { v: 1 }
 /** Stored document: relays presets at the top level (the v1 layout), other tables under `tables[ns]`. */
@@ -139,6 +143,8 @@ export function sanitizeSection<R>(
   columns: readonly string[],
   /** ids already taken (built-ins); duplicates get a numeric suffix so keys stay unique */
   reserved: readonly string[] = [],
+  /** built-ins: an entry whose content hash matches one of these, or an earlier entry, is dropped (import dedupe) */
+  builtins: Section = { filters: [], columns: [] },
 ): Section {
   const o = (raw && typeof raw === 'object' ? raw : {}) as { filters?: unknown; columns?: unknown }
   const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 200) : []) as Record<string, unknown>[]
@@ -179,6 +185,13 @@ export function sanitizeSection<R>(
         : []
     }),
   }
+  const seen = new Set([
+    ...builtins.filters.map((p) => filterHash(p.filter)),
+    ...builtins.columns.map(hashOfSet),
+  ])
+  const fresh = (h: string) => !seen.has(h) && !!seen.add(h)
+  sec.filters = sec.filters.filter((p) => fresh(filterHash(p.filter)))
+  sec.columns = sec.columns.filter((p) => fresh(hashOfSet(p)))
   for (const p of [...sec.filters, ...sec.columns]) p.id = unique(p.id)
   return sec
 }
@@ -202,6 +215,7 @@ export function createPresets<R>(
         fields,
         columns,
         [...BUILTIN_FILTERS, ...BUILTIN_COLUMNS].map((p) => p.id),
+        { filters: BUILTIN_FILTERS, columns: BUILTIN_COLUMNS },
       ),
     }
   }
@@ -231,8 +245,22 @@ export function createPresets<R>(
     /** the sets for one view: table column sets (the default) or card field sets */
     columnSets: (view: SetView = 'table'): ColumnPreset[] =>
       [...BUILTIN_COLUMNS, ...doc.columns].filter((p) => viewOf(p) === view),
-    saveFilter(n: string, filter: Group): FilterPreset {
+    /** The preset (built-in or yours) whose content matches this filter, whatever its name. */
+    duplicateOf(filter: Group): FilterPreset | undefined {
       const f = sanitizeNode(filter, fields)
+      const h = filterHash(f && 'items' in f ? f : emptyFilter())
+      return [...BUILTIN_FILTERS, ...doc.filters].find((p) => filterHash(p.filter) === h)
+    },
+    /** The column or card field set whose content matches, whatever its name. */
+    duplicateSetOf(cols: string[], view: SetView = 'table'): ColumnPreset | undefined {
+      const h = setHash(cols, view)
+      return [...BUILTIN_COLUMNS, ...doc.columns].find((p) => hashOfSet(p) === h)
+    },
+    /** Saves a filter preset; a copy of an existing one is refused: that one comes back, flagged `duplicate`. */
+    saveFilter(n: string, filter: Group): Saved<FilterPreset> {
+      const f = sanitizeNode(filter, fields)
+      const dup = this.duplicateOf(filter)
+      if (dup) return { ...dup, duplicate: true }
       const p = {
         id: uniq(n, allFilterIds()),
         name: name(n),
@@ -266,9 +294,11 @@ export function createPresets<R>(
       if (p) p.pinned = on
       save()
     },
-    saveColumns(n: string, cols: string[], view: SetView = 'table'): ColumnPreset | null {
+    saveColumns(n: string, cols: string[], view: SetView = 'table'): Saved<ColumnPreset> | null {
       const ok = cols.filter((c) => columns.includes(c))
       if (!ok.length) return null
+      const dup = this.duplicateSetOf(ok, view)
+      if (dup) return { ...dup, duplicate: true }
       const p = {
         id: uniq(
           n,
@@ -290,7 +320,7 @@ export function createPresets<R>(
       u.searchParams.set('import', JSON.stringify({ name: p.name, filter: p.filter }))
       return u.toString()
     },
-    importParam(raw: string | null): FilterPreset | null {
+    importParam(raw: string | null): Saved<FilterPreset> | null {
       if (!raw || raw.length > 2048) return null
       try {
         const o = JSON.parse(raw) as { name?: string; filter?: unknown }

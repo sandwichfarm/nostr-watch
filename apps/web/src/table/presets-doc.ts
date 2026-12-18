@@ -22,6 +22,7 @@ export function sanitizePresetsDoc(raw: unknown): PresetsDoc | undefined {
     relayFields(),
     COLUMNS.map((c) => c.key),
     [...RELAY_FILTERS, ...RELAY_COLUMNS].map((p) => p.id),
+    { filters: RELAY_FILTERS, columns: RELAY_COLUMNS },
   )
   const t = (o.tables && typeof o.tables === 'object' ? o.tables : {}) as Record<string, unknown>
   const tables: Record<string, Section> = {}
@@ -33,6 +34,7 @@ export function sanitizePresetsDoc(raw: unknown): PresetsDoc | undefined {
       spec.fields as never,
       spec.columns.map((c) => c.key),
       [...spec.filters, ...spec.columnSets].map((p) => p.id),
+      { filters: spec.filters, columns: spec.columnSets },
     )
     if (sec.filters.length || sec.columns.length) tables[id] = sec
   }

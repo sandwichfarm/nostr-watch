@@ -18,6 +18,25 @@ test.describe('relays island', () => {
     await page.getByRole('columnheader', { name: /open ms/ }).click()
     await expect(page).toHaveURL(/sort=open%3Adesc|sort=open:desc/)
 
+    // the fast filter under a new name is the built-in "fast": refused (item 14, relays-presets-dedupe.spec)
+    await page.getByRole('button', { name: /^(filter|edit)$/ }).click()
+    await page.getByLabel('preset name').fill('my test preset')
+    await page.getByRole('button', { name: 'save as preset' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'the built-in preset “fast”' })).toBeVisible()
+    // narrow it with a rule of its own (a NIP), then it saves
+    await page.getByLabel('preset name').fill('')
+    await page.keyboard.press('Escape')
+    const f = Buffer.from(
+      JSON.stringify({
+        mode: 'and',
+        items: [
+          { f: 'state', op: 'in', v: ['online'] },
+          { f: 'nips', op: 'all', v: [11] },
+        ],
+      }),
+    ).toString('base64url')
+    await page.goto(`/relays/?f=${f}&sort=open:desc`)
+    await expect(scroll.locator('tbody tr[data-url]').first()).toBeVisible()
     await page.getByRole('button', { name: /^(filter|edit)$/ }).click()
     await page.getByLabel('preset name').fill('my test preset')
     await page.getByRole('button', { name: 'save as preset' }).click()

@@ -232,6 +232,9 @@
 .card-fields .cf.wide { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
 .card-fields .cf.wide dd { justify-self: end; }
 .cp-fixed { padding: 0 4px 4px; font-size: 11px; }
+/* a refused duplicate preset (save, create or import): what it matches, with open and rename */
+.dup-note { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: var(--radius-s); color: var(--fg); font-size: 12px; }
+.dup-note.banner { margin: 0 0 8px; }
 
 /* live strip (home) */
 .livefeed { display: grid; }

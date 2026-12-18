@@ -427,7 +427,7 @@ async function showLayer(start = false): Promise<void> {
   plotted = plot(ask, geoAll, new Set(geo.keys()), observed, referenceTime(located, observed));
   paintPlot();
   applyPause();
-  if (plotted.fit) globe.setView(plotted.fit);
+  if (plotted.fit) globe.setView({ ...plotted.fit, whole: true });
   else if (fitted) globe.setView({ zoom: now.zoom });
   const { relays, monitors: near, empty } = plotted;
   stage.dataset.relays = String(relays.length);

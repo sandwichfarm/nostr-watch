@@ -6,6 +6,8 @@
 // Geometry is kept as [longitude, latitude, radius] and put in space by the
 // vertex shader (kit/globe/unroll.ts), so the globe and the flat map are the
 // same lines, points and arcs, and one uniform unrolls the one into the other.
+// The map repeats east and west: each layer is drawn once per world, as instances
+// of one geometry, so what leaves one side of a world goes on into the next.
 
 import {
   AdditiveBlending,
@@ -15,6 +17,7 @@ import {
   Color,
   DoubleSide,
   Group,
+  InstancedBufferGeometry,
   LineSegments,
   LinearSRGBColorSpace,
   Mesh,
@@ -30,7 +33,7 @@ import {
 import { WORLD_LINES, type LonLat } from '../geo.ts';
 import { colours, onColours, type Colours } from '../theme.ts';
 import { age, arcPoints, DEFAULT_GLOBE, nearest, pulseAt, reducedMotion, surfacePath, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
-import { placeOf, smoothstep, toPlace, turn, unroll, UNROLL_GLSL, type Vec3 } from './unroll.ts';
+import { placeOf, reach, REPEATS, repeats, smoothstep, toPlace, turn, unroll, UNROLL_GLSL, type Vec3 } from './unroll.ts';
 import { ViewControl } from './view.ts';
 
 const POINTS_VERTEX = /* glsl */ `
@@ -44,7 +47,12 @@ const POINTS_VERTEX = /* glsl */ `
   void main() {
     vAlpha = alpha;
     vTint = tint;
-    vec4 mv = modelViewMatrix * vec4(unroll(vec3(turn(position.x - centre), position.yz)), 1.0);
+    float lon = turn(position.x - centre) + repeat();
+    if (abs(lon) > reach()) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    vec4 mv = modelViewMatrix * vec4(unroll(vec3(lon, position.yz)), 1.0);
     gl_PointSize = size * pixelRatio;
     gl_Position = projectionMatrix * mv;
   }
@@ -69,13 +77,15 @@ const RING_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(vTint, ring * vAlpha);
   }
 `;
-// a line's longitude is taken from its segment's anchor, so a segment over the seam is not drawn across the map
+// a line's longitude is taken from its segment's anchor, so a segment over the seam goes on into the next world
 const LINE_VERTEX = /* glsl */ `
   attribute float anchor;
   varying float vLon;
+  varying float vReach;
   ${UNROLL_GLSL}
   void main() {
-    vLon = turn(anchor - centre) + turn(position.x - anchor);
+    vLon = turn(anchor - centre) + turn(position.x - anchor) + repeat();
+    vReach = reach();
     gl_Position = projectionMatrix * modelViewMatrix * vec4(unroll(vec3(vLon, position.yz)), 1.0);
   }
 `;
@@ -84,17 +94,18 @@ const LINE_FRAGMENT = /* glsl */ `
   uniform float opacity;
   uniform float flatness;
   varying float vLon;
+  varying float vReach;
   void main() {
-    if (flatness > 0.001 && abs(vLon) > 3.141592653589793) discard;
+    if (flatness > 0.001 && abs(vLon) > vReach) discard;
     gl_FragColor = vec4(color, opacity);
     #include <colorspace_fragment>
   }
 `;
-// the surface itself: its longitudes are already from the centre
+// the surface itself, all the way round: its longitudes are already from the centre. Flat, it goes past the poles by a hair: it lies just under the map
 const SURFACE_VERTEX = /* glsl */ `
   ${UNROLL_GLSL}
   void main() {
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(unroll(position), 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(unroll(vec3(position.x * reach() / 3.141592653589793, position.y * (1.0 + 0.01 * flatness), position.z)), 1.0);
   }
 `;
 const SURFACE_FRAGMENT = /* glsl */ `
@@ -123,31 +134,8 @@ const GLOW_FRAGMENT = /* glsl */ `
   }
 `;
 
-// the same halo around the flat map: 1 at its edge, gone `reach` away
-const EDGE_VERTEX = /* glsl */ `
-  varying vec2 vAt;
-  void main() {
-    vAt = position.xy;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-const EDGE_FRAGMENT = /* glsl */ `
-  uniform vec3 tint;
-  uniform float strength;
-  uniform float reach;
-  varying vec2 vAt;
-  void main() {
-    float d = length(max(abs(vAt) - vec2(3.141592653589793, 1.5707963267948966), 0.0)) / reach;
-    // only outside the edge: the sheet still curves away behind this plane while it flattens
-    if (d <= 0.0) discard;
-    gl_FragColor = vec4(tint, pow(clamp(1.0 - d, 0.0, 1.0), 2.2) * 0.36 * strength);
-  }
-`;
-
 const R = 1;
 const MAX_POINTS = 6000;
-/** The halo's width around the flat map, in globe radii. */
-const EDGE_REACH = 0.42;
 const FOV = 32;
 const HALF_FOV = Math.tan((FOV / 2) * (Math.PI / 180));
 
@@ -156,8 +144,18 @@ interface Uniforms {
   centre: { value: number };
 }
 
+/** Draw `object` once per world: one on the globe, all of them once it unrolls. */
+function repeated<T extends Points | LineSegments>(object: T, { flatness }: Uniforms): T {
+  // its bounds are in longitude and latitude, not in space
+  object.frustumCulled = false;
+  object.onBeforeRender = () => {
+    (object.geometry as InstancedBufferGeometry).instanceCount = flatness.value > 0 ? 2 * REPEATS + 1 : 1;
+  };
+  return object;
+}
+
 /** Line segments through `lines` of [lon, lat, radius] (radians). */
-function segments(lines: Iterable<readonly Vec3[]>): BufferGeometry {
+function segments(lines: Iterable<readonly Vec3[]>): InstancedBufferGeometry {
   const at: number[] = [];
   const anchors: number[] = [];
   for (const line of lines) {
@@ -168,7 +166,7 @@ function segments(lines: Iterable<readonly Vec3[]>): BufferGeometry {
       anchors.push(anchor, anchor);
     }
   }
-  const geometry = new BufferGeometry();
+  const geometry = new InstancedBufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
   geometry.setAttribute('anchor', new BufferAttribute(new Float32Array(anchors), 1));
   return geometry;
@@ -178,11 +176,8 @@ function lineMaterial(shared: Uniforms, opacity: number): ShaderMaterial {
   return new ShaderMaterial({ vertexShader: LINE_VERTEX, fragmentShader: LINE_FRAGMENT, uniforms: { ...shared, color: { value: new Color() }, opacity: { value: opacity } }, transparent: true, depthWrite: false });
 }
 
-function linesOf(geometry: BufferGeometry, material: ShaderMaterial): LineSegments<BufferGeometry, ShaderMaterial> {
-  const lines = new LineSegments(geometry, material);
-  // its bounds are in longitude and latitude, not in space
-  lines.frustumCulled = false;
-  return lines;
+function linesOf(geometry: BufferGeometry, material: ShaderMaterial, shared: Uniforms): LineSegments<BufferGeometry, ShaderMaterial> {
+  return repeated(new LineSegments(geometry, material), shared);
 }
 
 /** `a` mixed toward `b` by `t`, in sRGB (3- or 6-digit hex). */
@@ -206,7 +201,7 @@ export function webglAvailable(): boolean {
 }
 
 class PointLayer {
-  readonly geometry = new BufferGeometry();
+  readonly geometry = new InstancedBufferGeometry();
   readonly object: Points;
   private positions = new Float32Array(MAX_POINTS * 3);
   private sizes = new Float32Array(MAX_POINTS);
@@ -227,8 +222,7 @@ class PointLayer {
       depthWrite: false,
       blending: additive ? AdditiveBlending : undefined,
     });
-    this.object = new Points(this.geometry, material);
-    this.object.frustumCulled = false;
+    this.object = repeated(new Points(this.geometry, material), shared);
   }
 
   write(items: { at: [number, number, number]; size: number; alpha: number; color: Color }[]): void {
@@ -255,7 +249,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
   container.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(FOV, 1, 0.2, 200);
+  const camera = new PerspectiveCamera(FOV, 1, 0.05, 200);
   const canvas = renderer.domElement;
   const shared: Uniforms = { flatness: { value: 0 }, centre: { value: 0 } };
 
@@ -271,17 +265,17 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
   sphere.frustumCulled = false;
   earth.add(sphere);
 
-  // graticule every 15°; the parallels at the poles are points on the globe and the map's upper and lower edges
+  // graticule every 15°; none at the poles, where the map ends at the frame's edge
   const mesh: Vec3[][] = [];
   const along = (from: number, to: number) => Array.from({ length: (to - from) / 5 + 1 }, (_, i) => from + i * 5);
   for (let lon = -180; lon < 180; lon += 15) mesh.push(along(-90, 90).map((lat) => placeOf([lon, lat], 1.001)));
-  for (let lat = -90; lat <= 90; lat += 15) mesh.push(along(-180, 180).map((lon) => placeOf([lon, lat], 1.001)));
+  for (let lat = -75; lat <= 75; lat += 15) mesh.push(along(-180, 180).map((lon) => placeOf([lon, lat], 1.001)));
   const meshMaterial = lineMaterial(shared, 0.16);
-  const meshLines = linesOf(segments(mesh), meshMaterial);
+  const meshLines = linesOf(segments(mesh), meshMaterial, shared);
   earth.add(meshLines);
 
   const bordersMaterial = lineMaterial(shared, 0.75);
-  const borderLines = linesOf(segments(WORLD_LINES.map((line) => line.map((at) => placeOf(at, 1.002)))), bordersMaterial);
+  const borderLines = linesOf(segments(WORLD_LINES.map((line) => line.map((at) => placeOf(at, 1.002)))), bordersMaterial, shared);
   earth.add(borderLines);
 
   const glowMaterial = new ShaderMaterial({
@@ -295,18 +289,6 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
   });
   const glow = new Mesh(new SphereGeometry(R * 1.18, 64, 48), glowMaterial);
   scene.add(glow);
-  const edgeMaterial = new ShaderMaterial({
-    vertexShader: EDGE_VERTEX,
-    fragmentShader: EDGE_FRAGMENT,
-    uniforms: { tint: glowMaterial.uniforms.tint, strength: { value: 0 }, reach: { value: EDGE_REACH } },
-    blending: AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-  });
-  const edge = new Mesh(new PlaneGeometry(2 * (Math.PI + EDGE_REACH), Math.PI + 2 * EDGE_REACH), edgeMaterial);
-  // in step with the sheet, just behind it
-  edge.position.z = 0.98;
-  earth.add(edge);
 
   const dots = new PointLayer(DOT_FRAGMENT, pixelRatio, shared);
   const rings = new PointLayer(RING_FRAGMENT, pixelRatio, shared);
@@ -319,7 +301,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
 
   // the fibre network, faint, under fibre pulses (shown in fibre mode)
   const networkMaterial = lineMaterial(shared, 0.4);
-  const networkLines = linesOf(segments([]), networkMaterial);
+  const networkLines = linesOf(segments([]), networkMaterial, shared);
   networkLines.visible = false;
   earth.add(networkLines);
   const heads = new PointLayer(DOT_FRAGMENT, pixelRatio, shared, true);
@@ -372,14 +354,12 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
   let height = 1;
   /** How far the camera stands from the globe's centre, and from the map. */
   const globeDistance = () => Math.max(1.4, (1 + 3.2 / view.zoom) * (camera.aspect < 1 ? 0.95 / camera.aspect : 1));
-  const mapDistance = () => (Math.max(Math.PI / 2, Math.PI / camera.aspect) * 1.06) / HALF_FOV / view.zoom;
-  /** Degrees the map can pan north or south before its edge passes the frame's. */
-  const mapPan = () => (Math.max(0, (Math.PI / 2) * 1.06 - mapDistance() * HALF_FOV) * 180) / Math.PI;
+  const mapDistance = () => height / 2 / view.mapScale() / HALF_FOV;
   const view: ViewControl = new ViewControl(
     canvas,
     {
-      perPixel: () => (0.006 / view.zoom) * (1 - view.flatness) + ((2 * mapDistance() * HALF_FOV) / height) * view.flatness,
-      panLimit: () => view.limit(mapPan()),
+      perPixel: () => (0.006 / view.zoom) * (1 - view.flatness) + (1 / view.mapScale()) * view.flatness,
+      size: () => ({ width, height }),
       tap: (x, y) => pickHandler?.(pickAt(x, y)),
       hover(at) {
         const id = at && hoverHandler ? pickAt(at.x, at.y) : null;
@@ -412,12 +392,10 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     earth.rotation.x = lat * (1 - f);
     earth.position.set(0, -lat * f, -f);
     camera.position.set(0, 0, globeDistance() * (1 - f) + mapDistance() * f);
-    // gone before the seam opens wide enough to see it inside
+    // a globe's: the map has no edge
     const globe = 1 - smoothstep(0, 0.04, f);
     glow.visible = globe > 0;
     glowMaterial.uniforms.strength.value = params.glow * globe;
-    edge.visible = f > 0.93;
-    edgeMaterial.uniforms.strength.value = params.glow * smoothstep(0.93, 1, f);
   }
 
   function pickAt(x: number, y: number): string | null {
@@ -429,11 +407,13 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     camera.updateMatrixWorld();
     return nearest(x - rect.left, y - rect.top, beacons, [...fixed, ...fading], (at) => {
       const [lon, lat, r] = placeOf(at);
-      const placed = unroll(turn(lon - shared.centre.value), lat, r, view.flatness);
-      const p = new Vector3(...placed.at).applyMatrix4(earth.matrixWorld);
-      const front = new Vector3(...placed.normal).transformDirection(earth.matrixWorld).dot(camera.position.clone().sub(p).normalize()) > 0.02;
-      const s = p.project(camera);
-      return { x: ((s.x + 1) / 2) * rect.width, y: ((1 - s.y) / 2) * rect.height, front };
+      return repeats(lon - shared.centre.value, reach(view.flatness)).map((l) => {
+        const placed = unroll(l, lat, r, view.flatness);
+        const p = new Vector3(...placed.at).applyMatrix4(earth.matrixWorld);
+        const front = new Vector3(...placed.normal).transformDirection(earth.matrixWorld).dot(camera.position.clone().sub(p).normalize()) > 0.02;
+        const s = p.project(camera);
+        return { x: ((s.x + 1) / 2) * rect.width, y: ((1 - s.y) / 2) * rect.height, front };
+      });
     });
   }
 
@@ -537,7 +517,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
       const material = lineMaterial(shared, 0.85);
       // a copy: a flight keeps the colour it was fired in
       (material.uniforms.color.value as Color).copy(colourOf(color));
-      const line = linesOf(segments([points.map(toPlace)]), material);
+      const line = linesOf(segments([points.map(toPlace)]), material, shared);
       line.geometry.setDrawRange(0, 2);
       arcs.add(line);
       const duration = still ? 1 : Math.max(1, options.duration ?? params.flight * 1000);
@@ -558,8 +538,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     },
     view: () => view.view(),
     setView(next) {
-      if (next.zoom !== undefined) view.apply({ zoom: next.zoom });
-      view.focus(next.lon ?? view.lon, next.lat ?? view.lat, false);
+      view.look(next);
     },
     onView(handler) {
       view.onChange(handler);

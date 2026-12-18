@@ -6,7 +6,7 @@ import { open } from '../../harness/napplet.ts';
 test.use({ launchOptions: { args: ['--disable-webgl', '--disable-3d-apis'] } });
 
 test('fibre mode runs on the 2D canvas fallback', async ({ page }) => {
-  const n = await open(page, 'monitor-globe', { size: [900, 600], scheme: 'dark' });
+  const n = await open(page, 'monitor-globe', { size: [900, 600], scheme: 'dark', config: { mode: 'one', 'relays-list': 'show' } });
   await expect(n.frame.getByTestId('globe')).toHaveAttribute('data-renderer', '2d');
   await n.frame.getByTestId('gear').click();
   await n.frame.locator('select[data-param="animation"]').selectOption('fibre');
@@ -20,7 +20,7 @@ test('fibre mode runs on the 2D canvas fallback', async ({ page }) => {
 });
 
 test('the 2D canvas fallback has the flat projection too', async ({ page }) => {
-  const n = await open(page, 'monitor-globe', { size: [900, 600], scheme: 'dark' });
+  const n = await open(page, 'monitor-globe', { size: [900, 600], scheme: 'dark', config: { mode: 'one', 'relays-list': 'show' } });
   await expect(n.frame.getByTestId('globe')).toHaveAttribute('data-renderer', '2d');
   await n.frame.getByTestId('projections').getByText('flat').click();
   await expect(n.frame.getByTestId('globe')).toHaveAttribute('data-flatness', '1');

@@ -15,7 +15,16 @@ import {
   type Concept,
   type Geometry,
 } from './choreo'
-import { adoptLate, dirOf, ensureBand, freeze, installChoreoRouter, originOf, snapshot } from './router'
+import {
+  adoptLate,
+  dirOf,
+  ensureBand,
+  freeze,
+  installChoreoRouter,
+  keepStyles,
+  originOf,
+  snapshot,
+} from './router'
 import { lateralEnter, lateralExit, lateralParts, lateralSign, SLIDE_PX } from './lateral'
 import { changedKeys, createFlasher, FIELD_CLASS, ROW_CLASS, STATIC_CLASS } from './flash'
 import { reveal } from './reveal'
@@ -345,6 +354,22 @@ describe('router (ClientRouter spike)', () => {
     const sub = second.added[0]![0] as FakeTl
     expect(sub.tweens.flatMap((t) => t.targets()).map((e) => (e as Element).textContent)).toEqual(['later'])
     r.uninstall()
+  })
+  it('keepStyles: the leaving page’s own stylesheets come back first in <head>', () => {
+    document.head.innerHTML =
+      '<style id="shared"></style><style id="page-a"></style><style id="page-b"></style>'
+    const before = Array.from(document.head.querySelectorAll('style'))
+    // Astro's head swap keeps what both pages share and drops the rest
+    before.slice(1).forEach((e) => e.remove())
+    document.head.insertAdjacentHTML('beforeend', '<style id="next"></style>')
+    const kept = keepStyles(document, before)
+    expect(kept.map((e) => e.id)).toEqual(['page-a', 'page-b'])
+    expect(Array.from(document.head.children).map((e) => e.id)).toEqual([
+      'page-a',
+      'page-b',
+      'shared',
+      'next',
+    ])
   })
   it('snapshot: an inert copy takes the live page’s place', () => {
     document.body.innerHTML = '<main id="main"><p>x</p><canvas width="5" height="5"></canvas></main>'

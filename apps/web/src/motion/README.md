@@ -28,9 +28,12 @@ How it works:
 - The exit starts while the next page is fetched (`before-preparation` loader).
 - The exit plays on an inert copy of the old `<main>` (`snapshot()`): it takes the live page's place at once, so the
   live islands can unmount on `before-swap` without tearing content out of the leaving page. The copy survives the
-  swap as the ghost, and the native view-transition animation is skipped.
+  swap as the ghost, and the native view-transition animation is skipped. The stylesheets only the leaving page
+  had (Astro's head swap drops them) are put back first in `<head>` until the ghost is gone (`keepStyles()`), so the
+  ghost never re-flows mid-exit. Island mounts and page scripts skip anything inside `.choreo-ghost`.
 - From the swap until its enter is built, the new `<main>` is held hidden (`nw-pre-enter`; a lateral move holds only
-  the sliding body), so it never paints before its turn.
+  the sliding body), so it never paints before its turn. Reduced motion holds it too: its short fade starts from
+  hidden, never from a painted page.
 - The enter starts at 50% of the exit (in real seconds: a reversed timeline reports a negative time scale), so the
   two overlap.
 - A block that contains other blocks (a table frame and its rows) joins the group of its earliest child, so it never
@@ -64,8 +67,10 @@ call `flushSync()` and then `adoptLate(el)` from `motion/router` right after mou
 
 - Before the enter has started, it is rebuilt on the live DOM, island included.
 - While it plays, the island's own blocks chain in with the page's concept, in the slot of the
-  static content they replaced: what had already arrived stays put, the rest arrives on time.
+  static content they replaced: the island's blocks start at least as far along as the share of the
+  replaced content that was already showing, so what had arrived stays shown and the rest arrives on time.
 - With no enter running (or motion off) it's a no-op.
 
 `tests/e2e/page-transitions.spec.ts` checks every page type in and out (scrubbed exits and enters,
-no survivors, no pop-in or flash, chained, not whole-page).
+no survivors, no pop-in, pop-out or flash, no re-flow of the leaving page, nothing un-shown, chained, not
+whole-page), plus island data that arrives mid-enter (a delayed `data.json`).

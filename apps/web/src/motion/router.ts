@@ -29,7 +29,12 @@ import { lateralEnter, lateralExit, lateralParts, lateralSign } from './lateral'
 import { keepRootAttrs } from './carry'
 
 type Timeline = ReturnType<Gsap['timeline']>
-type Child = { targets?: () => unknown[]; startTime?: () => number; kill?: () => void }
+type Child = {
+  targets?: () => unknown[]
+  startTime?: () => number
+  endTime?: (includeRepeats?: boolean) => number
+  kill?: () => void
+}
 type AdoptTl = Timeline & {
   add?: (child: unknown, at: number) => unknown
   time?: () => number
@@ -103,6 +108,17 @@ export function snapshot(live: HTMLElement): HTMLElement {
   return copy
 }
 
+/**
+ * Astro's head swap drops the stylesheets only the leaving page had (its page-scoped styles), which would
+ * re-flow the ghost mid-exit. Put them back first in <head> (the new page's rules still win a tie) until the
+ * ghost is removed; returns the re-inserted ones.
+ */
+export function keepStyles(doc: Document, before: Element[]): Element[] {
+  const dropped = before.filter((el) => !el.isConnected)
+  for (const el of dropped.reverse()) doc.head.prepend(el)
+  return dropped.reverse()
+}
+
 /** The scan concept's phosphor band (mockups shell.js renders it in the shell): one fixed, inert line. */
 export function ensureBand(doc: Document): HTMLElement {
   let band = doc.querySelector<HTMLElement>('body > .scanline')
@@ -145,7 +161,15 @@ export function installChoreoRouter(deps: RouterDeps) {
   const later = deps.later ?? ((fn, ms) => setTimeout(fn, ms))
   const sel = deps.mainSelector ?? 'main'
   const concept = deps.concept ?? (() => 'cascade' as Concept)
-  type Ghost = { el: HTMLElement; tl: Timeline | null; startedAt: number; swapped?: boolean; done?: boolean }
+  type Ghost = {
+    el: HTMLElement
+    tl: Timeline | null
+    startedAt: number
+    swapped?: boolean
+    done?: boolean
+    /** the leaving page's own stylesheets, kept while it is on screen (see keepStyles) */
+    css?: Element[]
+  }
   let ghost: Ghost | null = null
   let enter: Timeline | null = null
   let dir: Dir = 'forward'
@@ -164,14 +188,17 @@ export function installChoreoRouter(deps: RouterDeps) {
   let started = false // the enter in flight has begun playing
   let seq = 0 // navigations; a stale delayed start is ignored
   let held: { release: () => void } | null = null
-  const remove = (el: HTMLElement) => el.remove()
+  const remove = (g: Ghost) => {
+    g.el.remove()
+    g.css?.forEach((c) => c.remove())
+  }
   const dropGhost = (G: Gsap | null, fast = false) => {
     const g = ghost
     ghost = null
     if (!g) return
     g.tl?.kill()
-    if (fast && G) G.to(g.el, { opacity: 0, duration: 0.12, ease: EASE.exit, onComplete: () => remove(g.el) })
-    else remove(g.el)
+    if (fast && G) G.to(g.el, { opacity: 0, duration: 0.12, ease: EASE.exit, onComplete: () => remove(g) })
+    else remove(g)
   }
   /**
    * Between Astro's swap and page-load the new <main> would paint in full, then vanish when its enter applies the
@@ -272,16 +299,19 @@ export function installChoreoRouter(deps: RouterDeps) {
       return
     }
     e.viewTransition?.skipTransition?.()
+    const sheets = Array.from(doc.head.querySelectorAll('link[rel="stylesheet"], style'))
     e.swap = () => {
       orig()
       restore()
+      if (ghost === g && !g.done) g.css = keepStyles(doc, sheets)
       const fresh = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
-      if (fresh && deps.mode() === 'full') hold(fresh)
+      if (fresh && deps.mode() !== 'off') hold(fresh) // reduced too: its fade starts from hidden, never from a painted page
       // Astro replaces the body: the band keeps sweeping over the new page (scan's enter starts with it)
       if (band && !band.isConnected) doc.body.append(band)
       if (ghost !== g) return
       if (g.done) {
         ghost = null // a finished lateral exit has nothing left to show
+        g.css?.forEach((c) => c.remove())
         return
       }
       g.swapped = true
@@ -371,19 +401,34 @@ export function installChoreoRouter(deps: RouterDeps) {
     if (!list.length || !def.enter) return true
     const now = Math.max(0, tl.time?.() ?? 0)
     let at = Infinity
+    let gone = 0
+    let begun = 0 // of the replaced content's tweens, those that had already started showing it
     for (const tw of tl.getChildren?.(false, true, true) ?? []) {
-      const gone = tw.targets?.().some((t: unknown) => t instanceof Element && !t.isConnected)
-      if (gone) {
-        at = Math.min(at, tw.startTime?.() ?? now)
-        tw.kill?.()
-      }
+      if (!tw.targets?.().some((t: unknown) => t instanceof Element && !t.isConnected)) continue
+      const t0 = tw.startTime?.() ?? now
+      at = Math.min(at, t0)
+      gone++
+      if (t0 <= now) begun++
+      tw.kill?.()
     }
     if (!Number.isFinite(at)) at = now
     const sub = G.timeline({ paused: true })
     def.enter(sub, groupsOf(list, geo), { dir, origin: null, geo })
-    tl.add(sub, at)
+    // what had already arrived stays shown: the island's blocks are at least as far along as the share of the
+    // replaced content that was showing (the island usually has more blocks than the static stand-in it replaces)
+    let t = Math.max(0, now - at)
+    if (gone && begun) {
+      const ends = (sub.getChildren?.(false, true, true) ?? [])
+        .map((c) => c.endTime?.() ?? 0)
+        .sort((a, b) => a - b)
+      const k = Math.ceil((begun / gone) * ends.length) - 1
+      if (k >= 0 && k < ends.length) t = Math.max(t, ends[k]!)
+    }
+    // the parent's playhead drives the child: place it where the parent's time maps to t (GSAP shifts the
+    // parent's children and playhead together when that is before its zero, so nothing already shown moves)
+    tl.add(sub, now - t)
     sub.play()
-    sub.totalTime?.(Math.max(0, now - at)) // render at once at the playhead: no frame of wrong state
+    sub.totalTime?.(t) // render at once at the playhead: no frame of wrong state
     return true
   }
   const listen = deps.listen !== false

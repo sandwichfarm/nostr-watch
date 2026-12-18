@@ -7,7 +7,7 @@ import { config } from './index.ts'
 describe('config defaults', () => {
   it('validates and matches the plan defaults', () => {
     const c = resolveConfig()
-    expect(c.sources.defaultOrder).toEqual(['nip66', 'rest', 'cvm'])
+    expect(c.sources.defaultOrder).toEqual(['rest', 'cvm', 'nip66'])
     expect(c.snapshot.mode).toBe('auto')
     expect(c.nip66.freshnessMultiplier).toBe(1.1)
     expect(c.ui.skin).toBe('refined-graphite')

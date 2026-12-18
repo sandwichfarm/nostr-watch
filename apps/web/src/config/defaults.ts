@@ -24,9 +24,10 @@ export const DEFAULT_MONITORS = [...NOSTR_WATCH_MONITORS, FISHERMAN]
 export const DEFAULTS: NwConfig = {
   site: { url: 'https://nostr.watch', name: 'nostr.watch', snapshotCadence: '6h' },
   sources: {
-    enabled: ['nip66', 'rest', 'cvm'],
-    // NIP-66 first while the API is paid; flip with NW_SOURCES__DEFAULT_ORDER=rest,nip66,cvm.
-    defaultOrder: ['nip66', 'rest', 'cvm'],
+    enabled: ['rest', 'cvm', 'nip66'],
+    // The API and CVM answer the whole list, judged server-side; NIP-66 is the last live source. Override with
+    // NW_SOURCES__DEFAULT_ORDER=nip66,rest,cvm.
+    defaultOrder: ['rest', 'cvm', 'nip66'],
     order: {
       'relays.live': ['nip66'],
       'relays.observations': ['nip66'],

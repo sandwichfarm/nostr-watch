@@ -36,13 +36,23 @@ function fixtureFetch(routes: Record<string, unknown>): typeof fetch {
   }) as typeof fetch
 }
 
+// the recorded page is the whole list here; the server's availability lists are derived from its rows
+const recorded = json('rest/relays-detailed.json') as { relays: { relayUrl: string }[] }
+const listed = recorded.relays.map((r) => r.relayUrl)
+const lists = {
+  online: { relays: listed.slice(0, -1), total: listed.length - 1 },
+  offline: { relays: listed.slice(-1), total: 1 },
+}
 const restRoutes = {
-  '/relays/detailed': json('rest/relays-detailed.json'),
+  '/relays/detailed': { ...recorded, total: listed.length },
+  '/relays/online': lists.online,
+  '/relays/offline': lists.offline,
   '/relays/state': json('rest/relay-state.json'),
   '/monitors': json('rest/monitors.json'),
 }
 const cvmTools: Record<string, unknown> = {
-  'relays/list/detailed': json('cvm/relays-list-detailed.json'),
+  'relays/online': { structuredContent: lists.online },
+  'relays/offline': { structuredContent: lists.offline },
   'relays/state': json('cvm/relays-state.json'),
   'monitors/list': json('cvm/monitors-list.json'),
 }
@@ -78,7 +88,8 @@ function assertShape(p: RelayPatch) {
   if (p.rtt)
     for (const v of Object.values(p.rtt)) expect(v === null || (typeof v === 'number' && v >= 0)).toBe(true)
   if (p.state) expect(['online', 'stale', 'offline']).toContain(p.state)
-  if (p.software) expect(p.software.family === null || /^[a-z0-9._-]+$/i.test(p.software.family)).toBe(true)
+  if (p.software?.family !== undefined)
+    expect(p.software.family === null || /^[a-z0-9._-]+$/i.test(p.software.family)).toBe(true)
 }
 
 describe(`shared source contract (target: ${target})`, () => {

@@ -2,7 +2,6 @@
 // differs between them. Relay addresses go through the relay-path codec and are never shown as they were typed.
 import { isBlockedRelay, normalizeRelayUrl, relayPath } from '../../domain/relay-path.ts'
 import { relayKey } from '../../sources/contract.ts'
-import { access } from '../../table/fields.ts'
 import type { RelayRow } from '../../table/row.ts'
 
 export const MAX_COMPARE = 4
@@ -141,10 +140,14 @@ export const TEXT_FIELDS: CompareField[] = [
   { key: 'software', label: 'software', get: (r) => r.software.family },
   { key: 'version', label: 'version', get: (r) => r.software.version },
 ]
-/** The table's access, except where no monitor reported a nip list, a nip-11 document or a requirement: unknown. */
+/**
+ * The access column as the table shows it: what the relay requires (supporting nip-42 is not requiring it). Unknown
+ * where no monitor reported a requirement, a nip list or a nip-11 document.
+ */
 export const accessOf = (r: RelayRow): string | null => {
-  const a = access(r)
-  return a === 'open' && !r.nips.length && !r.info?.nip11 ? null : a
+  if (r.requirements.payment) return 'paid'
+  if (r.requirements.auth) return 'auth'
+  return r.nips.length || r.info?.nip11 ? 'open' : null
 }
 export const PLACE_FIELDS: CompareField[] = [
   { key: 'country', label: 'country', get: (r) => r.country ?? r.cc },

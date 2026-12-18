@@ -1561,8 +1561,9 @@
 
 <div class="compare-bar" hidden={!selected.length}>
   <span class="sel-info" id="compare-why"
-    >{selected.length} selected (max 4){#if !compareTo}
-      · {selected.length < 2 ? 'select one more to compare' : 'these addresses can’t be compared'}{/if}</span
+    >{selected.length} selected (max 4){#if !compareTo}{' · '}{selected.length < 2
+        ? 'select one more to compare'
+        : 'these addresses can’t be compared'}{/if}</span
   >
   {#if compareTo}<a class="btn" href={compareTo} onclick={() => keepSelection(selected)}>compare</a
     >{:else}<button class="btn" disabled aria-describedby="compare-why">compare</button>{/if}

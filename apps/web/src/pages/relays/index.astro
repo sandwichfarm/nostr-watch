@@ -111,6 +111,13 @@ const pool = (nw.length ? nw : snap.monitors).length
     gap: 8px;
     padding: 6px 0 0;
   }
+  .relays-host .compare-bar .btn:disabled {
+    color: var(--muted);
+    border-style: dashed;
+    border-color: var(--border);
+    background: none;
+    cursor: not-allowed;
+  }
   .relays-host .compare-bar[hidden] {
     display: none;
   }

@@ -99,6 +99,7 @@ it('readings: the longest usable series, drawn on a given scale', () => {
 it('access is unknown when nothing was reported, never a guess', () => {
   const row = (o: object) => toRow({ url: 'wss://a.com/', ...o })!
   expect(accessOf(row({}))).toBeNull()
-  expect(accessOf(row({ nips: [1] }))).toBe('open')
-  expect(accessOf(row({ requirements: { payment: true } }))).toBe('paid')
+  expect(accessOf(row({ nips: [1, 42] }))).toBe('open')
+  expect(accessOf(row({ requirements: { auth: true } }))).toBe('auth')
+  expect(accessOf(row({ requirements: { payment: true, auth: true } }))).toBe('paid')
 })

@@ -1,4 +1,15 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+/** the names a set chooser (RichSelect, qol item 13) offers: open it, read the options, close it */
+async function setNames(page: Page, name: string) {
+  await page.getByRole('combobox', { name, exact: true }).click()
+  const names = await page
+    .getByRole('listbox', { name, exact: true })
+    .locator('[data-value] .rs-t')
+    .allTextContents()
+  await page.keyboard.press('Escape')
+  return names
+}
 
 // A preset's identity is its content: saving, importing or creating a copy of an existing preset (built-in or
 // yours) is refused with what it matches, and offers to open or rename that preset instead.
@@ -8,7 +19,6 @@ test('presets: duplicates are refused with open and rename', async ({ page }) =>
   await page.getByRole('button', { name: 'columns' }).click()
   const pop = page.getByRole('dialog', { name: 'columns' })
   const name = pop.getByRole('textbox', { name: 'column set name' })
-  const sets = pop.getByRole('combobox', { name: 'column set' })
 
   // the default columns are the built-in "default" set
   await name.fill('mine')
@@ -16,19 +26,20 @@ test('presets: duplicates are refused with open and rename', async ({ page }) =>
   const note = pop.getByRole('status')
   await expect(note).toContainText('the built-in preset “default”')
   await expect(note.getByRole('button', { name: /^rename it/ })).toHaveCount(0)
-  await expect(sets.locator('option', { hasText: 'mine' })).toHaveCount(0)
+  expect(await setNames(page, 'column set')).not.toContain('mine')
 
   // a set of your own saves once; the same columns again are refused, and can be renamed from the message
   await pop.getByRole('checkbox', { name: 'seen', exact: true }).uncheck()
   await name.fill('mine')
   await pop.getByRole('button', { name: 'save set' }).click()
-  await expect(sets.locator('option', { hasText: 'mine' })).toHaveCount(1)
+  await expect.poll(() => setNames(page, 'column set')).toContain('mine')
   await name.fill('without seen')
   await pop.getByRole('button', { name: 'save set' }).click()
   await expect(note).toContainText('your preset “mine”')
   await note.getByRole('button', { name: 'rename it to “without seen”' }).click()
-  await expect(sets.locator('option', { hasText: 'without seen' })).toHaveCount(1)
-  await expect(sets.locator('option', { hasText: /^mine/ })).toHaveCount(0)
+  const after = await setNames(page, 'column set')
+  expect(after).toContain('without seen')
+  expect(after).not.toContain('mine')
 
   // "open it" applies the matching preset
   await pop.getByRole('checkbox', { name: 'seen', exact: true }).check()

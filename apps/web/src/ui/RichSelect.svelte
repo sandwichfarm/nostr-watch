@@ -79,12 +79,17 @@
     o.value.toLowerCase().includes(needle) ||
     text(o).toLowerCase().includes(needle) ||
     !!o.desc?.toLowerCase().includes(needle)
-  const exact = (o: RichOption) => o.value.toLowerCase() === needle || text(o).toLowerCase() === needle
+  /** exact match first, then prefix, then anywhere; shorter first within each (stable otherwise) */
+  const rank = (o: RichOption) => {
+    const t = text(o).toLowerCase()
+    const v = o.value.toLowerCase()
+    return t === needle || v === needle ? 0 : t.startsWith(needle) || v.startsWith(needle) ? 1 : 2
+  }
 
   /** what the list shows, in order: (inline) selected first, then matches, exact ones first */
   const list = $derived.by((): RichOption[] => {
     const m = options.filter(hit)
-    if (needle) m.sort((a, b) => Number(exact(b)) - Number(exact(a)))
+    if (needle) m.sort((a, b) => rank(a) - rank(b) || text(a).length - text(b).length)
     if (!inline) return m
     const pinned = chosen.map((v) => byValue.get(v) ?? { value: v })
     const rest = m.filter((o) => !chosen.includes(o.value))
@@ -208,6 +213,13 @@
     open = true
     await tick()
     panel?.showPopover?.()
+    // the panel grows to its content: keep it inside the viewport (and above the trigger when there is no room below)
+    const pr = panel?.getBoundingClientRect()
+    if (pr?.width) {
+      const left = Math.max(8, Math.min(at.left, innerWidth - pr.width - 8))
+      const top = pr.bottom > innerHeight - 8 && r.top - pr.height - 4 > 8 ? r.top - pr.height - 4 : at.top
+      at = { ...at, left: Math.round(left), top: Math.round(top) }
+    }
     const i = list.findIndex((o) => o.value === value)
     active = seed ? (total ? 0 : -1) : i
     steered = i >= 0
@@ -305,7 +317,7 @@
       onkeydown={filterable ? undefined : onkey}
     >
       {#each list as o, i (o.value)}{@render option(o, i)}{/each}
-      {#if !list.length}<span class="faint rs-empty"
+      {#if !list.length}<span class="muted rs-empty"
           >{needle && custom?.(needle) != null ? `↵ adds “${q.trim()}”` : 'nothing matches'}</span
         >{/if}
     </div>
@@ -327,7 +339,7 @@
     aria-controls={`${id}-panel`}
     onclick={() => (open ? close(true) : void show())}
     onkeydown={onTriggerKey}
-    ><span class={['rs-val', !current && 'faint']}>{current || placeholder}</span><span
+    ><span class={['rs-val', !current && 'muted']}>{current || placeholder}</span><span
       class="rs-caret"
       aria-hidden="true">▾</span
     ></button
@@ -372,7 +384,7 @@
             {#each g.items as { o, i } (o.value)}{@render option(o, i)}{/each}
           {/if}
         {/each}
-        {#if !list.length}<div class="faint rs-empty">nothing matches</div>{/if}
+        {#if !list.length}<div class="muted rs-empty">nothing matches</div>{/if}
         {#if acts.length}
           <div class="rs-grp rs-acts" role="group" aria-label={actionsLabel}>
             <div class="px-label rs-h" aria-hidden="true">{actionsLabel}</div>
@@ -521,7 +533,7 @@
   }
   .rs-h {
     padding: 8px 8px 3px;
-    color: var(--faint);
+    color: var(--muted);
   }
   .rs-item {
     display: flex;

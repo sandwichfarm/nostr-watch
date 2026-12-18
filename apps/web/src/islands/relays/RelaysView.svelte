@@ -3,7 +3,7 @@
   // two rows of chrome, then a virtualised `table.dt`, cards, charts, or the monitor-globe napplet for the map (its own selector: flat or globe), over the
   // snapshot and kept live by NIP-66. State lives in the URL; presets persist locally; rows flash like the old site.
   // The island's nodes sit directly in `main.app-main`, so the shell's `.app-head` / `.viewhost` rules apply.
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import {
     Virtualizer,
     elementScroll,
@@ -16,6 +16,7 @@
     COLUMNS,
     COLUMN_GROUPS,
     DEFAULT_COLUMNS,
+    GROUPS,
     MOBILE_COLUMNS,
     columnByKey,
     type Column,
@@ -260,10 +261,102 @@
     if (!o) optionCache.set(f, (o = valueOptions(f)))
     return o
   }
+  /** the rule's field picker (qol item 13): every filterable field, under the column picker's groups */
+  const TYPE_DESC: Record<string, string> = {
+    num: 'number',
+    enum: 'one of a list',
+    text: 'text',
+    bool: 'yes / no',
+    nips: 'nip list',
+    date: 'time ago',
+  }
+  const fieldOptions: RichOption[] = Object.entries(fields).map(([k, f]) => {
+    const g = columnByKey(k)?.group
+    return {
+      value: k,
+      label: f.label,
+      desc: TYPE_DESC[f.type],
+      group: GROUPS.find((x) => x.key === g)?.label ?? 'other',
+    }
+  })
+  fieldOptions.sort(
+    (a, b) => GROUPS.findIndex((g) => g.label === a.group) - GROUPS.findIndex((g) => g.label === b.group),
+  )
+  const opOptions = (f: string): RichOption[] =>
+    OPS[fields[f]!.type].map((op) => ({ value: op, label: OP_LABEL[op] ?? op }))
+  /** the set chooser's choices: built-in and saved sets, each described by its fields */
+  const setOptions = $derived(
+    colSets.map((c) => ({
+      value: c.id,
+      label: c.name,
+      group: c.builtin ? 'built-in' : 'yours',
+      desc: c.cols.map((k) => columnByKey(k)?.label ?? k).join(', '),
+    })),
+  )
+  /** the set the picker currently shows, if it is exactly one of them */
+  const currentSet = $derived(colSets.find((c) => c.cols.join() === picked.join())?.id ?? '')
+
+  // ---- create a preset (qol item 13 actions) ----
+  /** "from current view": the filter as a preset and the columns (or card fields) as a set, one name */
+  let viewForm = $state(false)
+  let viewName = $state('')
+  let viewMsg = $state('')
+  function saveView() {
+    const n = viewName.trim()
+    if (!n) return
+    const filter = $state.snapshot(st.filter) as Group
+    const set = [...picked]
+    const view = cards ? 'cards' : 'table'
+    const fdup = presets.duplicateOf(filter)
+    const sdup = presets.duplicateSetOf(set, view)
+    if (fdup && sdup) return void (dupNote = { where: 'view', preset: fdup, set: sdup })
+    const said: string[] = []
+    if (fdup) said.push(`the filters match ${whose(fdup)}`)
+    else {
+      const p = presets.saveFilter(n, filter)
+      presetList = presets.filters().map((p) => ({ ...p }))
+      push({ preset: p.id })
+      said.push(`filters saved as preset “${n}”`)
+    }
+    if (sdup) said.push(`the ${pickerName} match ${whose(sdup)}`)
+    else {
+      presets.saveColumns(n, set, view)
+      setsVersion++
+      said.push(`${pickerName} saved as set “${n}”`)
+    }
+    viewMsg = `${said.join('; ')}.`
+    viewName = ''
+    viewForm = false
+  }
+  /** "new filters…": a guided pass through the filter builder (pick fields, set conditions, name, save) */
+  let guide: { filter: Group; preset: TableState['preset'] } | null = $state(null)
+  let filterBtn: HTMLButtonElement | undefined = $state()
+  const guideStep = $derived(!st.filter.items.length ? 1 : !presetName.trim() ? 2 : 3)
+  function startGuide() {
+    guide = { filter: $state.snapshot(st.filter) as Group, preset: st.preset }
+    presetName = ''
+    dupNote = null
+    push({ filter: { mode: 'and', items: [] }, preset: null })
+    pop = null
+    if (filterBtn) placePop('filter', filterBtn)
+    void tick().then(() =>
+      document.querySelector<HTMLElement>('[role="combobox"][aria-label="pick a field"]')?.focus(),
+    )
+  }
+  function cancelGuide() {
+    const g = guide
+    guide = null
+    if (g) push({ filter: g.filter, preset: g.preset })
+  }
   /** a NIP typed in that the data lacks (a new or rare one): 1–3 digits */
   const nipTyped = (t: string) => (/^\d{1,3}$/.test(t.trim()) ? String(Number(t.trim())) : null)
   /** a save (or an imported link) that matched an existing preset: shown with "open it" and "rename it" */
-  let dupNote: { where: 'filter' | 'cols'; preset: FilterPreset | ColumnPreset } | null = $state(null)
+  let dupNote: {
+    where: 'filter' | 'cols' | 'view'
+    preset: FilterPreset | ColumnPreset
+    /** "from current view": the set that matched too */
+    set?: ColumnPreset
+  } | null = $state(null)
   let notice = $state('')
   const whose = (p: { builtin?: boolean; name: string }) =>
     `${p.builtin ? 'the built-in' : 'your'} preset “${p.name}”`
@@ -272,17 +365,23 @@
     if (!d) return
     if ('filter' in d.preset) push({ filter: d.preset.filter, preset: d.preset.id })
     else setPicked([...d.preset.cols])
+    if (d.set) setPicked([...d.set.cols])
     dupNote = null
+    viewForm = false
   }
+  const dupName = (d: typeof dupNote) =>
+    d?.where === 'filter' ? presetName : d?.where === 'view' ? viewName : colSetName
   function renameDup() {
     const d = dupNote
-    const n = (d?.where === 'filter' ? presetName : colSetName).trim()
+    const n = dupName(d).trim()
     if (!d || d.preset.builtin || !n) return
     presets.rename(d.preset.id, n)
     presetList = presets.filters().map((p) => ({ ...p }))
     setsVersion++
+    if (d.set && !d.set.builtin) presets.rename(d.set.id, n)
     presetName = ''
     colSetName = ''
+    viewName = ''
     dupNote = null
   }
   const savePreset = () => {
@@ -293,6 +392,7 @@
     presetList = presets.filters().map((p) => ({ ...p }))
     presetName = ''
     push({ preset: p.id })
+    guide = null
     pop = null
   }
   const setPicked = (next: string[]) => push(cards ? { fields: next } : { cols: next })
@@ -320,11 +420,16 @@
   /** Open a popover under its button (js/table.js › placeUnder): fixed, so a scrolling toolbar never clips it. */
   function openPop(which: NonNullable<typeof pop>, e: MouseEvent) {
     dupNote = null
+    viewForm = false
+    viewMsg = ''
     if (pop === which) {
       pop = null
       return
     }
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    placePop(which, e.currentTarget as HTMLElement)
+  }
+  function placePop(which: NonNullable<typeof pop>, el: HTMLElement) {
+    const r = el.getBoundingClientRect()
     popAt = {
       top: Math.round(r.bottom + 6),
       left: Math.round(Math.max(8, Math.min(r.left, innerWidth - 448))),
@@ -692,6 +797,7 @@
       {/each}
       <div class="anchor">
         <button
+          bind:this={filterBtn}
           class="btn ghost sm"
           aria-haspopup="dialog"
           aria-expanded={pop === 'filter'}
@@ -744,9 +850,21 @@
     style:left={`${popAt.left}px`}
   >
     <div class="pop-head">
-      <h3 class="px-label">filter</h3>
+      <h3 class="px-label">{guide ? 'new preset' : 'filter'}</h3>
       <span class="spacer"></span><span class="muted">{fmtN(shown.length)} match</span>
     </div>
+    {#if guide}
+      <div class="fb-guide" role="group" aria-label="new preset steps">
+        <ol>
+          {#each ['pick a field', 'set its condition', 'name it and save'] as t, k (t)}
+            <li aria-current={guideStep === k + 1 ? 'step' : undefined} class={[guideStep > k + 1 && 'done']}>
+              {t}
+            </li>
+          {/each}
+        </ol>
+        <button class="btn ghost xs" onclick={cancelGuide}>cancel</button>
+      </div>
+    {/if}
     <div class="fb-group">
       <div class="fb-mode">
         <span class="muted">match</span>
@@ -769,32 +887,25 @@
         {:else}
           {@const fd = fields[it.f]!}
           <div class="fb-rule">
-            <select
-              class="in xs"
-              aria-label="field"
+            <RichSelect
+              label="field"
+              options={fieldOptions}
               value={it.f}
-              onchange={(e) => {
-                const f = e.currentTarget.value
+              onchange={(f) => {
                 const op = OPS[fields[f]!.type][0]!
                 updateRule(i, { f, op, v: defaultValue(f, op) })
               }}
-            >
-              {#each Object.entries(fields) as [k, f] (k)}<option value={k}>{f.label}</option>{/each}
-            </select>
-            <select
-              class="in xs"
-              aria-label="operator"
+            />
+            <RichSelect
+              label="operator"
+              options={opOptions(it.f)}
               value={it.op}
-              onchange={(e) => {
-                const op = e.currentTarget.value
+              onchange={(op) =>
                 updateRule(
                   i,
                   (op === 'between') !== (it.op === 'between') ? { op, v: defaultValue(it.f, op) } : { op },
-                )
-              }}
-            >
-              {#each OPS[fd.type] as op (op)}<option value={op}>{OP_LABEL[op] ?? op}</option>{/each}
-            </select>
+                )}
+            />
             {#if fd.type === 'num'}
               {#if it.op === 'between'}
                 <span class="row"
@@ -861,7 +972,20 @@
         {/if}
       {/each}
       <div class="fb-add">
-        <button class="btn ghost xs" onclick={addRule}><UiIcon name="plus" />rule</button>
+        {#if guide && !st.filter.items.length}
+          <RichSelect
+            label="pick a field"
+            placeholder="pick a field…"
+            options={fieldOptions}
+            value=""
+            onchange={(f) => {
+              const op = OPS[fields[f]!.type][0]!
+              setFilter({ ...st.filter, items: [{ f, op, v: defaultValue(f, op) }] })
+            }}
+          />
+        {:else}
+          <button class="btn ghost xs" onclick={addRule}><UiIcon name="plus" />rule</button>
+        {/if}
       </div>
     </div>
     <div class="pop-foot">
@@ -980,18 +1104,67 @@
     <div class="pop-head">
       <h3 class="px-label">{cards ? 'card fields' : 'columns'}</h3>
       <span class="spacer"></span>
-      <select
-        class="in xs"
-        aria-label={cards ? 'field set' : 'column set'}
-        onchange={(e) => {
-          const s = colSets.find((c) => c.id === e.currentTarget.value)
-          if (s) setPicked([...s.cols])
+      <RichSelect
+        label={cards ? 'field set' : 'column set'}
+        options={setOptions}
+        value={currentSet}
+        placeholder="choose a set…"
+        actionsLabel="create preset"
+        actions={[
+          {
+            id: 'from-view',
+            label: 'create preset → from current view',
+            desc: `this filter (${countRules(st.filter)} rule${countRules(st.filter) === 1 ? '' : 's'}) and these ${pickerName}`,
+            run: () => {
+              viewForm = true
+              viewMsg = ''
+              dupNote = null
+              void tick().then(() =>
+                document.querySelector<HTMLElement>('[aria-label="new preset name"]')?.focus(),
+              )
+            },
+          },
+          {
+            id: 'new-filters',
+            label: 'create preset → new filters…',
+            desc: 'pick fields, set conditions, name it, save',
+            run: startGuide,
+          },
+        ]}
+        onchange={(id) => {
+          const c = colSets.find((x) => x.id === id)
+          if (c) setPicked([...c.cols])
+        }}
+      />
+    </div>
+    {#if viewForm}
+      <form
+        class="cp-create"
+        aria-label="create preset from current view"
+        onsubmit={(e) => {
+          e.preventDefault()
+          saveView()
         }}
       >
-        <option value="">choose a set…</option>
-        {#each colSets as s (s.id)}<option value={s.id}>{s.name}{s.builtin ? '' : ' ·'}</option>{/each}
-      </select>
-    </div>
+        <span class="muted"
+          >save this filter ({countRules(st.filter)} rule{countRules(st.filter) === 1 ? '' : 's'}) and these {pickerName}
+          as</span
+        >
+        <input
+          class="in xs"
+          aria-label="new preset name"
+          maxlength="40"
+          placeholder="name"
+          bind:value={viewName}
+        />
+        <button class="btn primary xs" type="submit" disabled={!viewName.trim()}>create</button>
+        <button class="btn ghost xs" type="button" onclick={() => ((viewForm = false), (dupNote = null))}
+          >cancel</button
+        >
+        {#if dupNote?.where === 'view'}{@render dupBox()}{/if}
+      </form>
+    {/if}
+    {#if viewMsg}<p class="muted cp-made" role="status">{viewMsg}</p>{/if}
     {#snippet colRow(c: Column, on: boolean)}
       <div class={['cp-row', !on && 'off']} data-col-key={c.key}>
         <span class="grip" aria-hidden="true"></span>
@@ -1049,13 +1222,15 @@
 {#snippet dupBox()}
   {#if dupNote}
     <div class="dup-note" role="status" data-dup={dupNote.preset.id}>
-      <span>This matches {whose(dupNote.preset)}; it was not saved again.</span>
+      <span
+        >This matches {whose(dupNote.preset)}{#if dupNote.set}{` and ${whose(dupNote.set)}`}{/if}; it was not
+        saved again.</span
+      >
       <button class="btn xs" onclick={openDup}>open it</button>
       {#if !dupNote.preset.builtin}<button
           class="btn ghost xs"
           onclick={renameDup}
-          disabled={!(dupNote.where === 'filter' ? presetName : colSetName).trim()}
-          >rename it to “{(dupNote.where === 'filter' ? presetName : colSetName).trim()}”</button
+          disabled={!dupName(dupNote).trim()}>rename it to “{dupName(dupNote).trim()}”</button
         >{/if}
     </div>
   {/if}

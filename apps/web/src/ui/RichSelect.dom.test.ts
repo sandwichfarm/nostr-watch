@@ -35,18 +35,15 @@ describe('RichSelect inline (filter values, qol item 19)', () => {
     expect(values(lb)).toContain('50')
   })
 
-  it('narrows the list as you type, exact match first', async () => {
+  it('narrows the list as you type: exact, then prefix, then anywhere', async () => {
     const { ui } = mount({ mode: 'inline', label: 'nips values', options: nips, value: [] })
     await fireEvent.input(ui.getByRole('combobox', { name: 'filter nips values' }), {
       target: { value: '5' },
     })
     const lb = ui.getByRole('listbox')
+    // exact first, then prefix matches, then the rest, shorter first
     expect(values(lb)).toEqual([
       '5',
-      '15',
-      '25',
-      '35',
-      '45',
       '50',
       '51',
       '52',
@@ -57,6 +54,10 @@ describe('RichSelect inline (filter values, qol item 19)', () => {
       '57',
       '58',
       '59',
+      '15',
+      '25',
+      '35',
+      '45',
     ])
   })
 

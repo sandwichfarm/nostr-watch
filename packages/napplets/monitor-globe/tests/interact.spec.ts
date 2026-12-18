@@ -125,3 +125,26 @@ test('monitors: rings by schedule, and an active ring for one that publishes', a
   await publish(n, located[0], 'wss://anything.example');
   await expect(n.frame.getByTestId('active-ring')).toHaveCount(1);
 });
+
+test("a monitor where relays group is drawn above their badge, and it is what the pointer finds", async ({ page }) => {
+  const n = await start(page, { config: { layer: 'relays', projection: 'flat', rotation: 0, paused: true } });
+  await expect.poll(async () => Number(await stage(n).getAttribute('data-groups'))).toBeGreaterThan(0);
+  await expect.poll(() => n.frame.getByTestId('monitor-mark').count()).toBeGreaterThan(0);
+  // a monitor whose mark lies on a relays' badge
+  const under = await n.frame.getByTestId('stage').evaluate((el) => {
+    const doc = el.ownerDocument;
+    const badges = [...doc.querySelectorAll('[data-testid="group"] circle')].map((c) => c.getBoundingClientRect());
+    for (const m of doc.querySelectorAll('[data-testid="monitor-mark"]')) {
+      const r = m.getBoundingClientRect();
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+      if (badges.some((b) => x > b.left && x < b.right && y > b.top && y < b.bottom)) return m.getAttribute('data-id');
+    }
+    return null;
+  });
+  expect(under, 'a monitor sits under a relays badge in the fixtures').not.toBeNull();
+  const mark = n.frame.locator(`[data-testid="monitor-mark"][data-id="${under}"]`);
+  const box = (await mark.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(n.frame.getByTestId('tip')).toBeVisible();
+  await expect(n.frame.getByTestId('tip')).not.toContainText('relays');
+});

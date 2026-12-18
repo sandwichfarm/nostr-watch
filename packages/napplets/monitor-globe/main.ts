@@ -573,6 +573,13 @@ function regroup(): void {
   if (was) focus((focusMember && groupOf(groups, focusMember)?.id) || (groups.some((g) => g.id === was) ? was : null));
 }
 
+/** A monitor drawn over the canvas, in the `marker` setting's colour (empty: the accent, from CSS). */
+function monitorMark(id: string): SVGGElement {
+  const el = svg('g', { class: 'mg-mon', 'data-testid': 'monitor-mark', 'data-id': id }, svg('circle', { r: 5 }), svg('circle', { class: 'dot', r: 1.6 }));
+  if (/^#[0-9a-f]{6}$/i.test(now.marker)) el.style.setProperty('--mon', now.marker);
+  return el;
+}
+
 type Drawn = { el: SVGGElement; at: LonLat; id: string };
 let drawn: Drawn[] = [];
 const focusRing = svg('circle', { class: 'mg-focus', r: 10, 'data-testid': 'focus-ring' });
@@ -600,6 +607,8 @@ function drawMarks(): void {
     }
     if (seen) parts.push(svg('circle', { class: `mg-seen${g.members.some((m) => fresh.has(m.id)) ? ping(g.members.find((m) => fresh.has(m.id))!.id) : ''}`, r: n > 1 ? r + 3 : 7, 'data-testid': 'seen-ring', 'data-id': g.id, 'data-seen': seen }));
     if (active) parts.push(svg('circle', { class: 'mg-active', r: n > 1 ? r + 4 : 13, 'data-testid': 'active-ring', 'data-id': g.id, 'data-active': active }));
+    // a lone monitor among relays: drawn again above the relays' badges, which would hide its beacon
+    if (n === 1 && g.kind === 'monitor' && plotted?.relays.length) parts.push(monitorMark(g.id));
     if (n > 1) parts.push(svg('g', { class: `mg-group mg-group-${g.kind}`, 'data-testid': 'group', 'data-id': g.id, 'data-count': n, 'data-splittable': String(g.splittable) }, svg('circle', { r }), svg('text', { 'text-anchor': 'middle', dy: '0.35em' }, String(n))));
     if (parts.length) add(g.id, g.at, ...parts);
   }
@@ -663,6 +672,12 @@ function showTip(g: Group | null, at: { x: number; y: number }, via: 'pointer' |
 function groupAt(id: string | null, x: number, y: number): Group | null {
   const box = stage.getBoundingClientRect();
   const [px, py] = [x - box.left, y - box.top];
+  // a lone monitor drawn over a relays' badge is on top: it is what is under the pointer
+  if (plotted?.relays.length) for (const g of groups) {
+    if (g.members.length !== 1 || g.kind !== 'monitor') continue;
+    const p = onScreen.get(g.id);
+    if (p?.front && Math.hypot(p.x - px, p.y - py) <= 7) return g;
+  }
   for (const g of groups) {
     if (g.members.length < 2) continue;
     const p = onScreen.get(g.id);

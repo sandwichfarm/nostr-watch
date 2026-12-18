@@ -68,6 +68,8 @@
 .mg-sched-hourly { stroke-dasharray: 4 2; }
 .mg-sched-slow { stroke-dasharray: 1 3; }
 .mg-sched-unknown { opacity: .25; }
+.mg-mon circle { fill: var(--bg); stroke: var(--mon, var(--accent)); stroke-width: 1.5; }
+.mg-mon .dot { fill: var(--mon, var(--accent)); stroke: none; }
 .mg-focus { stroke: var(--fg); stroke-width: 2; stroke-dasharray: 3 2; }
 .mg-ping { animation: mg-ping 1.6s ease-out; transform-box: fill-box; transform-origin: center; }
 @keyframes mg-ping { from { stroke-width: 4; opacity: 1; } to { stroke-width: 1.4; opacity: .9; } }

@@ -229,7 +229,7 @@ test('the pinned monitor checks on visits, shares results with checks and runs a
   await page.getByRole('button', { name: 'exhaustive' }).click()
   await expect(page.getByRole('button', { name: 'show more' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'check all', exact: true })).toBeVisible()
-  expect(workers.length - before).toBe(4)
+  expect(workers.length - before).toBe(2)
   expect(new Set(frames)).toEqual(new Set(['REQ', 'COUNT', 'CLOSE']))
   expect(sent).toEqual([])
   expect(publications.size).toBe(0)

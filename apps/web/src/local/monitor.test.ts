@@ -26,11 +26,15 @@ function harness(pace: Pace = 'fallback') {
   }
   const pool = new ProbePool(create, (p) => results.push(p), failed, pace)
   const monitor = new LocalMonitor(create)
+  const opened = (url: string) => {
+    const event = { data: { url, opened: true } } as MessageEvent<{ url: string; opened: true }>
+    for (const worker of [...workers]) worker.onmessage?.(event)
+  }
   const reply = (url: string, changes: Partial<Probe> = {}) => {
     for (const worker of [...workers])
       worker.onmessage?.({ data: probe(url, changes) } as MessageEvent<Probe>)
   }
-  return { monitor, pool, workers, requests, results, failed, reply }
+  return { monitor, pool, workers, requests, results, failed, opened, reply }
 }
 const urls = Array.from({ length: 35 }, (_, i) => `wss://r${i}.example`)
 const [first, second, third] = urls as [string, string, string]
@@ -47,7 +51,7 @@ afterEach(() => {
 describe('parallel probe workers', () => {
   it.each([
     ['fallback', 2, 8],
-    ['exhaustive', 4, 24],
+    ['exhaustive', 2, 8],
   ] as const)('bounds %s workers, deduplicates and releases on idle', (pace, workers, cap) => {
     const h = harness(pace)
     h.pool.enqueue([...urls, ...urls, 'wss://localhost', 'ws://r1.example'])
@@ -65,6 +69,30 @@ describe('parallel probe workers', () => {
     expect(h.pool.pending).toBe(0)
     expect(h.workers.every((w) => vi.mocked(w.terminate).mock.calls.length === 1)).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
+  })
+  it('fills the read window without opening more than eight handshakes at once', () => {
+    const h = harness('exhaustive')
+    const many = Array.from({ length: 80 }, (_, i) => `wss://r${i}.example`)
+    h.pool.enqueue(many)
+    expect(h.requests).toHaveLength(8)
+    h.opened(first)
+    h.opened(first)
+    expect(h.requests).toHaveLength(9)
+    // A failed handshake also returns its slot, and a late open cannot free it twice.
+    h.reply(second, { outcome: 'failed', open: null })
+    h.opened(second)
+    expect(h.requests).toHaveLength(10)
+    for (const url of h.requests) h.opened(url)
+    expect(h.pool.active).toBe(64)
+    expect(h.requests).toHaveLength(65)
+    expect(h.results).toHaveLength(1)
+    h.pool.stop()
+    h.opened(third)
+    expect(h.pool.active).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+    h.pool.enqueue(many)
+    expect(h.pool.active).toBe(8)
+    h.pool.stop()
   })
   it('paces passive work, promotes a manual probe, and drops late worker replies after stop', () => {
     const h = harness('passive')
@@ -138,9 +166,23 @@ describe('the local monitor', () => {
     m.resume()
     expect(get(m)).toMatchObject({ pending: 33, stopped: false })
     m.configure('exhaustive')
-    expect(get(m)).toMatchObject({ active: 24, pending: 33 })
+    expect(get(m)).toMatchObject({ active: 8, pending: 33 })
     m.clear()
     expect(summary(get(m)).checked).toBe(0)
+  })
+
+  it('reports sockets waiting for a read without treating an open as a completed check', () => {
+    const h = harness()
+    const m = h.monitor
+    m.setCatalog(catalog)
+    m.configure('exhaustive')
+    expect(get(m).active).toBe(8)
+    for (const url of h.requests) h.opened(url)
+    vi.advanceTimersByTime(151)
+    expect(get(m)).toMatchObject({ active: urls.length, pending: urls.length })
+    expect(get(m).results.size).toBe(0)
+    m.stop()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('loads signed-in restrictions before starting and cancels old work across identities', () => {

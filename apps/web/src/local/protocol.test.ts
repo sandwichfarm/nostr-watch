@@ -66,6 +66,20 @@ describe('worker protocol', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('releases a handshake slot as soon as a socket opens, before the read completes', async () => {
+    const opened = vi.fn()
+    const result = probeRelay('wss://relay.example', Socket as unknown as typeof WebSocket, opened)
+    const socket = Socket.instance
+    expect(opened).not.toHaveBeenCalled()
+    socket.open()
+    expect(opened).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(100)
+    socket.receive('EOSE', socket.frames[0]![1])
+    socket.receive('CLOSED', socket.frames[1]![1])
+    await expect(result).resolves.toMatchObject({ outcome: 'online', read: 100 })
+    expect(opened).toHaveBeenCalledOnce()
+  })
+
   it('does not wait for an unsupported count or record malformed replies', async () => {
     const { socket, result, sub, count } = start()
     socket.onmessage?.({ data: 'not JSON' })

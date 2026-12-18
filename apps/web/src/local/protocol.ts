@@ -17,7 +17,7 @@ export const reachable = (p: Probe) => p.outcome === 'online' || p.outcome === '
  * A small read-only NIP-01 round trip and optional NIP-45 count. No signer, stored events,
  * user filters or authentication here. A relay can be reachable but require authentication.
  */
-export async function probeRelay(input: string, Socket = WebSocket): Promise<Probe> {
+export async function probeRelay(input: string, Socket = WebSocket, onOpen?: () => void): Promise<Probe> {
   const target = probeTarget(input)
   if (!target) throw new Error('Unsupported relay address')
   const url = target
@@ -58,6 +58,7 @@ export async function probeRelay(input: string, Socket = WebSocket): Promise<Pro
     }
     socket.onopen = () => {
       open = elapsed()
+      onOpen?.()
       try {
         socket.send(JSON.stringify(['REQ', id, { kinds: [1], limit: 1 }]))
         socket.send(JSON.stringify(['COUNT', countId, { since: Math.floor(Date.now() / 1000) - 3600 }]))

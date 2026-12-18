@@ -128,7 +128,7 @@ Supplemental probes are off by default. Choose a mode on the local monitor page 
 |---|---|
 | Opportunistic | When visiting a relay, or pressing a probe button |
 | Passive | Sweep the directory gradually, starting one check every two seconds with at most two sockets |
-| Exhaustive | Sweep the directory in parallel with up to four workers and 24 sockets |
+| Exhaustive | Sweep the directory with two workers, up to eight simultaneous handshakes and 64 sockets |
 
 Automatic checks reuse results for ten minutes. The directory combines network relays and
 the site snapshot. It prioritizes the account's relays, canonicalizes addresses, skips blocked
@@ -169,6 +169,11 @@ and waits for a relay to accept the change. Removing a custom set sends a deleti
 The personal Playwright tests use disposable signing keys, intercepted relay traffic and
 controlled sockets inside the built probe workers. Run them with `pnpm e2e tests/e2e/personal.spec.ts`
 after both builds.
+
+To benchmark the local scheduler and the production worker, run `pnpm build` and then
+`node scripts/bench-local-probes.mjs` from `apps/web`. This requires Chromium from Playwright
+and OpenSSL. The benchmark connects to loopback TLS endpoints, varies handshake and reply delays,
+and checks deduplication, protocol outcomes and timeouts. It does not contact public relays.
 
 Playwright projects (all servers bind to 127.0.0.1):
 

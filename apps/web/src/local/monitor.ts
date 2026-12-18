@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store'
 import { prefs } from '../prefs/store.ts'
-import { ProbePool, type Pace, type ProbeWorker } from './pool.ts'
+import { LIMITS, ProbePool, type Pace, type ProbeWorker } from './pool.ts'
 import { probeTarget, probeTargets, type Candidate } from './targets.ts'
 import { reachable, type Probe } from './protocol.ts'
 import { FEE_KEYS, LIMIT_KEYS, type RelayRow } from '../table/row.ts'
@@ -10,7 +10,7 @@ export const MODES: Record<Mode, string> = {
   fallback: 'only when live sources are unavailable, or when you ask',
   opportunistic: 'check relays as you visit their pages',
   passive: 'check every relay over time, starting one every two seconds',
-  exhaustive: 'check every relay now, up to 24 connections at once',
+  exhaustive: `check every relay now, up to ${LIMITS.exhaustive.workers * LIMITS.exhaustive.sockets} connections at once`,
 }
 const HISTORY_MS = 60 * 60_000
 const FRESH_MS = 10 * 60_000
@@ -119,26 +119,24 @@ export class LocalMonitor {
 
   private newPool() {
     const { mode } = this.state
-    return new ProbePool(
+    // Show connections awaiting reads even when no relay has answered yet. Coalesce
+    // progress and result updates, then flush immediately when the queue drains.
+    const progress = () => {
+      if (this.pool.pending) this.notifyTimer ??= setTimeout(() => this.notify(), 150)
+      else this.notify()
+    }
+    const pool = new ProbePool(
       this.create,
       (probe) => {
         this.checks.set(probe.url, probe)
-        // Coalesce a burst of replies, then flush the last one immediately.
-        if (this.pool.pending) {
-          this.notifyTimer ??= setTimeout(() => {
-            this.notifyTimer = undefined
-            this.notify()
-          }, 150)
-        } else {
-          clearTimeout(this.notifyTimer)
-          this.notifyTimer = undefined
-          this.notify()
-        }
+        progress()
         this.saveTimer ??= setTimeout(() => this.save(), 1500)
       },
       () => this.notify({ error: 'could not start the local worker. retry to resume checks.' }),
       mode === 'opportunistic' ? 'fallback' : mode,
     )
+    pool.onProgress = progress
+    return pool
   }
 
   private save() {
@@ -154,6 +152,8 @@ export class LocalMonitor {
   }
 
   private notify(change: Partial<LocalState> = {}) {
+    clearTimeout(this.notifyTimer)
+    this.notifyTimer = undefined
     this.state = {
       ...this.state,
       ...change,

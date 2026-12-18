@@ -1,5 +1,6 @@
 // The monitors pages' view logic (mockups js/core.js › monState, freqLabel, shortKey, ago and
 // js/pages/monitor.js). Pure: no DOM, no snapshot loading, so the pages and the island share it.
+import { num, type NumMode } from './format.ts'
 
 export type MonitorStateKey = 'on' | 'behind' | 'overdue' | 'silent'
 export interface MonitorState {
@@ -46,8 +47,8 @@ export function monitorTitle(m: { name: string | null; pubkey: string; path: str
 }
 
 /** Whole-number formatting with thousands separators (mockups js/core.js › fmtN). */
-export const fmtN = (n: number | null | undefined): string =>
-  n == null || Number.isNaN(n) ? '—' : Math.round(n).toLocaleString('en-US')
+export const fmtN = (n: number | null | undefined, mode: NumMode = 'en'): string =>
+  n == null || !Number.isFinite(n) ? '—' : num(n, mode)
 
 export interface MonitorRelay {
   url: string

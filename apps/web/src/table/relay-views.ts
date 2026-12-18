@@ -1,10 +1,11 @@
 // Pure geometry and aggregates for the relays page's cards and charts views (mockups js/pages/relays.js and
 // js/charts.js › histogram, shareBar, hbars). No DOM: the island renders what these return.
+import { num, type NumMode } from '../domain/format.ts'
 import type { RelayRow } from './row.ts'
 
 /** Whole-number formatting with thousands separators (mockups js/core.js › fmtN). */
-export const fmtN = (n: number | null | undefined): string =>
-  n == null || Number.isNaN(n) ? '—' : Math.round(n).toLocaleString('en-US')
+export const fmtN = (n: number | null | undefined, mode: NumMode = 'en'): string =>
+  n == null || !Number.isFinite(n) ? '—' : num(n, mode)
 
 export function median(values: number[]): number | null {
   const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b)

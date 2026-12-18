@@ -9,6 +9,11 @@ export {
   exitSeconds,
   audit,
   domGeometry,
+  CONCEPTS,
+  CONCEPT_KEYS,
+  isConcept,
+  isMirror,
+  overlapOf,
 } from './choreo'
 export type { Concept, Geometry } from './choreo'
 export { installChoreoRouter, dirOf, adoptLate } from './router'

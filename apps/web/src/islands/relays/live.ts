@@ -5,6 +5,7 @@ import { mapEventsToStore } from 'applesauce-core'
 import type { Runtime } from '../../runtime/store.ts'
 import { KIND_DISCOVERY, patchesFrom30166 } from '../../sources/nip66.ts'
 import { relayKey, type RelayPatch } from '../../sources/contract.ts'
+import { watchNip66 } from '../../sources/nip66-watch.ts'
 import type { RelayRow as SnapshotRelay } from '../../table/row.ts'
 
 /** Keys whose change flashes a cell (the old trigger watched lastSeen; fields flash individually). */
@@ -43,6 +44,7 @@ export function startLive(
   const subs: { unsubscribe(): void }[] = []
   const since = now()
   const filter = { kinds: [KIND_DISCOVERY], since, ...(authors.length ? { authors: [...authors] } : {}) }
+  subs.push({ unsubscribe: watchNip66(rt.pool, relays) }) // source health for /sources/ and the status bar
   subs.push(
     rt.pool
       .subscription(relays, filter)

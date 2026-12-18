@@ -21,6 +21,8 @@
 //            `monitors`, the map is just those relays, fitted (an operator's relays)
 //   marker   the monitor cells' colour on the relays-style layers (#rrggbb; empty: the accent), so a host
 //            draws them in its own monitor colour
+//   tint     each relay in its own colour (true, the default), or every relay in the accent (a host whose
+//            visitor turned per-relay colours off)
 //   toolbar  the pause button and the selected-monitor chip
 //   legend   the key in the corner (a shell that draws its own turns it off)
 //   texture  the faint scanlines
@@ -55,12 +57,13 @@ const SETTINGS = {
     monitors: { type: 'string', title: 'monitors (comma-separated hex pubkeys): for the relay layer, the ones the host knows reported it; for the monitors layer, the ones to plot (empty: all); for the reach layer, the ones whose relays it shows', default: '' },
     places: { type: 'string', title: 'for the reach layer, the places the host knows (space-separated lat,lon,o|s|x,url for relays and lat,lon,m,pubkey for monitors); empty: the napplet\'s own reports', default: '' },
     marker: { type: 'string', title: 'the monitor cells colour on the relays, relay, monitors and reach layers (#rrggbb; empty: the accent)', default: '' },
+    tint: { type: 'boolean', title: 'each relay in its own colour (off: every relay in the accent)', default: true },
     toolbar: { type: 'boolean', title: 'show the toolbar', default: true },
     legend: { type: 'boolean', title: 'show the legend', default: true },
     texture: { type: 'boolean', title: 'scanlines', default: true },
   },
 };
-const settings = await readConfig<{ layer: 'monitor' | 'relays' | 'relay' | 'monitors' | 'reach'; relay: string; monitors: string; places: string; marker: string; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
+const settings = await readConfig<{ layer: 'monitor' | 'relays' | 'relay' | 'monitors' | 'reach'; relay: string; monitors: string; places: string; marker: string; tint: boolean; toolbar: boolean; legend: boolean; texture: boolean }>(SETTINGS);
 const focus = settings.layer === 'relay' && /^wss?:\/\/[^\s]{1,500}$/i.test(settings.relay) ? settings.relay : '';
 // the reach layer: the relays these monitors reported (the nostr.watch monitor page's coverage map)
 const reach = settings.layer === 'reach' ? hostMonitors(settings.monitors) : [];
@@ -128,7 +131,7 @@ function cell(x: number, y: number, s: number): void {
 }
 
 const scheme = (): 'dark' | 'light' => (document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark');
-const tinted = (p: RelayPoint) => relayColour(p.url, scheme());
+const tinted = (p: RelayPoint) => (settings.tint === false ? css('--primary', '#39ff88') : relayColour(p.url, scheme()));
 
 /** The relays layer: graticule, coastlines, every placed relay in its colour (offline faint), the monitors on top. */
 function drawRelays(): void {

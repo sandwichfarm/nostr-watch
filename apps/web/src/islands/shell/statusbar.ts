@@ -110,6 +110,23 @@ export function installStatusBar(doc: Document = document): () => void {
   offs.push(() => doc.removeEventListener('keydown', onSearchKey))
 
   let disposed = false
+  // the visitor's number and time styles over the build's text (prefs/display.ts), every page, at idle
+  whenIdle(
+    () =>
+      void import('../../prefs/display.ts')
+        .then((m) => {
+          if (!disposed) offs.push(m.installDisplay(doc))
+        })
+        .catch(quiet),
+  )
+  // single-key shortcuts (/ , t g›r/m/o/s; preferences › accessibility), off the initial module graph
+  whenIdle(
+    () =>
+      void import('./shortcuts.ts')
+        .then((m) => m.installAppShortcuts(doc))
+        .then((off) => (disposed ? off() : offs.push(off)))
+        .catch(quiet),
+  )
   whenIdle(
     () =>
       void loadPrefs()

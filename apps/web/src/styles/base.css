@@ -10,7 +10,8 @@ body {
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
 }
-body.scan::after { /* optional scanlines (pref), dark only via token */
+/* optional scanlines (preferences › scanlines → <html data-scan>); each skin's --scan-opacity, 0 in light mode */
+:root[data-scan] body::after {
   content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 90;
   background: repeating-linear-gradient(to bottom, rgb(255 255 255 / var(--scan-opacity)) 0 1px, transparent 1px 3px);
   mix-blend-mode: overlay;

@@ -87,6 +87,8 @@
       primary: toHex(cs.getPropertyValue('--primary-text') || cs.getPropertyValue('--primary')),
       // the monitor colour a bare look draws its monitor cells in
       live: toHex(cs.getPropertyValue('--live')),
+      // preferences › relay colours: monitor-map draws each relay in its own colour, or all in the accent
+      tint: root.hasAttribute('data-relay-colors'),
     }
   }
 
@@ -111,13 +113,20 @@
   onMount(() => {
     src = shellSrc(current, pageTheme(), look, relay, monitors, places)
     const mo = new MutationObserver(() => {
-      // a bare look's monitor colour is a setting, read once: a new scheme or skin colour reloads the napplet
+      // a bare look's monitor colour and the relay tint are settings, read once: a change reloads the napplet
       const next = shellSrc(current, pageTheme(), look, relay, monitors, places)
-      const live = (u: string) => new URL(u, location.href).searchParams.get('live')
-      if (look !== 'default' && src && live(next) !== live(src)) src = next
+      const q = (u: string, k: string) => new URL(u, location.href).searchParams.get(k)
+      if (
+        src &&
+        (q(next, 'rc') !== q(src, 'rc') || (look !== 'default' && q(next, 'live') !== q(src, 'live')))
+      )
+        src = next
       else retheme()
     })
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme', 'data-skin'] })
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-scheme', 'data-skin', 'data-relay-colors'],
+    })
     return () => mo.disconnect()
   })
 </script>

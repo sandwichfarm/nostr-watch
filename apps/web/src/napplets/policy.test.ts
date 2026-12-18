@@ -111,6 +111,23 @@ describe('napplet policy', () => {
       texture: false,
     })
     expect(configFor('monitor-map', 'default')).toEqual({})
+    // preferences › relay colours off: the page asks for ?rc=0, the shell configures tint: false
+    expect(
+      new URL(shellSrc('monitor-map', { tint: false }, 'panel'), 'https://x').searchParams.get('rc'),
+    ).toBe('0')
+    expect(
+      new URL(shellSrc('monitor-map', { tint: true }, 'panel'), 'https://x').searchParams.has('rc'),
+    ).toBe(false)
+    expect(new URL(shellSrc('monitor-globe', { tint: false }), 'https://x').searchParams.has('rc')).toBe(
+      false,
+    )
+    expect(configFor('monitor-map', 'panel', null, [], null, '', '0')).toMatchObject({
+      layer: 'relays',
+      tint: false,
+    })
+    expect(configFor('monitor-map', 'default', null, [], null, '', '0')).toEqual({ tint: false })
+    expect(configFor('monitor-map', 'panel', null, [], null, '', '1')).not.toHaveProperty('tint')
+    expect(configFor('monitor-globe', 'panel', null, [], null, '', '0')).toEqual({})
     expect(configFor('monitor-globe', 'panel')).toEqual({})
     expect(isLook('panel')).toBe(true)
     expect(isLook('javascript:')).toBe(false)

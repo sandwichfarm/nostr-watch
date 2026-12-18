@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { numMode, timeMode } from '../../prefs/modes.ts'
   // The monitors page (mockups js/pages/monitors.js): the .app-head (title, schedule statline, table/map switch;
   // the "auto" note, then filter), the monitors table.dt and the map view, which is the monitor-map napplet in
   // the mockup's .map panel. Filters, presets, sort and view live in the URL and local presets (the relays
@@ -10,7 +11,10 @@
   import { createPresets } from '../../table/presets.ts'
   import { monitorsSpec, type MonitorRow } from '../../table/others.ts'
   import { ago } from '../../domain/format.ts'
-  import { fmtN, freqLabel, monitorState, monitorTitle } from '../../domain/monitor-view.ts'
+  import { fmtN as fmtNum, freqLabel, monitorState, monitorTitle } from '../../domain/monitor-view.ts'
+  import { liveAuthors, monitorFill, parseFill } from '../../sources/monitors.ts'
+  // whole numbers in the visitor's digit grouping (preferences › numbers)
+  const fmtN = (n: number | null | undefined) => fmtNum(n, numMode())
   import { prefs } from '../../prefs/index.ts'
   import SectionGlyph from '../../ui/SectionGlyph.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
@@ -126,7 +130,7 @@
 
   /** The monitors NIP-66 queries use (preference `monitors.selected`); empty means the build's defaults. */
   function choose(pubkey: string, on: boolean) {
-    const base = custom ? selected : rows.filter((r) => r.nostrwatch).map((r) => r.pubkey)
+    const base = custom ? selected : [...auto]
     const next = on ? [...new Set([...base, pubkey])] : base.filter((p) => p !== pubkey)
     // an empty custom set would read as "auto": keep the choice explicit by never saving it empty
     selected = next.length ? next : selected
@@ -136,7 +140,14 @@
     selected = []
     prefs().set('monitors.selected', [])
   }
-  const checked = (r: MonitorRow) => (custom ? selected.includes(r.pubkey) : r.nostrwatch)
+  /** automatic selection (sources/monitors.ts › liveAuthors): the nostr.watch defaults, topped up with the best other
+   *  active monitors while fewer than `monitors.minActive` defaults were active at the snapshot */
+  let minActive = $state(3)
+  const auto = $derived.by(() => {
+    const defaults = rows.filter((r) => r.nostrwatch).map((r) => r.pubkey)
+    return new Set(liveAuthors([], defaults, parseFill(monitorFill(rows, defaults, at)), minActive))
+  })
+  const checked = (r: MonitorRow) => (custom ? selected.includes(r.pubkey) : auto.has(r.pubkey))
 
   function open(e: MouseEvent, tr: HTMLTableRowElement) {
     if ((e.target as Element).closest('input, a, button')) return
@@ -154,11 +165,15 @@
     now = Date.now()
     const store = prefs()
     const read = () => {
+      minActive = store.get('monitors.minActive') as number
       const v = store.get('monitors.selected')
       selected = Array.isArray(v) ? v.filter((p) => rows.some((r) => r.pubkey === p)) : []
     }
     read()
-    const off = store.subscribe((_, changed) => changed.includes('monitors.selected') && read())
+    const off = store.subscribe(
+      (_, changed) =>
+        (changed.includes('monitors.selected') || changed.includes('monitors.minActive')) && read(),
+    )
     document
       .querySelectorAll<HTMLElement>('[data-static-table="monitors"]')
       .forEach((el) => (el.hidden = true))
@@ -388,7 +403,7 @@
               >
               <td><span class="state {s.cls}">{s.label}</span></td>
               <td class="num">{freqLabel(r.frequency)}</td>
-              <td class="muted">{r.lastReport ? ago(r.lastReport * 1000, now) : '—'}</td>
+              <td class="muted">{r.lastReport ? ago(r.lastReport * 1000, now, timeMode()) : '—'}</td>
               <td>{r.networks.join(' ')}</td>
               <td class="muted ellipsis mon-checks">{r.checks.join(' ') || '—'}</td>
               <td class="num">{fmtN(r.relaysSeen)}</td>

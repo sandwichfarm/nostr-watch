@@ -1,5 +1,5 @@
 // Runtime counterpart of the head script: when a pref changes, re-apply <html data-*> and lazy CSS.
-import { applyFont, applySkin } from '../styles/skins'
+import { applyDisplay, applyFont, applySkin } from '../styles/skins'
 import type { PrefsStore } from './store'
 
 type MM = (q: string) => { matches: boolean }
@@ -28,6 +28,11 @@ export function applyPrefsToRoot(
     if (density === 'auto') delete root.dataset.density
     else root.dataset.density = density
     root.dataset.motion = resolveMotion(p['motion.mode'], mm)
+    applyDisplay(p['appearance.display'], doc)
+    root.toggleAttribute('data-relay-colors', p['appearance.relayColors'] !== false)
+    root.toggleAttribute('data-scan', p['appearance.scanlines'] !== false)
+    root.dataset.numbers = String(p['appearance.numbers'])
+    root.dataset.time = String(p['appearance.time'])
   }
   run()
   return store.subscribe(run)

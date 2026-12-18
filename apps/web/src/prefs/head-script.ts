@@ -2,11 +2,12 @@
 // is never a flash of the wrong skin, scheme, font, density or motion mode. It is generated from the registry
 // (one source of truth) and is self-contained: `bootPrefs` must not reference anything outside its body.
 // The CSP allows it by hash (security/csp.ts hashes HEAD_SCRIPT).
-import { REGISTRY } from './registry'
+import { REGISTRY, type BoolDef, type EnumDef } from './registry'
 import { STORAGE_KEY } from './store'
 import { DEFAULT_SKIN } from '../styles/skins'
 
 export type BootEntry = { k: string; a: string; p?: string; s?: boolean; o: readonly string[]; d: string }
+export type BootBool = { k: string; a: string; d: boolean }
 export type BootConfig = {
   key: string
   skin0: string
@@ -14,6 +15,8 @@ export type BootConfig = {
   fontBase: string
   pre?: boolean
   e: BootEntry[]
+  /** boolean prefs shown as the presence of <html data-*> (relay colours, scanlines) */
+  b?: BootBool[]
 }
 
 export const BOOT_CONFIG: BootConfig = {
@@ -23,7 +26,7 @@ export const BOOT_CONFIG: BootConfig = {
   skinBase: '/skins/',
   fontBase: '/fonts/css/',
   e: REGISTRY.filter((d) => 'attr' in d && d.type === 'enum').map((d) => {
-    const def = d as Extract<(typeof REGISTRY)[number], { attr: string }>
+    const def = d as EnumDef & { attr: string }
     return {
       k: def.key,
       a: def.attr,
@@ -32,6 +35,10 @@ export const BOOT_CONFIG: BootConfig = {
       o: def.options,
       d: def.default as string,
     }
+  }),
+  b: REGISTRY.filter((d) => 'attr' in d && d.type === 'bool').map((d) => {
+    const def = d as BoolDef & { attr: string }
+    return { k: def.key, a: def.attr, d: def.default }
   }),
 }
 
@@ -69,6 +76,14 @@ export function bootPrefs(
     if (en.a === 'density' && val === 'auto') root.removeAttribute('data-density')
     else root.setAttribute('data-' + en.a, val)
   }
+  var bs = c.b || []
+  for (var j = 0; j < bs.length; j++) {
+    var bo = bs[j]!
+    var bv = typeof stored[bo.k] === 'boolean' ? stored[bo.k] : bo.d
+    out[bo.a] = bv ? '1' : ''
+    if (bv) root.setAttribute('data-' + bo.a, '')
+    else root.removeAttribute('data-' + bo.a)
+  }
   var link = function (href: string, attr: string, name: string) {
     if (doc.querySelector('link[' + attr + '="' + name + '"]')) return
     var l = doc.createElement('link')
@@ -80,6 +95,8 @@ export function bootPrefs(
   if (out.skin && out.skin !== c.skin0) link(c.skinBase + out.skin + '.css', 'data-skin-css', out.skin)
   if (out.font && out.font !== 'geist') link(c.fontBase + out.font + '.css', 'data-font-css', out.font)
   else root.removeAttribute('data-font')
+  if (out.display && out.display !== 'sans')
+    link(c.fontBase + out.display + '.css', 'data-display-css', out.display)
   if (out.motion === 'full' && c.pre) {
     root.classList.add('nw-pre-enter')
     setTimeout(function () {

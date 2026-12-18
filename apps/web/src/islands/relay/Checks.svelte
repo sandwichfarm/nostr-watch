@@ -8,7 +8,8 @@
   import { getRuntime } from '../../runtime/store.ts'
   import { monitorPath } from '../../seo/routes.ts'
   import { mergeChecks, sortChecks, startChecksLive, type CheckKey, type CheckRow } from './checks-model.ts'
-  import { ago } from '../../domain/format.ts'
+  import { ago, num } from '../../domain/format.ts'
+  import { numMode, timeMode } from '../../prefs/modes.ts'
 
   let {
     url,
@@ -35,7 +36,7 @@
   })
 
   const clock = (t: number) => `${new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16)} utc`
-  const msText = (v: number | null) => (v == null ? '—' : v.toLocaleString('en-US'))
+  const msText = (v: number | null) => (v == null ? '—' : num(v, numMode()))
   const cols: { key: CheckKey; label: string }[] = [
     { key: 'open', label: 'open' },
     { key: 'read', label: 'read' },
@@ -157,7 +158,7 @@
         <td>{network || '—'}</td>
         <td>—</td>
         <td>—</td>
-        <td class="muted" data-col="at" title={clock(o.at)}>{ago(o.at * 1000, now)}</td>
+        <td class="muted" data-col="at" title={clock(o.at)}>{ago(o.at * 1000, now, timeMode())}</td>
         <td><span class="faint" title="no rtt history in this snapshot">—</span></td>
       </tr>
       <tr class="raw-row" hidden={open !== o.monitor}>

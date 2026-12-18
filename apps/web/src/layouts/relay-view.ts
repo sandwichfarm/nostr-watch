@@ -1,6 +1,7 @@
 // Build-time view models for the relay section (mockups js/relaysec.js and js/pages/relay*.js), computed from
 // the build snapshot only. Where the snapshot carries no series (rtt history, uptime, per-monitor NIP-11 hashes,
 // DNS, geohashes) the models say so instead of inventing values; the pages render the mockup's empty state.
+import { num, type NumMode } from '../domain/format.ts'
 import { encodeState, defaultState } from '../table/url-state.ts'
 import { monitorPath, operatorLabel, operatorPath, softwarePath } from '../seo/routes.ts'
 import { relayPath } from '../domain/relay-path.ts'
@@ -24,8 +25,8 @@ export function spread(values: (number | null)[]): number {
 }
 
 /** Thousands separators, as the mockup's fmtN. */
-export const fmtN = (v: number | null | undefined): string =>
-  v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString('en-US')
+export const fmtN = (n: number | null | undefined, mode: NumMode = 'en'): string =>
+  n == null || !Number.isFinite(n) ? '—' : num(n, mode)
 
 /** /relays/ filtered to relays that support a NIP (the mockup's nip chips). */
 export const nipHref = (n: number): string =>

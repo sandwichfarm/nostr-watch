@@ -10,11 +10,15 @@ import type { NostrEvent } from 'applesauce-core/helpers'
 import { verifyEvent } from 'applesauce-core/helpers/event'
 import { getRuntime, type Runtime } from '../runtime/store.ts'
 import { KIND_DISCOVERY, patchesFrom30166 } from '../sources/nip66.ts'
-import { liveAuthors } from '../sources/monitors.ts'
+import { liveAuthors, parseFill } from '../sources/monitors.ts'
+import { watchNip66 } from '../sources/nip66-watch.ts'
 import { normalizeRelayUrl, relayPath } from '../domain/relay-path.ts'
 import { relayTint } from '../domain/pastel.ts'
-import { clock, hostOf, type FeedEntry } from '../domain/home-view.ts'
+import { hostOf, type FeedEntry } from '../domain/home-view.ts'
+import { clockOf, num } from '../domain/format.ts'
+import { numMode, timeMode } from '../prefs/modes.ts'
 import { createFlasher, type FlashMode } from '../motion/flash.ts'
+import { appAnnouncer } from '../islands/shell/announce.ts'
 import { prefs } from '../prefs/index.ts'
 import { TEST_OVERRIDES, testRelayOverride } from '../islands/relay/test-overrides.ts'
 
@@ -64,7 +68,7 @@ export function entryOf(e: NostrEvent, names: ReadonlyMap<string, string>, now: 
 export function paintRow(row: HTMLElement, e: FeedEntry): void {
   const [time, link, state, open, seen] = [...row.children] as HTMLElement[]
   if (!time || !link || !state || !open || !seen) return
-  time.textContent = clock(e.at)
+  time.textContent = clockOf(e.at, timeMode())
   const a = link as HTMLAnchorElement
   a.href = relayPath(e.url) ?? `/relays/_/?url=${encodeURIComponent(e.url)}`
   a.textContent = e.host
@@ -73,7 +77,7 @@ export function paintRow(row: HTMLElement, e: FeedEntry): void {
   a.style.setProperty('--rc-j', t.j.toFixed(3))
   state.className = `state ${e.state}`
   state.textContent = e.state
-  open.textContent = e.open != null ? `${e.open.toLocaleString('en-US')} ms` : '—'
+  open.textContent = e.open != null ? `${num(e.open, numMode())} ms` : '—'
   seen.textContent = e.seenBy.length ? `seen by ${e.seenBy.join(', ')}` : ''
 }
 
@@ -127,11 +131,18 @@ export function wireStrip(
   if (!rows.length || !relays.length || p.get('table.live') === false || !enabled.includes('nip66'))
     return () => (stopBtn(), delete host.dataset.wired)
   const names = parseNames(host.dataset.names)
-  const authors = liveAuthors(p.get('monitors.selected'), (host.dataset.monitors ?? '').split(','))
+  const authors = liveAuthors(
+    p.get('monitors.selected'),
+    (host.dataset.monitors ?? '').split(','),
+    parseFill(host.dataset.monitorFill),
+    p.get('monitors.minActive'),
+  )
   const flasher = createFlasher({
     mode: () => (document.documentElement.dataset.motion as FlashMode) || 'full',
     enabled: () => p.get('motion.flash') !== 'off',
   })
+  // screen readers hear the strip's reports at the visitor's level (preferences › live announcements)
+  const announcer = appAnnouncer((k) => p.get(k))
   const seen = new Set<string>()
   const show = (entry: FeedEntry) => {
     entries.unshift(entry)
@@ -145,6 +156,7 @@ export function wireStrip(
       }
     })
     document.documentElement.dataset.liveAt = String(entry.at)
+    announcer.report([{ host: entry.host, state: entry.state, open: entry.open }])
     flasher.flash(rows[0]!)
     last = Date.now()
   }
@@ -164,6 +176,7 @@ export function wireStrip(
     else timer = setTimeout(pump, wait)
   }
   const runtime = rt()
+  const unwatch = watchNip66(runtime.pool, relays) // source health for /sources/ and the status bar
   const sub = runtime.pool
     .subscription(relays, {
       kinds: [KIND_DISCOVERY],
@@ -187,6 +200,7 @@ export function wireStrip(
   host.dataset.liveReady = 'on'
   return () => {
     sub.unsubscribe()
+    unwatch()
     clearTimeout(timer)
     stopBtn()
     delete host.dataset.wired

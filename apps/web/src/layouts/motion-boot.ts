@@ -16,6 +16,8 @@ export function installMotion() {
   if (import.meta.env.DEV || (testBuild && new URLSearchParams(location.search).has('e2e')))
     (window as unknown as { __nwChoreo: unknown }).__nwChoreo = {
       current: r.current,
+      exiting: r.exiting,
+      concept: () => prefs().get('motion.transitions'),
       audit: (root: Element) => audit(root, r.current()!),
     }
   return r.handlers

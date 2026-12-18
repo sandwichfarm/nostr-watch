@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { cadenceSeconds, clockUtc, matrixCells, matrixRows, sourceStates, srcName } from './view.ts'
+import {
+  cadenceSeconds,
+  clockUtc,
+  healthStates,
+  matrixCells,
+  matrixRows,
+  sourceStates,
+  srcName,
+} from './view.ts'
 
 describe('sources view', () => {
   it('names sources as the mockup does', () => {
@@ -45,5 +53,22 @@ describe('sources view', () => {
       21600, 1800, 86400, 0,
     ])
     expect(clockUtc(1797503944)).toBe('10:39:04')
+  })
+  it('reads the health record as source states: down only after a recent failure', () => {
+    const now = 1_000_000
+    expect(
+      healthStates(
+        {
+          sources: {
+            nip66: { lastOk: now - 10, lastFail: now - 5, lat: [] },
+            rest: { lastOk: now - 1, lastFail: now - 5, lat: [] },
+            cvm: { lastFail: now - 700_000, lat: [] },
+          },
+          log: [],
+        },
+        now,
+      ),
+    ).toEqual({ nip66: 'down' })
+    expect(healthStates({ sources: {}, log: [] })).toEqual({})
   })
 })

@@ -180,6 +180,47 @@ describe('head script', () => {
     expect(document.querySelector('link[data-skin-css]')).toBeNull()
     expect(bootPrefs(BOOT_CONFIG, document, null, '', null)).toMatchObject({ scheme: 'dark', motion: 'full' })
   })
+  it('applies the heading face, relay colours, scanlines and the number and time styles before paint', () => {
+    const s = mem()
+    const root = document.documentElement
+    // defaults: relay colours and scanlines on, sans headings with no extra font file, en numbers, relative time
+    expect(bootPrefs(BOOT_CONFIG, document, s, '', null)).toMatchObject({
+      display: 'sans',
+      'relay-colors': '1',
+      scan: '1',
+      numbers: 'en',
+      time: 'relative',
+    })
+    expect(root.hasAttribute('data-relay-colors')).toBe(true)
+    expect(root.hasAttribute('data-scan')).toBe(true)
+    expect(document.querySelector('link[data-display-css]')).toBeNull()
+    s.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        'appearance.display': 'silkscreen',
+        'appearance.relayColors': false,
+        'appearance.scanlines': false,
+        'appearance.numbers': 'space',
+        'appearance.time': 'utc',
+        'appearance.font': 'martian',
+      }),
+    )
+    bootPrefs(BOOT_CONFIG, document, s, '', null)
+    expect(root.dataset.display).toBe('silkscreen')
+    expect(document.querySelector('link[data-display-css="silkscreen"]')?.getAttribute('href')).toBe(
+      '/fonts/css/silkscreen.css',
+    )
+    expect(document.querySelector('link[data-font-css="martian"]')?.getAttribute('href')).toBe(
+      '/fonts/css/martian.css',
+    )
+    expect(root.hasAttribute('data-relay-colors')).toBe(false)
+    expect(root.hasAttribute('data-scan')).toBe(false)
+    expect(root.dataset.numbers).toBe('space')
+    expect(root.dataset.time).toBe('utc')
+    // ?display= is a type-lab link: it overrides and is kept
+    bootPrefs(BOOT_CONFIG, document, s, '?display=departure', null)
+    expect(root.dataset.display).toBe('departure')
+  })
   it('is a self-contained script string', () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ 'appearance.skin': 'brutal' }))
     new Function(HEAD_SCRIPT)()
@@ -207,6 +248,21 @@ describe('apply', () => {
     st.set('motion.mode', 'off')
     expect(document.documentElement.dataset.skin).toBe('tui')
     expect(document.documentElement.dataset.motion).toBe('off')
+    const root = document.documentElement
+    expect(root.hasAttribute('data-relay-colors')).toBe(true)
+    st.set('appearance.relayColors', false)
+    st.set('appearance.scanlines', false)
+    st.set('appearance.display', 'geist-pixel')
+    st.set('appearance.numbers', 'dot')
+    st.set('appearance.time', 'absolute')
+    expect(root.hasAttribute('data-relay-colors')).toBe(false)
+    expect(root.hasAttribute('data-scan')).toBe(false)
+    expect(root.dataset.display).toBe('geist-pixel')
+    expect(document.querySelector('link[data-display-css="geist-pixel"]')).not.toBeNull()
+    expect(root.dataset.numbers).toBe('dot')
+    expect(root.dataset.time).toBe('absolute')
+    st.set('appearance.display', 'sans')
+    expect(root.dataset.display).toBe('sans')
     off()
     applyPrefsToRoot(st)()
   })

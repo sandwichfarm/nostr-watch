@@ -1,6 +1,6 @@
 // Preference registry (architecture preferences.md, ux preferences page). One definition per key drives the
 // store, validation, the URL overrides, the head script and (later) the generated preferences UI.
-import { DEFAULT_SKIN, FONTS, SKINS } from '../styles/skins'
+import { DEFAULT_SKIN, DISPLAYS, FONTS, SKINS } from '../styles/skins'
 import { sanitizePresetsDoc } from '../table/presets-doc.ts'
 import { PRESETS_KEY } from '../table/presets.ts'
 
@@ -9,12 +9,12 @@ export type SourceId = (typeof SOURCES)[number]
 
 type Base<T> = {
   key: string
-  group: 'appearance' | 'motion' | 'sources' | 'monitors' | 'storage' | 'table' | 'privacy'
+  group: 'appearance' | 'motion' | 'sources' | 'monitors' | 'storage' | 'table' | 'privacy' | 'a11y'
   label: string
   default: T
   /** query-string name that overrides this pref (?skin=…); `persist` keeps the override after the visit */
   url?: { param: string; persist: boolean }
-  /** applied to <html data-*> by the head script before first paint */
+  /** applied to <html data-*> by the head script before first paint (an enum's value; a bool's presence) */
   attr?: string
 }
 export type EnumDef = Base<string> & { type: 'enum'; options: readonly string[] }
@@ -55,6 +55,52 @@ export const REGISTRY = [
     attr: 'font',
   },
   {
+    key: 'appearance.display',
+    group: 'appearance',
+    label: 'Headings',
+    type: 'enum',
+    options: DISPLAYS,
+    default: 'sans',
+    url: { param: 'display', persist: true },
+    attr: 'display',
+  },
+  // each relay's own hue (mockups core.js › relayColor) on names, markers, map dots and chart series
+  {
+    key: 'appearance.relayColors',
+    group: 'appearance',
+    label: 'Relay colours',
+    type: 'bool',
+    default: true,
+    attr: 'relay-colors',
+  },
+  // faint CRT lines in dark mode (base.css › :root[data-scan] body::after; light mode sets --scan-opacity: 0)
+  {
+    key: 'appearance.scanlines',
+    group: 'appearance',
+    label: 'Scanlines',
+    type: 'bool',
+    default: true,
+    attr: 'scan',
+  },
+  {
+    key: 'appearance.numbers',
+    group: 'appearance',
+    label: 'Numbers',
+    type: 'enum',
+    options: ['en', 'space', 'dot'],
+    default: 'en',
+    attr: 'numbers',
+  },
+  {
+    key: 'appearance.time',
+    group: 'appearance',
+    label: 'Time',
+    type: 'enum',
+    options: ['relative', 'absolute', 'utc'],
+    default: 'relative',
+    attr: 'time',
+  },
+  {
     key: 'appearance.density',
     group: 'appearance',
     label: 'Density',
@@ -87,7 +133,7 @@ export const REGISTRY = [
     group: 'motion',
     label: 'Page transitions',
     type: 'enum',
-    options: ['cascade', 'none'],
+    options: ['cascade', 'radiate', 'scan', 'deal', 'blocks', 'none'],
     default: 'cascade',
     url: { param: 'vt', persist: false },
   },
@@ -134,6 +180,15 @@ export const REGISTRY = [
     label: 'Load relay icons and banners',
     type: 'bool',
     default: true,
+  },
+  { key: 'a11y.shortcuts', group: 'a11y', label: 'Single-key shortcuts', type: 'bool', default: true },
+  {
+    key: 'a11y.announce',
+    group: 'a11y',
+    label: 'Live announcements',
+    type: 'enum',
+    options: ['off', 'polite', 'all'],
+    default: 'polite',
   },
 ] as const satisfies readonly PrefDef[]
 

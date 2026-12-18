@@ -20,16 +20,19 @@
     SHARE_COLORS,
     countBy,
     fastest,
-    fmtN,
+    fmtN as fmtNum,
     hbars,
     histogram,
     median,
     pct,
     softwareShare,
   } from '../../table/relay-views.ts'
+  import { stamp } from '../../domain/format.ts'
+  import { numMode, timeMode } from '../../prefs/modes.ts'
   import { relayTint, relayTintColor } from '../../domain/pastel.ts'
   import { relayPath } from '../../domain/relay-path.ts'
   import { createFlasher } from '../../motion/flash.ts'
+  import { appAnnouncer, region, type LiveChange } from '../shell/announce.ts'
   import { prefs } from '../../prefs/store.ts'
   import { getRuntime } from '../../runtime/store.ts'
   import { relayKey, type RelayPatch } from '../../sources/contract.ts'
@@ -102,6 +105,8 @@
   let queue: RelayPatch[] = $state([])
   let copied = $state(false)
   let scheme: 'dark' | 'light' = $state('dark')
+  /** preferences › relay colours: the chart series take the relay's own colour, or one neutral colour */
+  let relayColors = $state(true)
   let applyPatches: (p: RelayPatch[]) => void = () => {}
 
   const cols = $derived(
@@ -246,8 +251,13 @@
     if (e.key === 'x' && e.target === tr) tr.querySelector<HTMLInputElement>('td.chk input')?.click()
   }
 
+  // whole numbers in the visitor's digit grouping (preferences › numbers)
+  const fmtN = (v: number | null | undefined) => fmtNum(v, numMode())
   const fmtMs = (v: number | null) => (v == null ? '—' : fmtN(v))
+  // the "last" column: compact relative age, or the time itself in the absolute and utc time styles
   const ago = (t: number) => {
+    const mode = timeMode()
+    if (mode !== 'relative') return stamp(t * 1000, Date.now(), mode, true)
     const s = Math.max(0, Math.floor(Date.now() / 1000) - t)
     return s < 90
       ? `${s}s`
@@ -301,11 +311,16 @@
       presetList = presets.filters()
       push({ filter: imp.filter, preset: imp.id })
     }
-    scheme = document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'
-    const so = new MutationObserver(() => {
+    const readRoot = () => {
       scheme = document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'
+      relayColors = document.documentElement.hasAttribute('data-relay-colors')
+    }
+    readRoot()
+    const so = new MutationObserver(readRoot)
+    so.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-scheme', 'data-relay-colors'],
     })
-    so.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] })
 
     const mq = (q: string) => (typeof matchMedia === 'function' ? matchMedia(q) : null)
     const mqMobile = mq('(max-width: 839px)')
@@ -359,10 +374,14 @@
       mode: () => (document.documentElement.dataset.motion as 'full' | 'reduced' | 'off') ?? 'full',
       enabled: () => prefs().get('motion.flash') !== 'off',
     })
+    // screen readers hear the live changes at the visitor's level (preferences › live announcements)
+    const announcer = appAnnouncer((k) => prefs().get(k))
+    region(document)
     applyPatches = (patches) => {
       const rows = engine.rows()
       const idx = byKey(rows)
       const changes: { key: string; changed: string[] }[] = []
+      const heard: LiveChange[] = []
       for (const p of patches) {
         const k = relayKey(p.url)
         const cur = idx.get(k)
@@ -371,7 +390,9 @@
         if (!changed.length) continue
         idx.set(k, row)
         changes.push({ key: k, changed })
+        heard.push({ host: row.host, state: row.state, was: cur.state, open: row.rtt.open })
       }
+      announcer.report(heard)
       if (!changes.length) return
       frozen ??= shown.map((r) => relayKey(r.url)) // hold positions while flashing
       engine.setRows([...idx.values()])
@@ -1037,7 +1058,7 @@
           <div class="series">
             {#each charts.fastest as f (f.row.url)}
               {@const t = tint(f.row.url)}
-              {@const color = relayTintColor(f.row.url, scheme)}
+              {@const color = relayColors ? relayTintColor(f.row.url, scheme) : 'var(--muted)'}
               <div class="series-row" style:--rc-h={t.h} style:--rc-j={t.j}>
                 <i class="swatch" style:background={color}></i>
                 <span class="ellipsis rc">{f.row.host}</span>

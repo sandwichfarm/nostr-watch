@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { numMode } from '../../prefs/modes.ts'
   // The software page (mockups js/pages/software.js): the .app-head (title, families and HHI note, the inline
   // share bar) and the families table.dt. Sort lives in the URL (the relays table's engine and URL state). A
   // share segment opens the relays table filtered to that family. Rendered at build time for no-JS (`ssr`) and
@@ -7,7 +8,9 @@
   import { createEngine } from '../../table/engine.ts'
   import { decodeState, encodeState, type TableState } from '../../table/url-state.ts'
   import { softwareSpec, type SoftwareRow } from '../../table/others.ts'
-  import { fmtN } from '../../domain/monitor-view.ts'
+  import { fmtN as fmtNum } from '../../domain/monitor-view.ts'
+  // whole numbers in the visitor's digit grouping (preferences › numbers)
+  const fmtN = (n: number | null | undefined) => fmtNum(n, numMode())
   import { SHARE_COLORS } from '../../table/relay-views.ts'
   import {
     shareParts,

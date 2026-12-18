@@ -15,11 +15,58 @@ const HEX = /^[0-9a-f]{64}$/
  * `monitors.selected`, set on /monitors/) when they made one, else the build's defaults. Empty means
  * every author (no defaults configured). Only lower-case 64-hex keys pass, at most 64.
  */
-export function liveAuthors(user: unknown, defaults: readonly string[]): string[] {
+export function liveAuthors(
+  user: unknown,
+  defaults: readonly string[],
+  fill: MonitorFill | null = null,
+  minActive: unknown = 0,
+): string[] {
   const valid = (xs: readonly unknown[]) =>
     [...new Set(xs.filter((x): x is string => typeof x === 'string' && HEX.test(x)))].slice(0, 64)
   const chosen = Array.isArray(user) ? valid(user) : []
-  return chosen.length ? chosen : valid(defaults)
+  if (chosen.length) return chosen
+  // automatic: the build's defaults, topped up with the best other active monitors while fewer than
+  // `monitors.minActive` defaults were active at the snapshot (mockups prefs › monitors: "fills gaps gracefully")
+  const min =
+    typeof minActive === 'number' && Number.isFinite(minActive) ? Math.min(20, Math.max(0, minActive)) : 0
+  const need = fill ? Math.max(0, min - fill.active) : 0
+  return valid([...defaults, ...(fill?.ranked.slice(0, need) ?? [])])
+}
+
+/** What automatic selection can top up from: how many defaults were active, and the other active monitors, best first. */
+export type MonitorFill = { active: number; ranked: string[] }
+type SnapMonitor = { pubkey: string; frequency: number | null; lastReport: number | null }
+
+/** Built from the snapshot (`now` = its time) and written to `data-monitor-fill` as `active:pk,pk,…`. */
+export function monitorFill(
+  monitors: readonly SnapMonitor[],
+  defaults: readonly string[],
+  now: number,
+  max = 20,
+): string {
+  const info = monitors.map((m) => ({
+    pubkey: m.pubkey,
+    frequency: m.frequency,
+    lastSeen: m.lastReport,
+    checks: [],
+    geo: null,
+  }))
+  const active = info.filter((m) => isActive(m, now))
+  const def = new Set(defaults)
+  const n = active.filter((m) => def.has(m.pubkey)).length
+  const ranked = active
+    .filter((m) => !def.has(m.pubkey))
+    .sort(rank)
+    .slice(0, max)
+  return `${n}:${ranked.map((m) => m.pubkey).join(',')}`
+}
+
+/** Reads `data-monitor-fill` back; anything malformed is no top-up. */
+export function parseFill(raw: unknown): MonitorFill | null {
+  if (typeof raw !== 'string') return null
+  const m = /^(\d{1,3}):([0-9a-z,]{0,1400})$/.exec(raw)
+  if (!m) return null
+  return { active: Number(m[1]), ranked: m[2]!.split(',').filter((x) => HEX.test(x)) }
 }
 
 /** A monitor is active when it reported within `graceFactor` × its own announced frequency. */

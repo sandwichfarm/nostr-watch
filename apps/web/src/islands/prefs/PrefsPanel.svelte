@@ -116,7 +116,8 @@
           <div class="lbl" id={lbl}>
             {r.label}<i class="changed" class:off={!changed(r)} title="changed from default"></i>
           </div>
-          <div class="ctl" class:wide={r.wide}>
+          <!-- the numbers row's labels (1,234 · 1 234 · 1.234) are examples, not counts: the display pass skips them -->
+          <div class="ctl" class:wide={r.wide} data-raw={r.key === 'appearance.numbers' ? '' : undefined}>
             {#if r.kind === 'skin'}
               <div class="skin-pick" role="group" aria-labelledby={lbl}>
                 {#each SKINS as k (k)}
@@ -214,11 +215,12 @@
   .prefs .pref .ctl.wide {
     grid-column: 2 / 3;
   }
-  /* except the skin picker on a phone: its swatches leave the label column 0 px wide and share its row, so "skin" is
-     drawn under them (the mockup's is). It takes its own line there, as every other control does at that width. The
-     drawer already puts each control on its own row, so the label shows above it, as in the mockup */
+  /* except on a phone: the skin swatches and the type and transition options leave the label column 0-20 px wide
+     and share its row, so "skin", "type" and "page transition" are drawn under them (the mockup's are). They take
+     their own line there, as every other control does at that width; source order keeps the mockup's layout (its
+     label wraps to two short lines beside the list). The drawer already puts each control on its own row */
   @media (max-width: 559px) {
-    .prefs:not(.compact) .pref[data-pref='appearance.skin'] .ctl.wide {
+    .prefs:not(.compact) .pref:not([data-pref='sources.order']) .ctl.wide {
       grid-column: 1 / -1;
     }
   }

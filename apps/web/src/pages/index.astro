@@ -1,4 +1,5 @@
 ---
+import { monitorFill } from '../sources/monitors.ts'
 // Home (mockups home.html, js/pages/home.js): vitals, the live strip, top movers beside the monitors napplet, the
 // section entries and the relay presets. Everything renders from the build snapshot; the live strip takes new
 // NIP-66 reports at idle (layouts/home-live.ts) and the napplet mounts when visible (napplets/mount.ts).
@@ -69,6 +70,7 @@ const ENTRIES: [Section, string, string, string][] = [
     data-home-live
     data-live={config.sources.nip66.relays.join(',')}
     data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
     data-names={names}
   >
     <div class="panel-head">

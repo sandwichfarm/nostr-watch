@@ -57,6 +57,70 @@ describe('PrefsPanel', () => {
     expect(row(container, 'appearance.skin').querySelector('.ctl')!.classList.contains('wide')).toBe(true)
   })
 
+  it('has every mockup row, in its order and wording, and each one changes the page', async () => {
+    const { container } = render(PrefsPanel)
+    const labels = (g: string) =>
+      [...container.querySelectorAll(`#group-${g} .pref .lbl`)].map((l) => l.textContent!.trim())
+    expect(labels('appearance')).toEqual([
+      'theme',
+      'density',
+      'skin',
+      'type',
+      'headings',
+      'relay colours',
+      'scanlines',
+      'numbers',
+      'time',
+    ])
+    expect(labels('a11y')).toEqual(['single-key shortcuts', 'live announcements'])
+    const opts = (k: string) =>
+      [...row(container, k).querySelectorAll('.seg-ctl button')].map((b) => b.textContent)
+    expect(opts('appearance.font')).toEqual([
+      'geist',
+      'inter',
+      'plex',
+      'jetbrains',
+      'commit',
+      'martian',
+      'fragment',
+    ])
+    expect(opts('appearance.display')).toEqual(['sans', 'departure', 'geist pixel', 'silkscreen'])
+    expect(opts('appearance.numbers')).toEqual(['1,234', '1 234', '1.234'])
+    expect(opts('appearance.time')).toEqual(['relative', 'absolute', 'utc'])
+    expect(opts('motion.transitions')).toEqual(['cascade', 'radiate', 'scan', 'deal', 'blocks', 'none'])
+    expect(opts('a11y.announce')).toEqual(['off', 'summary', 'every change'])
+    for (const k of ['appearance.font', 'motion.transitions'])
+      expect(row(container, k).querySelector('.ctl')!.classList.contains('wide')).toBe(true)
+    const root = document.documentElement
+    // relay colours and scanlines: switches that flip <html> live
+    const rc = row(container, 'appearance.relayColors').querySelector<HTMLElement>('[role="switch"]')!
+    expect(rc.getAttribute('aria-checked')).toBe('true')
+    await fireEvent.click(rc)
+    flushSync()
+    expect(rc.getAttribute('aria-checked')).toBe('false')
+    expect(root.hasAttribute('data-relay-colors')).toBe(false)
+    expect(stored()['appearance.relayColors']).toBe(false)
+    await fireEvent.click(
+      row(container, 'appearance.scanlines').querySelector<HTMLElement>('[role="switch"]')!,
+    )
+    expect(root.hasAttribute('data-scan')).toBe(false)
+    // headings: the face's file loads only when chosen
+    await fireEvent.click(row(container, 'appearance.display').querySelectorAll('.seg-ctl button')[1]!)
+    expect(root.dataset.display).toBe('departure')
+    expect(document.head.querySelector('link[data-display-css="departure"]')).not.toBeNull()
+    await fireEvent.click(row(container, 'appearance.numbers').querySelectorAll('.seg-ctl button')[2]!)
+    expect(root.dataset.numbers).toBe('dot')
+    await fireEvent.click(row(container, 'appearance.time').querySelectorAll('.seg-ctl button')[2]!)
+    expect(root.dataset.time).toBe('utc')
+    await fireEvent.click(row(container, 'appearance.font').querySelectorAll('.seg-ctl button')[5]!)
+    expect(root.dataset.font).toBe('martian')
+    const sc = row(container, 'a11y.shortcuts').querySelector<HTMLElement>('[role="switch"]')!
+    await fireEvent.click(sc)
+    expect(stored()['a11y.shortcuts']).toBe(false)
+    await fireEvent.click(row(container, 'a11y.announce').querySelectorAll('.seg-ctl button')[2]!)
+    expect(stored()['a11y.announce']).toBe('all')
+  })
+
   it('a segmented control sets its pref, shows the dot and reset, and reset restores the default', async () => {
     const { container } = render(PrefsPanel)
     const density = row(container, 'appearance.density')

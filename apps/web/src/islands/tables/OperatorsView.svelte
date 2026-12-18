@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { numMode } from '../../prefs/modes.ts'
   // The operators page (mockups js/pages/operators.js): the .app-head (title, the "known" note, search) and the
   // operators table.dt. Search and sort live in the URL (the relays table's engine and URL state). Rendered at
   // build time for no-JS (`ssr`) and again on mount.
@@ -6,7 +7,9 @@
   import { createEngine } from '../../table/engine.ts'
   import { decodeState, encodeState, type TableState } from '../../table/url-state.ts'
   import { operatorsSpec, type OperatorRow } from '../../table/others.ts'
-  import { fmtN, shortKey } from '../../domain/monitor-view.ts'
+  import { fmtN as fmtNum, shortKey } from '../../domain/monitor-view.ts'
+  // whole numbers in the visitor's digit grouping (preferences › numbers)
+  const fmtN = (n: number | null | undefined) => fmtNum(n, numMode())
   import { SHARE_COLORS, softwareMix } from '../../domain/operator-view.ts'
   import OperatorAvatar from '../../ui/OperatorAvatar.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'

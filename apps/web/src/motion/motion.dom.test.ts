@@ -9,9 +9,13 @@ import {
   roleOf,
   units,
   cascade,
+  CONCEPT_KEYS,
+  isMirror,
+  overlapOf,
+  type Concept,
   type Geometry,
 } from './choreo'
-import { adoptLate, dirOf, freeze, installChoreoRouter } from './router'
+import { adoptLate, dirOf, ensureBand, freeze, installChoreoRouter, originOf } from './router'
 import { lateralEnter, lateralExit, lateralParts, lateralSign, SLIDE_PX } from './lateral'
 import { changedKeys, createFlasher, FIELD_CLASS, ROW_CLASS, STATIC_CLASS } from './flash'
 import { reveal } from './reveal'
@@ -481,5 +485,257 @@ describe('root prefs survive a swap', () => {
     expect(root.dataset.scheme).toBe('dark')
     expect(root.hasAttribute('data-astro-transition')).toBe(false)
     r.uninstall()
+  })
+})
+
+// ---- the other page transitions (mockups js/choreo.js › CONCEPTS radiate, scan, deal, blocks) ----------------
+describe('page transitions', () => {
+  // rects from data-x / data-y / data-h (px), 100 px wide; a 1000 × 1000 viewport
+  const geoAt: Geometry = {
+    rect: (el) => {
+      const d = (el as HTMLElement).dataset ?? {}
+      const x = Number(d.x ?? 0)
+      const y = Number(d.y ?? 0)
+      const h = Number(d.h ?? 20)
+      return { top: y, left: x, width: 100, height: h, bottom: y + h, right: x + 100 } as DOMRect
+    },
+    viewport: () => ({ w: 1000, h: 1000 }),
+    shown: () => true,
+    paints: () => false,
+  }
+  const blocks = (specs: [x: number, y: number, h?: number][]) => {
+    const main = document.createElement('main')
+    for (const [x, y, h] of specs) {
+      const d = document.createElement('div')
+      d.dataset.reveal = 'card'
+      Object.assign(d.dataset, { x: String(x), y: String(y), h: String(h ?? 20) })
+      d.textContent = `${x},${y}`
+      main.append(d)
+    }
+    document.body.replaceChildren(main)
+    return main
+  }
+  const tweensOf = (G: ReturnType<typeof fakeG>) => G.made.at(-1)!.tweens
+  const label = (t: { targets: () => unknown[] }) => (t.targets()[0] as HTMLElement).textContent
+
+  it('offers the mockup’s six, and a mirror or an explicit exit for each', () => {
+    expect(CONCEPT_KEYS).toEqual(['cascade', 'radiate', 'scan', 'deal', 'blocks', 'none'])
+    expect(overlapOf('scan')).toBe(0)
+    for (const c of ['cascade', 'radiate', 'deal', 'blocks'] as const)
+      expect(overlapOf(c)).toBe(TIME.enterAfterExit)
+    const main = blocks([[0, 0]])
+    for (const [c, mirror] of [
+      ['cascade', true],
+      ['radiate', true],
+      ['blocks', true],
+      ['scan', false],
+      ['deal', false],
+    ] as const) {
+      const ex = exitTimeline(fakeG(), main, { concept: c, geo: geoAt })
+      expect(isMirror(ex)).toBe(mirror)
+      expect(ex.timeScale()).toBe(mirror ? TIME.exitScale : 1)
+    }
+  })
+
+  it('radiate: each block waits by its distance from the click and drifts from it', () => {
+    const main = blocks([
+      [900, 900, 200],
+      [0, 0],
+      [450, 450],
+    ])
+    const G = fakeG()
+    enterTimeline(G, main, { concept: 'radiate', geo: geoAt, origin: { x: 50, y: 10 } })
+    const tw = tweensOf(G)
+    const at = Object.fromEntries(tw.map((t) => [label(t), t.at as number]))
+    expect(at['0,0']).toBeCloseTo(0)
+    expect(at['900,900']).toBeCloseTo(0.36) // the farthest starts last
+    expect(at['450,450']).toBeGreaterThan(0)
+    expect(at['450,450']).toBeLessThan(0.36)
+    const far = tw.find((t) => label(t) === '900,900')!.vars
+    expect(far.x).toBeCloseTo((50 - 950) * 0.05) // pulled back toward the origin
+    expect(far.scale).toBe(0.97) // large blocks scale less …
+    expect(tw.find((t) => label(t) === '0,0')!.vars).toMatchObject({ scale: 0.9, ease: 'back.out(1.4)' }) // … small ones overshoot
+    // no click (a hard load): the origin is the upper middle of the viewport (500, 333)
+    const G2 = fakeG()
+    enterTimeline(G2, main, { concept: 'radiate', geo: geoAt })
+    const at2 = Object.fromEntries(tweensOf(G2).map((t) => [label(t), t.at as number]))
+    expect(at2['450,450']).toBeLessThan(at2['0,0']!)
+    expect(at2['900,900']).toBeCloseTo(0.36)
+  })
+
+  it('scan: the band sweeps down (up going back), switching blocks off and on as it passes', () => {
+    const main = blocks([
+      [0, 980],
+      [0, 0],
+      [0, 480],
+    ])
+    const G = fakeG()
+    enterTimeline(G, main, { concept: 'scan', geo: geoAt })
+    const at = Object.fromEntries(tweensOf(G).map((t) => [label(t), t.at as number]))
+    expect(at['0,0']).toBeCloseTo(0.004)
+    expect(at['0,480']).toBeCloseTo(0.196)
+    expect(at['0,980']).toBeCloseTo(0.396)
+    expect(tweensOf(G)[0]!.vars).toMatchObject({ filter: 'brightness(1.9)', y: 4, duration: 0.34 })
+    const back = fakeG()
+    enterTimeline(back, main, { concept: 'scan', geo: geoAt, dir: 'back' })
+    const bat = Object.fromEntries(tweensOf(back).map((t) => [label(t), t.at as number]))
+    expect(bat['0,980']).toBeLessThan(bat['0,0']!)
+    expect(tweensOf(back)[0]!.vars.y).toBe(-4)
+    // the exit: each block switches off just before the band reaches it, and the band runs from the top
+    const band = document.createElement('div')
+    const ex = fakeG()
+    exitTimeline(ex, main, { concept: 'scan', geo: geoAt, band })
+    const tw = tweensOf(ex)
+    const bandTw = tw.find((t) => t.targets()[0] === band)!
+    expect(bandTw.at).toBe(0)
+    expect(bandTw.vars).toMatchObject({ opacity: 0.95, y: 0, to: { opacity: 0, y: 900, duration: 0.44 } })
+    expect(tw.find((t) => label(t) === '0,480')!.at).toBeCloseTo(0.156)
+    expect(tw.find((t) => label(t) === '0,0')!.at).toBe(0)
+  })
+
+  it('deal: dealt in reading order from the edges, from below (above going back); the old page recedes', () => {
+    const main = blocks([
+      [0, 500, 200],
+      [0, 0],
+    ])
+    const G = fakeG()
+    enterTimeline(G, main, { concept: 'deal', geo: geoAt })
+    const [t] = tweensOf(G)
+    expect(t!.targets().map((e) => (e as HTMLElement).textContent)).toEqual(['0,0', '0,500'])
+    expect(t!.vars.stagger).toEqual({ each: 0.03, from: 'edges' })
+    const y = t!.vars.y as (i: number, el: Element) => number
+    expect(y(0, main.children[1]!)).toBe(10) // small things travel less
+    expect(y(0, main.children[0]!)).toBe(22)
+    const back = fakeG()
+    enterTimeline(back, main, { concept: 'deal', geo: geoAt, dir: 'back' })
+    expect((tweensOf(back)[0]!.vars.y as (i: number, el: Element) => number)(0, main.children[0]!)).toBe(-22)
+    const ex = fakeG()
+    exitTimeline(ex, main, { concept: 'deal', geo: geoAt })
+    expect(tweensOf(ex)[0]!.vars).toMatchObject({ opacity: 0, scale: 0.965, y: -6 })
+    expect((tweensOf(ex)[0]!.vars.stagger as { from: string }).from).toBe('center')
+  })
+
+  it('blocks: stepped wipes in reading order, in the direction of travel', () => {
+    const main = document.createElement('main')
+    main.innerHTML = '<h1 data-y="0">t</h1><table><tbody><tr data-y="40"><td>a</td></tr></tbody></table>'
+    document.body.replaceChildren(main)
+    const G = fakeG()
+    enterTimeline(G, main, { concept: 'blocks', geo: geoAt })
+    const [title, rows] = tweensOf(G)
+    expect(title!.vars).toMatchObject({ clipPath: 'inset(0% 100% 0% 0%)', ease: 'steps(4)', duration: 0.36 })
+    expect(rows!.at).toBeCloseTo(0.36 * TIME.overlap)
+    const back = fakeG()
+    enterTimeline(back, main, { concept: 'blocks', geo: geoAt, dir: 'back' })
+    expect(tweensOf(back)[0]!.vars.clipPath).toBe('inset(0% 0% 0% 100%)')
+    const tr = tweensOf(back).find((t) => (t.vars.data as { role: string }).role === 'row')
+    if (tr) expect(tr.vars).toMatchObject({ duration: 0.24, stagger: { each: 0.018, from: 'start' } })
+  })
+
+  it('none animates nothing', () => {
+    const main = blocks([[0, 0]])
+    const G = fakeG()
+    enterTimeline(G, main, { concept: 'none', geo: geoAt })
+    exitTimeline(G, main, { concept: 'none', geo: geoAt })
+    expect(G.made.every((t) => t.tweens.length === 0)).toBe(true)
+  })
+
+  const nav = (type: string, extra: Record<string, unknown> = {}) => Object.assign(new Event(type), extra)
+  async function navigate(concept: Concept, mode: 'full' | 'reduced' | 'off' = 'full', before?: () => void) {
+    const main = blocks([
+      [0, 0],
+      [600, 600],
+    ])
+    const G = fakeG()
+    let t = 0
+    const r = installChoreoRouter({
+      mode: () => mode,
+      concept: () => concept,
+      loadG: async () => G,
+      geo: geoAt,
+      now: () => t,
+      later: () => 0,
+    })
+    before?.()
+    const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+    const orig = (prep as unknown as { loader: unknown }).loader
+    document.dispatchEvent(prep)
+    const wrapped = (prep as unknown as { loader: () => Promise<void> }).loader
+    if (wrapped !== orig) await wrapped()
+    const exit = r.exiting()
+    const swap = nav('astro:before-swap', {
+      swap: () =>
+        document.body.replaceChildren(
+          blocks([
+            [0, 0],
+            [600, 600],
+          ]),
+        ),
+    })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
+    t = 50
+    document.dispatchEvent(nav('astro:page-load'))
+    await new Promise((res) => setTimeout(res, 0))
+    const out = { G, exit, enter: r.current(), main, wrapped: wrapped !== orig }
+    r.uninstall()
+    return out
+  }
+
+  it('router: scan plays its own exit forward with the band, and the enter starts with it', async () => {
+    const { G, exit } = await navigate('scan')
+    const ex = exit as unknown as FakeTl
+    expect(ex.state).toContain('play')
+    expect(ex.state).not.toContain('reverse')
+    const band = document.querySelector('body > .scanline') // carried over the body swap
+    expect(band?.getAttribute('aria-hidden')).toBe('true')
+    expect(ex.tweens.some((t) => t.targets()[0] === band)).toBe(true)
+    expect(G.delayedCall.mock.calls.at(-1)![0]).toBe(0) // overlap 0: no wait
+  })
+
+  it('router: deal recedes forward; radiate grows from the click', async () => {
+    const deal = await navigate('deal')
+    expect((deal.exit as unknown as FakeTl).state).toContain('play')
+    const rad = await navigate('radiate', 'full', () =>
+      document.dispatchEvent(Object.assign(new Event('pointerdown'), { clientX: 650, clientY: 610 })),
+    )
+    expect((rad.exit as unknown as FakeTl).state).toContain('reverse')
+    const enter = rad.G.made.at(-1)!.tweens
+    const near = enter.find((t) => label(t) === '600,600')!
+    const far = enter.find((t) => label(t) === '0,0')!
+    expect(near.at).toBeCloseTo(0)
+    expect(far.at).toBeCloseTo(0.36)
+  })
+
+  it('router: reduced fades whatever the concept (as cascade), off and none leave navigation alone', async () => {
+    for (const c of ['radiate', 'scan', 'deal', 'blocks'] as const) {
+      const red = await navigate(c, 'reduced')
+      expect(red.enter).toBeNull()
+      expect(red.G.fromTo).toHaveBeenCalledWith(
+        expect.anything(),
+        { opacity: 0 },
+        expect.objectContaining({ opacity: 1, duration: TIME.reducedFade }),
+      )
+      expect(red.G.made).toEqual([]) // no timeline at all
+    }
+    for (const [c, m] of [
+      ['scan', 'off'],
+      ['none', 'full'],
+    ] as const) {
+      const r = await navigate(c, m)
+      expect(r.wrapped).toBe(false)
+      expect(r.G.made).toEqual([])
+    }
+  })
+
+  it('origin: a recent click, else the link’s centre, else none', () => {
+    const a = document.createElement('a')
+    a.dataset.x = '100'
+    a.dataset.y = '200'
+    expect(originOf({ x: 1, y: 2, at: 1000 }, a, 1200, geoAt)).toEqual({ x: 1, y: 2 })
+    expect(originOf({ x: 1, y: 2, at: 0 }, a, 5000, geoAt)).toEqual({ x: 150, y: 210 })
+    expect(originOf(null, undefined, 0, geoAt)).toBeNull()
+    const band = ensureBand(document)
+    expect(ensureBand(document)).toBe(band)
+    expect(band.hasAttribute('data-persist')).toBe(true)
   })
 })

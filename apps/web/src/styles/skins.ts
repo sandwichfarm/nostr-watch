@@ -43,7 +43,7 @@ export function applySkin(skin: unknown, doc: Document = document, base = '/skin
   return s
 }
 
-export const FONTS = ['geist', 'plex', 'jetbrains', 'inter'] as const
+export const FONTS = ['geist', 'inter', 'plex', 'jetbrains', 'commit', 'martian', 'fragment'] as const
 export type Font = (typeof FONTS)[number]
 export const isFont = (v: unknown): v is Font =>
   typeof v === 'string' && (FONTS as readonly string[]).includes(v)
@@ -59,4 +59,22 @@ export function applyFont(font: unknown, doc: Document = document, base = '/font
   if (f === 'geist') delete doc.documentElement.dataset.font
   else doc.documentElement.dataset.font = f
   return f
+}
+
+/** Heading faces (preferences › appearance › headings): sans is the pairing's own face; the pixel faces load on demand. */
+export const DISPLAYS = ['sans', 'departure', 'geist-pixel', 'silkscreen'] as const
+export type Display = (typeof DISPLAYS)[number]
+export const isDisplay = (v: unknown): v is Display =>
+  typeof v === 'string' && (DISPLAYS as readonly string[]).includes(v)
+export function applyDisplay(display: unknown, doc: Document = document, base = '/fonts/css/'): Display {
+  const d = isDisplay(display) ? display : 'sans'
+  if (d !== 'sans' && !doc.querySelector(`link[data-display-css="${d}"]`)) {
+    const link = doc.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = `${base}${d}.css`
+    link.dataset.displayCss = d
+    doc.head.append(link)
+  }
+  doc.documentElement.dataset.display = d
+  return d
 }

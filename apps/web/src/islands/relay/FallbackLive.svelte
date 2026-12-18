@@ -4,6 +4,7 @@
   import { prefs } from '../../prefs/store.ts'
   import { getRuntime } from '../../runtime/store.ts'
   import { ago } from '../../domain/format.ts'
+  import { timeMode } from '../../prefs/modes.ts'
   import { resolveFallback, type FallbackTarget } from './relay-models'
   import { fallbackVitals, lookupChecks, relaysOf } from './checks-model'
   import { relayPath } from '../../domain/relay-path'
@@ -126,7 +127,7 @@
       </div>
     {:else if phase === 'found' && vitals}
       <div class="vitals">
-        {#each [['state', vitals.state], ['open ms', vitals.open ?? '—'], ['read ms', vitals.read ?? '—'], ['nips', nips], ['last seen', ago(vitals.last * 1000, Date.now())]] as [k, v] (k)}
+        {#each [['state', vitals.state], ['open ms', vitals.open ?? '—'], ['read ms', vitals.read ?? '—'], ['nips', nips], ['last seen', ago(vitals.last * 1000, Date.now(), timeMode())]] as [k, v] (k)}
           <div class="tile">
             <div class="px-label kv-label">{k}</div>
             <div class="px-kpi">{String(v)}</div>

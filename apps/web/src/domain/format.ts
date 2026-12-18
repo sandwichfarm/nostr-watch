@@ -47,9 +47,64 @@ export function percent(value: unknown, digits = 1): string {
   return typeof value === 'number' && Number.isFinite(value) ? `${(value * 100).toFixed(digits)}%` : '—'
 }
 
-/** "just now", "5m ago", "3h ago", "2d ago" from a millisecond timestamp. */
-export function ago(then: number | null | undefined, now: number): string {
+// ---- display modes (preferences › numbers and time) ------------------------------------------------------
+// The head script and prefs/apply.ts put them on <html data-numbers / data-time>; prefs/modes.ts reads them for
+// the islands, live layers and the idle display pass (prefs/display.ts). Here they are plain parameters; the
+// defaults are what the build writes into the static HTML.
+export type NumMode = 'en' | 'space' | 'dot'
+export type TimeMode = 'relative' | 'absolute' | 'utc'
+/** the group separator per mode (space is a narrow no-break space, as fr-FR, so a number never wraps) */
+export const GROUP_SEP: Record<NumMode, string> = { en: ',', space: '\u202f', dot: '.' }
+
+/** A whole number with digit grouping in the visitor's style (mockups core.js › fmtN): 1,234 · 1 234 · 1.234. */
+export function num(n: number, mode: NumMode = 'en'): string {
+  const r = Math.round(n)
+  const digits = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, GROUP_SEP[mode])
+  return r < 0 ? `-${digits}` : digits
+}
+
+const p2 = (n: number) => String(n).padStart(2, '0')
+/**
+ * A timestamp (ms) as a date and time: local for `absolute`, utc (suffixed) for `utc`. The same day as `now`
+ * shows the time only; `short` keeps table cells narrow (hh:mm, or mm-dd on an earlier day).
+ */
+export function stamp(at: number, now: number, mode: TimeMode, short = false): string {
+  const d = new Date(at)
+  const n = new Date(now)
+  const utc = mode === 'utc'
+  const [Y, M, D, h, m, s] = utc
+    ? [
+        d.getUTCFullYear(),
+        d.getUTCMonth() + 1,
+        d.getUTCDate(),
+        d.getUTCHours(),
+        d.getUTCMinutes(),
+        d.getUTCSeconds(),
+      ]
+    : [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]
+  const sameDay = utc
+    ? d.toISOString().slice(0, 10) === n.toISOString().slice(0, 10)
+    : d.toDateString() === n.toDateString()
+  const sfx = utc ? ' utc' : ''
+  if (short) return (sameDay ? `${p2(h)}:${p2(m)}` : `${p2(M)}-${p2(D)}`) + sfx
+  return (sameDay ? `${p2(h)}:${p2(m)}:${p2(s)}` : `${Y}-${p2(M)}-${p2(D)} ${p2(h)}:${p2(m)}`) + sfx
+}
+
+/** A clock time (unix seconds) in the visitor's time style: utc by default and for `utc`, local for `absolute`. */
+export function clockOf(sec: number, mode: TimeMode = 'relative'): string {
+  const d = new Date(sec * 1000)
+  return mode === 'absolute'
+    ? `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`
+    : d.toISOString().slice(11, 19)
+}
+
+/**
+ * "just now", "5m ago", "3h ago", "2d ago" from a millisecond timestamp; in the absolute and utc time styles,
+ * the timestamp itself (`stamp`).
+ */
+export function ago(then: number | null | undefined, now: number, mode: TimeMode = 'relative'): string {
   if (typeof then !== 'number' || !Number.isFinite(then)) return '—'
+  if (mode !== 'relative') return stamp(then, now, mode)
   const s = Math.max(0, Math.round((now - then) / 1000))
   if (s < 45) return 'just now'
   if (s < 3600) return `${Math.round(s / 60)}m ago`

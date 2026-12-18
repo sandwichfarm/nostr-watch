@@ -1,6 +1,7 @@
 // The sources page (mockups js/pages/sources.js): each live source's state, the one serving first, and the
 // capability matrix. Pure, so the build renders the defaults and the page script repaints from the visitor's prefs.
 import { CAPABILITIES } from './matrix.ts'
+import { stateOf, type HealthState } from './health-log.ts'
 
 export type LiveSource = 'nip66' | 'rest' | 'cvm'
 export type SourceState = 'live' | 'off' | 'down'
@@ -76,3 +77,13 @@ export function cadenceSeconds(c: string): number {
 
 /** hh:mm:ss UTC (mockups core.js › clock). */
 export const clockUtc = (sec: number) => new Date(sec * 1000).toISOString().slice(11, 19)
+
+/**
+ * The health record's per-source state in the words `sourceStates` reads: 'down' when the source's last outcome
+ * is a failure from the last 10 minutes (an older one no longer says anything about now).
+ */
+export function healthStates(h: Readonly<HealthState>, now = Date.now()): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [k, r] of Object.entries(h.sources)) if (stateOf(r, now) === 'down') out[k] = 'down'
+  return out
+}

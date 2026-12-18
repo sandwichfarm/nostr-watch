@@ -18,7 +18,15 @@ import { invert, shouldMorph } from '../shell/morph-logic.ts'
 
 describe('prefs UI logic', () => {
   it('lays out the registry in the mockup groups: every key once, a row or knowingly none', () => {
-    expect(PANEL.map((g) => g.id)).toEqual(['appearance', 'motion', 'data', 'home', 'nip66', 'storage'])
+    expect(PANEL.map((g) => g.id)).toEqual([
+      'appearance',
+      'motion',
+      'data',
+      'home',
+      'nip66',
+      'storage',
+      'a11y',
+    ])
     const keys = PANEL.flatMap((g) => g.rows.map((r) => r.key))
     expect(new Set(keys).size).toBe(keys.length)
     const regKeys = (REGISTRY as readonly PrefDef[]).map((d) => d.key)
@@ -28,6 +36,9 @@ describe('prefs UI logic', () => {
     for (const r of PANEL.flatMap((g) => g.rows)) {
       const def = (REGISTRY as readonly PrefDef[]).find((d) => d.key === r.key)
       if (def?.type === 'enum') for (const [v] of r.options ?? []) expect(def.options).toContain(v)
+      // and every value the registry accepts is offered (the mockup's full option sets)
+      if (def?.type === 'enum' && r.kind === 'seg')
+        expect((r.options ?? []).map(([v]) => v).sort()).toEqual([...def.options].sort())
     }
   })
   it('puts the requested group first and keeps the rest in order', () => {
@@ -38,6 +49,7 @@ describe('prefs UI logic', () => {
       'home',
       'nip66',
       'storage',
+      'a11y',
     ])
     expect(panelGroups().map((g) => g.id)).toEqual(PANEL.map((g) => g.id))
     expect(panelGroups('nope').map((g) => g.id)).toEqual(PANEL.map((g) => g.id))

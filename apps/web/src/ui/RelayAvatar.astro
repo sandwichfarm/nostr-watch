@@ -32,4 +32,8 @@ const style = `--id-d: ${relayTintColor(url, 'dark')}; --id-l: ${relayTintColor(
   :root[data-scheme='light'] .id-svg {
     fill: var(--id-l);
   }
+  /* preferences › relay colours off: the marker in the neutral muted colour, as the name goes plain */
+  :root:not([data-relay-colors]) .id-svg {
+    fill: var(--muted);
+  }
 </style>

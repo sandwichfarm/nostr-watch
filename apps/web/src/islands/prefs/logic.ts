@@ -7,11 +7,7 @@ export type PanelRow = {
   label: string
   desc: string
   kind: RowKind
-  /**
-   * mockup `wide` (its inline grid-column 2 / 3): kept for the wide controls (skin, source order). The mockup's type and
-   * transition rows are wide for their seven and six options; with four and two here they are ordinary rows, so on
-   * phones and in the drawer they take their own line instead of squeezing the label column.
-   */
+  /** mockup `wide` (its inline grid-column 2 / 3): skin, type, page transition, source order */
   wide?: boolean
   /** [value, label] in the mockup's order; values the registry lacks are dropped */
   options?: readonly (readonly [string, string])[]
@@ -21,8 +17,9 @@ export type PanelGroup = { id: string; label: string; rows: PanelRow[] }
 /** The home monitors panel choice lives in the napplet slot store (napplets/policy.ts › SLOT_KEY), not in prefs. */
 export const NAPPLET_ROW = 'home.napplet'
 /**
- * Registry keys with no row of their own: `sources.enabled` is the switch on each source row; the other two have
- * nothing reading them yet, and a control that changes nothing is not shown (they still travel in export/import).
+ * Registry keys with no row of their own (the mockup has none for them): `sources.enabled` is the switch on each
+ * source row; `monitors.minActive` is the monitors page's floor for automatic selection; `privacy.remoteImages` is
+ * kept for imports, but the app loads no remote image anywhere (relay markers are drawn identicons).
  */
 export const NO_ROW = ['sources.enabled', 'monitors.minActive', 'privacy.remoteImages'] as const
 
@@ -65,11 +62,61 @@ export const PANEL: readonly PanelGroup[] = [
         label: 'type',
         desc: 'interface + numbers pairing.',
         kind: 'seg',
+        wide: true,
         options: [
           ['geist', 'geist'],
           ['inter', 'inter'],
           ['plex', 'plex'],
           ['jetbrains', 'jetbrains'],
+          ['commit', 'commit'],
+          ['martian', 'martian'],
+          ['fragment', 'fragment'],
+        ],
+      },
+      {
+        key: 'appearance.display',
+        label: 'headings',
+        desc: 'sans uses the interface face. the pixel faces are for those who want the brand everywhere; the wordmark is always pixel.',
+        kind: 'seg',
+        options: [
+          ['sans', 'sans'],
+          ['departure', 'departure'],
+          ['geist-pixel', 'geist pixel'],
+          ['silkscreen', 'silkscreen'],
+        ],
+      },
+      {
+        key: 'appearance.relayColors',
+        label: 'relay colours',
+        desc: 'each relay gets its own colour from its url (as on the old nostr.watch): name, marker, map dot, chart series.',
+        kind: 'toggle',
+      },
+      {
+        key: 'appearance.scanlines',
+        label: 'scanlines',
+        desc: 'faint CRT lines in dark mode. off in light mode regardless.',
+        kind: 'toggle',
+      },
+      {
+        key: 'appearance.numbers',
+        label: 'numbers',
+        desc: 'digit grouping',
+        kind: 'seg',
+        options: [
+          ['en', '1,234'],
+          ['space', '1 234'],
+          ['dot', '1.234'],
+        ],
+      },
+      {
+        key: 'appearance.time',
+        label: 'time',
+        desc: 'how timestamps are shown',
+        kind: 'seg',
+        options: [
+          ['relative', 'relative'],
+          ['absolute', 'absolute'],
+          ['utc', 'utc'],
         ],
       },
     ],
@@ -105,8 +152,13 @@ export const PANEL: readonly PanelGroup[] = [
         label: 'page transition',
         desc: 'how one page hands over to the next.',
         kind: 'seg',
+        wide: true,
         options: [
           ['cascade', 'cascade'],
+          ['radiate', 'radiate'],
+          ['scan', 'scan'],
+          ['deal', 'deal'],
+          ['blocks', 'blocks'],
           ['none', 'none'],
         ],
       },
@@ -183,6 +235,29 @@ export const PANEL: readonly PanelGroup[] = [
           ['opfs', 'opfs'],
           ['idb', 'indexeddb'],
           ['memory', 'memory'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'a11y',
+    label: 'accessibility',
+    rows: [
+      {
+        key: 'a11y.shortcuts',
+        label: 'single-key shortcuts',
+        desc: '/ search · , preferences · t theme · g then r/m/o/s to go. ⌘K always works.',
+        kind: 'toggle',
+      },
+      {
+        key: 'a11y.announce',
+        label: 'live announcements',
+        desc: 'what screen readers hear when the live table changes',
+        kind: 'seg',
+        options: [
+          ['off', 'off'],
+          ['polite', 'summary'],
+          ['all', 'every change'],
         ],
       },
     ],

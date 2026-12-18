@@ -85,6 +85,7 @@ async function start(): Promise<void> {
           focusMonitors(query.get('monitors')),
           query.get('live'),
           query.get('places'),
+          query.get('rc'),
         ),
       } as never,
     },

@@ -2,17 +2,12 @@
 // source dots, motion/skin quick switches, the source popover and the preferences drawer. The Svelte
 // components themselves load only when their popover/drawer opens.
 import { prefs, REGISTRY, SOURCES, applyPrefsToRoot, type PrefKey } from '../../prefs/index.ts'
-import { cycle, healthBySource, sourceDots } from './statusbar-logic.ts'
+import { cycle, sourceDots } from './statusbar-logic.ts'
+import { healthLog } from '../../sources/health-log.ts'
+import { healthStates } from '../../sources/view.ts'
 
-type HealthLike = {
-  get(): Record<string, { source: string; state: string }>
-  subscribe(fn: () => void): () => void
-}
-
-const health = (): Record<string, string> => {
-  const h = (globalThis as { __nwHealth?: HealthLike }).__nwHealth
-  return h ? healthBySource(h.get()) : {}
-}
+// per-source state from the runtime health record (sources/health-log.ts: the NIP-66 subscriptions' answers)
+const health = (): Record<string, string> => healthStates(healthLog().get())
 
 const svelteMount = () => import('svelte').then((m) => m.mount)
 
@@ -38,8 +33,7 @@ export function installPrefsSegments(bar: HTMLElement, doc: Document = document)
   }
   paintDots()
   offs.push(store.subscribe(paintDots))
-  const hs = (globalThis as { __nwHealth?: HealthLike }).__nwHealth
-  if (hs) offs.push(hs.subscribe(paintDots))
+  offs.push(healthLog().subscribe(paintDots))
 
   const seg = (cls: string) => bar.querySelector<HTMLButtonElement>(`.seg.${cls}`)
   const motionDef = REGISTRY.find((d) => d.key === 'motion.mode') as { options: readonly string[] }

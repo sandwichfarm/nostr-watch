@@ -1,7 +1,9 @@
 ---
+import { monitorFill } from '../../sources/monitors.ts'
 // Sources (mockups sources.html, js/pages/sources.js): a card per live source with its state, the snapshot line,
 // the capability matrix in the visitor's order, their order with a way to change it, and the source events. The
-// build renders the defaults; layouts/sources-page.ts repaints states, order and matrix from the visitor's prefs.
+// build renders the defaults; layouts/sources-page.ts repaints states, order and matrix from the visitor's prefs,
+// and "last ok", "p50", the states and the events from the runtime health record (sources/health-log.ts).
 import App from '../../layouts/App.astro'
 import Icon from '../../ui/Icon.astro'
 import { config } from '../../config/index.ts'
@@ -83,7 +85,18 @@ const inUse = `${fmtN(snap.monitors.length)} announced · <n> in use (auto)`.spl
     <div class="grid-3">
       {
         CARDS.map((c) => (
-          <div class={`panel src-card ${states[c.id]}`} data-src={c.id} data-reveal="2">
+          <div
+            class={`panel src-card ${states[c.id]}`}
+            data-src={c.id}
+            data-reveal="2"
+            data-relays={c.id === 'nip66' ? config.sources.nip66.relays.join(',') : undefined}
+            data-monitors={c.id === 'nip66' ? config.monitors.defaults.join(',') : undefined}
+            data-monitor-fill={
+              c.id === 'nip66'
+                ? monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)
+                : undefined
+            }
+          >
             <div class="panel-head">
               <span class="src">
                 <i class={`dot ${states[c.id]}`} />
@@ -109,12 +122,12 @@ const inUse = `${fmtN(snap.monitors.length)} announced · <n> in use (auto)`.spl
                     </dd>
                   ) : a === 'last event' ? (
                     <dd>
-                      <time datetime={new Date(at * 1000).toISOString()} data-ago>
+                      <time datetime={new Date(at * 1000).toISOString()} data-ago data-last-event>
                         {clockUtc(at)} utc
                       </time>
                     </dd>
                   ) : (
-                    <dd>{b}</dd>
+                    <dd data-health={a === 'last ok' ? 'last' : a === 'p50' ? 'p50' : undefined}>{b}</dd>
                   )}
                 </Fragment>
               ))}
@@ -227,7 +240,7 @@ const inUse = `${fmtN(snap.monitors.length)} announced · <n> in use (auto)`.spl
     <section class="section">
       <div class="section-head"><h2 class="px-label" data-reveal="1">events · last 10 minutes</h2></div>
       <div class="panel src-events" data-reveal="2">
-        <div class="livefeed">
+        <div class="livefeed" data-src-events>
           <div class="ev">
             <span class="muted">—</span><span class="faint">—</span><span class="muted"
               >no source events yet</span

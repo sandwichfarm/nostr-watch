@@ -118,6 +118,9 @@
 :root[data-font='inter'], .specimen[data-font='inter'] { --font-ui: 'Inter', system-ui, sans-serif; --font-num: 'Inter', system-ui, sans-serif; --track-display: -0.02em; }
 :root[data-font='plex'], .specimen[data-font='plex'] { --font-ui: 'IBM Plex Sans', system-ui, sans-serif; --font-num: 'IBM Plex Mono', ui-monospace, monospace; --track-display: -0.01em; }
 :root[data-font='jetbrains'], .specimen[data-font='jetbrains'] { --font-ui: 'JetBrains Mono', ui-monospace, monospace; --font-num: 'JetBrains Mono', ui-monospace, monospace; --fs-ui: 12.5px; --w-display: 500; --track-display: 0; }
+:root[data-font='commit'], .specimen[data-font='commit'] { --font-ui: 'Commit Mono', ui-monospace, monospace; --font-num: 'Commit Mono', ui-monospace, monospace; --fs-ui: 12.5px; --w-display: 500; --track-display: 0; }
+:root[data-font='martian'], .specimen[data-font='martian'] { --font-ui: 'Martian Mono', ui-monospace, monospace; --font-num: 'Martian Mono', ui-monospace, monospace; --fs-ui: 11.5px; --fs-data: 11.5px; --w-display: 500; --track-display: -0.01em; }
+:root[data-font='fragment'], .specimen[data-font='fragment'] { --font-ui: 'Inter', system-ui, sans-serif; --font-num: 'Fragment Mono', ui-monospace, monospace; --track-display: -0.02em; }
 /* the type lab scopes a pairing to one specimen; the derived roles are re-declared so they follow it */
 .specimen { --font-display: var(--font-ui); --font-label: var(--font-num); --font-data: var(--font-num); --font-prose: var(--font-ui); --w-display: 600; --track-display: -0.015em; font-family: var(--font-ui); font-size: var(--fs-ui); line-height: var(--lh-ui); }
 .specimen[data-font='geist'] { --font-ui: 'Geist', system-ui, sans-serif; --font-num: 'Geist Mono', ui-monospace, monospace; }

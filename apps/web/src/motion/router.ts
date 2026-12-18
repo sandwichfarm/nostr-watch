@@ -9,7 +9,16 @@
 //  3. astro:page-load: build the enter on the NEW <main> and start it once the exit has used
 //     TIME.enterAfterExit of its duration, so both pages share the screen briefly (no dead frame).
 // Header, nav and status bar are transition:persist + data-persist and never animate.
-import { enterTimeline, exitSeconds, exitTimeline, domGeometry, type Concept, type Geometry } from './choreo'
+import {
+  enterTimeline,
+  exitSeconds,
+  exitTimeline,
+  domGeometry,
+  isMirror,
+  overlapOf,
+  type Concept,
+  type Geometry,
+} from './choreo'
 import type { Gsap } from './gsap'
 import { EASE, TIME, type Dir } from './tokens'
 import { lateralEnter, lateralExit, lateralSign } from './lateral'
@@ -63,6 +72,32 @@ export function freeze(el: HTMLElement, r: DOMRect, vpH: number) {
 
 let adoptHook: ((el: HTMLElement) => boolean) | null = null
 
+/** The scan concept's phosphor band (mockups shell.js renders it in the shell): one fixed, inert line. */
+export function ensureBand(doc: Document): HTMLElement {
+  let band = doc.querySelector<HTMLElement>('body > .scanline')
+  if (!band) {
+    band = doc.createElement('div')
+    band.className = 'scanline'
+    band.setAttribute('aria-hidden', 'true')
+    band.dataset.persist = ''
+    doc.body.append(band)
+  }
+  return band
+}
+
+/** where the navigation came from (radiate's origin): the click if it was recent, else the link's centre */
+export function originOf(
+  ptr: { x: number; y: number; at: number } | null,
+  source: Element | undefined,
+  at: number,
+  geo: Geometry,
+): { x: number; y: number } | null {
+  if (ptr && at - ptr.at < 1500) return { x: ptr.x, y: ptr.y }
+  if (!source) return null
+  const r = geo.rect(source)
+  return r.width || r.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+}
+
 /**
  * Late-mounting islands (mounted after the enter timeline was built) call this so their
  * content joins the running choreography instead of popping in. Returns false when no
@@ -85,6 +120,14 @@ export function installChoreoRouter(deps: RouterDeps) {
   let dir: Dir = 'forward'
   let slide: -1 | 0 | 1 = 0 // lateral tab move: +1 = to a tab on the right
   let navigated = false
+  let origin: { x: number; y: number } | null = null
+  let band: HTMLElement | null = null // the scan band of the exit in flight
+  let ptr: { x: number; y: number; at: number } | null = null
+  const onPointer = (ev: Event) => {
+    const p = ev as PointerEvent
+    ptr = { x: p.clientX, y: p.clientY, at: now() }
+  }
+  doc.addEventListener('pointerdown', onPointer, { capture: true, passive: true })
 
   const dropGhost = (G: Gsap | null, fast = false) => {
     const g = ghost
@@ -101,6 +144,7 @@ export function installChoreoRouter(deps: RouterDeps) {
     const m = deps.mode()
     dir = dirOf(e)
     slide = dir === 'lateral' ? lateralSign(e.sourceElement) : 0
+    origin = originOf(ptr, e.sourceElement, now(), geo)
     navigated = true
     if (m === 'off' || concept() === 'none' || !e.loader) return
     const orig = e.loader
@@ -125,10 +169,18 @@ export function installChoreoRouter(deps: RouterDeps) {
           })
           tl.play()
         } else if (m === 'full') {
-          const tl = exitTimeline(G, old, { dir, concept: concept(), geo })
+          const c = concept()
+          band = c === 'scan' ? ensureBand(doc) : null
+          const tl = exitTimeline(G, old, { dir, concept: c, geo, origin, band })
           ghost = { el: old, tl, startedAt: now() }
-          tl.eventCallback('onReverseComplete', () => ghost?.el === old && dropGhost(G))
-          tl.reverse()
+          // a mirrored exit plays the enter backwards; scan and deal have their own exits, played forward
+          const mirror = isMirror(tl)
+          tl.eventCallback(
+            mirror ? 'onReverseComplete' : 'onComplete',
+            () => ghost?.el === old && dropGhost(G),
+          )
+          if (mirror) tl.reverse()
+          else tl.play()
         } else {
           ghost = { el: old, tl: null, startedAt: now() }
           G.to(old, { opacity: 0, duration: 0.12, ease: EASE.exit })
@@ -156,6 +208,8 @@ export function installChoreoRouter(deps: RouterDeps) {
     e.swap = () => {
       orig()
       restore()
+      // Astro replaces the body: the band keeps sweeping over the new page (scan's enter starts with it)
+      if (band && !band.isConnected) doc.body.append(band)
       if (ghost !== g) return
       if (g.done) {
         ghost = null // a finished lateral exit has nothing left to show
@@ -185,12 +239,15 @@ export function installChoreoRouter(deps: RouterDeps) {
       )
       return
     }
-    const tl = slide ? lateralEnter(G, main, slide) : enterTimeline(G, main, { dir, concept: concept(), geo })
+    const c = concept()
+    const tl = slide
+      ? lateralEnter(G, main, slide)
+      : enterTimeline(G, main, { dir, concept: c, geo, origin: navigated ? origin : null })
     enter = tl
     const ex = ghost?.tl
-    const wait = ex
-      ? Math.max(0, exitSeconds(ex) * TIME.enterAfterExit - (now() - ghost!.startedAt) / 1000)
-      : 0
+    // the enter starts once the exit has used its concept's share (cascade half; scan none: with the band)
+    const share = slide ? TIME.enterAfterExit : overlapOf(c)
+    const wait = ex ? Math.max(0, exitSeconds(ex) * share - (now() - ghost!.startedAt) / 1000) : 0
     G.delayedCall(wait, () => {
       if (enter === tl) tl.play()
     })
@@ -220,8 +277,11 @@ export function installChoreoRouter(deps: RouterDeps) {
     handlers: { prep: onPrep, swap: onSwap, load: onLoad },
     /** current enter timeline (e2e audit hook) */
     current: () => enter,
+    /** the exit of the navigation in flight, if any (e2e hook) */
+    exiting: () => ghost?.tl ?? null,
     uninstall() {
       adoptHook = null
+      doc.removeEventListener('pointerdown', onPointer, { capture: true })
       doc.removeEventListener('astro:before-preparation', onPrep)
       doc.removeEventListener('astro:before-swap', onSwap)
       doc.removeEventListener('astro:page-load', onLoad)

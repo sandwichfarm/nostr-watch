@@ -57,6 +57,8 @@ export interface ThemeInput {
   fg?: unknown
   primary?: unknown
   skin?: unknown
+  /** preferences › relay colours: false draws every relay in the accent (monitor-map's `tint`) */
+  tint?: unknown
 }
 
 /** NAP-THEME payload. Only #rrggbb colours pass; anything else falls back to the brand theme. */
@@ -213,12 +215,16 @@ export function configFor(
   monitors: readonly string[] = [],
   live: unknown = null,
   places: unknown = '',
+  tint: unknown = null,
 ): Record<string, unknown> {
   const base = configLook(name, look, relay, monitors, focusPlaces(places))
   // the bare looks draw monitors in the page's own monitor colour (mockups components.css › .map .mon)
-  return Object.keys(base).length && typeof live === 'string' && HEX6.test(live)
-    ? { ...base, marker: live.toLowerCase() }
-    : base
+  const out =
+    Object.keys(base).length && typeof live === 'string' && HEX6.test(live)
+      ? { ...base, marker: live.toLowerCase() }
+      : base
+  // the visitor turned per-relay colours off (preferences › relay colours, ?rc=0): every relay in the accent
+  return name === 'monitor-map' && (tint === '0' || tint === false) ? { ...out, tint: false } : out
 }
 
 function configLook(
@@ -283,6 +289,7 @@ export function shellSrc(
   if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
   if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)
   if (look !== 'default' && HEX6.test(String(t.live))) q.set('live', String(t.live).toLowerCase())
+  if (name === 'monitor-map' && t.tint === false) q.set('rc', '0')
   return `/napplets/shell/?${q}`
 }
 

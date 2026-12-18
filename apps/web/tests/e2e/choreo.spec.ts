@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockApi } from './helpers/mock-api'
 import { choreoOrphans, clsScore, layoutShift } from './helpers/choreo'
 
 // #19/#20 on real built pages: nothing pops in outside the choreography, nothing moves after it.
@@ -27,6 +28,7 @@ for (const path of PAGES) {
       (u) => u.hostname !== '127.0.0.1',
       () => {},
     )
+    await mockApi(page, ['wss://r0.example']) // the api serves: no fallback note joins the page
     await page.goto(`${path}?e2e&motion=full`)
     const { orphans, checked } = await choreoOrphans(page)
     expect(checked).toBeGreaterThan(5)

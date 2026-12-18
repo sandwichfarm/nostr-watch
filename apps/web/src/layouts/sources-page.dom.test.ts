@@ -50,16 +50,16 @@ describe('sources page', () => {
   })
   it('paints the defaults: the first source serves, the order, the matrix, the monitors in use', () => {
     paintSources($('[data-sources-page]'), prefs(), Date.parse('2026-12-17T12:00:00Z'))
-    expect($('[data-src="nip66"] [data-src-state]').textContent).toBe('serving')
-    expect($('[data-src="rest"] [data-src-state]').textContent).toBe('live')
-    expect($('[data-order]').textContent).toBe('nip-66 › api › cvm')
+    expect($('[data-src="rest"] [data-src-state]').textContent).toBe('serving')
+    expect($('[data-src="nip66"] [data-src-state]').textContent).toBe('live')
+    expect($('[data-order]').textContent).toBe('api › cvm › nip-66')
     expect([...document.querySelectorAll('th[data-col]')].map((t) => t.textContent)).toEqual([
-      'nip-66',
       'api',
       'cvm',
+      'nip-66',
     ])
     expect(cells('relays.list')).toEqual(['✓ serving', '›', '›', '›'])
-    expect(cells('relays.live')).toEqual(['✓ serving', '—', '—', '—'])
+    expect(cells('relays.live')).toEqual(['—', '—', '✓ serving', '—'])
     expect($('[data-in-use]').parentElement!.textContent).toBe('47 announced · 8 in use (auto)')
     expect($('time[data-ago]').textContent).toBe('2h ago')
   })

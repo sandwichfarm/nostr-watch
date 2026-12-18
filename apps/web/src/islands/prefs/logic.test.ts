@@ -13,7 +13,7 @@ import {
   toggleItem,
 } from './logic.ts'
 import { REGISTRY, coerce, type PrefDef } from '../../prefs/index.ts'
-import { buildFreshness } from '../../prefs/registry.ts'
+import { buildFreshness, buildOrder } from '../../prefs/registry.ts'
 import { freshnessNote, stepValue } from './logic.ts'
 import { cycle, healthBySource, relativeAge, sourceDots } from '../shell/statusbar-logic.ts'
 import { invert, shouldMorph } from '../shell/morph-logic.ts'
@@ -138,6 +138,11 @@ describe('freshness multiplier preference', () => {
     expect(buildFreshness({ dataset: { freshness: '1.3' } })).toBe(1.3)
     expect(buildFreshness({ dataset: { freshness: '7' } })).toBe(1.1)
     expect(buildFreshness(null)).toBe(1.1)
+  })
+  it('the build’s source order is the default, completed and cleaned; nip-66 is last without one', () => {
+    expect(buildOrder(null)).toEqual(['rest', 'cvm', 'nip66'])
+    expect(buildOrder({ dataset: { sourceOrder: 'nip66,rest,cvm' } })).toEqual(['nip66', 'rest', 'cvm'])
+    expect(buildOrder({ dataset: { sourceOrder: 'cvm,bogus,cvm' } })).toEqual(['cvm', 'rest', 'nip66'])
   })
   it('steps on the grid without float drift and stops at the bounds', () => {
     expect(stepValue(1.1, 1, 1, 2, 0.05)).toBe(1.15)

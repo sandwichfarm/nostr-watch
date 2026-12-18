@@ -69,6 +69,7 @@ export async function mountRelaysIslands(
             restBase: /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[a-z0-9/._-]*)?$/i.test(el.dataset.rest ?? '')
               ? el.dataset.rest
               : undefined,
+            cvm: parseCvm(el.dataset.cvm),
             pool: intOf(el.dataset.pool, 8),
             total: intOf(el.dataset.total, relays.length),
           },
@@ -82,6 +83,13 @@ export async function mountRelaysIslands(
     }
   }
   return n
+}
+
+/** `data-cvm`: the server's pubkey, then its relays; undefined when the build has none or it is malformed. */
+export function parseCvm(raw: string | undefined): { pubkey: string; relays: string[] } | undefined {
+  const [pubkey = '', ...rest] = (raw ?? '').split(',')
+  const relays = liveRelaysOf(rest.join(','))
+  return /^[0-9a-f]{64}$/.test(pubkey) && relays.length ? { pubkey, relays } : undefined
 }
 
 export function installRelaysIslands(): void {

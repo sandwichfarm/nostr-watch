@@ -67,6 +67,46 @@ const kept = rows.filter((r) => used.has(r.pubkey) || isActiveMonitor(r, at, mul
       font-size: 12px;
       margin: 6px 0 0;
     }
+    /* Keep the pinned row and column headings still as checks finish and more monitors answer. */
+    .monitors-host .statline .num {
+      display: inline-block;
+      min-width: 2ch;
+      text-align: right;
+    }
+    .monitors-host .mon-dt {
+      table-layout: fixed;
+      min-width: 1040px;
+    }
+    .monitors-host .mon-dt th:nth-child(2) {
+      width: 22%;
+    }
+    .monitors-host .mon-dt th:nth-child(3) {
+      width: 11%;
+    }
+    .monitors-host .mon-dt th:nth-child(4) {
+      width: 12%;
+    }
+    .monitors-host .mon-dt th:nth-child(5) {
+      width: 14%;
+    }
+    .monitors-host .mon-dt th:nth-child(6) {
+      width: 12%;
+    }
+    .monitors-host .mon-dt th:last-child {
+      width: 88px;
+    }
+    .monitors-host .mon-dt td {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .monitors-host .mon-local td {
+      background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+      border-bottom: 1px solid var(--border);
+    }
+    .monitors-host .mon-local .mon-use {
+      color: var(--primary-text);
+      font-size: 10px;
+    }
     .monitors-host .mon-dt .mon-name {
       max-width: 220px;
     }

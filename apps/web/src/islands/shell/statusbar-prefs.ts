@@ -2,6 +2,7 @@
 // source dots, motion/skin quick switches, the source popover and the preferences drawer. The Svelte
 // components themselves load only when their popover/drawer opens.
 import { prefs, REGISTRY, SOURCES, applyPrefsToRoot, type PrefKey } from '../../prefs/index.ts'
+import { localMonitor } from '../../local/monitor.ts'
 import { cycle, sourceDots } from './statusbar-logic.ts'
 import { healthLog } from '../../sources/health-log.ts'
 import { healthStates } from '../../sources/view.ts'
@@ -16,6 +17,7 @@ export function installPrefsSegments(bar: HTMLElement, doc: Document = document)
   const store = prefs()
   const offs: (() => void)[] = []
   const LABEL: Record<string, string> = { rest: 'api', cvm: 'cvm', nip66: 'nip-66' }
+  let local = false
   const paintDots = () => {
     const dots = sourceDots(SOURCES, store.get('sources.enabled' as PrefKey) as string[], health())
     const els = [...bar.querySelectorAll<HTMLElement>('.src-seg .dot[data-src]')]
@@ -30,9 +32,21 @@ export function installPrefsSegments(bar: HTMLElement, doc: Document = document)
     const first = els.find((d) => d.classList.contains('live'))?.dataset.src
     const nameEl = bar.querySelector<HTMLElement>('.src-seg .src-name')
     if (nameEl)
-      nameEl.textContent = first ? `via ${LABEL[first] ?? first}` : (nameEl.dataset.snapshotVia ?? 'snapshot')
+      nameEl.textContent = local
+        ? 'via local tests'
+        : first
+          ? `via ${LABEL[first] ?? first}`
+          : (nameEl.dataset.snapshotVia ?? 'snapshot')
   }
   paintDots()
+  offs.push(
+    localMonitor.subscribe((state) => {
+      const active = state.fallback && !state.stopped && !state.error
+      if (local === active) return
+      local = active
+      paintDots()
+    }),
+  )
   offs.push(store.subscribe(paintDots))
   offs.push(healthLog().subscribe(paintDots))
 

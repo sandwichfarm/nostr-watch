@@ -105,6 +105,7 @@ export function mountRelayIslands(root: ParentNode = document): number {
         target: el,
         props: {
           live: el.dataset.live ?? '',
+          restBase: el.dataset.rest,
           cadence: /^\d+ [mhd]$/.test(el.dataset.cadence ?? '') ? el.dataset.cadence : '',
         },
       }),

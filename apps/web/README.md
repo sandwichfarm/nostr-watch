@@ -6,7 +6,8 @@ The nostr.watch website.
 
 An Astro static build with Svelte 5 islands. It builds to plain files that any static host can
 serve. There is no server and no server-side rendering. Data comes from NIP-66 relays, with the
-REST API and CVM as alternative sources.
+REST API and CVM as alternative sources. Browser probes supply live checks if the enabled remote
+sources fail.
 
 ## Installation
 
@@ -112,6 +113,47 @@ Switch sources from the status-bar popover; stop the container to watch failover
 - `NW_PROFILE=production` / `NW_CONTRACT_TARGET=production` is an explicit opt-in against the public
   service. It is never part of CI. A 402 there reads as "unavailable", not as a failure.
 
+## Local tests
+
+The pinned **local tests** row on `/monitors/` opens `/monitors/local/`. A visitor can check a
+public `wss://` address without signing in. If every remote source fails, the relay directory
+keeps the snapshot visible and starts local probes with up to eight sockets. A successful NIP-66
+request with no changes since the snapshot counts as a response. Turning off automatic failover
+keeps current-state lookups on the first enabled source. Manual checks and explicitly enabled
+supplemental checks remain available.
+
+Supplemental probes are off by default. Choose a mode on the local monitor page or in Preferences.
+
+| Mode | When checks run |
+|---|---|
+| Opportunistic | When visiting a relay, or pressing a probe button |
+| Passive | Sweep the directory gradually, starting one check every two seconds with at most two sockets |
+| Exhaustive | Sweep the directory in parallel with up to four workers and 24 sockets |
+
+Automatic checks reuse results for ten minutes. The directory combines network relays and
+the site snapshot. It prioritizes the account's relays, canonicalizes addresses, skips blocked
+and local-network targets, and collapses duplicate paths using available NIP-11 metadata.
+Inbox, outbox and independent language endpoints stay separate.
+
+Each destination sees the visitor's IP address. Workers measure the handshake and first reply
+to a small NIP-01 read and request an optional one-hour count. They never authenticate, sign,
+or publish events. Results expire after one hour. Anonymous results can survive a reload in
+session storage. Account results stay in memory and clear on sign-out or account change.
+
+## Accounts and relay lists
+
+The top-right Sigport control supports browser extensions, remote signers and read-only identities.
+`/for-you/` uses verified profile, contact and relay-list events to show shared relays and
+estimate how many more people a write relay could reach. The signed-in tab checks for updates
+every five minutes while visible. Profile pictures can be disabled in Preferences.
+
+Use the plus beside a relay, or edit a draft on `/lists/`. Favorites is the built-in
+`30002` set with identifier `favorites`. Custom sets keep their identifier when renamed.
+Standard lists include NIP-65 read/write relays, DM inboxes, search, feeds, blocked, private
+and wiki relays. Private lists require NIP-44 and stay encrypted on the wire.
+Publishing is explicit. The editor checks the latest version, verifies the returned signature
+and waits for a relay to accept the change. Removing a custom set sends a deletion request.
+
 ## Testing
 
 | Command | What |
@@ -123,6 +165,10 @@ Switch sources from the status-bar popover; stop the container to watch failover
 | `e2e` | Playwright. Needs both `build` (static-host project) and `build:e2e` (everything else) |
 | `contrast` | WCAG AA contrast for every skin × scheme |
 | `budget` | Gzipped HTML, JS-on-load and CSS per page against the performance budgets; prints a table, exits 1 on overrun |
+
+The personal Playwright tests use disposable signing keys, intercepted relay traffic and
+controlled sockets inside the built probe workers. Run them with `pnpm e2e tests/e2e/personal.spec.ts`
+after both builds.
 
 Playwright projects (all servers bind to 127.0.0.1):
 

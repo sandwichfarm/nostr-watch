@@ -5,6 +5,7 @@ import UptimeCell from '../ui/UptimeCell.svelte'
 // JavaScript; relay-dt.ts adds header sorting, row selection and row navigation (the page's own bundled script
 // installs it: a component script this small would be inlined, which the CSP refuses). The three widths are CSS:
 // every column from 840 px, the mockup's four mobile columns below, and stacked rows (td.mrow) below 560 px.
+import AddButton from '../islands/personal/AddButton.svelte'
 import RelayAvatar from '../ui/RelayAvatar.astro'
 import { relayTint } from '../domain/pastel.ts'
 import { relayPath } from '../domain/relay-path.ts'
@@ -87,10 +88,15 @@ const sortKey = 'open'
                 <input type="checkbox" aria-label={`select ${text(r.host, 200)}`} />
               </td>
               <td class="host" data-col="host" data-v={r.host}>
-                <a href={href} class="host-link rc" style={tint}>
-                  <RelayAvatar url={r.url} class="ident" />
-                  <span class="ellipsis host-name">{text(r.host, 200)}</span>
-                </a>
+                <span class="row relay-name-actions">
+                  <>
+                    <a href={href} class="host-link rc" style={tint}>
+                      <RelayAvatar url={r.url} class="ident" />
+                      <span class="ellipsis host-name">{text(r.host, 200)}</span>
+                    </a>
+                    <AddButton url={r.url} />
+                  </>
+                </span>
               </td>
               <td data-col="state" data-v={STATE_ORDER[r.state]}>
                 <span class={`state ${r.state}`}>{r.state}</span>
@@ -133,6 +139,7 @@ const sortKey = 'open'
                   <span data-col="open">{fmtN(r.rtt.open)}</span> ms ·{' '}
                   {text(r.software.family ?? 'unknown', 60)} · {(r.cc ?? '—').toLowerCase()} · {r.seenBy}/
                   {pool}
+                  <AddButton url={r.url} />
                 </div>
               </td>
             </tr>

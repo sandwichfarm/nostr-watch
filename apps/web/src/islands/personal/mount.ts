@@ -1,0 +1,130 @@
+import { flushSync, mount, unmount } from 'svelte'
+import { get } from 'svelte/store'
+import { localMonitor } from '../../local/monitor.ts'
+import { personal } from '../../personal/session.ts'
+import { prefs } from '../../prefs/store.ts'
+import { getRuntime } from '../../runtime/store.ts'
+import { nip66Since, runStateChain } from '../../sources/state-chain.ts'
+import { liveAuthors } from '../../sources/monitors.ts'
+import { patchesFrom30166 } from '../../sources/nip66.ts'
+import { healthLog } from '../../sources/health-log.ts'
+import { verifyEvent } from 'applesauce-core/helpers/event'
+import Account from './Account.svelte'
+import LocalAction from './LocalAction.svelte'
+import { probeTarget } from '../../local/targets.ts'
+
+/** Signed-in visitors may never open /relays/. Run the same fallback decision for their network. */
+function watchSources(header: HTMLElement) {
+  let lastOwner = ''
+  let revision = 0
+  function refresh() {
+    const id = ++revision
+    if (document.querySelector('[data-relays-island]')) return // the table runs this chain itself
+    // A visitor opening a relay directly needs a fallback for that address only.
+    const individual = !lastOwner && !get(localMonitor).fallback && location.pathname !== '/monitors/local/'
+    const relay = individual ? document.querySelector<HTMLElement>('main [data-local-relay]') : null
+    if (individual && !relay) return
+    const p = prefs()
+    if (!p.get('table.live')) return localMonitor.useFallback(false)
+    const live = (header.dataset.live ?? '').split(',').flatMap((r) => probeTarget(r) ?? [])
+    const defaults = document.querySelector<HTMLElement>('[data-mon-seg]')?.dataset.monitors?.split(',') ?? []
+    const authors = liveAuthors(p.get('monitors.selected'), defaults)
+    void runStateChain({
+      restBase: header.dataset.rest,
+      enabled: p.get('sources.enabled') as string[],
+      order: p.get('sources.order') as string[],
+      failover: p.get('sources.failover') !== false,
+      nip66: nip66Since(
+        getRuntime().pool,
+        live,
+        authors,
+        Math.floor(Date.now() / 1000) - 3600,
+        (events) => patchesFrom30166(events, Math.floor(Date.now() / 1000)),
+        verifyEvent,
+        8000,
+        1,
+      ),
+      log: healthLog(),
+    }).then((out) => {
+      if (id !== revision || document.querySelector('[data-relays-island]')) return
+      if (relay) {
+        if (out.source === 'local' && relay.isConnected && !relay.closest('.choreo-ghost'))
+          localMonitor.check(relay.dataset.localRelay!, false)
+        return
+      }
+      localMonitor.useFallback(out.source === 'local')
+    })
+  }
+  personal.subscribe(({ network }) => {
+    const owner = network?.profile.pubkey ?? ''
+    if (lastOwner === owner) return
+    lastOwner = owner
+    refresh()
+  })
+  prefs().subscribe((_, keys) => {
+    if (
+      keys.some((k) =>
+        ['table.live', 'sources.enabled', 'sources.order', 'sources.failover', 'monitors.selected'].includes(
+          k,
+        ),
+      )
+    )
+      refresh()
+  })
+  document.addEventListener('astro:page-load', () => {
+    if (
+      location.pathname === '/monitors/local/' ||
+      (!lastOwner && document.querySelector('main [data-local-relay]'))
+    )
+      refresh()
+  })
+  setInterval(() => {
+    if (!document.hidden) refresh()
+  }, 5 * 60_000)
+  refresh()
+}
+
+export function installPersonal() {
+  const header = document.querySelector<HTMLElement>('[data-account-slot]')
+  if (!header || header.hasAttribute('data-hydrated')) return
+  header.dataset.hydrated = ''
+  // The native popover records a press even before this deferred module loads.
+  const loading = header.querySelector<HTMLElement>('#account-loading')
+  const initialOpen = !!loading?.showPopover && loading.matches(':popover-open')
+  const initialRelay = document.activeElement?.closest<HTMLElement>('[data-add-relay]')?.dataset.addRelay
+  header.replaceChildren()
+  mount(Account, {
+    target: header,
+    props: { indexers: (header.dataset.indexers ?? '').split(','), initialOpen, initialRelay },
+  })
+  watchSources(header)
+  let current: ReturnType<typeof mount> | undefined
+  let generation = 0
+  const load = async () => {
+    const target = document.querySelector<HTMLElement>('main [data-personal-page], main [data-local-relay]')
+    if (!target || target.closest('.choreo-ghost') || current) return
+    const page = target.dataset.personalPage
+    const gen = ++generation
+    const url = target.dataset.localRelay
+    if (url) {
+      const queued = target.querySelector('[data-probe-now][data-queued-click]')
+      target.replaceChildren()
+      current = mount(LocalAction, { target, props: { url } })
+      if (queued) localMonitor.check(url)
+    } else {
+      const component =
+        page === 'local' ? await import('./LocalPage.svelte') : await import('./NetworkPage.svelte')
+      if (gen !== generation || !target.isConnected) return
+      target.replaceChildren()
+      current = mount(component.default, { target })
+    }
+    flushSync()
+  }
+  document.addEventListener('astro:before-swap', () => {
+    generation++
+    if (current) void unmount(current)
+    current = undefined
+  })
+  document.addEventListener('astro:page-load', () => void load())
+  void load()
+}

@@ -3,6 +3,7 @@ import { monitorFill } from '../sources/monitors.ts'
 // Home (mockups home.html, js/pages/home.js): vitals, the live strip, top movers beside the monitors napplet, the
 // section entries and the relay presets. Everything renders from the build snapshot; the live strip takes new
 // NIP-66 reports at idle (layouts/home-live.ts) and the napplet mounts when visible (napplets/mount.ts).
+import AddButton from '../islands/personal/AddButton.svelte'
 import App from '../layouts/App.astro'
 import VitalsStrip from '../ui/VitalsStrip.svelte'
 import Sparkline from '../ui/Sparkline.svelte'
@@ -118,6 +119,7 @@ const ENTRIES: [Section, string, string, string][] = [
             <span class="muted ellipsis hide-sm">
               {e.seenBy.length ? `seen by ${e.seenBy.join(', ')}` : ''}
             </span>
+            <AddButton url={e.url} />
           </div>
         ))
       }
@@ -135,14 +137,19 @@ const ENTRIES: [Section, string, string, string][] = [
             movers.map((m) => {
               const t = moverText(m.delta)
               return (
-                <a class="mover" href={hrefOf(m.url)}>
-                  <span class={t.tone === 'ok' ? 'ok-text' : 'bad-text'}>{m.delta < 0 ? '↑' : '↓'}</span>
-                  <span class="ellipsis grow rc" style={tint(m.url)}>
-                    {text(m.host, 200)}
-                  </span>
-                  <Sparkline values={m.spark} width={80} height={16} />
-                  <span class={`num mv-num ${t.tone === 'ok' ? 'ok-text' : 'bad-text'}`}>{t.text}</span>
-                </a>
+                <div class="mover-line">
+                  <>
+                    <a class="mover" href={hrefOf(m.url)}>
+                      <span class={t.tone === 'ok' ? 'ok-text' : 'bad-text'}>{m.delta < 0 ? '↑' : '↓'}</span>
+                      <span class="ellipsis grow rc" style={tint(m.url)}>
+                        {text(m.host, 200)}
+                      </span>
+                      <Sparkline values={m.spark} width={80} height={16} />
+                      <span class={`num mv-num ${t.tone === 'ok' ? 'ok-text' : 'bad-text'}`}>{t.text}</span>
+                    </a>
+                    <AddButton url={m.url} />
+                  </>
+                </div>
               )
             })
           ) : (
@@ -154,12 +161,17 @@ const ENTRIES: [Section, string, string, string][] = [
         }
         {
           offline.map((r) => (
-            <a class="mover" href={hrefOf(r.url)}>
-              <span class="bad-text">↓</span>
-              <span class="ellipsis grow">{text(r.host, 200)}</span>
-              <span class="state offline">offline</span>
-              <span class="num muted mv-num">{r.ago}</span>
-            </a>
+            <div class="mover-line">
+              <>
+                <a class="mover" href={hrefOf(r.url)}>
+                  <span class="bad-text">↓</span>
+                  <span class="ellipsis grow">{text(r.host, 200)}</span>
+                  <span class="state offline">offline</span>
+                  <span class="num muted mv-num">{r.ago}</span>
+                </a>
+                <AddButton url={r.url} />
+              </>
+            </div>
           ))
         }
       </div>
@@ -248,18 +260,25 @@ const ENTRIES: [Section, string, string, string][] = [
   .movers {
     display: grid;
   }
+  .mover-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border-bottom: 1px solid var(--rule);
+    gap: 8px;
+  }
+  .mover-line:last-child {
+    border-bottom: 0;
+  }
   .mover {
+    flex: 1;
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 6px 0;
-    border-bottom: 1px solid var(--rule);
     text-decoration: none;
     color: var(--fg);
     min-width: 0;
-  }
-  .mover:last-child {
-    border-bottom: 0;
   }
   .mover .spark {
     width: 80px;

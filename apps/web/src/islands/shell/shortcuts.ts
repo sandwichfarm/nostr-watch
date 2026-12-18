@@ -36,7 +36,7 @@ export function installShortcuts(
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    if (isTyping(e.target) || !deps.enabled()) {
+    if (isTyping(e.composedPath()[0] ?? e.target) || !deps.enabled()) {
       gAt = -Infinity
       return
     }

@@ -120,7 +120,8 @@ test('time: the tables re-render live when the style changes, with no reload', a
   await store(page, { 'appearance.time': 'utc' })
   await page.goto('/monitors/')
   // the use column is first, then monitor, state, reports every, last report
-  const last = page.locator('table tbody tr').first().locator('td').nth(4)
+  // The pinned browser monitor has no timestamp until a local probe completes.
+  const last = page.locator('table tbody tr[data-pubkey]').first().locator('td').nth(4)
   await expect(last).toHaveText(/utc$/)
   await page.evaluate(() => (document.documentElement.dataset.time = 'relative'))
   await expect(last).toHaveText(/ago$|now$/)

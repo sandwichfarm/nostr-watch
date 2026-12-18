@@ -82,6 +82,10 @@ const inUse = `${fmtN(snap.monitors.length)} announced · <n> in use (auto)`.spl
         >where nostr.watch gets its data, and how you can use the same sources</span
       >
     </div>
+    <p class="muted" data-reveal="1">
+      After the remote sources, <a href="/monitors/local/">local tests</a> check relay availability from this browser.
+      You can also run them alongside monitors.
+    </p>
     <div class="grid-3">
       {
         CARDS.map((c) => (

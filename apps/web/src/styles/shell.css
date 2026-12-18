@@ -211,6 +211,12 @@ a.iconbtn {
   }
 }
 
+@media (max-width: 365px) {
+  .shell-header { gap: 4px; }
+  .hdr-right { gap: 3px; }
+  .lockup { --wm-u: calc(4px / 3); }
+}
+
 /* crumb + page frame */
 .page {
   flex: 1;

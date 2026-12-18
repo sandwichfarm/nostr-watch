@@ -29,7 +29,7 @@ const pool = (nw.length ? nw : snap.monitors).length
     data-src="data.json"
     data-pool={pool}
     data-total={snap.network.relays}
-    data-live={config.sources.nip66.relays.join(',')}
+    data-live={config.sources.enabled.includes('nip66') ? config.sources.nip66.relays.join(',') : ''}
     data-monitors={config.monitors.defaults.join(',')}
     data-monitor-freqs={monitorFreqs(snap.monitors)}
     data-snapshot-at={snap.meta.snapshotAt}
@@ -118,6 +118,19 @@ const pool = (nw.length ? nw : snap.monitors).length
     min-width: 0;
   }
   /* js/table.js sets these inline: the checkbox column's width, and the operator cell's 150 px ellipsis */
+  .relay-card-wrap {
+    position: relative;
+    min-width: 0;
+    display: grid;
+  }
+  .relay-card-wrap .top {
+    padding-inline-end: 24px;
+  }
+  .relay-card-wrap .list-add {
+    position: absolute;
+    top: 7px;
+    right: 6px;
+  }
   .relays-host .dt col.chk-col {
     width: 34px;
   }

@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import LocalAction from '../personal/LocalAction.svelte'
+  import { runStateChain } from '../../sources/state-chain.ts'
+  import { localMonitor, localResult } from '../../local/monitor.ts'
   import RelayIdent from '../../ui/RelayIdent.svelte'
   import { prefs } from '../../prefs/store.ts'
   import { getRuntime } from '../../runtime/store.ts'
@@ -14,11 +17,13 @@
    * the visitor's location (`?url=wss://…` from the 404 redirect, `?relay=/relays/…`, or the path), canonicalises
    * it through the relay-path codec (never echoing raw input), then looks the relay up live in the NIP-66 relays.
    */
-  let { live = '', cadence = '' }: { live?: string; cadence?: string } = $props()
+  let { live = '', restBase, cadence = '' }: { live?: string; restBase?: string; cadence?: string } = $props()
   let target = $state<FallbackTarget | null>(null)
   let phase: 'looking' | 'found' | 'none' = $state('looking')
   let vitals = $state<ReturnType<typeof fallbackVitals>>(null)
-  let nips = $state(0)
+  let nips = $state<number | null>(null)
+  let via = $state('')
+  const local = $derived(target?.ok ? localResult($localMonitor, target.url) : undefined)
 
   // the site's form of a relay url (as the snapshot and the prerendered pages carry it): a relay at the host's
   // root keeps its trailing slash (`wss://nos.lol/`); one with a path doesn't
@@ -48,24 +53,54 @@
     target = resolveFallback(path)
     if (!target.ok) return
     const relays = relaysOf(live)
-    const sources = prefs().get('sources.enabled') as string[]
-    if (!relays.length || !sources.includes('nip66')) {
+    const url = target.url
+    const p = prefs()
+    if (!p.get('table.live')) {
       phase = 'none'
       return
     }
-    let rt: ReturnType<typeof getRuntime>
-    try {
-      rt = getRuntime()
-    } catch {
-      phase = 'none' // no runtime, no live lookup: say so instead of waiting
-      return
-    }
     let alive = true
-    void lookupChecks(rt, relays, target.url).then((got) => {
+    void runStateChain({
+      relay: url,
+      restBase,
+      order: p.get('sources.order') as string[],
+      failover: p.get('sources.failover') !== false,
+      enabled: p.get('sources.enabled') as string[],
+      nip66: async () => {
+        if (!relays.length) return []
+        const got = await lookupChecks(getRuntime(), relays, url)
+        const result = fallbackVitals(got.checks, Math.floor(Date.now() / 1000))
+        if (!result) return []
+        nips = got.nips
+        return [
+          {
+            url,
+            state: result.state,
+            lastSeen: result.last,
+            seenBy: result.monitors,
+            rtt: { open: result.open, read: result.read, write: null },
+          },
+        ]
+      },
+    }).then((out) => {
       if (!alive) return
-      vitals = fallbackVitals(got.checks, Math.floor(Date.now() / 1000))
-      nips = got.nips
-      phase = vitals ? 'found' : 'none'
+      const row = out.patches[0]
+      if (!row) {
+        phase = 'none'
+        if (out.source === 'local' && p.get('sources.failover') && p.get('table.live'))
+          localMonitor.check(url, false)
+        return
+      }
+      via = out.source === 'nip66' ? 'nip-66' : out.source === 'rest' ? 'api' : out.source
+      vitals = {
+        state: row.state ?? 'stale',
+        open: row.rtt?.open ?? null,
+        read: row.rtt?.read ?? null,
+        monitors: row.seenBy ?? 0,
+        last: row.lastSeen ?? 0,
+      }
+      nips ??= row.nips?.length ?? null
+      phase = 'found'
     })
     return () => (alive = false)
   })
@@ -111,11 +146,12 @@
       </div>
     </div>
     <code class="muted url">{shown}</code>
+    <LocalAction url={shown} />
     <p class="muted" aria-live="polite">
       {phase === 'looking'
-        ? 'looking this relay up live via nip-66…'
+        ? 'looking this relay up…'
         : phase === 'found' && vitals
-          ? `found live via nip-66 · ${vitals.monitors} monitors`
+          ? `found live via ${via} · ${vitals.monitors} monitors`
           : ''}
     </p>
     {#if phase === 'looking'}
@@ -127,10 +163,19 @@
       </div>
     {:else if phase === 'found' && vitals}
       <div class="vitals">
-        {#each [['state', vitals.state], ['open ms', vitals.open ?? '—'], ['read ms', vitals.read ?? '—'], ['nips', nips], ['last seen', ago(vitals.last * 1000, Date.now(), timeMode())]] as [k, v] (k)}
+        {#each [['state', vitals.state], ['open ms', vitals.open ?? '—'], ['read ms', vitals.read ?? '—'], ['nips', nips ?? '—'], ['last seen', vitals.last ? ago(vitals.last * 1000, Date.now(), timeMode()) : '—']] as [k, v] (k)}
           <div class="tile">
             <div class="px-label kv-label">{k}</div>
             <div class="px-kpi">{String(v)}</div>
+          </div>
+        {/each}
+      </div>
+    {:else if local}
+      <div class="vitals">
+        {#each [['local status', local.outcome], ['open ms', local.open ?? '—'], ['read ms', local.read ?? '—'], ['events/h', local.events ?? '—'], ['checked', ago(local.at, Date.now(), timeMode())]] as [k, v] (k)}
+          <div class="tile">
+            <div class="px-label kv-label">{k}</div>
+            <div class="px-kpi">{v}</div>
           </div>
         {/each}
       </div>
@@ -138,8 +183,7 @@
       <div class="empty panel">
         <div class="px-h2">no monitor has reported this relay</div>
         <p class="prose">
-          none of the monitors you use has published a NIP-66 observation for this address in the last 30
-          days. it may be new, private, or offline.
+          there is no report from the available sources for this address. it may be new, private, or offline.
         </p>
         <div class="row">
           <a class="btn" href="/monitors/">choose more monitors</a>

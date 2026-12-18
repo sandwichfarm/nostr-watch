@@ -2,6 +2,7 @@
   // M8.1: per-monitor checks for one relay, refreshed live from NIP-66 30166 reports via the shared runtime.
   // Renders the same table as the static page (no layout shift on mount). Changed rows flash like the old
   // site (motion/flash.ts) and hold their position while flashing; the sort applies once the flash ends.
+  import { localMonitor, localResult } from '../../local/monitor.ts'
   import { onMount, tick } from 'svelte'
   import Sparkline from '../../ui/Sparkline.svelte'
   import { createFlasher, FLASH_MS, type FlashMode } from '../../motion/flash.ts'
@@ -28,6 +29,7 @@
   let open = $state<string | null>(null) // the monitor whose kept report is expanded
   let tbody: HTMLTableSectionElement | undefined = $state()
 
+  const local = $derived(localResult($localMonitor, url))
   const sorted = $derived(sort ? sortChecks(rows, sort.key, sort.desc) : rows)
   const shown = $derived.by(() => {
     if (!frozen) return sorted
@@ -142,6 +144,16 @@
     </tr>
   </thead>
   <tbody bind:this={tbody}>
+    {#if local}
+      <tr data-local-result>
+        <td><a href="/monitors/local/">local tests</a> <span class="badge">{local.outcome}</span></td>
+        <td class="num">{msText(local.open)}</td>
+        <td class="num">{msText(local.read)}</td>
+        <td class="num">—</td><td>clearnet</td><td>—</td><td>—</td>
+        <td class="muted">{ago(local.at, Date.now(), timeMode())}</td>
+        <td>—</td>
+      </tr>
+    {/if}
     {#each shown as o (o.monitor)}
       <tr
         class="clickable"

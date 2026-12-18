@@ -10,6 +10,7 @@ interface Props {
 }
 const { path, shown } = Astro.props
 const snap = getSnapshot()
+const hideTwins = ['/monitors/local/', '/for-you/', '/lists/'].includes(path)
 const twin = path.endsWith('/') ? path : `${path}/`
 const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ').slice(0, 16)
 // how the build snapshot was made (snapshot/build.ts › meta.mode, meta.source) and where each capability came from
@@ -80,7 +81,7 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
   <button type="button" class="seg hide-sm motion" title="motion: full › reduced › off">motion</button>
   <button type="button" class="seg hide-sm skin" title="skin (how blocks look)">skin</button>
   <span class="seg hide-sm storage" title="local cache">storage …</span>
-  <span class="seg twins hide-sm">
+  <span class="seg twins hide-sm" data-twin-links hidden={hideTwins}>
     <a href={`${twin}index.md`} rel="alternate" type="text/markdown" title="this page as Markdown">md</a><span
       class="faint">·</span
     ><a href={`${twin}data.json`} rel="alternate" type="application/json" title="this page as JSON">json</a>
@@ -88,7 +89,7 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
   <details class="seg menu end">
     <summary aria-label="more" title="sources, about, llms.txt, github">⋯</summary>
     <div class="menu-pop">
-      <div class="only-sm">
+      <div class="only-sm" data-twin-links hidden={hideTwins}>
         <a class="menu-row" href={`${twin}index.md`}>md</a>
         <a class="menu-row" href={`${twin}data.json`}>json</a>
         <hr />

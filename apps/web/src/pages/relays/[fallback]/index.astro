@@ -14,7 +14,12 @@ export const getStaticPaths = () => [{ params: { fallback: '_' } }]
   noindex
 >
   <div class="relay-fallback" data-fallback-island>
-    <div data-fallback-live data-live={config.sources.nip66.relays.join(',')} data-cadence={cadence}>
+    <div
+      data-fallback-live
+      data-live={config.sources.enabled.includes('nip66') ? config.sources.nip66.relays.join(',') : ''}
+      data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
+      data-cadence={cadence}
+    >
       <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
         <a href="/relays/">relays</a><span class="sep" aria-hidden="true">/</span><span aria-current="page"
           >_</span

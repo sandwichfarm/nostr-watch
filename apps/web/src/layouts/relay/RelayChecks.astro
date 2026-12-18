@@ -8,6 +8,7 @@ import { text } from '../../domain/format.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { config } from '../../config/index.ts'
 import { monitorPath } from '../../seo/routes.ts'
+import LocalLatency from './LocalLatency.astro'
 import Checks from '../../islands/relay/Checks.svelte'
 import { checkStrip, fmtN, monitorName, monRows, outlier, spread, upperMedian } from '../relay-view.ts'
 import type { SnapshotRelay } from '../../snapshot/schema.ts'
@@ -16,7 +17,7 @@ const { relay: r } = Astro.props as { relay: SnapshotRelay }
 const snap = getSnapshot()
 const byPk = new Map(snap.monitors.map((m) => [m.pubkey, m]))
 const strip = checkStrip(r)
-const rtt = (k: 'open' | 'read' | 'write', what: string) => {
+const rtt = <T extends 'open' | 'read' | 'write'>(k: T, what: string) => {
   const vals = r.observations.map((o) => o[k])
   const med = upperMedian(vals)
   return {
@@ -62,30 +63,28 @@ const geo = relayPath(r.url, 'geo')!
       <section class="panel section" id={`check-${p.k}`} data-reveal="card">
         <div class="panel-head">
           <h2 class="px-label">{p.title}</h2>
-          {p.end && <span class="end">{p.end}</span>}
+          {p.end && <span class="end">nip-66 {p.end}</span>}
         </div>
-        {p.rows.length ? (
-          <div class="mon-rows">
-            {p.rows.map((x) => (
-              <div class="mon-row">
-                <a href={x.href} class="ellipsis">
-                  {text(x.name, 60)}
-                </a>
-                <span class="bar">
-                  <i style={`width: ${x.pct.toFixed(2)}%`} />
-                </span>
-                <span class="num">{fmtN(x.value)} ms</span>
-                {outlier(x.value!, p.med) ? (
-                  <span class="warn-text">outlier</span>
-                ) : (
-                  <span class="muted">agrees</span>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p class="muted">No monitor reported this check.</p>
-        )}
+        <div class="mon-rows">
+          <LocalLatency metric={p.k} max={Math.max(1, ...p.rows.map((row) => row.value ?? 0))} />
+          {p.rows.map((x) => (
+            <div class="mon-row">
+              <a href={x.href} class="ellipsis">
+                {text(x.name, 60)}
+              </a>
+              <span class="bar">
+                <i style={`width: ${x.pct.toFixed(2)}%`} />
+              </span>
+              <span class="num">{fmtN(x.value)} ms</span>
+              {outlier(x.value!, p.med) ? (
+                <span class="warn-text">outlier</span>
+              ) : (
+                <span class="muted">agrees</span>
+              )}
+            </div>
+          ))}
+        </div>
+        {!p.rows.length && <p class="muted">No NIP-66 monitor reported this check.</p>}
       </section>
     ))
   }

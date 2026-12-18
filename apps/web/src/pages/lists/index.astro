@@ -1,0 +1,17 @@
+---
+import App from '../../layouts/App.astro'
+---
+
+<App
+  title="Relay lists"
+  description="Manage your Nostr relay lists, inbox, favorites and custom relay sets."
+  path="/lists/"
+  noindex
+>
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
+    <a href="/for-you/">for you</a><span class="sep" aria-hidden="true">/</span><span aria-current="page"
+      >relay lists</span
+    >
+  </nav>
+  <div data-personal-page="lists"><p class="muted">Sign in to manage your relay lists.</p></div>
+</App>

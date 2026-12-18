@@ -13,7 +13,13 @@ export default defineConfig({
   site: config.site.url,
   trailingSlash: 'always',
   build: { format: 'directory' },
-  integrations: [svelte(), sitemap(), devTwins],
+  integrations: [
+    svelte(),
+    sitemap({
+      filter: (page) => !['/monitors/local/', '/for-you/', '/lists/'].includes(new URL(page).pathname),
+    }),
+    devTwins,
+  ],
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },
 })

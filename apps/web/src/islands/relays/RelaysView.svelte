@@ -44,6 +44,9 @@
   import { stamp } from '../../domain/format.ts'
   import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   import { relayTint, relayTintColor } from '../../domain/pastel.ts'
+  import AddButton from '../personal/AddButton.svelte'
+  import { localMonitor, localResult } from '../../local/monitor.ts'
+  import { withLocal } from '../../local/rows.ts'
   import { relayPath } from '../../domain/relay-path.ts'
   import { createFlasher } from '../../motion/flash.ts'
   import { appAnnouncer, region, type LiveChange } from '../shell/announce.ts'
@@ -99,7 +102,17 @@
   const colKeys = COLUMNS.map((c) => c.key)
   const search = (r: SnapshotRelay) => `${r.host} ${r.name ?? ''} ${r.software.family ?? ''} ${r.cc ?? ''}`
   // svelte-ignore state_referenced_locally
-  const engine = createEngine(relays, fields, search) // snapshot rows are fixed for the page; live data patches them
+  const engine = createEngine(relays, fields, search)
+  // Keep the remote rows pristine when overlaying local observations. Repeated sweeps never add extra monitors.
+  let providerRows = engine.rows()
+  const checkers = $derived(
+    pool +
+      Number($localMonitor.mode !== 'fallback' || $localMonitor.fallback || $localMonitor.results.size > 0),
+  )
+  function paintRows(state = $localMonitor) {
+    engine.setRows(withLocal(providerRows, state))
+    version++
+  }
   const store = typeof localStorage === 'undefined' ? null : localStorage
   const presets = createPresets(store, fields, colKeys, { ns: 'relays' })
   // svelte-ignore state_referenced_locally
@@ -145,7 +158,7 @@
   /** a field's card value: the registry's format, with units and the table's relative times */
   function cardValue(c: Column, r: SnapshotRelay): string | null {
     if (c.key === 'last') return ago(r.lastSeen)
-    if (c.key === 'seen') return `${r.seenBy}/${pool}`
+    if (c.key === 'seen') return `${r.seenBy}/${checkers}`
     const v = c.fmt?.(r) ?? null
     return v == null ? null : c.unit ? `${v} ${c.unit}` : v
   }
@@ -443,7 +456,10 @@
   }
   const togglePause = () => {
     paused = !paused
-    if (!paused) applyQueue()
+    if (!paused) {
+      applyQueue()
+      paintRows()
+    }
   }
   const applyQueue = () => {
     const q = queue
@@ -458,7 +474,7 @@
   /** Row click opens the relay through its link, so the client router (and its morph) handles it. */
   const openRow = (e: Event) => {
     if ((e.target as HTMLElement).closest('input, a, button')) return
-    ;(e.currentTarget as HTMLElement).querySelector<HTMLAnchorElement>('a.host-link')?.click()
+    ;(e.target as HTMLElement).closest('tr')?.querySelector<HTMLAnchorElement>('a.host-link')?.click()
   }
   const rowKeys = (e: KeyboardEvent) => {
     const tr = (e.target as HTMLElement).closest('tr')
@@ -602,7 +618,7 @@
     const announcer = appAnnouncer((k) => prefs().get(k))
     region(document)
     applyPatches = (patches, quiet = false) => {
-      const rows = engine.rows()
+      const rows = providerRows
       const idx = byKey(rows)
       const changes: { key: string; changed: string[] }[] = []
       const heard: LiveChange[] = []
@@ -621,13 +637,13 @@
       if (!changes.length) return
       if (quiet) {
         // a re-judgement (the visitor's multiplier or monitor choice): repaint in place, no flash or announcement
-        engine.setRows([...idx.values()])
-        version++
+        providerRows = [...idx.values()]
+        paintRows()
         return
       }
       frozen ??= shown.map((r) => relayKey(r.url)) // hold positions while flashing
-      engine.setRows([...idx.values()])
-      version++
+      providerRows = [...idx.values()]
+      paintRows()
       queueMicrotask(() => {
         for (const c of changes) {
           const row = scrollEl?.querySelector<HTMLElement>(`[data-key="${CSS.escape(c.key)}"]`)
@@ -671,7 +687,7 @@
     // snapshot has seen are judged at the snapshot's time; rows the live layer refreshed, at now. API rows (no
     // per-monitor reports) were judged server-side and are left alone. Quiet: no flash, no announcement.
     const reJudge = () => {
-      const rows = engine.rows()
+      const rows = providerRows
       const chosen = (prefs().get('monitors.selected') as string[]) ?? []
       const only = chosen.length ? new Set(chosen.map((pk) => pk.slice(0, 8))) : null
       const wall = nowS()
@@ -686,28 +702,42 @@
     reJudge()
     // current state: the visitor's source order, each failure falling through (sources/state-chain.ts). NIP-66
     // answers with the reports since the snapshot; the API and CVM with the whole list, judged server-side.
-    let chainOff = false
-    const runChain = () => {
+    localMonitor.setCatalog(relays)
+    const offLocal = localMonitor.subscribe((state) => {
+      if (!paused) paintRows(state)
+    })
+    let chainId = 0
+    let lastSync = 0
+    const runChain = (periodic = false) => {
+      const started = nowS()
       const p = prefs()
-      if (p.get('table.live') === false || !liveRelays.length) return
+      const id = ++chainId
+      if (p.get('table.live') === false) {
+        localMonitor.useFallback(false)
+        stateSource = sourceNote = ''
+        return
+      }
       const authors = liveAuthors(p.get('monitors.selected'), defaultMonitors)
       void runStateChain({
         order: p.get('sources.order') as string[],
+        failover: p.get('sources.failover') !== false,
         enabled: p.get('sources.enabled') as string[],
         restBase,
         nip66: nip66Since(
-          getRuntime().pool as never,
+          getRuntime().pool,
           liveRelays,
           authors,
-          snapshotAt || nowS() - 3600,
+          periodic && lastSync ? lastSync - 300 : snapshotAt || started - 3600,
           (evs) => patchesFrom30166(evs, nowS(), { freqs, multiplier: multiplier() }),
           verifyEvent,
         ),
         log: healthLog(),
       }).then((out) => {
-        if (chainOff) return
+        if (chainId !== id) return
+        localMonitor.useFallback(out.source === 'local')
+        lastSync = out.source === 'nip66' ? started : 0
         stateSource = out.source
-        sourceNote = out.skipped.length ? out.note : ''
+        sourceNote = out.skipped.length || out.source === 'local' ? out.note : ''
         if (!out.patches.length) return
         // server-judged rows drop their per-monitor reports, so the visitor's multiplier never re-filters them
         applyPatches(
@@ -718,14 +748,31 @@
       })
     }
     runChain()
+    const retry = setInterval(() => {
+      if (!document.hidden && prefs().get('table.live')) runChain(true)
+    }, 5 * 60_000)
     const offSelection = prefs().subscribe((_, changed) => {
-      if (changed.includes('monitors.selected')) goLive()
+      if (
+        changed.includes('monitors.selected') ||
+        changed.includes('table.live') ||
+        changed.includes('sources.enabled')
+      )
+        goLive()
       if (changed.includes('nip66.freshness') || changed.includes('monitors.selected')) reJudge()
-      if (changed.includes('sources.order') || changed.includes('sources.enabled')) runChain()
+      if (
+        changed.includes('sources.order') ||
+        changed.includes('sources.failover') ||
+        changed.includes('sources.enabled') ||
+        changed.includes('table.live') ||
+        changed.includes('monitors.selected')
+      )
+        runChain()
     })
     return () => {
       cleanup()
-      chainOff = true
+      chainId++
+      clearInterval(retry)
+      offLocal()
       offSelection()
       stopLive()
       so.disconnect()
@@ -837,7 +884,11 @@
   </div>
   {#if sourceNote}
     <!-- the current-state chain passed over a source ahead of the one serving: say which, and why -->
-    <p class="muted note src-note" data-state-source={stateSource} role="status">{sourceNote}</p>
+    <p class="muted note src-note" data-state-source={stateSource} role="status">
+      {sourceNote}
+      {#if stateSource === 'local'}
+        · <a href="/monitors/local/">view local tests</a>{/if}
+    </p>
   {/if}
 </div>
 
@@ -1299,7 +1350,8 @@
                     >
                     <div class="m2">
                       <span data-col="open">{fmtMs(r.rtt.open)}</span> ms · {r.software.family ?? 'unknown'} ·
-                      {(r.cc ?? '—').toLowerCase()} · {r.seenBy}/{pool}
+                      {(r.cc ?? '—').toLowerCase()} · {r.seenBy}/{checkers}
+                      <AddButton url={r.url} />
                     </div></td
                   >
                 </tr>
@@ -1329,12 +1381,15 @@
                   >
                   {#each cols as c (c.key)}
                     <td class={[c.num && 'num', c.key === 'host' && 'host']} data-col={c.key}>
-                      {#if c.key === 'host'}<a
-                          href={relayPath(r.url)}
-                          class="host-link rc"
-                          style:--rc-h={t.h}
-                          style:--rc-j={t.j}
-                          ><RelayIdent url={r.url} /><span class="ellipsis host-name">{r.host}</span></a
+                      {#if c.key === 'host'}<span class="row relay-name-actions"
+                          ><a
+                            href={relayPath(r.url)}
+                            class="host-link rc"
+                            style:--rc-h={t.h}
+                            style:--rc-j={t.j}
+                            ><RelayIdent url={r.url} /><span class="ellipsis host-name">{r.host}</span></a
+                          >
+                          <AddButton url={r.url} /></span
                         >
                       {:else if c.key === 'state'}<span class="state {r.state}">{r.state}</span>
                       {:else if c.key === 'open'}{fmtMs(r.rtt.open)}
@@ -1355,7 +1410,10 @@
                             class="badge-quiet">open</span
                           >{/if}
                       {:else if c.key === 'uptime'}<UptimeCell pct={r.uptime30d} days={r.uptimeDays} />
-                      {:else if c.key === 'seen'}{r.seenBy}/{pool}
+                      {:else if c.key === 'seen'}{#if localResult($localMonitor, r.url)}<a
+                            href="/monitors/local/"
+                            title="checked by local tests">{r.seenBy}/{checkers}</a
+                          >{:else}{r.seenBy}/{checkers}{/if}
                       {:else if c.key === 'last'}{ago(r.lastSeen)}
                       {:else if c.fmt?.(r) != null}{c.fmt(r)}{#if c.unit && c.unit !== 'ms'}{c.unit}{/if}
                       {:else}<span class="faint" title={c.empty}>—</span>
@@ -1387,49 +1445,52 @@
       <div class="cards">
         {#each shown.slice(0, 90) as r (r.url)}
           {@const t = tint(r.url)}
-          <a
-            class="card"
-            data-reveal="2"
-            href={relayPath(r.url)}
-            data-url={r.url}
-            data-key={relayKey(r.url)}
-            style:--rc-h={t.h}
-            style:--rc-j={t.j}
-          >
-            <div class="top">
-              <RelayIdent url={r.url} /><span class="ellipsis grow rc">{r.host}</span><span
-                class="state {r.state}">{r.state}</span
-              >
-            </div>
-            {#if picked.includes('description')}<div class="desc" data-field="description">
-                {r.description || r.name || 'no description in NIP-11.'}
-              </div>{/if}
-            {#if cardList.length}
-              <dl class={['card-fields', cardList.length <= 3 && 'few']}>
-                {#each cardList as c (c.key)}
-                  {#if c.key === 'uptime'}
-                    <div class="cf wide" data-field="uptime">
-                      <dt>{c.label}</dt>
-                      <dd><UptimeCell pct={r.uptime30d} days={r.uptimeDays} /></dd>
-                    </div>
-                  {:else}
-                    {@const v = cardValue(c, r)}
-                    <div class="cf" data-field={c.key}>
-                      <dt>{c.label}</dt>
-                      <dd
-                        class={[c.num && 'num', v == null && 'faint']}
-                        data-col={c.key}
-                        data-k={c.key}
-                        title={v == null ? c.empty : v}
-                      >
-                        {v ?? '—'}
-                      </dd>
-                    </div>
-                  {/if}
-                {/each}
-              </dl>
-            {/if}
-          </a>
+          <div class="relay-card-wrap">
+            <a
+              class="card"
+              data-reveal="2"
+              href={relayPath(r.url)}
+              data-url={r.url}
+              data-key={relayKey(r.url)}
+              style:--rc-h={t.h}
+              style:--rc-j={t.j}
+            >
+              <div class="top">
+                <RelayIdent url={r.url} /><span class="ellipsis grow rc">{r.host}</span><span
+                  class="state {r.state}">{r.state}</span
+                >
+              </div>
+              {#if picked.includes('description')}<div class="desc" data-field="description">
+                  {r.description || r.name || 'no description in NIP-11.'}
+                </div>{/if}
+              {#if cardList.length}
+                <dl class={['card-fields', cardList.length <= 3 && 'few']}>
+                  {#each cardList as c (c.key)}
+                    {#if c.key === 'uptime'}
+                      <div class="cf wide" data-field="uptime">
+                        <dt>{c.label}</dt>
+                        <dd><UptimeCell pct={r.uptime30d} days={r.uptimeDays} /></dd>
+                      </div>
+                    {:else}
+                      {@const v = cardValue(c, r)}
+                      <div class="cf" data-field={c.key}>
+                        <dt>{c.label}</dt>
+                        <dd
+                          class={[c.num && 'num', v == null && 'faint']}
+                          data-col={c.key}
+                          data-k={c.key}
+                          title={v == null ? c.empty : v}
+                        >
+                          {v ?? '—'}
+                        </dd>
+                      </div>
+                    {/if}
+                  {/each}
+                </dl>
+              {/if}
+            </a>
+            <AddButton url={r.url} />
+          </div>
         {/each}
       </div>
     </div>
@@ -1469,7 +1530,11 @@
               {@const color = relayColors ? relayTintColor(f.row.url, scheme) : 'var(--muted)'}
               <div class="series-row" style:--rc-h={t.h} style:--rc-j={t.j}>
                 <i class="swatch" style:background={color}></i>
-                <span class="ellipsis rc">{f.row.host}</span>
+                <div class="row">
+                  <a class="ellipsis rc" href={relayPath(f.row.url)}>{f.row.host}</a><AddButton
+                    url={f.row.url}
+                  />
+                </div>
                 <span class="bar" style:width={`${f.width}%`} style:background={color}></span>
                 <span class="num muted">{fmtN(f.row.rtt.open)} ms</span>
               </div>

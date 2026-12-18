@@ -224,3 +224,30 @@ test('NAP-COMMON: a monitor is named from its kind 0 on the shell’s relays, an
   }
   expect(csp).toEqual([])
 })
+
+test('the shell follows the visitor’s NIP-66 switch and never writes their preferences', async ({ page }) => {
+  const relay = await startMockRelay()
+  let asked = false
+  void relay.subscribed(0, 60_000).then(
+    () => (asked = true),
+    () => {},
+  )
+  try {
+    const stored = JSON.stringify({ 'sources.enabled': ['rest'] })
+    await page.goto('/about/')
+    await page.evaluate((v) => localStorage.setItem('nw.prefs.v1', v), stored)
+    const test = `nw-test-relay=${encodeURIComponent(relay.url)}`
+    await page.goto(`/napplets/shell/?napplet=monitor-globe&projection=flat&scheme=light&${test}`)
+    const napplet = page.frameLocator('#frame iframe')
+    await expect(napplet.getByTestId('selected')).toHaveText(/npub1/, { timeout: 15_000 })
+    expect(await page.evaluate(() => localStorage.getItem('nw.prefs.v1'))).toBe(stored)
+    expect(asked).toBe(false)
+    // switched on again (the default): the same document asks the relay
+    await page.evaluate(() => localStorage.removeItem('nw.prefs.v1'))
+    await page.reload()
+    await expect.poll(() => asked, { timeout: 15_000 }).toBe(true)
+    expect(await page.evaluate(() => localStorage.getItem('nw.prefs.v1'))).toBeNull()
+  } finally {
+    await relay.close()
+  }
+})

@@ -22,7 +22,7 @@ import {
 } from '@kehto/shell'
 import { verifyEvent, type NostrEvent } from 'applesauce-core/helpers/event'
 import { TEST_OVERRIDES, testRelayOverride } from '../islands/relay/test-overrides.ts'
-import { prefs } from '../prefs/index.ts'
+import { createPrefsStore } from '../prefs/index.ts'
 import { createProfileLookup, profileRelays } from './common.ts'
 import { requestOnce } from './relay-req.ts'
 import {
@@ -82,10 +82,21 @@ function navigateParent(path: string | null): boolean {
 
 /** The relays `common.getProfile` reads: the site's own, rendered into this document; none when NIP-66 is turned off. */
 function lookupRelays(): string[] {
-  if (!(prefs().get('sources.enabled') as string[]).includes('nip66')) return []
+  // a store of its own, without this document's URL: the page-wide one would save parameters such as `scheme` as the
+  // visitor's preferences
+  const prefs = createPrefsStore({ storage: prefsStorage() })
+  if (!(prefs.get('sources.enabled') as string[]).includes('nip66')) return []
   // a test build may point the lookup at a loopback mock relay (the page's ?nw-test-relay); production refuses it
   const test = TEST_OVERRIDES && (testRelayOverride(location.search) || testRelayOverride(parentSearch()))
   return test || profileRelays(document.documentElement.dataset.profileRelays)
+}
+
+function prefsStorage(): Storage | null {
+  try {
+    return localStorage
+  } catch {
+    return null // storage is blocked: the defaults
+  }
 }
 
 function parentSearch(): string {

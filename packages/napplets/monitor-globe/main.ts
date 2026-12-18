@@ -558,4 +558,6 @@ try {
 } catch (error) {
   app.status(error instanceof NoOutbox ? error.message : `Could not read monitor data: ${String(error)}`, 'error');
 }
+// no monitors to show: what was asked of the settings still holds
+for (const { settings } of inbox.splice(0)) bound.set(settings);
 app.ready();

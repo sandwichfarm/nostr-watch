@@ -1,6 +1,7 @@
 // The monitors pages' view logic (mockups js/core.js › monState, freqLabel, shortKey, ago and
 // js/pages/monitor.js). Pure: no DOM, no snapshot loading, so the pages and the island share it.
 import { num, type NumMode } from './format.ts'
+import { MULTIPLIER, windowOf } from './freshness.ts'
 
 export type MonitorStateKey = 'on' | 'behind' | 'overdue' | 'silent'
 export interface MonitorState {
@@ -11,24 +12,30 @@ export interface MonitorState {
 }
 
 /**
- * A monitor's schedule state as of `now` (unix seconds): on schedule while its last report is within 1.2×
- * its frequency, behind up to 2×, then overdue; no report in the window at all is "no reports in window".
+ * A monitor's schedule state as of `now` (unix seconds), on the NIP-66 freshness rule (domain/freshness.ts): on
+ * schedule while its last report is within its own frequency × the multiplier, behind for one more such window,
+ * then overdue; "no reports seen" when no report of it was read at all. A monitor without a usable frequency can't
+ * be judged on schedule (its reports are never current).
  */
 export function monitorState(
-  m: { lastReport: number | null; frequency: number | null; nostrwatch?: boolean },
+  m: { lastReport: number | null; frequency: number | null },
   now: number,
+  multiplier: number = MULTIPLIER.default,
 ): MonitorState {
-  // the build snapshot reads only the nostr.watch monitors' reports (config monitors.defaults); the others are
-  // announced and selectable, and their reports are read live in the browser once chosen
-  if (m.lastReport == null && m.nostrwatch === false)
-    return { key: 'silent', label: 'live only (not in the build)', cls: 'dead' }
-  if (m.lastReport == null) return { key: 'silent', label: 'no reports in window', cls: 'dead' }
-  const age = now - m.lastReport
-  const fr = m.frequency || 3600
-  if (age <= fr * 1.2) return { key: 'on', label: 'on schedule', cls: 'online' }
-  if (age <= fr * 2) return { key: 'behind', label: 'behind', cls: 'stale' }
+  if (m.lastReport == null) return { key: 'silent', label: 'no reports seen', cls: 'dead' }
+  const age = Math.max(0, now - m.lastReport) // a report from after `now` (clock skew, a live update) is fresh
+  const w = m.frequency && m.frequency > 0 ? windowOf(m.frequency, multiplier) : 0
+  if (w && age <= w) return { key: 'on', label: 'on schedule', cls: 'online' }
+  if (w && age <= 2 * w) return { key: 'behind', label: 'behind', cls: 'stale' }
   return { key: 'overdue', label: 'overdue', cls: 'offline' }
 }
+
+/** Active: the monitor published a report within its own frequency × the multiplier (the only rule for it). */
+export const isActiveMonitor = (
+  m: { lastReport: number | null; frequency: number | null },
+  now: number,
+  multiplier: number = MULTIPLIER.default,
+): boolean => monitorState(m, now, multiplier).key === 'on'
 
 /** 14400 → "4h", 86400 → "1d", 300 → "5m". */
 export const freqLabel = (s: number | null | undefined): string =>

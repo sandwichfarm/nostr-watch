@@ -153,11 +153,16 @@ describe('monitor selection (I6)', () => {
     checks: [],
     geo: null,
   })
-  const all = [m('a', 9000), m('b', 1000), m('c', 9500), m('d', 8000, null), m('e', null)]
+  const all = [m('a', 9000), m('b', 1000), m('c', 9500), m('d', 8000, 3600), m('e', null)]
 
   it('uses healthy defaults, tops up by rank, or falls back', () => {
     expect(isActive(m('x', null), now)).toBe(false)
-    expect(isActive(m('d', 8000, null), now)).toBe(true)
+    expect(isActive(m('d', 8000, 3600), now)).toBe(true)
+    // frequency × the multiplier (1.1 by default): no fixed grace, and no frequency means it can't be judged
+    expect(isActive(m('w', now - 1100), now)).toBe(true)
+    expect(isActive(m('w', now - 1101), now)).toBe(false)
+    expect(isActive(m('w', now - 1400), now, 1.5)).toBe(true)
+    expect(isActive(m('n', now - 1, null), now)).toBe(false)
     expect(selectMonitors({ defaults: ['a', 'c'], minActive: 2, fallback: 'rank' }, all, now)).toMatchObject({
       selected: ['a', 'c'],
       mode: 'defaults',

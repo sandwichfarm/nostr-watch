@@ -122,6 +122,19 @@ describe('operators spec', () => {
     expect(spec.fields.operator!.get(rows[1]!)).toBe(pk('d'))
     expect(spec.path(rows[0]!)).toBe('/operators/npub1c/')
   })
+  it('shows a base nip-05 (_@domain) as the domain, and searches the claim', () => {
+    const rows = spec.toRows([
+      { pubkey: pk('c'), path: '/operators/npub1c/', name: 'c', nip05: '_@example.com', relays: [] },
+      { pubkey: pk('d'), path: '/operators/npub1d/', name: 'd', nip05: 'dan@example.org', relays: [] },
+      { pubkey: pk('e'), path: '/operators/npub1e/', name: 'e', relays: [] },
+    ])
+    expect(rows.map((r) => spec.cell(r, 'nip05'))).toEqual(['example.com', 'dan@example.org', ''])
+    expect(
+      createEngine(rows, spec.fields, spec.text)
+        .run({ search: '_@example' })
+        .map((r) => r.name),
+    ).toEqual(['c'])
+  })
 })
 
 describe('operators rows', () => {

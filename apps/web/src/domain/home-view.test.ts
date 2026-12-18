@@ -115,6 +115,13 @@ describe('home view', () => {
       monitors: [mon('a', { nostrwatch: true }), mon('b')],
     })
     expect(c).toEqual({ countries: 2, nostrwatch: 1, announced: 2 })
+    // with the configured default set (which can hold monitors outside the fleet, e.g. Fisherman)
+    expect(
+      homeCounts(
+        { relays: [], monitors: [mon('a', { nostrwatch: true }), mon('b')] },
+        new Set([mon('a').pubkey, mon('b').pubkey]),
+      ).nostrwatch,
+    ).toBe(2)
   })
 
   it('judges the nostr.watch monitors’ schedule as of the snapshot', () => {
@@ -132,5 +139,11 @@ describe('home view', () => {
       at,
     )
     expect(s).toEqual({ on: 1, behind: 1, overdue: 2 })
+    const d = scheduleCounts(
+      { monitors: [mon('e', { nostrwatch: false, lastReport: at })] },
+      at,
+      new Set([mon('e').pubkey]),
+    )
+    expect(d).toEqual({ on: 1, behind: 0, overdue: 0 })
   })
 })

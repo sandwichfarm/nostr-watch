@@ -14,5 +14,7 @@ export async function bootRuntime(): Promise<string> {
   setRuntime(createRuntime(selected.database, selected.kind))
   document.documentElement.dataset.storage = selected.kind
   document.dispatchEvent(new CustomEvent('nw:storage', { detail: selected.kind }))
+  // the status bar's monitors-in-use count follows the visitor's monitor choice
+  void import('../islands/shell/monitors-in-use.ts').then((m) => m.installMonitorsInUse()).catch(() => {})
   return selected.kind
 }

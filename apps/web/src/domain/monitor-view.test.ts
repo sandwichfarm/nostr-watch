@@ -8,40 +8,45 @@ import {
   scheduleCells,
   SCHED_TITLE,
   shortKey,
+  isActiveMonitor,
 } from './monitor-view'
 
 describe('monitorState', () => {
   const now = 1_000_000
-  it('is on schedule within 1.2× the frequency, behind to 2×, then overdue', () => {
+  it('is on schedule within frequency × the multiplier (default 1.1), behind for one more window, then overdue', () => {
     expect(monitorState({ lastReport: now - 3600, frequency: 3600 }, now).key).toBe('on')
-    expect(monitorState({ lastReport: now - 4320, frequency: 3600 }, now)).toEqual({
+    expect(monitorState({ lastReport: now - 3960, frequency: 3600 }, now)).toEqual({
       key: 'on',
       label: 'on schedule',
       cls: 'online',
     })
-    expect(monitorState({ lastReport: now - 4321, frequency: 3600 }, now)).toEqual({
+    expect(monitorState({ lastReport: now - 3961, frequency: 3600 }, now)).toEqual({
       key: 'behind',
       label: 'behind',
       cls: 'stale',
     })
-    expect(monitorState({ lastReport: now - 7200, frequency: 3600 }, now).key).toBe('behind')
-    expect(monitorState({ lastReport: now - 7201, frequency: 3600 }, now)).toEqual({
+    expect(monitorState({ lastReport: now - 7920, frequency: 3600 }, now).key).toBe('behind')
+    expect(monitorState({ lastReport: now - 7921, frequency: 3600 }, now)).toEqual({
       key: 'overdue',
       label: 'overdue',
       cls: 'offline',
     })
   })
-  it('says so when there is no report in the window, and assumes an hour without a frequency', () => {
+  it('follows the visitor’s multiplier', () => {
+    expect(monitorState({ lastReport: now - 5000, frequency: 3600 }, now, 1.5).key).toBe('on')
+    expect(isActiveMonitor({ lastReport: now - 5000, frequency: 3600 }, now, 1.5)).toBe(true)
+    expect(isActiveMonitor({ lastReport: now - 5000, frequency: 3600 }, now)).toBe(false)
+  })
+  it('says plainly when no report was seen; without a frequency a monitor is never on schedule', () => {
     expect(monitorState({ lastReport: null, frequency: 60 }, now)).toEqual({
       key: 'silent',
-      label: 'no reports in window',
+      label: 'no reports seen',
       cls: 'dead',
     })
-    expect(monitorState({ lastReport: null, frequency: 60, nostrwatch: false }, now).label).toBe(
-      'live only (not in the build)',
-    )
-    expect(monitorState({ lastReport: now - 4000, frequency: null }, now).key).toBe('on')
-    expect(monitorState({ lastReport: now - 5000, frequency: 0 }, now).key).toBe('behind')
+    expect(monitorState({ lastReport: now - 10, frequency: null }, now).key).toBe('overdue')
+    expect(monitorState({ lastReport: now - 10, frequency: 0 }, now).key).toBe('overdue')
+    // a report newer than the snapshot (read live) is fresh
+    expect(monitorState({ lastReport: now + 900, frequency: 60 }, now).key).toBe('on')
   })
 })
 

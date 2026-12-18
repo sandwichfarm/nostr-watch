@@ -1,5 +1,6 @@
 // Monitors, operators and software tables (M6.8): row shapes, sanitizers, fields, columns and built-in
 // presets. Same engine and query language as the relays table; table/ stays independent of snapshot/.
+import { nip05Display } from '../domain/nip05.ts'
 import { emptyFilter } from './query.ts'
 import type { Column, Field } from './fields.ts'
 import type { ColumnPreset, FilterPreset } from './presets.ts'
@@ -13,6 +14,8 @@ export type MonitorRow = {
   checks: string[]
   networks: string[]
   relaysSeen: number
+  /** a monitor outside the build's set: how many relays it currently reports (counted at build); null unknown */
+  relaysReported: number | null
   lastReport: number | null
   /** it publishes a location (a geohash), so the monitors map can place it */
   located: boolean
@@ -131,6 +134,7 @@ export const toMonitorRows = (raw: unknown): MonitorRow[] =>
       checks: strList(o.checks),
       networks: strList(o.networks, 8),
       relaysSeen: num(o.relaysSeen) ?? 0,
+      relaysReported: num(o.relaysReported),
       lastReport: num(o.lastReport),
       located: Array.isArray(o.geo) && o.geo.length === 2 && o.geo.every((x) => num(x) !== null),
     }
@@ -186,7 +190,8 @@ export function monitorsSpec(now: () => number = () => Math.floor(Date.now() / 1
       get: (r) => r.checks.join(' '),
     },
     networks: { label: 'networks', type: 'text', get: (r) => r.networks.join(' ') },
-    seen: { label: 'relays seen', type: 'num', get: (r) => r.relaysSeen },
+    // a monitor outside the build's set: the relays it reports (counted at build), as the table shows
+    seen: { label: 'relays seen', type: 'num', get: (r) => r.relaysReported ?? r.relaysSeen },
     report: { label: 'last report', type: 'date', get: (r) => ago(now, r.lastReport) },
   }
   return {
@@ -291,7 +296,9 @@ export function operatorsSpec(): TableSpec<OperatorRow> {
               : k === 'hosting'
                 ? r.hosting.map(([s]) => s).join(' · ')
                 : k === 'nip05'
-                  ? (r.nip05 ?? '')
+                  ? r.nip05
+                    ? nip05Display(r.nip05)
+                    : ''
                   : '',
     filters: [
       all(),

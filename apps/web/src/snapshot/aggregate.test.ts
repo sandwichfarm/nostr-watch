@@ -209,6 +209,26 @@ describe('aggregate (synthetic)', () => {
     expect(onlyA.meta.counts.unselectedReports).toBe(1)
     expect(onlyA.monitors.map((m) => m.pubkey).sort()).toEqual([A, D])
   })
+  it('tallies the other monitors’ reports per monitor (last report, relays currently reported), never as rows', () => {
+    const late = ev({
+      kind: 30166,
+      pubkey: D,
+      created_at: t0 - 10 * 86400,
+      tags: [['d', 'wss://late.example']],
+    })
+    const onlyA = aggregate([...events, late], { ...opts, monitors: [A] })
+    const d = onlyA.monitors.find((m) => m.pubkey === D)!
+    const dReports = events.filter((e) => e.kind === 30166 && e.pubkey === D && e.created_at <= t0)
+    expect(d.lastReport).toBe(Math.max(...dReports.map((e) => e.created_at)))
+    expect(d.relaysSeen).toBe(0)
+    // the lapsed report is not counted as a relay it currently reports
+    expect(d.relaysReported).toBe(dReports.length)
+    expect(onlyA.relays.some((r) => r.url === 'wss://late.example/')).toBe(false)
+    expect(onlyA.monitors.find((m) => m.pubkey === A)!.relaysReported).toBeUndefined()
+    // reports that couldn't all be read: unknown, not a partial count
+    const partial = aggregate(events, { ...opts, monitors: [A], uncounted: [D] })
+    expect(partial.monitors.find((m) => m.pubkey === D)!.relaysReported).toBeNull()
+  })
   it('derives NIP-11 facts, requirements and geo from the newest report', () => {
     const one = s.relays.find((r) => r.url === 'wss://one.example/')!
     expect(one).toMatchObject({

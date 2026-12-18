@@ -20,7 +20,7 @@ import {
   type Observation,
 } from './nip66.ts';
 
-/** Where nostr.watch monitors publish (apps/gui/config/nip66-relays.json). */
+/** Where nostr.watch monitors publish. */
 export const NIP66_RELAYS = ['wss://relay.nostr.watch', 'wss://relaypag.es', 'wss://monitorlizard.nostr1.com'];
 
 export class NoOutbox extends Error {

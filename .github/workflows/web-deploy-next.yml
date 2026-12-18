@@ -1,8 +1,6 @@
 name: web deploy (next)
 
-# Builds apps/web with live relay data and publishes the static files to https://next.nostr.watch.
-# The target is any S3-compatible static storage; its address and credentials are settings of the
-# `next.nostr.watch` environment (DEPLOY_S3_*). Production is deployed separately and is not touched.
+# Publishes the next branch to https://next.nostr.watch. Production is web-deploy-production.yml.
 
 on:
   workflow_dispatch:
@@ -12,99 +10,16 @@ on:
       - 'apps/web/**'
       - 'packages/napplets/**'
       - 'pnpm-lock.yaml'
+      - '.github/workflows/web-deploy.yml'
       - '.github/workflows/web-deploy-next.yml'
 
 permissions:
   contents: read
 
-# One deploy at a time, and never cancelled halfway through an upload.
-concurrency:
-  group: web-deploy-next
-  cancel-in-progress: false
-
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment:
-      name: next.nostr.watch
+  web:
+    uses: ./.github/workflows/web-deploy.yml
+    with:
+      environment: next.nostr.watch
       url: https://next.nostr.watch
-    defaults:
-      run:
-        working-directory: apps/web
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-
-      # The same filtered install as web CI: an unfiltered one compiles packages the site never uses.
-      - name: Install
-        working-directory: .
-        run: pnpm install --frozen-lockfile --filter "@nostrwatch/web..." --filter "@nostrwatch/napplets..."
-
-      - name: Build workspace dependencies and napplets
-        run: |
-          pnpm --filter "@nostrwatch/web^..." build
-          pnpm --filter @nostrwatch/napplets build
-
-      # The default (production) profile: the snapshot comes from live relays. The build fails if none
-      # can be read, so a deploy never ships the test fixture.
-      - name: Build the site
-        env:
-          NW_SITE__URL: https://next.nostr.watch
-        run: pnpm build
-
-      - name: Static-only guard
-        run: |
-          node scripts/static-guard.mjs
-          test -s dist/index.html && test -s dist/404.html
-
-      # Nothing may link to a file that isn't there yet: hashed assets go first, then the detail pages, and
-      # the entry pages last. Old hashed assets are kept for visitors who still have an earlier page open;
-      # every other stale file is deleted at the end.
-      - name: Publish
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.DEPLOY_S3_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.DEPLOY_S3_SECRET_ACCESS_KEY }}
-          AWS_ENDPOINT_URL: ${{ secrets.DEPLOY_S3_ENDPOINT }}
-          AWS_DEFAULT_REGION: ${{ vars.DEPLOY_S3_REGION }}
-          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-          AWS_RETRY_MODE: standard
-          AWS_MAX_ATTEMPTS: '8'
-          BUCKET: ${{ secrets.DEPLOY_S3_BUCKET }}
-        run: |
-          : "${BUCKET:?DEPLOY_S3_BUCKET is not set}"
-          aws configure set default.s3.max_concurrent_requests 48
-          aws configure set default.s3.addressing_style path
-          aws s3 sync dist/_astro "s3://$BUCKET/_astro" --only-show-errors
-          # the relay pages are nearly all of the files: one process per tab, since a single one is CPU-bound
-          pids=()
-          for tab in checks info audit geo; do
-            aws s3 sync dist "s3://$BUCKET" --only-show-errors --exclude '*' --include "relays/*/$tab/*" &
-            pids+=($!)
-          done
-          for pid in "${pids[@]}"; do wait "$pid"; done
-          aws s3 sync dist "s3://$BUCKET" --only-show-errors --exclude '_astro/*' --exclude index.html \
-            --exclude relays/index.html --exclude monitors/index.html --exclude operators/index.html \
-            --exclude software/index.html --exclude 'sitemap*'
-          aws s3 sync dist "s3://$BUCKET" --only-show-errors --exclude '_astro/*' --delete
-
-      # Pages are cached at the edge for a minute, so the new home page has to show up shortly after.
-      - name: Check the live site
-        run: |
-          want=$(sha256sum < dist/index.html)
-          for _ in $(seq 1 30); do
-            got=$(curl -fsS --max-time 20 https://next.nostr.watch/ | sha256sum) || got=
-            [ "$got" = "$want" ] && { echo "live: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
-            sleep 10
-          done
-          echo "::error::next.nostr.watch does not serve this build"
-          exit 1
+    secrets: inherit

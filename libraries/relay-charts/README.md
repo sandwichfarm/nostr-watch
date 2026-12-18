@@ -248,7 +248,7 @@ No agent skills defined yet for this package.
 
 - [`@nostrwatch/relay-chronicle`](../relay-chronicle/README.md) — data source; relay-charts consumes `UptimePeriod[]` and `ChangeInfo[]` produced by relay-chronicle
 - [`@nostrwatch/route66`](../route66/README.md) — persistent relay state management that wraps relay-chronicle
-- [`apps/gui`](../../apps/gui/README.md) — primary consumer; the nostr-watch GUI uses relay-charts for relay monitoring dashboards
+- The previous nostr.watch GUI (branch `archive/gui`) — primary consumer; the nostr-watch GUI uses relay-charts for relay monitoring dashboards
 
 ## License
 

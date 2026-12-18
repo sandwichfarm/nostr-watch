@@ -71,6 +71,26 @@ describe('redirects', () => {
     expect(notFoundTarget('//evil.com')).toBeNull()
     expect(notFoundTarget('/nothing/')).toBeNull()
   })
+  it('404 sends the old site’s addresses to the pages that replaced them', () => {
+    expect(notFoundTarget(`/monitors/${HEX}`)).toBe(monitorPath(HEX))
+    expect(notFoundTarget(`/operators/${HEX}/`)).toBe(operatorPath(HEX))
+    expect(notFoundTarget('/relays/wss/nos.lol/audits')).toBe('/relays/wss/nos.lol/audit/')
+    expect(notFoundTarget('/relays/wss/nos.lol/inbox/nip-11')).toBe('/relays/wss/nos.lol/inbox/info/')
+    expect(notFoundTarget('/relays/wss/nos.lol/insights/')).toBe('/relays/wss/nos.lol/')
+    expect(notFoundTarget('/relays/software/Z2l0K2h0dHBzOi8v')).toBe('/software/')
+    expect(notFoundTarget('/relays/geography/DE')).toBe('/relays/')
+    expect(notFoundTarget('/relays/isps/example')).toBe('/relays/?group=isp')
+    expect(notFoundTarget('/relays/map')).toBe('/relays/')
+    // the target never matches again, so a missing page cannot loop
+    expect(notFoundTarget(monitorPath(HEX))).toBeNull()
+    expect(notFoundTarget('/relays/wss/nos.lol/audit/')).toBeNull()
+    for (const stay of [
+      '/relays/wss/filter.example/feed',
+      '/relays/wss/user@evil.com/audits',
+      `/monitors/${HEX}0`,
+    ])
+      expect(notFoundTarget(stay)).toBeNull()
+  })
   it('404 relay guess', () => {
     expect(relayGuess('/nos.lol/')).toBe('wss://nos.lol/')
     expect(relayGuess('/Relay.Example.com/x/')).toBe('wss://relay.example.com/')

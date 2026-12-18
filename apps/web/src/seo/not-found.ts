@@ -1,10 +1,29 @@
+import { npubEncode } from 'applesauce-core/helpers/pointers'
 import { njumpTarget } from './redirects.ts'
-import { isBlockedRelay, normalizeRelayUrl, relayFromPath } from '../domain/relay-path.ts'
+import { isBlockedRelay, normalizeRelayUrl, relayFromPath, relayPath } from '../domain/relay-path.ts'
 
-/** Where the static 404 page sends a visitor, or null to stay: only an old `/note/<id>` (validated, to njump). */
+/** Relay tabs of the old site whose name changed. Its `operator` and `feed` tabs are left out: relays use those paths. */
+const OLD_TABS: Record<string, string> = { audits: 'audit', 'nip-11': 'info', insights: '' }
+
+/** The page that replaced an address of the old site, or null. Only ever an on-site path built from validated parts. */
+function movedTo(pathname: string): string | null {
+  const person = /^\/(monitors|operators)\/([0-9a-f]{64})\/?$/.exec(pathname)
+  if (person) return `/${person[1]}/${npubEncode(person[2]!)}/`
+  const tab = /^(\/relays\/wss?\/.+)\/(audits|nip-11|insights)\/?$/.exec(pathname)
+  if (tab) {
+    const url = relayFromPath(`${tab[1]}/`)
+    return url && relayPath(url, OLD_TABS[tab[2]!])
+  }
+  if (/^\/relays\/software\/./.test(pathname)) return '/software/'
+  if (/^\/relays\/isps\/./.test(pathname)) return '/relays/?group=isp'
+  if (/^\/relays\/(?:geography\/.|map\/?$)/.test(pathname)) return '/relays/'
+  return null
+}
+
+/** Where the static 404 page sends a visitor, or null to stay: an old `/note/<id>` (validated, to njump) or a moved page. */
 export function notFoundTarget(pathname: string): string | null {
   const note = /^\/note\/([^/]+)\/?$/.exec(pathname)
-  if (!note) return null
+  if (!note) return movedTo(pathname)
   let id: string
   try {
     id = decodeURIComponent(note[1]!)

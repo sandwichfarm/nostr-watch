@@ -28,7 +28,7 @@ See the [Architecture Overview](docs/architecture.md) for details on the adapter
 
 | Package | Description | Status | Platform |
 |---------|-------------|--------|----------|
-| [`@nostrwatch/gui`](apps/gui/) | NIP-66 Nostr relay dashboard | `alpha` | Web |
+| [`@nostrwatch/web`](apps/web/) | The nostr.watch website: a static NIP-66 relay directory | `alpha` | Web |
 | [`@nostrwatch/relaymon`](apps/relaymon/) | Relay health monitor with NIP-66 event publishing | `alpha` | Node · Deno |
 | [`@nostrwatch/trawler`](apps/trawler/) | Relay data crawler for the nostr-watch network | `alpha` | Node · Deno |
 | [`@nostrwatch/rstate`](apps/rstate/) | NIP-66 relay intelligence state machine with REST and MCP endpoints | `alpha` | Node |

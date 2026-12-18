@@ -24,6 +24,17 @@ describe('routes', () => {
       expect(exists(file(p)), p).toBe(true)
     expect(exists('404.html')).toBe(true)
   })
+  it('the NIP-05 names of nostr.watch and its monitors are served', () => {
+    const { names, relays } = JSON.parse(read('.well-known/nostr.json')) as {
+      names: Record<string, string>
+      relays: Record<string, string[]>
+    }
+    expect(Object.keys(names)).toContain('_')
+    for (const [name, pubkey] of Object.entries(names)) {
+      expect(pubkey, name).toMatch(/^[0-9a-f]{64}$/)
+      expect(relays[pubkey], name).not.toHaveLength(0)
+    }
+  })
   it('every snapshot relay has all five tabs', () => {
     const missing = snap.relays
       .flatMap((r) => RELAY_TABS.map((t) => relayPath(r.url, t.sub)!))

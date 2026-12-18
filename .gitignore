@@ -28,7 +28,6 @@ scripts/deploy/gui-scp.sh
 .vscode
 .roo
 .planning
-apps/gui/static/seed
 
 .data
 .playwright-mcp/

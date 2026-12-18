@@ -250,9 +250,24 @@ static host. The CSP is a `<meta>` tag, so it needs no server headers.
 - **Other `common` operations:** NIP-19 helpers work. `follows`, `follow`, `unfollow`, `react` and `report` answer
   `not-signed-in`.
 
+## Deployment
+
+`.github/workflows/web-deploy.yml` builds the site and uploads `dist/` to static storage. Pushes to `main` and a
+daily run publish https://nostr.watch; pushes to `next` publish https://next.nostr.watch.
+
+The host has to:
+
+- answer unknown paths with `404.html` and status 404. That page looks up relays the build has no page for;
+- cache pages briefly (a minute at most), and `_astro/` files for as long as it likes;
+- send `Access-Control-Allow-Origin: *` for `/.well-known/nostr.json`, the NIP-05 names of nostr.watch and its monitors
+  (`public/.well-known/nostr.json`);
+- allow same-origin frames if it sends its own `Content-Security-Policy`, because the napplets run in them.
+
+`edge/` holds an optional script that answers `/` with markdown when a client asks for it. The site works without it.
+
 ## Known Limitations
 
-- The `apps/gui` Firefox specs `nip05-redirect-firefox`, `nip11-redirect-firefox` and
+- The previous GUI's Firefox specs (branch `archive/gui`) `nip05-redirect-firefox`, `nip11-redirect-firefox` and
   `sanitized-html-firefox` aren't ported. They import source modules from a dev server, which a
   static build doesn't serve. They need a test-build hook or page-level fixtures instead.
 - WebKit isn't run yet.

@@ -65,6 +65,11 @@ export type RouterDeps = {
   listen?: boolean
   /** the loading graphic (loader/index.ts › createLoaderGate): armed at each choreographed navigation */
   loader?: { begin(o: { still: boolean; speed: number }): LoaderNav | null }
+  /**
+   * Island hosts whose static content the island replaces with something else (the relays view named in the URL):
+   * the enter waits for them to mount (at most TIME.islandWait), so it runs on what stays, never on a stand-in.
+   */
+  awaitIslands?: string
 }
 
 export function dirOf(e: NavEvent): Dir {
@@ -396,12 +401,23 @@ export function installChoreoRouter(deps: RouterDeps) {
     const share = slide ? TIME.enterAfterExit : overlapOf(c)
     const wait = ex ? Math.max(0, exitSeconds(ex) * share - (now() - ghost!.startedAt) / 1000) : 0
     const token = seq
-    G.delayedCall(wait, () => {
-      if (token !== seq || !enter) return
+    const begin = () => {
+      if (token !== seq || !enter || started) return
       started = true
       enter.play()
-    })
+    }
+    if (!deps.awaitIslands || !main.querySelector(deps.awaitIslands)) return void G.delayedCall(wait, begin)
+    // hold the start until that island has mounted (adoptHook rebuilds the enter on it, then releases), or the cap
+    const t0 = now()
+    const release = () => {
+      if (awaiting !== release) return // a later navigation's wait, or already released
+      awaiting = null
+      G.delayedCall(Math.max(0, wait - (now() - t0) / 1000), begin)
+    }
+    awaiting = release
+    later(release, TIME.islandWait * 1000)
   }
+  let awaiting: (() => void) | null = null
   let rebuild: (() => void) | null = null
   /**
    * An enter that has played to its end is over even when GSAP never fired its onComplete: a late island kills
@@ -419,6 +435,14 @@ export function installChoreoRouter(deps: RouterDeps) {
   }
 
   adoptHook = (el) => {
+    try {
+      return adoptInto(el)
+    } finally {
+      // the stand-in is gone: the held enter starts (on the rebuilt timeline when there was one)
+      if (awaiting && !doc.querySelector(`${sel}:not(.choreo-ghost) ${deps.awaitIslands}`)) awaiting()
+    }
+  }
+  const adoptInto = (el: HTMLElement): boolean => {
     settle() // a finished enter has nothing to join: the island just shows
     const tl = enter as AdoptTl | null
     const G = lastG

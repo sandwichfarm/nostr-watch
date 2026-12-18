@@ -10,6 +10,13 @@ export interface CspInput {
   extraConnectSrc?: string[]
   /** Test builds only (PUBLIC_NW_TEST_OVERRIDES=1): let e2e reach a loopback mock relay over plain ws://. */
   testBuild?: boolean
+  /**
+   * `astro dev` only (import.meta.env.DEV): Vite injects inline module scripts (the island hydration and style
+   * modules) whose text changes on every edit, so they can't be hashed. Dev pages allow inline scripts; a hash in
+   * script-src would make browsers ignore 'unsafe-inline', so dev lists none. Builds never pass this
+   * (tests/dist/csp.test.ts proves no built page allows inline scripts).
+   */
+  dev?: boolean
 }
 
 /** The one extra source a test build allows. Production builds never pass `testBuild`. */
@@ -24,6 +31,7 @@ export function buildCsp({
   restBase,
   extraConnectSrc = [],
   testBuild = false,
+  dev = false,
 }: CspInput): string {
   const origin = (u?: string) => {
     if (!u) return null
@@ -41,7 +49,7 @@ export function buildCsp({
   const connect = ["'self'", 'wss:', origin(restBase), ...extra].filter(Boolean)
   return [
     "default-src 'self'",
-    `script-src 'self' ${scriptHashes.join(' ')}`.trim(),
+    dev ? "script-src 'self' 'unsafe-inline'" : `script-src 'self' ${scriptHashes.join(' ')}`.trim(),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' https: data:",
     `connect-src ${[...new Set(connect)].join(' ')}`,

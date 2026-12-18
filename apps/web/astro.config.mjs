@@ -4,6 +4,7 @@ import { defineConfig } from 'astro/config'
 import svelte from '@astrojs/svelte'
 import sitemap from '@astrojs/sitemap'
 import { loadConfig } from './src/config/load.ts'
+import { devTwins } from './scripts/dev-twins.mjs'
 
 const config = loadConfig()
 
@@ -12,7 +13,7 @@ export default defineConfig({
   site: config.site.url,
   trailingSlash: 'always',
   build: { format: 'directory' },
-  integrations: [svelte(), sitemap()],
+  integrations: [svelte(), sitemap(), devTwins],
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },
 })

@@ -28,6 +28,9 @@ export function installMotion() {
     loadG: () => loadGsap(),
     listen: false,
     loader: createLoaderGate({ config: loaderConfig, expose: testBuild }),
+    // the static relays table is a stand-in the island replaces with the view named in the URL (cards, map,
+    // globe, charts): the enter waits for it to go, so it runs on the view that stays
+    awaitIslands: '[data-static-relays]',
   })
   // e2e hook: dev, or a test build (PUBLIC_NW_TEST_OVERRIDES=1) with ?e2e. Production builds compile it out
   // (tests/dist/test-overrides.test.ts asserts no __nwChoreo in dist/).

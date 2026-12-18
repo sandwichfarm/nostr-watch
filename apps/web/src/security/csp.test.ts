@@ -19,6 +19,15 @@ describe('csp', () => {
     expect(c).not.toContain('unsafe-eval')
     expect(c).not.toMatch(/script-src[^;]*unsafe-inline/)
   })
+  it('astro dev only: inline scripts allowed and no hash listed (a hash would cancel unsafe-inline); builds stay strict (qol #9)', () => {
+    const dev = buildCsp({ scriptHashes: ["'sha256-abc'"], dev: true })
+    expect(dev).toMatch(/script-src 'self' 'unsafe-inline';/)
+    expect(dev).not.toContain('sha256-abc')
+    expect(dev).not.toContain('unsafe-eval')
+    const build = buildCsp({ scriptHashes: ["'sha256-abc'"] })
+    expect(build).toMatch(/script-src 'self' 'sha256-abc';/)
+    expect(buildCsp({ scriptHashes: [], dev: false })).not.toMatch(/script-src[^;]*unsafe-inline/)
+  })
   it('ignores non-http rest bases', () => {
     expect(buildCsp({ scriptHashes: [], restBase: 'javascript:alert(1)' })).toContain(
       "connect-src 'self' wss:;",

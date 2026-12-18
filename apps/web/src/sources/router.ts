@@ -1,7 +1,7 @@
 import { Breaker, BREAKER_DEFAULTS, type BreakerOptions } from './breakers.ts'
 import { SourceError, type Capability, type DataSource, type SourceId } from './contract.ts'
 import { HealthStore } from './health.ts'
-import { CORRELATED_GROUPS } from './matrix.ts'
+import { CORRELATED_GROUPS, NOT_OFFERED } from './matrix.ts'
 
 export type RouterOptions = {
   sources: DataSource[]
@@ -15,6 +15,13 @@ export type RouterOptions = {
 }
 
 export type Routed<T> = { source: SourceId; value: T; skipped: { source: SourceId; reason: string }[] }
+
+/**
+ * Checks a source's answer before it is used: return null to accept it, `{ empty: reason }` to fall through to the
+ * next source without counting a failure (an empty list is not an outage), or `{ invalid: reason }` to fall through
+ * and count it against the source (a schema mismatch). Every answer is checked; nothing unchecked reaches the UI.
+ */
+export type Accept<T> = (value: T, source: SourceId) => null | { empty: string } | { invalid: string }
 
 export class NoSourceAvailable extends Error {
   constructor(
@@ -73,9 +80,18 @@ export class SourceRouter {
     )
   }
 
-  async request<T>(cap: Capability, call: (s: DataSource) => Promise<T>): Promise<Routed<T>> {
+  async request<T>(
+    cap: Capability,
+    call: (s: DataSource) => Promise<T>,
+    accept: Accept<T> = () => null,
+  ): Promise<Routed<T>> {
     const skipped: Routed<T>['skipped'] = []
-    for (const id of this.chain(cap)) {
+    const chain = this.chain(cap)
+    // the slots a backend does not offer, in the visitor's order, are named (never probed)
+    for (const id of this.order)
+      if (!chain.includes(id) && this.enabled.has(id) && NOT_OFFERED[id]?.[cap])
+        skipped.push({ source: id, reason: NOT_OFFERED[id]![cap]! })
+    for (const id of chain) {
       const b = this.breaker(id, cap)
       if (!b.canRequest()) {
         skipped.push({ source: id, reason: `breaker ${b.state}` })
@@ -83,6 +99,14 @@ export class SourceRouter {
       }
       try {
         const value = await call(this.sources.get(id)!)
+        const verdict = accept(value, id)
+        if (verdict && 'invalid' in verdict) throw new SourceError(`${id}: ${verdict.invalid}`, 'invalid')
+        if (verdict && 'empty' in verdict) {
+          b.success() // reachable and well-formed, just nothing to offer: no failure, but the next source is asked
+          this.report(id, cap, b, this.now())
+          skipped.push({ source: id, reason: verdict.empty })
+          continue
+        }
         b.success()
         this.report(id, cap, b, this.now())
         return { source: id, value, skipped }
@@ -115,13 +139,33 @@ export class SourceRouter {
     this.health.set({ source, capability, state: b.state, reason: b.reason, lastOk: lastOk ?? prev?.lastOk })
   }
 
+  /**
+   * Current relay state. The API and CVM judge freshness server-side and answer the whole list, so an empty list
+   * from them falls through; NIP-66 answers what changed since the snapshot, where empty is a valid answer.
+   */
   listRelays() {
-    return this.request('relays.list', (s) => s.listRelays!())
+    return this.request(
+      'relays.list',
+      (s) => s.listRelays!(),
+      (v, id) =>
+        !Array.isArray(v)
+          ? { invalid: 'not a list' }
+          : !v.length && (id === 'rest' || id === 'cvm')
+            ? { empty: 'empty relay list' }
+            : null,
+    )
   }
   relayState(url: string) {
     return this.request('relay.state', (s) => s.relayState!(url))
   }
   listMonitors() {
     return this.request('monitors.list', (s) => s.listMonitors!())
+  }
+  relayHistory(url: string) {
+    return this.request(
+      'relay.history',
+      (s) => s.relayHistory!(url),
+      (h) => (h ? null : { empty: 'no history for this relay' }),
+    )
   }
 }

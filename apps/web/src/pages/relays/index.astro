@@ -33,6 +33,7 @@ const pool = (nw.length ? nw : snap.monitors).length
     data-monitors={config.monitors.defaults.join(',')}
     data-monitor-freqs={monitorFreqs(snap.monitors)}
     data-snapshot-at={snap.meta.snapshotAt}
+    data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
     data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
   >
     <!-- the complete no-JS page; the island replaces it with the same chrome plus the live, virtualised table -->

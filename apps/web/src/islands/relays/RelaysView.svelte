@@ -43,6 +43,10 @@
   import { byKey, mergePatch, startLive } from './live.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
+  import { nip66Since, runStateChain } from '../../sources/state-chain.ts'
+  import { patchesFrom30166 } from '../../sources/nip66.ts'
+  import { healthLog } from '../../sources/health-log.ts'
+  import { verifyEvent } from 'applesauce-core/helpers/event'
 
   let {
     relays,
@@ -50,6 +54,7 @@
     defaultMonitors = [],
     freqs = new Map(),
     snapshotAt = 0,
+    restBase = undefined,
     pool = 8,
     total: networkTotal,
   }: {
@@ -61,6 +66,8 @@
     freqs?: ReadonlyMap<string, number>
     /** when the snapshot was taken (s): the clock rows only the snapshot has seen are judged at */
     snapshotAt?: number
+    /** the API base this build allows, for the current-state chain (sources/state-chain.ts) */
+    restBase?: string
     pool?: number
     total?: number
   } = $props()
@@ -121,6 +128,8 @@
   let applyPatches: (p: RelayPatch[], quiet?: boolean) => void = () => {}
   /** rows the live layer has refreshed since mount: judged at the wall clock, the rest at the snapshot's time */
   const liveKeys = new Set<string>()
+  let sourceNote = $state('')
+  let stateSource = $state('')
 
   const cols = $derived(
     (mobile ? MOBILE_COLUMNS : (st.cols ?? DEFAULT_COLUMNS)).map((k) => columnByKey(k)!).filter(Boolean),
@@ -473,12 +482,48 @@
       )
     }
     reJudge()
+    // current state: the visitor's source order, each failure falling through (sources/state-chain.ts). NIP-66
+    // answers with the reports since the snapshot; the API and CVM with the whole list, judged server-side.
+    let chainOff = false
+    const runChain = () => {
+      const p = prefs()
+      if (p.get('table.live') === false || !liveRelays.length) return
+      const authors = liveAuthors(p.get('monitors.selected'), defaultMonitors)
+      void runStateChain({
+        order: p.get('sources.order') as string[],
+        enabled: p.get('sources.enabled') as string[],
+        restBase,
+        nip66: nip66Since(
+          getRuntime().pool as never,
+          liveRelays,
+          authors,
+          snapshotAt || nowS() - 3600,
+          (evs) => patchesFrom30166(evs, nowS(), { freqs, multiplier: multiplier() }),
+          verifyEvent,
+        ),
+        log: healthLog(),
+      }).then((out) => {
+        if (chainOff) return
+        stateSource = out.source
+        sourceNote = out.skipped.length ? out.note : ''
+        if (!out.patches.length) return
+        // server-judged rows drop their per-monitor reports, so the visitor's multiplier never re-filters them
+        applyPatches(
+          out.source === 'rest' || out.source === 'cvm'
+            ? out.patches.map((x) => ({ ...x, reports: [] }))
+            : out.patches,
+        )
+      })
+    }
+    runChain()
     const offSelection = prefs().subscribe((_, changed) => {
       if (changed.includes('monitors.selected')) goLive()
       if (changed.includes('nip66.freshness') || changed.includes('monitors.selected')) reJudge()
+      if (changed.includes('sources.order') || changed.includes('sources.enabled')) runChain()
     })
     return () => {
       cleanup()
+      chainOff = true
       offSelection()
       stopLive()
       so.disconnect()
@@ -586,6 +631,10 @@
       onclick={share}><UiIcon name="share" /></button
     >
   </div>
+  {#if sourceNote}
+    <!-- the current-state chain passed over a source ahead of the one serving: say which, and why -->
+    <p class="muted note src-note" data-state-source={stateSource} role="status">{sourceNote}</p>
+  {/if}
 </div>
 
 {#if pop === 'filter'}

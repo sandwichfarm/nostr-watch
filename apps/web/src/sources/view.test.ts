@@ -25,10 +25,18 @@ describe('sources view', () => {
   })
   it('builds the matrix from the router capabilities, then the build routes', () => {
     const rows = matrixRows({ 'relays.live': ['nip66'], 'relays.list': ['nip66'] })
-    expect(rows.map((r) => r.cap)).toEqual(['relays.list', 'relay.state', 'monitors.list', 'relays.live'])
+    expect(rows.map((r) => r.cap)).toEqual([
+      'relays.list',
+      'relay.state',
+      'monitors.list',
+      'relay.history',
+      'relays.live',
+    ])
     expect(rows[0]).toEqual({ cap: 'relays.list', can: ['nip66', 'rest', 'cvm'], snapshot: true })
-    expect(rows[3]).toEqual({ cap: 'relays.live', can: ['nip66'], snapshot: false })
-    expect(matrixRows().length).toBe(3)
+    // history: rstate offers none (api and cvm), so nip-66 events and the build snapshot carry it
+    expect(rows[3]).toEqual({ cap: 'relay.history', can: ['nip66'], snapshot: true })
+    expect(rows[4]).toEqual({ cap: 'relays.live', can: ['nip66'], snapshot: false })
+    expect(matrixRows().length).toBe(4)
   })
   it('marks who serves, who is next, who is down or off, and the snapshot', () => {
     const row = { cap: 'relays.list', can: ['nip66', 'rest', 'cvm'], snapshot: true }

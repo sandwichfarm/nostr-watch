@@ -1,5 +1,11 @@
 import type { Snapshot, SnapshotRelay } from '../snapshot/schema.ts'
-import { relayKey, type DataSource, type MonitorInfo, type RelayPatch } from './contract.ts'
+import {
+  relayKey,
+  type DataSource,
+  type MonitorInfo,
+  type RelayHistory,
+  type RelayPatch,
+} from './contract.ts'
 import { CAPABILITIES } from './matrix.ts'
 
 export const patchFromSnapshot = (r: SnapshotRelay): RelayPatch => ({
@@ -25,6 +31,20 @@ export function snapshotSource(snap: Snapshot): DataSource {
     relayState: async (url) => {
       const r = byUrl.get(relayKey(url))
       return r ? patchFromSnapshot(r) : null
+    },
+    // the history the build derived (snapshot/history.ts), labelled with the build's history provenance
+    relayHistory: async (url): Promise<RelayHistory | null> => {
+      const r = byUrl.get(relayKey(url))
+      const prov = snap.meta.provenance?.history
+      if (!r || (r.uptime30d == null && !r.rttSeries?.length)) return null
+      return {
+        url: relayKey(r.url),
+        via: prov?.source === 'rstate-events' ? 'rstate-events' : 'nip66-1066',
+        monitors: prov?.monitors ?? 0,
+        uptime30d: r.uptime30d ?? null,
+        uptimeDays: r.uptimeDays ?? null,
+        rttSeries: (r.rttSeries ?? []).map((x) => ({ ...x, points: [...x.points] })),
+      }
     },
     listMonitors: async () =>
       snap.monitors.map(

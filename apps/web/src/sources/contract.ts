@@ -4,7 +4,17 @@ import type { Report } from '../table/row.ts'
 export type SourceId = 'snapshot' | 'nip66' | 'rest' | 'cvm'
 
 /** What a caller can ask for. Each source declares the subset it serves (see matrix.ts). */
-export type Capability = 'relays.list' | 'relay.state' | 'monitors.list'
+export type Capability = 'relays.list' | 'relay.state' | 'monitors.list' | 'relay.history'
+
+/** A relay's history (uptime and rtt series), with where it came from: rstate aggregate events or raw 1066. */
+export type RelayHistory = {
+  url: string
+  via: 'rstate-events' | 'nip66-1066'
+  monitors: number
+  uptime30d: number | null
+  uptimeDays: (number | null)[] | null
+  rttSeries: { monitor: string; start: number; step: number; points: (number | null)[] }[]
+}
 
 /**
  * The single domain shape every source produces for a relay. A patch over the snapshot row:
@@ -32,6 +42,7 @@ export interface DataSource {
   listRelays?(signal?: AbortSignal): Promise<RelayPatch[]>
   relayState?(url: string, signal?: AbortSignal): Promise<RelayPatch | null>
   listMonitors?(signal?: AbortSignal): Promise<MonitorInfo[]>
+  relayHistory?(url: string, signal?: AbortSignal): Promise<RelayHistory | null>
 }
 
 export type FailureKind = 'payment' | 'rate-limit' | 'unavailable' | 'invalid'

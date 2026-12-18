@@ -42,7 +42,7 @@ try {
   })
   const n = result.snapshot.network
   console.log(
-    `snapshot: wrote ${result.snapshot.relays.length} relays (${n.online} online) from ${result.source}; by network ${JSON.stringify(n.byNetwork ?? {})}`,
+    `snapshot: ${result.source === 'fixture' ? 'using' : 'wrote'} ${result.snapshot.relays.length} relays (${n.online} online) from ${result.source}; by network ${JSON.stringify(n.byNetwork ?? {})}`,
   )
   process.exit(0)
 } catch (err) {

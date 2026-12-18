@@ -10,6 +10,7 @@ import RelaysView from './RelaysView.svelte'
 import { toRows } from '../../table/row.ts'
 import { liveAuthors, parseFill, parseFreqs } from '../../sources/monitors.ts'
 import { prefs } from '../../prefs/store.ts'
+import { TEST_OVERRIDES, testRelayOverride } from '../relay/test-overrides.ts'
 
 type Mounted = ReturnType<typeof mount>
 const live = new Map<Element, Mounted>()
@@ -52,7 +53,9 @@ export async function mountRelaysIslands(
           target: el,
           props: {
             relays,
-            liveRelays: liveRelaysOf(el.dataset.live),
+            // a test build may point the live layer at a loopback mock relay (?nw-test-relay); production refuses it
+            liveRelays:
+              (TEST_OVERRIDES && testRelayOverride(location.search)) || liveRelaysOf(el.dataset.live),
             // automatic selection: the defaults, topped up to `monitors.minActive` active monitors
             defaultMonitors: liveAuthors(
               [],
@@ -62,6 +65,9 @@ export async function mountRelaysIslands(
             ),
             freqs: parseFreqs(el.dataset.monitorFreqs),
             snapshotAt: secondsOf(el.dataset.snapshotAt),
+            restBase: /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[a-z0-9/._-]*)?$/i.test(el.dataset.rest ?? '')
+              ? el.dataset.rest
+              : undefined,
             pool: intOf(el.dataset.pool, 8),
             total: intOf(el.dataset.total, relays.length),
           },

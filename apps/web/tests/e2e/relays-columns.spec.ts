@@ -40,8 +40,15 @@ test('column picker: grouped sections, NIP-11 limit and fee columns render and s
   await head.click()
   await head.click()
   await expect(page).toHaveURL(/sort=maxSubs/)
-  const nums = (await cells.allTextContents()).map((t) => Number(t.trim())).filter((n) => Number.isFinite(n))
-  expect(nums.slice(0, 5)).toEqual([...nums.slice(0, 5)].sort((a, b) => b - a))
+  // the URL changes before the rows are drawn again: wait for the sorted header, and read the cells until they settle
+  await expect(head).toHaveAttribute('aria-sort', 'descending')
+  await expect(async () => {
+    const nums = (await cells.allTextContents())
+      .map((t) => Number(t.trim()))
+      .filter((n) => Number.isFinite(n))
+    expect(nums.length).toBeGreaterThan(0)
+    expect(nums.slice(0, 5)).toEqual([...nums.slice(0, 5)].sort((a, b) => b - a))
+  }).toPass({ timeout: 5_000 })
 
   // survives a reload
   await page.reload()

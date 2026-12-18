@@ -41,29 +41,7 @@ async function serious(page: import('@playwright/test').Page, route: string) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
-  // Known issue, tracked in the napplet: https://github.com/sandwichfarm/nostr-watch/issues/1027
-  // monitor-globe's pressed segment buttons (`.seg button[aria-pressed='true']`, napplets kit base.css) lack
-  // contrast in the light scheme and the paper skin. Only that rule, only inside the monitor-globe frame, only
-  // there: every other rule on the frame and the whole page stay checked. Remove once #1027 ships.
-  const known = await page.evaluate(
-    () =>
-      document.documentElement.dataset.scheme === 'light' ||
-      document.documentElement.dataset.skin === 'paper',
-  )
-  const inGlobe = async (sel: unknown) =>
-    typeof sel === 'string' &&
-    (await page.evaluate(
-      (s) => !!document.querySelector(s)?.getAttribute('title')?.endsWith('· monitor-globe'),
-      sel,
-    ))
-  for (const v of violations) {
-    if (!known || v.id !== 'color-contrast') continue
-    const keep = []
-    for (const n of v.nodes) if (!(n.target.length > 1 && (await inGlobe(n.target[0])))) keep.push(n)
-    v.nodes = keep
-  }
   return violations
-    .filter((v) => v.nodes.length > 0)
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map(
       (v) =>

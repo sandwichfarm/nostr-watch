@@ -54,3 +54,24 @@ test('column picker: grouped sections, NIP-11 limit and fee columns render and s
   await page.reload()
   await expect(page.getByRole('columnheader', { name: /^admission fee/ })).toBeVisible()
 })
+
+test('access column: "open" lines up with the paid and auth badges', async ({ page }) => {
+  await page.goto('/relays/?cols=relay,access')
+  const cells = page.getByTestId('relays-scroll').locator('td[data-col="access"] > span')
+  const box = (text: RegExp) =>
+    cells
+      .filter({ hasText: text })
+      .first()
+      .evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const cs = getComputedStyle(el)
+        return {
+          x: range.getBoundingClientRect().x,
+          size: cs.fontSize,
+          height: el.getBoundingClientRect().height,
+        }
+      })
+  const open = await box(/^open$/)
+  expect(await box(/^(paid|auth)$/)).toEqual(open)
+})

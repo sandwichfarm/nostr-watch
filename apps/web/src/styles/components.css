@@ -68,7 +68,9 @@
 .state.offline { --c: var(--state-offline); }
 .state.offline::before { background: none; outline: 1px solid var(--c); outline-offset: -1px; }
 .state.dead { --c: var(--state-dead); }
-.badge { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 2px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.badge, .badge-quiet { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 2px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+/* the ordinary case beside badges (access: open): a badge's box and text size, without its border and fill */
+.badge-quiet { border-color: transparent; color: var(--faint); }
 .badge.live { color: var(--live-text); border-color: color-mix(in srgb, var(--live) 40%, transparent); }
 .badge.warn { color: var(--warn-text); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
 .badge.bad { color: var(--bad-text); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }

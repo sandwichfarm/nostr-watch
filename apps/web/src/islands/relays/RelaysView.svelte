@@ -1352,7 +1352,7 @@
                       {:else if c.key === 'access'}{#if r.requirements.payment}<span class="badge warn"
                             >paid</span
                           >{:else if r.requirements.auth}<span class="badge">auth</span>{:else}<span
-                            class="faint">open</span
+                            class="badge-quiet">open</span
                           >{/if}
                       {:else if c.key === 'uptime'}<UptimeCell pct={r.uptime30d} days={r.uptimeDays} />
                       {:else if c.key === 'seen'}{r.seenBy}/{pool}

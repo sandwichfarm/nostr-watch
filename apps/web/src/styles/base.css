@@ -25,7 +25,9 @@ h1, h2, h3, h4 { margin: 0; font-weight: 400; }
 p { margin: 0; }
 img, svg, canvas { display: block; }
 .ui-icon { width: 16px; height: 16px; flex: none; }
-table { border-collapse: collapse; }
+/* separate, not collapse: a collapsed border is painted by the table, so a row hidden by the page enter would
+   still show its rule as an empty line; with separate borders each cell paints its own, under the row's opacity */
+table { border-collapse: separate; border-spacing: 0; }
 code, kbd, .mono, .num, pre { font-family: var(--font-num); }
 .num, .mono { font-size: var(--fs-data); }
 kbd {

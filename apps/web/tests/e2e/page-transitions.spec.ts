@@ -117,6 +117,26 @@ function instrument() {
       .slice(0, 2)
       .join('.')} "${(el.textContent || '').trim().slice(0, 24)}"`
   /** step a timeline through its span; returns per-leaf visibility per step, then puts it back as it was */
+  // a row still hidden by the enter must paint nothing: collapsed table borders are drawn by the table, not
+  // the row, so a hidden row's rule would show as an empty line
+  const transparent = (c: string) => c === 'transparent' || /rgba?\([^)]*,\s*0\)$/.test(c)
+  const paintsHidden = (row: HTMLTableRowElement) => {
+    const t = row.closest('table')
+    if (!t || getComputedStyle(t).borderCollapse !== 'collapse') return false
+    for (const cell of Array.from(row.cells)) {
+      const cs = getComputedStyle(cell)
+      for (const side of ['Top', 'Bottom', 'Left', 'Right'] as const) {
+        const wpx = parseFloat((cs as any)[`border${side}Width`])
+        if (
+          wpx > 0 &&
+          (cs as any)[`border${side}Style`] !== 'none' &&
+          !transparent((cs as any)[`border${side}Color`])
+        )
+          return true
+      }
+    }
+    return false
+  }
   const scrub = (tl: any, root: Element, reverse: boolean) => {
     const ls = leaves(root)
     const t0 = tl.time()
@@ -125,11 +145,20 @@ function instrument() {
     const D = tl.duration()
     const steps: number[][] = []
     const rootOp: number[] = []
+    const rows = reverse
+      ? []
+      : Array.from(root.querySelectorAll<HTMLTableRowElement>('tbody tr')).filter((r) => {
+          const b = r.getBoundingClientRect()
+          return b.bottom > 0 && b.top < innerHeight && b.height > 1
+        })
+    const bare = new Set<string>()
     for (let k = 0; k <= 40; k++) {
       tl.time(reverse ? D * (1 - k / 40) : D * (k / 40), true)
       const cache = new Map<Element, number>()
       steps.push(ls.map((el) => Math.round(vis(el, cache) * 1000) / 1000))
       rootOp.push(own(root))
+      const rc = new Map<Element, number>()
+      for (const r of rows) if (vis(r, rc) < 0.05 && paintsHidden(r) && bare.size < 20) bare.add(label(r))
     }
     tl.time(t0, true)
     if (!wasPaused) tl.resume()
@@ -140,7 +169,14 @@ function instrument() {
       if (!ids.has(u)) ids.set(u, ids.size)
       return ids.get(u)!
     })
-    return { labels: ls.map(label), unit, steps, rootOp, seconds: D / Math.abs(tl.timeScale() || 1) }
+    return {
+      labels: ls.map(label),
+      unit,
+      steps,
+      rootOp,
+      bare: [...bare],
+      seconds: D / Math.abs(tl.timeScale() || 1),
+    }
   }
   w.__tx = {
     arm() {
@@ -301,6 +337,8 @@ type Scrub = {
   unit: number[]
   steps: number[][]
   rootOp: number[]
+  /** rows hidden by the enter that still paint a rule or background */
+  bare: string[]
   seconds: number
   mirror?: boolean
 }
@@ -376,6 +414,7 @@ function expectEnter(s: Scrub | null, what: string) {
   const early = en.labels.filter((_, i) => start[i]! > 0.05 && end[i]! > 0.5)
   expect(early, `${what}: blocks shown before their turn (outside the choreography)`).toEqual([])
   expectChained(en, false, `${what} (enter)`)
+  expect(en.bare, `${what}: rows not yet entered paint their rules (empty lines)`).toEqual([])
 }
 
 /** What real time shows: no flash, no pop-out, no reflow of the leaving page, nothing un-shown, no lingering. */

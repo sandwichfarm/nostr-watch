@@ -138,6 +138,8 @@ const EDGE_FRAGMENT = /* glsl */ `
   varying vec2 vAt;
   void main() {
     float d = length(max(abs(vAt) - vec2(3.141592653589793, 1.5707963267948966), 0.0)) / reach;
+    // only outside the edge: the sheet still curves away behind this plane while it flattens
+    if (d <= 0.0) discard;
     gl_FragColor = vec4(tint, pow(clamp(1.0 - d, 0.0, 1.0), 2.2) * 0.36 * strength);
   }
 `;
@@ -412,8 +414,8 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     const globe = 1 - smoothstep(0, 0.04, f);
     glow.visible = globe > 0;
     glowMaterial.uniforms.strength.value = params.glow * globe;
-    edge.visible = f > 0.8;
-    edgeMaterial.uniforms.strength.value = params.glow * smoothstep(0.8, 1, f);
+    edge.visible = f > 0.93;
+    edgeMaterial.uniforms.strength.value = params.glow * smoothstep(0.93, 1, f);
   }
 
   function pickAt(x: number, y: number): string | null {

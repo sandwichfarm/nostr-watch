@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { activeOf, isActive, newestBy, windowOf } from './activity.ts';
+import { activeOf, isActive, newestBy, referenceTime, windowOf } from './activity.ts';
 
 const NOW = 1_000_000;
 const m = (pubkey: string, seen: number, frequency: number | null) => ({ pubkey, seen, frequency });
@@ -27,4 +27,13 @@ test('the newest event of any kind counts: announcement, reports, deltas', () =>
   expect(newestBy(monitors, seen).get('b')).toBe(NOW - 600);
   expect(newestBy(monitors, seen).has('x')).toBe(false);
   expect([...activeOf(monitors, seen, NOW)].sort()).toEqual(['a', 'b']);
+});
+
+test('activity is judged now while anything is live, else as of the newest event (a snapshot)', () => {
+  const live = [m('a', NOW - 600, 3600), m('b', NOW - 50_000, 3600)];
+  expect(referenceTime(live, [], NOW)).toBe(NOW);
+  const snapshot = [m('a', NOW - 25_000, 3600), m('b', NOW - 50_000, 3600)];
+  expect(referenceTime(snapshot, [{ monitor: 'b', seen: NOW - 20_000 }], NOW)).toBe(NOW - 20_000);
+  expect(activeOf(snapshot, [{ monitor: 'b', seen: NOW - 20_000 }], NOW - 20_000)).toEqual(new Set(['a', 'b']));
+  expect(referenceTime([], [], NOW)).toBe(NOW);
 });

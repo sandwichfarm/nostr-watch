@@ -114,11 +114,13 @@ async function start(): Promise<void> {
   const mocked = given.filter((domain) => domain !== 'theme' && domain !== 'storage');
   // monitor profiles (kind 0, their 10002) and the bytes of their pictures (fixtures/profiles.json)
   const resources = Object.fromEntries(Object.entries(PROFILES.resources).map(([url, base64]) => [url, { bytes: Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)), mime: 'image/png' }]));
-  const env = createMockNapEnvironment({ seed: 7, user, only: mocked, overrides: { resource: { resources } as never } });
-  // the monitors' events, rebased so the newest one happened just now
+  // ?config=<json>: the values the shell's settings hold for this napplet (NAP-CONFIG)
+  const values = query.get('config') ? (JSON.parse(query.get('config')!) as Record<string, unknown>) : {};
+  const env = createMockNapEnvironment({ seed: 7, user, only: mocked, overrides: { resource: { resources } as never, config: { values } as never } });
+  // the monitors' events, rebased so the newest one happened just now (?snapshot: left as they are, hours old)
   const fixtures = query.get('fixtures') === 'none' ? [] : (FIXTURES as NostrEvent[]);
   const newest = Math.max(0, ...fixtures.map((event) => event.created_at));
-  const shift = Math.floor(Date.now() / 1000) - 60 - newest;
+  const shift = query.has('snapshot') ? 0 : Math.floor(Date.now() / 1000) - 60 - newest;
   for (const event of fixtures) env.store.add({ ...event, created_at: event.created_at + shift });
   // not rebased: their times stay out of the NIP-66 shift above
   if (query.get('fixtures') !== 'none') for (const event of PROFILES.events as NostrEvent[]) env.store.add(event);

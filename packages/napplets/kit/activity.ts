@@ -59,3 +59,16 @@ export async function loadActivity(monitors: Monitor[], seen: Iterable<Seen> = [
   });
   return active;
 }
+
+/**
+ * The time to judge activity at. Normally now; but when nothing loaded is
+ * recent enough for any monitor to count (the shell serves a snapshot that is
+ * hours old, or has no live feed), the newest event loaded: the map then
+ * shows the network as of that snapshot rather than as empty.
+ */
+export function referenceTime(monitors: Pick<Monitor, 'pubkey' | 'seen' | 'frequency'>[], seen: Iterable<Seen> = [], now = Math.floor(Date.now() / 1000)): number {
+  const known = [...seen];
+  if (!monitors.length || activeOf(monitors, known, now).size) return now;
+  const newest = Math.max(0, ...newestBy(monitors, known).values());
+  return newest > 0 && newest < now ? newest : now;
+}

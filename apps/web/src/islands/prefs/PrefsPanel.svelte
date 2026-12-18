@@ -7,6 +7,7 @@
   import { DEFAULT_SKIN, SKINS, ensureSkinCss } from '../../styles/skins.ts'
   import { readSlot, writeSlot, isNapplet, type NappletName } from '../../napplets/policy.ts'
   import { SPEEDS, SPEED_MS, factorLabel, speedFactor } from '../../motion/speed.ts'
+  import { LOADER_DELAY } from '../../motion/loader/config.ts'
   import {
     NAPPLET_ROW,
     SOURCE_ROW,
@@ -45,6 +46,15 @@
     msText = t
     if (validMs(t)) set('motion.speedMs', Number(t))
   }
+  const delayMs = () =>
+    typeof values['motion.loaderDelay'] === 'number'
+      ? (values['motion.loaderDelay'] as number)
+      : (DEF['motion.loaderDelay'] as number)
+  const bumpDelay = (dir: -1 | 1) =>
+    set(
+      'motion.loaderDelay',
+      Math.min(LOADER_DELAY.max, Math.max(LOADER_DELAY.min, delayMs() + dir * LOADER_DELAY.step)),
+    )
   const HOME_SLOT = 'home'
   const ls = () => {
     try {
@@ -225,6 +235,27 @@
                 >
               </div>
               {#if note}<div class="muted sub" data-freshness-note>{note}</div>{/if}
+            {:else if r.kind === 'delay'}
+              <div
+                class="seg-ctl"
+                role="group"
+                aria-labelledby={lbl}
+                class:inactive={values['motion.loader'] !== true}
+              >
+                <button
+                  type="button"
+                  aria-label="shorter delay"
+                  disabled={delayMs() <= LOADER_DELAY.min}
+                  onclick={() => bumpDelay(-1)}>−</button
+                >
+                <output class="num" aria-live="polite" data-delay-value>{delayMs()} ms</output>
+                <button
+                  type="button"
+                  aria-label="longer delay"
+                  disabled={delayMs() >= LOADER_DELAY.max}
+                  onclick={() => bumpDelay(1)}>+</button
+                >
+              </div>
             {:else if r.kind === 'speed'}
               {@const custom = values[r.key] === 'custom'}
               <div class="speed-ctl">

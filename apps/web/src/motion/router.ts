@@ -28,6 +28,7 @@ import { EASE, TIME, type Dir } from './tokens'
 import { lateralEnter, lateralExit, lateralParts, lateralSign } from './lateral'
 import { keepRootAttrs } from './carry'
 import { scaled } from './speed'
+import type { LoaderNav } from './loader/index'
 
 type Timeline = ReturnType<Gsap['timeline']>
 type Child = {
@@ -62,6 +63,8 @@ export type RouterDeps = {
   mainSelector?: string
   /** false: don't add document listeners; the caller forwards events to `handlers` (lazy shell stub). */
   listen?: boolean
+  /** the loading graphic (loader/index.ts › createLoaderGate): armed at each choreographed navigation */
+  loader?: { begin(o: { still: boolean; speed: number }): LoaderNav | null }
 }
 
 export function dirOf(e: NavEvent): Dir {
@@ -197,6 +200,7 @@ export function installChoreoRouter(deps: RouterDeps) {
   let started = false // the enter in flight has begun playing
   let seq = 0 // navigations; a stale delayed start is ignored
   let held: { release: () => void } | null = null
+  let pending: LoaderNav | null = null // the loading graphic of the navigation in flight
   const remove = (g: Ghost) => {
     g.el.remove()
     g.css?.forEach((c) => c.remove())
@@ -243,6 +247,17 @@ export function installChoreoRouter(deps: RouterDeps) {
     if (m === 'off' || concept() === 'none' || !e.loader) return
     const orig = e.loader
     e.loader = async () => {
+      // armed at the click: it mounts only if the next page is still not here after its delay, behind the exit
+      pending?.drop()
+      const nav = deps.loader?.begin({ still: m === 'reduced', speed: speed() }) ?? null
+      pending = nav
+      try {
+        await choreographed(orig)
+      } finally {
+        nav?.ready() // arrived (or failed): never mount, or fade out into the enter
+      }
+    }
+    const choreographed = async (orig: () => Promise<void>) => {
       const G = await deps.loadG()
       lastG = G
       seq++
@@ -304,6 +319,7 @@ export function installChoreoRouter(deps: RouterDeps) {
       e.swap = () => {
         orig()
         restore()
+        pending?.reattach()
       }
       return
     }
@@ -317,6 +333,7 @@ export function installChoreoRouter(deps: RouterDeps) {
       if (fresh && deps.mode() !== 'off') hold(fresh) // reduced too: its fade starts from hidden, never from a painted page
       // Astro replaces the body: the band keeps sweeping over the new page (scan's enter starts with it)
       if (band && !band.isConnected) doc.body.append(band)
+      pending?.reattach() // the loading graphic finishes its fade over the new page
       if (ghost !== g) return
       if (g.done) {
         ghost = null // a finished lateral exit has nothing left to show
@@ -386,6 +403,14 @@ export function installChoreoRouter(deps: RouterDeps) {
     })
   }
   let rebuild: (() => void) | null = null
+  /**
+   * An enter that has played to its end is over even when GSAP never fired its onComplete: a late island kills
+   * the replaced content's tweens (adoptHook), which can shorten the timeline under a playhead already past them.
+   */
+  const settle = () => {
+    const e = enter as (Timeline & { paused?: () => boolean; progress?: () => unknown }) | null
+    if (e && started && e.paused?.() === false && Number(e.progress?.()) >= 1) enter = null
+  }
   const track = (tl: Timeline) => {
     enter = tl
     tl.eventCallback('onComplete', () => {
@@ -394,6 +419,7 @@ export function installChoreoRouter(deps: RouterDeps) {
   }
 
   adoptHook = (el) => {
+    settle() // a finished enter has nothing to join: the island just shows
     const tl = enter as AdoptTl | null
     const G = lastG
     const main = doc.querySelector(`${sel}:not(.choreo-ghost)`)
@@ -450,11 +476,15 @@ export function installChoreoRouter(deps: RouterDeps) {
   return {
     handlers: { prep: onPrep, swap: onSwap, load: onLoad },
     /** current enter timeline (e2e audit hook) */
-    current: () => enter,
+    current: () => {
+      settle()
+      return enter
+    },
     /** the exit of the navigation in flight, if any (e2e hook) */
     exiting: () => ghost?.tl ?? null,
     uninstall() {
       adoptHook = null
+      pending?.drop()
       doc.removeEventListener('pointerdown', onPointer, { capture: true })
       doc.removeEventListener('astro:before-preparation', onPrep)
       doc.removeEventListener('astro:before-swap', onSwap)

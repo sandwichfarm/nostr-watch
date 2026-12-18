@@ -1,7 +1,16 @@
 // Pure helpers behind the preferences UI and the status-bar source popover (one shared prefs store).
 
 /** A row of the preferences panel (mockups js/prefs.js › REGISTRY), backed by a registry key or the home slot. */
-export type RowKind = 'seg' | 'skin' | 'toggle' | 'sources' | 'monitors' | 'napplet' | 'stepper' | 'speed'
+export type RowKind =
+  | 'seg'
+  | 'skin'
+  | 'toggle'
+  | 'sources'
+  | 'monitors'
+  | 'napplet'
+  | 'stepper'
+  | 'speed'
+  | 'delay'
 export type PanelRow = {
   key: string
   label: string
@@ -182,6 +191,40 @@ export const PANEL: readonly PanelGroup[] = [
           ['slowest', 'slowest'],
           ['custom', 'custom'],
         ],
+      },
+      {
+        key: 'motion.loader',
+        label: 'loading graphic',
+        desc: 'a faint full-screen pattern while the next page is late to arrive. off: nothing is drawn or downloaded.',
+        kind: 'toggle',
+      },
+      {
+        key: 'motion.loaderStyle',
+        label: 'loading style',
+        desc: 'hairlines: fibre routed through relay nodes. fluid: a slow flow on the pixel grid. minimal: the mark alone.',
+        kind: 'seg',
+        options: [
+          ['hairlines', 'hairlines'],
+          ['fluid', 'fluid'],
+          ['minimal', 'minimal'],
+        ],
+      },
+      {
+        key: 'motion.loaderIntensity',
+        label: 'loading contrast',
+        desc: 'how strongly the pattern shows. all three stay muted: it is texture, not content.',
+        kind: 'seg',
+        options: [
+          ['low', 'low'],
+          ['medium', 'medium'],
+          ['high', 'high'],
+        ],
+      },
+      {
+        key: 'motion.loaderDelay',
+        label: 'loading delay',
+        desc: 'how long a page may take before the pattern shows, so a quick page never flashes it.',
+        kind: 'delay',
       },
       {
         key: 'table.live',

@@ -913,3 +913,21 @@ describe('animation speed (qol #15)', () => {
     expect(sc.timeScale()).toBe(0.5)
   })
 })
+
+describe('an enter that ends without onComplete', () => {
+  it('is over once it has played to its end (a late island shortened it under the playhead)', async () => {
+    page()
+    const G = fakeG()
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => 0 })
+    document.dispatchEvent(Object.assign(new Event('astro:page-load')))
+    await vi.waitFor(() => expect(G.delayedCall).toHaveBeenCalled())
+    const tl = G.made.at(-1)!
+    let prog = 0.5
+    tl.paused = () => false
+    tl.progress = () => prog
+    expect(r.current()).toBe(tl)
+    prog = 1 // its onComplete never fired
+    expect(r.current()).toBeNull()
+    r.uninstall()
+  })
+})

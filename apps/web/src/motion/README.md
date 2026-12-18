@@ -56,6 +56,27 @@ custom: `motion.speedMs`, one block's arrival in ms, 500 = 1×, bounded 1–1500
   Reduced motion and "none" win.
 - The 1500 ms cap (not 3000): see the comment on `SPEED_MS`.
 
+## Loading graphic (qol #16)
+
+`loader/`: a full-screen, heavily muted backdrop for a navigation whose next page is late. It is the napplets'
+loader's sibling (packages/napplets/kit/loader.ts): a scene drawn from the theme and skin tokens, a still frame
+under reduced motion, deaf to the pointer, faded out and torn down when done.
+
+- Styles: `hairlines` (fibre routed through relay nodes drawn as the 3×3 mark, with pings riding it), `fluid` (a
+  domain-warped flow seen through the pixel grid, one canvas pixel per cell) and `minimal` (the mark alone, its
+  cells sweeping). The first two are three.js; `minimal` is plain DOM and the Web Animations API.
+- Preferences: `motion.loader` (on), `motion.loaderStyle`, `motion.loaderIntensity` (low/medium/high, all muted)
+  and `motion.loaderDelay` (0–1000 ms, default 200).
+- Lifecycle (`createLoaderGate`, passed to the router as `loader`): armed at the click; after the delay, if the
+  page hasn't arrived, the scene is fetched by dynamic import and mounted behind the leaving page (z-index 0, the
+  ghost is 1); once Astro's loader resolves it fades out over the enter, is put back after the swap (which replaces
+  `<body>`) and removed, the renderer disposed, its context lost and its rAF stopped. A page that arrives while the
+  scene is still downloading never mounts it; an interrupting navigation drops it at once. Off or "none": no
+  loader (the old page stays until the swap, so there is no gap to fill).
+- Lazy: `index.ts` and `config.ts` are tiny and three-free. The scene chunks (`loader-*.js`) and three.js
+  (`loader-gl.js`) are fetched only when a loader is actually shown; `scripts/budget.mjs` asserts they are on no
+  page's initial graph. A failed WebGL context falls back to `minimal`.
+
 ## Live flash (#13)
 
 ```ts

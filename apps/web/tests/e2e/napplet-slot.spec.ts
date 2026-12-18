@@ -50,8 +50,11 @@ test('home monitors slot hosts monitor-globe in a sandboxed frame; its own selec
   const napplet = shell.frameLocator('#frame iframe')
   const canvas = napplet.locator('canvas[data-projection]')
   await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 15_000 })
-  await napplet.getByTestId('projections').getByText('3D').click()
-  await expect(canvas).toHaveAttribute('data-projection', 'globe', { timeout: 15_000 })
+  // a click in the frame's first moments can miss the nested frames (the button never hears it), so click until it takes
+  await expect(async () => {
+    await napplet.getByTestId('projections').getByText('3D').click()
+    await expect(canvas).toHaveAttribute('data-projection', 'globe', { timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
   await napplet.getByTestId('projections').getByText('flat').click()
   await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 15_000 })
   // the napplet fills the panel's 300 px host

@@ -181,14 +181,36 @@ async function viaApi(o: BuildSnapshotOptions, now: number, t0: number, notes: s
   const opts = { ...o.api, now, named: o.aggregate.named }
   const [relays, monitors] = await Promise.all([fa.relays(opts), fa.monitors(opts)])
   const base = apiSnapshot(relays, monitors, { ...opts, fetchedAt: new Date(t0).toISOString() })
-  // history: the API has no history route (rstate offers none), so the next links are rstate aggregate events and raw
-  // 1066 over NIP-66. A failure there leaves history empty and labelled; it never fails the API snapshot.
+  // the API lists and judges relays, but has no per-monitor reports, NIP-11 details, operators or history: those come
+  // over NIP-66. A failure there leaves them empty and labelled; it never fails the API snapshot.
   const provenance = { ...base.meta.provenance }
   const degraded = [...notes]
   Object.assign(provenance, NOT_OFFERED)
   try {
-    const r = await (o.fetchNip66 ?? fetchNip66)({ ...o.nip66, now, reports: false })
+    const r = await (o.fetchNip66 ?? fetchNip66)({ ...o.nip66, now })
     degraded.push(...r.degraded)
+    if (r.events.some((e) => e.kind === 10166) && r.events.some((e) => e.kind === 30166))
+      return aggregate(r.events, {
+        ...o.aggregate,
+        judged: base.relays,
+        uncounted: r.uncounted,
+        now,
+        source: 'rest',
+        mode: 'api',
+        sources: {
+          relays: [...base.meta.sources.relays, ...r.relays.map((s) => s.url)],
+          indexers: [...o.nip66.indexers],
+        },
+        degraded,
+        fetchedAt: new Date(t0).toISOString(),
+        elapsedMs: Math.max(0, Date.now() - t0),
+        counts: r.counts,
+        provenance: {
+          ...provenance,
+          monitors: { source: 'nip66', note: null, monitors: r.counts.monitorsValid ?? 0 },
+        },
+      })
+    degraded.push('api: no monitor reports over nip66, so no per-monitor detail or operators')
     const frequency = new Map<string, number>()
     for (const e of r.events)
       if (e.kind === 10166) {

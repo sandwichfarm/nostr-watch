@@ -130,7 +130,7 @@ describe('buildSnapshot modes', () => {
     expect(r.source).toBe('api')
     expect(r.snapshot.meta).toMatchObject({ source: 'rest', mode: 'api' })
     const by = Object.fromEntries(r.snapshot.relays.map((x) => [x.url, x.state]))
-    expect(by).toEqual({
+    expect(by).toMatchObject({
       'wss://relay.damus.io/': 'online',
       'ws://abcdefghij.onion/': 'stale',
       'wss://gone.example/': 'offline',
@@ -144,9 +144,32 @@ describe('buildSnapshot modes', () => {
     })
     expect(damus.software.family).toBe('strfry')
     expect(r.snapshot.network.byNetwork).toMatchObject({ tor: { relays: 1, online: 0 } })
+  })
+
+  it('an API snapshot carries the per-monitor reports, details and operators the API has none of', async () => {
+    const { opts } = setup({}, 'ok')
+    const api = (await buildSnapshot(opts)).snapshot
+    const nip66 = (await buildSnapshot(setup({ mode: 'nip66' }).opts)).snapshot
+    const reported = nip66.relays.filter((x) => x.observations.length)
+    expect(reported.length).toBeGreaterThan(0)
+    for (const n of reported) {
+      const a = api.relays.find((x) => x.url === n.url)!
+      expect(a.observations).toEqual(n.observations)
+      expect(a).toMatchObject({ seenBy: n.seenBy, name: n.name, operator: n.operator, isp: n.isp })
+    }
+    expect(api.operators).toEqual(nip66.operators)
+    expect(api.monitors).toEqual(nip66.monitors)
+    expect(api.network.relays).toBe(api.relays.length)
+  })
+
+  it('an API snapshot without any reports over NIP-66 is still built, and says so', async () => {
+    const none = async () => ({ ...(await nip66Ok()), events: [] })
+    const { opts } = setup({ fetchNip66: vi.fn(none) }, 'ok')
+    const r = await buildSnapshot(opts)
+    expect(r.source).toBe('api')
+    expect(r.snapshot.relays).toHaveLength(3)
     expect(r.snapshot.monitors).toHaveLength(apiMonitors.monitors.length)
-    // history still comes over NIP-66 (the API has none), monitors+history only
-    expect(opts.fetchNip66).toHaveBeenCalledWith(expect.objectContaining({ reports: false }))
+    expect(r.snapshot.meta.degraded.join()).toContain('no monitor reports')
   })
 
   it('forced api does not fall back to NIP-66; the build fails loudly without last-good', async () => {

@@ -12,6 +12,7 @@ import { verifyEvent } from 'applesauce-core/helpers/event'
 import Account from './Account.svelte'
 import LocalAction from './LocalAction.svelte'
 import { probeTarget } from '../../local/targets.ts'
+import { TEST_OVERRIDES, testRelayOverride } from '../relay/test-overrides.ts'
 
 /** Signed-in visitors may never open /relays/. Run the same fallback decision for their network. */
 function watchSources(header: HTMLElement) {
@@ -26,7 +27,9 @@ function watchSources(header: HTMLElement) {
     if (individual && !relay) return
     const p = prefs()
     if (!p.get('table.live')) return localMonitor.useFallback(false)
-    const live = (header.dataset.live ?? '').split(',').flatMap((r) => probeTarget(r) ?? [])
+    const live =
+      (TEST_OVERRIDES && testRelayOverride(location.search)) ||
+      (header.dataset.live ?? '').split(',').flatMap((r) => probeTarget(r) ?? [])
     const defaults = document.querySelector<HTMLElement>('[data-mon-seg]')?.dataset.monitors?.split(',') ?? []
     const authors = liveAuthors(p.get('monitors.selected'), defaults)
     void runStateChain({

@@ -1,4 +1,7 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test'
+import { useRelaySnapshot } from './helpers/snapshot'
+
+test.beforeEach(useRelaySnapshot)
 
 /** Console errors from any frame of the page that report a Content Security Policy violation. */
 function cspViolations(page: Page): string[] {

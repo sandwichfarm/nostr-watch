@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { useRelaySnapshot } from './helpers/snapshot'
+
+test.beforeEach(useRelaySnapshot)
 
 test.describe('relays island', () => {
   test('filters, sorts, keeps state in the URL and saves a preset', async ({ page }) => {

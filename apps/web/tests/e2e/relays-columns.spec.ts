@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { useRelaySnapshot } from './helpers/snapshot'
+
+test.beforeEach(useRelaySnapshot)
 
 // Column parity with the old GUI: the picker offers every column, grouped; a new column renders, sorts and
 // keeps its place in the URL; a value no source carries shows the honest empty state.

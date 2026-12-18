@@ -1,14 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { probeFixture } from './helpers/account'
+import { useRelaySnapshot } from './helpers/snapshot'
 
 const prompt = (page: Page) => page.getByRole('dialog', { name: 'Allow local probes?' })
 
 async function openLocalTests(page: Page) {
   const fixture = await probeFixture(page)
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('nw.prefs.v1'))
-      localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'table.live': false }))
-  })
+  await useRelaySnapshot({ page })
   await page.goto('/monitors/local/?motion=off')
   await expect(page.getByRole('textbox', { name: 'relay address' })).toBeVisible()
   return fixture
@@ -153,7 +151,7 @@ test('a one-time sweep does not grant permission to a persistent mode', async ({
 
 test('a press before hydration waits for permission and can be cancelled', async ({ page }) => {
   const { workers, frames } = await probeFixture(page)
-  await page.addInitScript(() => localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'table.live': false })))
+  await useRelaySnapshot({ page })
   let release!: () => void
   const held = new Promise<void>((resolve) => (release = resolve))
   await page.route('**/_astro/runtime-boot*.js', async (route) => {

@@ -24,6 +24,12 @@ const now = () => Math.floor(Date.now() / 1000)
 test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed fields, without re-sorting', async ({
   page,
 }) => {
+  // The checks and the local fallback decision must use the same NIP-66 provider.
+  const external: string[] = []
+  await page.routeWebSocket(/^wss:/, (socket) => {
+    external.push(socket.url())
+    socket.close()
+  })
   await page.goto(`${PAGE}?motion=full&nw-test-relay=${encodeURIComponent(relay.url)}`)
   const island = page.locator('[data-checks-island][data-checks-live="on"]')
   await expect(island).toBeVisible()
@@ -79,6 +85,8 @@ test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed
   expect((await order(page)).at(-1)).toBe(first.pubkey)
   // once the flash ends, the sort applies
   await expect.poll(async () => (await order(page))[0], { timeout: 3000 }).toBe(first.pubkey)
+  expect(external).toEqual([])
+  await expect(page.getByRole('dialog', { name: 'Allow local probes?' })).toHaveCount(0)
   await expect(row).not.toHaveClass(/nw-flash-row/)
 })
 

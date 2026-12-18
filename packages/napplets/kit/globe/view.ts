@@ -4,7 +4,7 @@
 // frame and draws what `lon`, `lat`, `zoom` and `flatness` say.
 
 import { reducedMotion, type GlobeParams, type GlobeView } from './model.ts';
-import { clampZoom, ease } from './unroll.ts';
+import { anchoredCentre, clampZoom, ease } from './unroll.ts';
 
 const RAD = Math.PI / 180;
 /** The globe tilts this far north or south (degrees); the map pans as far as its edge. */
@@ -80,9 +80,38 @@ export class ViewControl {
       e.preventDefault();
       // by distance, so a trackpad's many small steps zoom as far as a wheel's few large ones
       const delta = Math.max(-150, Math.min(150, e.deltaY * (e.deltaMode === 1 ? 33 : 1)));
-      this.zoom = clampZoom(Math.round(this.zoom * Math.exp(-delta * 0.0008) * 1000) / 1000);
-      this.changed();
+      // on the flat map the place under the pointer stays under it
+      const rect = canvas.getBoundingClientRect();
+      this.zoomTo(this.zoom * Math.exp(-delta * 0.0008), { x: e.clientX - rect.left, y: e.clientY - rect.top });
     }, { passive: false });
+  }
+
+  /**
+   * Zoom to `zoom` (clamped), keeping the place under `at` (CSS px in the
+   * canvas) where it is on the flat map; without `at`, about the centre.
+   */
+  zoomTo(zoom: number, at?: { x: number; y: number }): void {
+    const before = this.lens.perPixel();
+    const was = this.zoom;
+    this.zoom = clampZoom(Math.round(zoom * 1000) / 1000);
+    if (at && this.zoom !== was && this.flatness > 0) {
+      this.glide = null;
+      const offset = { x: at.x - this.canvas.clientWidth / 2, y: at.y - this.canvas.clientHeight / 2 };
+      const next = anchoredCentre({ lon: this.lon, lat: this.seen() }, offset, before, this.lens.perPixel(), this.flatness);
+      const limit = this.lens.panLimit();
+      [this.lon, this.lat] = [next.lon, Math.max(-limit, Math.min(limit, next.lat))];
+    }
+    this.changed();
+  }
+
+  /** Move the view by (dx, dy) CSS px: right and down are positive. Longitude wraps round; latitude stops at the edge. */
+  panBy(dx: number, dy: number): void {
+    this.glide = null;
+    const scale = this.lens.perPixel() / RAD;
+    const limit = this.lens.panLimit();
+    this.lon = wrap(this.lon + dx * scale);
+    this.lat = Math.max(-limit, Math.min(limit, this.seen() - dy * scale));
+    this.changed();
   }
 
   /** The latitude at the centre, as far as the projection lets it go. */

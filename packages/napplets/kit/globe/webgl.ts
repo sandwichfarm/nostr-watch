@@ -348,7 +348,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
   let beacons: Beacon[] = [];
   const flights: (Projectile & { line: LineSegments<BufferGeometry, ShaderMaterial>; total: number; tint?: Color })[] = [];
   let landed: (Ring & { tint?: Color })[] = [];
-  let pickHandler: ((id: string | null) => void) | null = null;
+  let pickHandler: ((id: string | null, x: number, y: number) => void) | null = null;
   let hoverHandler: ((id: string | null, x: number, y: number) => void) | null = null;
   const colorCache = new Map<string, Color>();
   const colourOf = (value: string) => {
@@ -380,7 +380,7 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     {
       perPixel: () => (0.006 / view.zoom) * (1 - view.flatness) + ((2 * mapDistance() * HALF_FOV) / height) * view.flatness,
       panLimit: () => view.limit(mapPan()),
-      tap: (x, y) => pickHandler?.(pickAt(x, y)),
+      tap: (x, y) => pickHandler?.(pickAt(x, y), x, y),
       hover(at) {
         const id = at && hoverHandler ? pickAt(at.x, at.y) : null;
         hoverHandler?.(id, at?.x ?? 0, at?.y ?? 0);
@@ -420,21 +420,34 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     edgeMaterial.uniforms.strength.value = params.glow * smoothstep(0.93, 1, f);
   }
 
-  function pickAt(x: number, y: number): string | null {
-    const rect = canvas.getBoundingClientRect();
-    // as it is now, not as the last frame drew it
+  /** The view the matrices were last brought to (`sync`): an overlay asks for many places a frame, and each needs no new sync. */
+  let synced = '';
+  /** Bring the camera and the surface to the view as it is now, not as the last frame drew it. */
+  function sync(): void {
     resize();
+    const key = `${view.lon}|${view.seen()}|${view.flatness}|${view.zoom}|${width}|${height}`;
+    if (key === synced) return;
+    synced = key;
     aim();
     earth.updateMatrixWorld();
     camera.updateMatrixWorld();
-    return nearest(x - rect.left, y - rect.top, beacons, [...fixed, ...fading], (at) => {
-      const [lon, lat, r] = placeOf(at);
-      const placed = unroll(turn(lon - shared.centre.value), lat, r, view.flatness);
-      const p = new Vector3(...placed.at).applyMatrix4(earth.matrixWorld);
-      const front = new Vector3(...placed.normal).transformDirection(earth.matrixWorld).dot(camera.position.clone().sub(p).normalize()) > 0.02;
-      const s = p.project(camera);
-      return { x: ((s.x + 1) / 2) * rect.width, y: ((1 - s.y) / 2) * rect.height, front };
-    });
+  }
+  const scratch = new Vector3();
+  const facing = new Vector3();
+  /** CSS px in the canvas for `at`, with the matrices as `sync` left them. */
+  function project(at: LonLat): { x: number; y: number; front: boolean } {
+    const [lon, lat, r] = placeOf(at);
+    const placed = unroll(turn(lon - shared.centre.value), lat, r, view.flatness);
+    const p = scratch.set(...placed.at).applyMatrix4(earth.matrixWorld);
+    const front = facing.set(...placed.normal).transformDirection(earth.matrixWorld).dot(camera.position.clone().sub(p).normalize()) > 0.02;
+    const s = p.project(camera);
+    return { x: ((s.x + 1) / 2) * width, y: ((1 - s.y) / 2) * height, front };
+  }
+
+  function pickAt(x: number, y: number): string | null {
+    const rect = canvas.getBoundingClientRect();
+    sync();
+    return nearest(x - rect.left, y - rect.top, beacons, [...fixed, ...fading], project);
   }
 
   let last = performance.now();
@@ -557,6 +570,16 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
       view.focus(lon, lat, smooth);
     },
     view: () => view.view(),
+    screenOf(at) {
+      sync();
+      return project(at);
+    },
+    zoomTo(zoom, at) {
+      view.zoomTo(zoom, at);
+    },
+    panBy(dx, dy) {
+      view.panBy(dx, dy);
+    },
     setView(next) {
       if (next.zoom !== undefined) view.apply({ zoom: next.zoom });
       view.focus(next.lon ?? view.lon, next.lat ?? view.lat, false);

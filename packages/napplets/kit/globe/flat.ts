@@ -24,7 +24,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
   const flights: (Projectile & { arc?: Vec3[] })[] = [];
   let network: Vec3[][] = [];
   let landed: Ring[] = [];
-  let pickHandler: ((id: string | null) => void) | null = null;
+  let pickHandler: ((id: string | null, x: number, y: number) => void) | null = null;
   let hoverHandler: ((id: string | null, x: number, y: number) => void) | null = null;
   let palette = colours();
   const stopTheme = onColours((next) => (palette = next));
@@ -49,7 +49,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     {
       perPixel: () => 1 / Math.max(1, radius()),
       panLimit: () => view.limit((Math.max(0, (Math.PI / 2) * 1.06 - H / 2 / Math.max(1, mapRadius())) * 180) / Math.PI),
-      tap: (x, y) => pickHandler?.(pickAt(x, y)),
+      tap: (x, y) => pickHandler?.(pickAt(x, y), x, y),
       hover(at) {
         const id = at && hoverHandler ? pickAt(at.x, at.y) : null;
         hoverHandler?.(id, at?.x ?? 0, at?.y ?? 0);
@@ -298,6 +298,16 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
       view.focus(lon, lat, smooth);
     },
     view: () => view.view(),
+    screenOf(at) {
+      const [x, y, z] = ll(at);
+      return { x, y, front: z > 0 };
+    },
+    zoomTo(zoom, at) {
+      view.zoomTo(zoom, at);
+    },
+    panBy(dx, dy) {
+      view.panBy(dx, dy);
+    },
     setView(next) {
       if (next.zoom !== undefined) view.apply({ zoom: next.zoom });
       view.focus(next.lon ?? view.lon, next.lat ?? view.lat, false);

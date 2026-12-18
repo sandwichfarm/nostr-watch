@@ -86,3 +86,17 @@ export function smoothstep(from: number, to: number, x: number): number {
 export function clampZoom(zoom: number): number {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 }
+
+/**
+ * Where the view's centre goes when the zoom changes so that the place under
+ * `offset` (CSS px from the frame's centre, y down) stays under it. `before`
+ * and `after`: radians of the map per CSS pixel at the old and the new zoom.
+ * Only the flat map is anchored (`flatness` 1); the globe zooms about its
+ * centre, and in between the shift is scaled by how far it is unrolled.
+ * Degrees in, degrees out; the latitude is not clamped here.
+ */
+export function anchoredCentre(centre: { lon: number; lat: number }, offset: { x: number; y: number }, before: number, after: number, flatness: number): { lon: number; lat: number } {
+  const shift = ((before - after) * Math.max(0, Math.min(1, flatness))) / RAD;
+  const lon = centre.lon + offset.x * shift;
+  return { lon: lon - 360 * Math.floor((lon + 180) / 360), lat: centre.lat - offset.y * shift };
+}

@@ -110,8 +110,8 @@ export interface Globe {
   fire(from: LonLat, to: LonLat, color: string, onLand?: () => void, options?: FireOptions): void;
   /** The cable network drawn faintly under fibre pulses: polylines of [lon, lat]. */
   setNetwork(lines: LonLat[][]): void;
-  /** Clicks on a beacon or, where there is none, a point (its id), or on nothing (null). */
-  onPick(handler: (id: string | null) => void): void;
+  /** Clicks on a beacon or, where there is none, a point (its id), or on nothing (null); and where in the window. */
+  onPick(handler: (id: string | null, x: number, y: number) => void): void;
   /** What the pointer is over, as `onPick` would pick it, and where in the window; null when it leaves. */
   onHover(handler: (id: string | null, x: number, y: number) => void): void;
   /** Bring `at` to the centre, gliding there when `smooth` (at once under reduced motion). */
@@ -121,6 +121,15 @@ export interface Globe {
   setView(view: Partial<GlobeView>): void;
   /** The user dragged or zoomed (heard when the drag ends, and on every zoom step). */
   onView(handler: (view: GlobeView) => void): void;
+  /**
+   * Where `at` is drawn now, in CSS px from the canvas's top left, and whether
+   * it faces the viewer (false behind the globe). For overlays drawn above it.
+   */
+  screenOf(at: LonLat): { x: number; y: number; front: boolean };
+  /** Zoom to `zoom` (clamped), keeping the place under `at` (CSS px in the canvas) still on the flat map; heard by `onView`. */
+  zoomTo(zoom: number, at?: { x: number; y: number }): void;
+  /** Move the view by CSS px (right and down positive); heard by `onView`. */
+  panBy(dx: number, dy: number): void;
   /** Pause or resume the spin (the user can also drag). */
   setPaused(paused: boolean): void;
   dispose(): void;

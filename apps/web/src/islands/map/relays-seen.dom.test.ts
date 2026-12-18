@@ -16,14 +16,26 @@ vi.mock('../relays/live.ts', async (orig) => ({
 vi.mock('../../runtime/store.ts', () => ({ getRuntime: () => ({ pool: {}, eventStore: {} }) }))
 vi.mock('../../sources/state-chain.ts', () => ({
   nip66Since: () => async () => [],
-  runStateChain: async () => ({ source: 'nip66', skipped: [], note: '', patches: [] }),
+  // the catch-up since the snapshot reports relay a, later the subscription relay b: both arrived in this visit
+  runStateChain: async () => ({
+    source: 'nip66',
+    skipped: [],
+    note: '',
+    patches: [
+      {
+        url: 'wss://a.example/',
+        state: 'online',
+        reports: [[3600, Math.floor(Date.now() / 1000), 'abcdef01']],
+      },
+    ],
+  }),
 }))
 
 const { default: RelaysView } = await import('../relays/RelaysView.svelte')
 const { toRows } = await import('../../table/row.ts')
 
 describe('relays map › seen live', () => {
-  it('rings the relay a live report arrived for', async () => {
+  it('rings the relays live reports arrived for in this visit, catch-up first, then the subscription', async () => {
     const now = Math.floor(Date.now() / 1000)
     const relays = toRows(
       [
@@ -40,11 +52,14 @@ describe('relays map › seen live', () => {
     history.replaceState(null, '', '/relays/?view=map')
     const ui = render(RelaysView, { relays, liveRelays: ['wss://monitor-relay.example/'] })
     await vi.waitFor(() => expect(ui.container.querySelectorAll('[data-cells] [data-mark]')).toHaveLength(2))
-    expect(ui.container.querySelectorAll('.mk.seen')).toHaveLength(0)
+    await vi.waitFor(() => expect(ui.container.querySelectorAll('.mk.seen')).toHaveLength(1))
+    expect(ui.container.querySelector('.mk.seen')!.getAttribute('aria-label')).toMatch(/^a\.example, /)
     deliver([{ url: 'wss://b.example/', state: 'online', reports: [[3600, now, 'abcdef01']] }])
     await tick()
-    await vi.waitFor(() => expect(ui.container.querySelectorAll('.mk.seen')).toHaveLength(1))
-    const seen = ui.container.querySelector('.mk.seen')!
+    await vi.waitFor(() => expect(ui.container.querySelectorAll('.mk.seen')).toHaveLength(2))
+    const seen = [...ui.container.querySelectorAll('.mk.seen')].find((m) =>
+      m.getAttribute('aria-label')!.startsWith('b.'),
+    )!
     expect(seen.getAttribute('aria-label')).toMatch(/^b\.example, .*seen live$/)
     expect(seen.querySelector('.ring')).not.toBeNull()
     expect(seen.classList.contains('fresh')).toBe(true)

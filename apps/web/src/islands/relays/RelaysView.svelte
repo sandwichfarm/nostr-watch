@@ -127,7 +127,8 @@
   /** preferences › relay colours: the chart series take the relay's own colour, or one neutral colour */
   let relayColors = $state(true)
   let applyPatches: (p: RelayPatch[], quiet?: boolean) => void = () => {}
-  /** rows the live layer has refreshed since mount: judged at the wall clock, the rest at the snapshot's time */
+  /** rows the live layer has refreshed since mount: judged at the wall clock, the rest at the snapshot's time;
+   *  reactive, so the map rings them ("seen live": a report received in this visit, catch-up or subscription) */
   const liveKeys = new SvelteSet<string>()
   let sourceNote = $state('')
   let stateSource = $state('')

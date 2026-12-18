@@ -128,6 +128,11 @@ describe('clusterPoints', () => {
     expect(clusterPoints([a, b], 0)).toHaveLength(1)
     expect(clusterPoints([a, b], 2)).toHaveLength(2)
     expect(clusterPoints([a, b], -3)).toHaveLength(1)
+    // a wider base cell (a narrow panel) keeps them together a level longer
+    expect(clusterPoints([a, b], 2, CELL * 4)).toHaveLength(1)
+    expect(splitLevel(clusterPoints([a, b], 0, CELL * 4)[0], 0, CELL * 4)).toBeGreaterThan(
+      splitLevel(clusterPoints([a, b], 0)[0], 0),
+    )
   })
   it('paints relays first, monitors on top, each by position', () => {
     const cs = clusterPoints(

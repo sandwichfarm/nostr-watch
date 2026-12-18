@@ -42,11 +42,12 @@
   const used = $derived(new Set(monitors))
   const points = $derived([
     ...relayPoints(rows, seen, (url) => (tint ? relayTintColor(url, scheme) : null), now),
+    // the monitors in use, without a ring: here the ring means a relay seen live
     ...monitorPoints(
       mons.filter((m) => used.has(m.pubkey)),
       now / 1000,
       used,
-    ),
+    ).map((p) => ({ ...p, seen: false })),
   ])
 </script>
 

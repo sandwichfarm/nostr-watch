@@ -92,14 +92,18 @@ export type Cluster<T = unknown> = {
 const samePlace = (a: XY, b: XY) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6
 
 /**
- * Group points on a grid whose cell is CELL / 2^level world units, then fold groups whose centres sit closer
+ * Group points on a grid whose cell is `base` (default CELL) / 2^level world units, then fold groups whose centres sit closer
  * than 0.8 of a cell (so the markers never overlap where a cluster straddles a cell edge). A group sits at its
  * members' mean; a lone point is its own group with the point's id. Groups come out in a stable paint order:
  * relays before monitors (so monitor squares draw on top), then by y, then x.
  */
-export function clusterPoints<T>(points: readonly MapPoint<T>[], level: number): Cluster<T>[] {
+export function clusterPoints<T>(
+  points: readonly MapPoint<T>[],
+  level: number,
+  base: number = CELL,
+): Cluster<T>[] {
   const lv = Math.max(0, Math.min(MAX_LEVEL, Math.floor(level)))
-  const cell = CELL / 2 ** lv
+  const cell = base / 2 ** lv
   const cells = new Map<string, MapPoint<T>[]>()
   for (const p of points) {
     const key = `${p.kind}@${lv}:${Math.floor(p.xy[0] / cell)}:${Math.floor(p.xy[1] / cell)}`
@@ -163,11 +167,11 @@ export function clusterPoints<T>(points: readonly MapPoint<T>[], level: number):
 }
 
 /** The zoom that opens a group: one level per step until its members fall into different cells. */
-export function splitLevel<T>(c: Cluster<T>, from: number): number {
+export function splitLevel<T>(c: Cluster<T>, from: number, base: number = CELL): number {
   for (let lv = from + 1; lv <= MAX_LEVEL; lv++) {
     const keys = new Set(
       c.members.map(
-        (m) => `${Math.floor(m.xy[0] / (CELL / 2 ** lv))}:${Math.floor(m.xy[1] / (CELL / 2 ** lv))}`,
+        (m) => `${Math.floor(m.xy[0] / (base / 2 ** lv))}:${Math.floor(m.xy[1] / (base / 2 ** lv))}`,
       ),
     )
     if (keys.size > 1) return lv

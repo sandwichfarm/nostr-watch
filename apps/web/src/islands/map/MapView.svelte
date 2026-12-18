@@ -19,6 +19,7 @@
   // + / − zoom, 0 resets, Enter opens a marker or zooms into a group, Escape hides the tooltip or list.
   import { onMount, tick } from 'svelte'
   import {
+    CELL,
     H,
     HOME,
     MAX_K,
@@ -86,7 +87,9 @@
 
   const uid = `map-${Math.random().toString(36).slice(2, 8)}`
   const level = $derived(levelOf(view.k))
-  const clusters = $derived(clusterPoints(points, level))
+  /** a level-0 cell: about 38 px whatever the panel's width (phones group more), never under 3/4 of CELL */
+  const base = $derived(Math.max(CELL * 0.75, (38 * W) / Math.max(1, w)))
+  const clusters = $derived(clusterPoints(points, level, base))
   const vb = $derived(viewBox(view))
   /** world units per CSS pixel */
   const u = $derived(W / (Math.max(1, w) * view.k))
@@ -142,7 +145,7 @@
     const was = levelOf(view.k)
     view = clampView(next)
     if (levelOf(view.k) !== was)
-      announce = `zoom ×${Math.round(view.k)}, ${clusterPoints(points, levelOf(view.k)).length} markers`
+      announce = `zoom ×${Math.round(view.k)}, ${clusterPoints(points, levelOf(view.k), base).length} markers`
   }
   const zoomBy = (f: number, at?: XY) => setView(zoomAt(view, f, at))
 
@@ -166,7 +169,7 @@
     focusMember = c.members[0].id
     if (c.members.length === 1) return
     if (c.splittable) {
-      setView(centreOn(c.xy, Math.max(view.k, kForLevel(Math.min(splitLevel(c, level), level + 2)))))
+      setView(centreOn(c.xy, Math.max(view.k, kForLevel(Math.min(splitLevel(c, level, base), level + 2)))))
       void refocus()
       return
     }
@@ -330,11 +333,31 @@
   })
   const isFresh = (c: Cluster<Mark>) => c.members.some((m) => fresh.has(m.id))
 
-  const tipPos = $derived.by(() => {
+  /** where the tooltip goes: above the marker, else below, else beside it (a short panel), always inside */
+  /** the tooltip's text: on a short panel (phones) just the title, the first line and the ring's meaning */
+  const tipText = $derived.by(() => {
     if (!tip) return null
+    const s = summary(tip)
+    if (h >= 260) return s
+    const seen = s.lines.filter((l) => l === seenLabel || l.endsWith(` ${seenLabel}`))
+    return { title: s.title, lines: [...new Set([s.lines[0], ...seen])], hint: '' }
+  })
+  const tipPos = $derived.by(() => {
+    if (!tip || !tipText) return null
     const [x, y] = toPx(tip.xy)
-    const below = y < 120
-    return { left: Math.max(110, Math.min(w - 110, x)), top: below ? y + 18 : y - 14, below }
+    const s = tipText
+    const th = 24 + 17 * (1 + s.lines.length + (s.hint ? 1 : 0))
+    const tw = 270
+    const left = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, x))
+    if (y - 14 - th >= 4) return { left, top: y - 14, place: 'above' }
+    if (y + 18 + th <= h - 4) return { left, top: y + 18, place: 'below' }
+    // a short panel: beside the marker on the roomier side, kept inside
+    const right = x < w / 2
+    return {
+      left: right ? x + 14 : x - 14,
+      top: Math.max(4, Math.min(h - th - 4, y - th / 2)),
+      place: right ? 'right' : 'left',
+    }
   })
 </script>
 
@@ -468,10 +491,10 @@
     >
   </div>
 
-  {#if tip && tipPos && !list}
-    {@const s = summary(tip)}
+  {#if tip && tipPos && tipText && !list}
+    {@const s = tipText}
     <div
-      class={['map-tip', tipPos.below && 'below']}
+      class={['map-tip', tipPos.place]}
       id={`${uid}-tip`}
       role="tooltip"
       style:left={`${tipPos.left}px`}
@@ -673,7 +696,7 @@
     transform: translate(-50%, -100%);
     display: grid;
     gap: 2px;
-    max-width: 260px;
+    max-width: min(260px, calc(50% - 20px));
     padding: 6px 9px;
     background: var(--surface-2, var(--surface));
     border: 1px solid var(--border);
@@ -687,10 +710,21 @@
   .map-tip.below {
     transform: translate(-50%, 0);
   }
+  .map-tip.right {
+    transform: none;
+  }
+  .map-tip.left {
+    transform: translate(-100%, 0);
+  }
   .map-tip strong {
     font-family: var(--font-data);
     font-weight: 500;
     overflow-wrap: anywhere;
+  }
+  .map-tip span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .map-tip .hint {
     font-size: 11px;

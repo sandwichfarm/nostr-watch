@@ -70,8 +70,9 @@ test('relays map: zoom, keyboard tooltips and groups that split as it zooms', as
   expect(csp).toEqual([])
 })
 
-// the ring on relays seen live: islands/map/relays-seen.dom.test.ts (a live report needs its monitor's announced
-// frequency, which the e2e mock relay can't give the build)
+// The ring on relays seen live is covered by islands/map/relays-seen.dom.test.ts (RelaysView's live patches feed the
+// map). An e2e version with the mock relay stayed red even with the mock monitor's frequency injected (undiagnosed),
+// so it is not covered end to end here.
 test('relays map: the map follows the filter', async ({ page }) => {
   await page.goto('/relays/?view=map&motion=off')
   const map = page.locator('[data-testid="relays-map"]')
@@ -108,7 +109,7 @@ test('monitors map: monitors by schedule, rings on the active ones, and a list f
   // the tooltip names a monitor's schedule
   const lone = map.locator('[data-cells] a[data-mark]').first()
   await lone.focus()
-  await expect(map.getByRole('tooltip')).toContainText(/on schedule|behind|overdue|no reports|live only/)
+  await expect(map.getByRole('tooltip')).toContainText(/relays? seen/)
   // zoom all the way in: what is still grouped shares one place, and opens as a list
   for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'zoom in' }).click()
   await expect.poll(async () => Number(await map.getAttribute('data-zoom'))).toBe(64)

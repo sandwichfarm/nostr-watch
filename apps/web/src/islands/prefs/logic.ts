@@ -242,7 +242,7 @@ export const PANEL: readonly PanelGroup[] = [
       {
         key: 'local.mode',
         label: 'supplemental local probes',
-        desc: 'local tests always back up live sources. opportunistic checks visited relays. passive scans gradually and exhaustive scans in parallel. relays see your IP address.',
+        desc: 'local tests can back up live sources with your permission. opportunistic checks visited relays. passive scans gradually and exhaustive scans in parallel. relays see your IP address.',
         kind: 'seg',
         wide: true,
         options: [
@@ -261,7 +261,7 @@ export const PANEL: readonly PanelGroup[] = [
       {
         key: 'sources.failover',
         label: 'automatic failover',
-        desc: 'try the next source if the first is unavailable. if all fail, local tests connect directly to relays and reveal your IP address.',
+        desc: 'try the next source if the first is unavailable. if all fail, local tests ask permission to connect directly. each relay can see your IP address.',
         kind: 'toggle',
       },
     ],

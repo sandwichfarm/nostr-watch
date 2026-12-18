@@ -6,7 +6,7 @@ The nostr.watch website.
 
 An Astro static build with Svelte 5 islands. It builds to plain files that any static host can
 serve. There is no server and no server-side rendering. Data comes from NIP-66 relays, with the
-REST API and CVM as alternative sources. Browser probes supply live checks if the enabled remote
+REST API and CVM as alternative sources. With permission, browser probes supply live checks if the enabled remote
 sources fail.
 
 ## Installation
@@ -117,10 +117,20 @@ Switch sources from the status-bar popover; stop the container to watch failover
 
 The pinned **local tests** row on `/monitors/` opens `/monitors/local/`. A visitor can check a
 public `wss://` address without signing in. If every remote source fails, the relay directory
-keeps the snapshot visible and starts local probes with up to eight sockets. A successful NIP-66
+keeps the snapshot visible and offers local probes with up to eight sockets. A successful NIP-66
 request with no changes since the snapshot counts as a response. Turning off automatic failover
 keeps current-state lookups on the first enabled source. Manual checks and explicitly enabled
 supplemental checks remain available.
+
+Before starting a worker, the browser asks for permission to connect directly to relays.
+Approval covers the requested check, the current supplemental mode or the current outage.
+Opening a single relay during an outage only asks to check that address. Cancelling keeps
+the snapshot in place. Source retries will not ask again during the same outage.
+To reconsider, open **Local tests** and choose **retry local fallback** or run a manual check.
+
+**Don't ask me again** saves approval for all local checks in this browser only when you
+choose **allow local probes**. Choose **ask before probing again** in Local tests to remove
+that permission and stop running checks. Permission is excluded from preference exports and imports.
 
 Supplemental probes are off by default. Choose a mode on the local monitor page or in Preferences.
 
@@ -168,7 +178,7 @@ and waits for a relay to accept the change. Removing a custom set sends a deleti
 
 The personal Playwright tests use disposable signing keys, intercepted relay traffic and
 controlled sockets inside the built probe workers. Run them with `pnpm e2e tests/e2e/personal.spec.ts`
-after both builds.
+after both builds. The consent scenarios are in `tests/e2e/probe-consent.spec.ts`.
 
 To benchmark the local scheduler and the production worker, run `pnpm build` and then
 `node scripts/bench-local-probes.mjs` from `apps/web`. This requires Chromium from Playwright

@@ -119,7 +119,7 @@ const description =
   queuePresses('[data-probe-now]', () => {
     // The persistent header loads the worker controls after first paint.
     const button = document.querySelector<HTMLButtonElement>('[data-probe-now][data-queued-click]')
-    if (button) button.textContent = 'checking…'
+    if (button) button.textContent = 'loading…'
   })
 </script>
 

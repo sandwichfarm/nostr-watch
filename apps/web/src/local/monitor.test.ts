@@ -5,6 +5,7 @@ import { TIMEOUT_MS, type Probe } from './protocol.ts'
 import { LocalMonitor, localResult, summary } from './monitor.ts'
 import { withLocal } from './rows.ts'
 import { toRow } from '../table/row.ts'
+import { _resetShared, prefs } from '../prefs/store.ts'
 
 function probe(url: string, overrides: Partial<Probe> = {}): Probe {
   return { url, at: Date.now(), outcome: 'online', open: 42, read: 12, events: 10, ...overrides }
@@ -41,9 +42,11 @@ const [first, second, third] = urls as [string, string, string]
 const catalog = urls.map((url) => toRow({ url })!)
 
 beforeEach(() => {
+  _resetShared()
   vi.useFakeTimers()
 })
 afterEach(() => {
+  _resetShared()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -126,6 +129,7 @@ describe('parallel probe workers', () => {
       throw new Error('workers disabled')
     })
     broken.check(first)
+    broken.allowProbes(false)
     expect(get(broken).error).toMatch(/worker/)
     expect(get(broken).results.size).toBe(0)
   })
@@ -139,12 +143,14 @@ describe('the local monitor', () => {
     m.visit(first)
     expect(h.requests).toEqual([])
     m.useFallback(true)
+    m.allowProbes(false)
     expect(get(m)).toMatchObject({ total: 35, pending: 35, active: 8, fallback: true })
     h.reply(first)
     m.useFallback(false)
     expect(get(m).pending).toBe(0)
     expect(localResult(get(m), first + '/')?.open).toBe(42)
     m.configure('opportunistic')
+    m.allowProbes(false)
     expect(get(m).pending).toBe(0)
     m.visit(second)
     m.visit(second)
@@ -153,19 +159,24 @@ describe('the local monitor', () => {
     m.visit(second)
     expect(get(m).pending).toBe(0)
     m.check(second)
+    m.allowProbes(false)
     h.reply(second, { open: 20 })
     vi.advanceTimersByTime(151)
     expect(summary(get(m))).toMatchObject({ checked: 2, median: 31, reachable: 2, failed: 0 })
     m.visit()
     m.configure('passive')
+    m.allowProbes(false)
     expect(get(m)).toMatchObject({ pending: 33, active: 1 })
     m.check(urls.at(-1)!)
+    m.allowProbes(false)
     expect(h.requests.at(-1)).toBe(urls.at(-1))
     m.stop()
     expect(get(m)).toMatchObject({ pending: 0, stopped: true })
     m.resume()
+    m.allowProbes(false)
     expect(get(m)).toMatchObject({ pending: 33, stopped: false })
     m.configure('exhaustive')
+    m.allowProbes(false)
     expect(get(m)).toMatchObject({ active: 8, pending: 33 })
     m.clear()
     expect(summary(get(m)).checked).toBe(0)
@@ -176,6 +187,7 @@ describe('the local monitor', () => {
     const m = h.monitor
     m.setCatalog(catalog)
     m.configure('exhaustive')
+    m.allowProbes(false)
     expect(get(m).active).toBe(8)
     for (const url of h.requests) h.opened(url)
     vi.advanceTimersByTime(151)
@@ -191,12 +203,14 @@ describe('the local monitor', () => {
     m.setNetwork('me', [], new Set(), true)
     m.setCatalog(catalog)
     m.configure('exhaustive')
+    m.allowProbes(false)
     expect(h.requests).toEqual([])
     const mine = 'wss://mine.example'
     m.setNetwork('me', [mine, first, second], new Set([first]))
     expect(h.requests[0]).toBe(mine)
     expect(get(m).total).toBe(35)
     m.check(first)
+    m.allowProbes(false)
     expect(h.requests).not.toContain(first)
     h.reply(mine)
     m.setNetwork('me', [mine, second], new Set([first, mine]))
@@ -215,6 +229,7 @@ describe('the local monitor', () => {
     const h = harness()
     h.monitor.setNetwork('me', [first, second, third], new Set())
     h.monitor.configure('passive')
+    h.monitor.allowProbes(false)
     h.reply(first)
     h.monitor.setNetwork('me', [first, third], new Set())
     vi.advanceTimersByTime(5000)
@@ -247,6 +262,7 @@ describe('the local monitor', () => {
     m.start()
     expect([...get(m).results.keys()]).toEqual([first])
     m.check(second)
+    m.allowProbes(false)
     h.reply(second)
     vi.advanceTimersByTime(2000)
     expect(data.get(cache)).toContain(second)
@@ -254,6 +270,7 @@ describe('the local monitor', () => {
     expect(get(m).results.size).toBe(0)
     m.setNetwork('me', [third], new Set())
     m.check(third)
+    m.allowProbes(false)
     h.reply(third)
     vi.advanceTimersByTime(2000)
     expect(data.has(cache)).toBe(false)
@@ -274,6 +291,7 @@ describe('the local monitor', () => {
     expect(fetch).toHaveBeenCalledOnce()
     expect(h.requests).toEqual([])
     await h.monitor.sweep()
+    h.monitor.allowProbes(false)
     expect(h.requests.length).toBe(8)
     h.monitor.stop()
   })
@@ -283,6 +301,7 @@ describe('the local monitor', () => {
     await h.monitor.ensureCatalog()
     expect(get(h.monitor).error).toMatch(/directory/)
     h.monitor.check(first)
+    h.monitor.allowProbes(false)
     expect(h.requests).toEqual([first])
     expect(get(h.monitor).error).toBe('')
   })
@@ -300,7 +319,9 @@ describe('the local monitor', () => {
     const original = [row]
     expect(withLocal(original, get(m))).toBe(original)
     m.check(first)
+    m.allowProbes(false)
     m.check(second)
+    m.allowProbes(false)
     h.reply(first, { outcome: 'failed', open: null, read: null })
     h.reply(second, { outcome: 'restricted' })
     vi.advanceTimersByTime(200)
@@ -314,6 +335,7 @@ describe('the local monitor', () => {
     })
     expect(summary(get(m))).toMatchObject({ checked: 2, median: 42, reachable: 1, failed: 1 })
     m.useFallback(true)
+    m.allowProbes(false)
     expect(withLocal(original, get(m))[0]).toMatchObject({
       state: 'offline',
       seenBy: 4,
@@ -322,5 +344,270 @@ describe('the local monitor', () => {
     expect(row).toMatchObject({ state: 'online', seenBy: 3, rtt: { open: 130 } })
     m.clear()
     expect(withLocal(original, get(m))).toBe(original)
+  })
+})
+
+function browser() {
+  const events = new EventTarget()
+  const data = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+    removeItem: (key: string) => data.delete(key),
+  }
+  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('window', events)
+  vi.stubGlobal('document', { hidden: false })
+  return { data, events }
+}
+
+describe('permission for direct connections', () => {
+  it.each(['passive', 'exhaustive', 'opportunistic'] as const)(
+    'requires approval before activating %s, even from a saved or imported preference',
+    (mode) => {
+      browser()
+      const h = harness()
+      const m = h.monitor
+      m.visit(first)
+      m.setCatalog(catalog)
+      prefs().set('local.mode', mode)
+      m.start()
+      expect(get(m)).toMatchObject({ consent: { reason: mode }, mode: 'fallback' })
+      expect(h.workers).toHaveLength(0)
+      m.declineProbes()
+      vi.advanceTimersByTime(60_000)
+      expect(prefs().get('local.mode')).toBe('fallback')
+      expect(h.workers).toHaveLength(0)
+      prefs().importJson(
+        JSON.stringify({
+          kind: 'nostr.watch/preferences',
+          prefs: { 'local.mode': mode, 'nw.local-probes.permission.v1': 'allow' },
+        }),
+      )
+      expect(get(m)).toMatchObject({ consent: { reason: mode }, remembered: false })
+      expect(h.workers).toHaveLength(0)
+      m.allowProbes(false)
+      expect(get(m).mode).toBe(mode)
+      expect(h.requests[0]).toBe(first)
+      m.stop()
+      const started = h.requests.length
+      m.resume()
+      expect(get(m).consent?.reason).toBe(mode)
+      m.declineProbes()
+      expect(get(m).stopped).toBe(true)
+      expect(h.requests).toHaveLength(started)
+    },
+  )
+
+  it('keeps approval for a single relay distinct from an automatic directory sweep', () => {
+    const h = harness()
+    const m = h.monitor
+    const start = vi.fn()
+    m.setCatalog(catalog)
+    m.visit(first)
+    m.check(first)
+    m.useFallback(true, start)
+    expect(get(m).consent).toEqual({ reason: 'manual', url: first })
+    expect(h.workers).toHaveLength(0)
+    m.allowProbes(false)
+    h.reply(first)
+    m.setCatalog(catalog)
+    expect(h.requests).toEqual([first])
+    expect(start).not.toHaveBeenCalled()
+    expect(get(m).fallback).toBe(false)
+    m.requestFallback()
+    expect(get(m).consent).toMatchObject({ reason: 'fallback' })
+    m.allowProbes(false)
+    expect(start).toHaveBeenCalledOnce()
+    expect(get(m)).toMatchObject({ pending: 34, fallback: true })
+    m.useFallback(false)
+    expect(get(m)).toMatchObject({ pending: 0, fallback: false })
+    m.useFallback(true)
+    expect(get(m).consent?.reason).toBe('fallback')
+    m.useFallback(false)
+    m.allowProbes(true)
+    expect(get(m)).toMatchObject({ consent: null, pending: 0, remembered: false })
+  })
+
+  it('does not nag after a decline or run on periodic refresh, and cancels on recovery', () => {
+    browser()
+    const h = harness()
+    const m = h.monitor
+    m.setCatalog(catalog)
+    m.start()
+    m.useFallback(true)
+    expect(get(m)).toMatchObject({ fallback: false, consent: { reason: 'fallback' } })
+    m.declineProbes()
+    m.useFallback(true)
+    m.setCatalog(catalog)
+    vi.advanceTimersByTime(360_000)
+    expect(get(m).consent).toBeNull()
+    expect(h.workers).toHaveLength(0)
+    m.useFallback(false)
+    m.useFallback(true)
+    expect(get(m).consent?.reason).toBe('fallback')
+    prefs().set('sources.failover', false)
+    m.allowProbes(true)
+    expect(get(m)).toMatchObject({ consent: null, fallback: false, remembered: false })
+    m.useFallback(true)
+    m.check(first, false)
+    expect(get(m).consent).toBeNull()
+    m.check(first)
+    expect(get(m).consent?.reason).toBe('manual')
+    expect(h.workers).toHaveLength(0)
+  })
+
+  it('revokes scoped fallback requests when a visit ends or a source recovers', () => {
+    const h = harness()
+    const m = h.monitor
+    m.visit(first)
+    m.check(first, false)
+    expect(get(m).consent).toEqual({ reason: 'fallback', url: first })
+    m.declineProbes()
+    m.check(first, false)
+    expect(get(m).consent).toBeNull()
+    m.useFallback(false)
+    m.check(first, false)
+    expect(get(m).consent?.url).toBe(first)
+    m.useFallback(false)
+    m.allowProbes(true)
+    m.check(first, false)
+    m.visit()
+    m.allowProbes(true)
+    expect(h.requests).toEqual([])
+    m.visit(second)
+    m.check(second, false)
+    m.allowProbes(false)
+    expect(h.requests).toEqual([second])
+    h.reply(second)
+    m.check(second, false)
+    expect(h.requests).toEqual([second])
+    vi.advanceTimersByTime(601_000)
+    m.check(second, false)
+    expect(h.requests).toEqual([second, second])
+    expect(get(m).fallback).toBe(false)
+    m.useFallback(false)
+    m.visit(first)
+    m.check(first, false)
+    expect(get(m).consent?.url).toBe(first)
+  })
+
+  it('removes an unstarted relay fallback on recovery without cancelling a manual sweep', async () => {
+    const h = harness()
+    const m = h.monitor
+    m.setCatalog(catalog)
+    await m.sweep()
+    m.allowProbes(false)
+    const extra = 'wss://visit.example'
+    m.visit(extra)
+    m.check(extra, false)
+    m.allowProbes(false)
+    expect(m.busy(extra)).toBe(true)
+    m.useFallback(false)
+    expect(m.busy(extra)).toBe(false)
+    h.reply(first)
+    expect(h.requests.at(-1)).toBe(urls[8])
+    m.stop()
+  })
+
+  it('validates pre-hydration clicks against the restored account and drops newly blocked targets', () => {
+    browser()
+    const h = harness()
+    const m = h.monitor
+    m.check(first)
+    m.setNetwork('me', [], new Set(), true)
+    m.start()
+    expect(get(m).consent).toBeNull()
+    m.setNetwork('me', [first, second], new Set([first]))
+    expect(get(m).consent).toBeNull()
+    m.check(second)
+    expect(get(m).consent?.url).toBe(second)
+    m.setNetwork('me', [first, second], new Set([first, second]))
+    expect(get(m).consent).toBeNull()
+    m.allowProbes(true)
+    expect(h.requests).toEqual([])
+  })
+
+  it('removes a pending request when the active network or user changes or checks stop', async () => {
+    const h = harness()
+    const m = h.monitor
+    m.setNetwork('me', [first, second], new Set())
+    m.setCatalog(catalog)
+    m.checkNetwork()
+    expect(get(m).consent).toEqual({ reason: 'network', count: 2 })
+    m.setNetwork('me', [first, third], new Set())
+    m.allowProbes(false)
+    m.checkNetwork()
+    m.setNetwork('other', [second], new Set())
+    m.allowProbes(false)
+    await m.sweep()
+    expect(get(m).consent).toEqual({ reason: 'sweep', count: 35 })
+    m.clear()
+    m.allowProbes(false)
+    expect(h.workers).toHaveLength(0)
+    m.checkNetwork()
+    m.allowProbes(false)
+    expect(h.requests).toEqual([second])
+    expect(get(m).stopped).toBe(true)
+  })
+
+  it('drops a pending sweep on navigation while preserving an approved run', async () => {
+    const h = harness()
+    const m = h.monitor
+    m.setCatalog(catalog)
+    m.configure('passive')
+    m.allowProbes(false)
+    const sweep = m.sweep()
+    m.cancelPending()
+    await sweep
+    expect(get(m).consent).toBeNull()
+    vi.advanceTimersByTime(2001)
+    expect(h.requests).toEqual([first, second])
+    m.stop()
+  })
+
+  it('only remembers an affirmative decision, separately from preferences, and stops on revocation', () => {
+    const { data, events } = browser()
+    const h = harness()
+    const m = h.monitor
+    m.start()
+    m.check(first)
+    m.declineProbes()
+    m.allowProbes(true)
+    expect(data.size).toBe(0)
+    m.check(second)
+    m.allowProbes(true)
+    expect(get(m).remembered).toBe(true)
+    expect(prefs().exportJson()).not.toContain('permission')
+    const other = harness()
+    other.monitor.start()
+    other.monitor.check(third)
+    expect(other.requests).toEqual([third])
+    m.forgetPermission()
+    expect(get(m)).toMatchObject({ pending: 0, remembered: false })
+    events.dispatchEvent(Object.assign(new Event('storage'), { key: null }))
+    expect(get(other.monitor)).toMatchObject({ pending: 0, remembered: false })
+    other.monitor.check(first)
+    expect(get(other.monitor).consent?.url).toBe(first)
+    expect(other.requests).toEqual([third])
+  })
+
+  it('grants only the current action when saving is unavailable', () => {
+    browser()
+    vi.stubGlobal('localStorage', {
+      getItem() {
+        throw new Error('unavailable')
+      },
+      setItem() {
+        throw new Error('unavailable')
+      },
+    })
+    const h = harness()
+    h.monitor.start()
+    h.monitor.check(first)
+    h.monitor.allowProbes(true)
+    h.monitor.check(second)
+    expect(h.requests).toEqual([first])
+    expect(get(h.monitor)).toMatchObject({ remembered: false, consent: { url: second } })
   })
 })

@@ -34,6 +34,8 @@ export type StateOutcome = {
   skipped: { source: SourceId; reason: string }[]
   /** one line for the panel: where the rows come from and why the sources ahead of it were passed over */
   note: string
+  /** Record a switch to local only after the visitor accepts. */
+  confirmLocal?: () => void
 }
 
 const NAME: Record<string, string> = {
@@ -100,9 +102,11 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
     for (const s of skipped) o.log?.fail(s.source as HealthSource, s.reason)
     // The static rows stay visible. A worker result is a browser observation, never a signed patch.
     const source = o.failover === false ? 'snapshot' : 'local'
-    if (source === 'local' && skipped.length)
-      o.log?.failover(capability, skipped[0]!.source as HealthSource, source)
-    return { source, patches: [], skipped, note: stateNote(source, skipped) }
+    const log = o.log
+    const from = skipped[0]?.source as HealthSource | undefined
+    const confirmLocal =
+      source === 'local' && log && from ? () => log.failover(capability, from, 'local') : undefined
+    return { source, patches: [], skipped, note: stateNote(source, skipped), confirmLocal }
   }
   for (const s of r.skipped) o.log?.fail(s.source as HealthSource, s.reason)
   o.log?.ok(r.source as HealthSource, Date.now() - t0, `${r.value.length} relays`)

@@ -1,7 +1,16 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { accountFixture, probeFixture } from './helpers/account'
 
 const relay = '/relays/wss/2-25-5-92.sslip.io/'
+
+async function allow(page: Page, workers: string[], reason: string, remember = false) {
+  const prompt = page.getByRole('dialog', { name: 'Allow local probes?' })
+  await expect(prompt).toContainText(reason, { timeout: 15000 })
+  expect(workers).toEqual([])
+  if (remember) await prompt.getByRole('checkbox', { name: "Don't ask me again" }).check()
+  await prompt.getByRole('button', { name: 'allow local probes' }).click()
+  await expect(prompt).toBeHidden()
+}
 
 test('sign in, discover the network, add a favorite and sign out across soft navigations', async ({
   page,
@@ -122,10 +131,11 @@ test('remote sign-in keeps private relay URLs encrypted and clears the unlocked 
 test('network-only checks and suggested write access work on a narrow phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 })
   const { signIn, sent } = await accountFixture(page)
-  const { frames } = await probeFixture(page)
+  const { frames, workers } = await probeFixture(page)
   await page.goto('/for-you/?motion=off')
   await signIn()
   await page.getByRole('button', { name: 'probe my network' }).click()
+  await allow(page, workers, '10 relays in your network')
   await expect.poll(() => frames.filter((op) => op === 'REQ').length).toBe(10)
   await expect(page.getByRole('table', { name: 'your relay network' }).locator('tbody .state')).toHaveCount(
     10,
@@ -211,6 +221,7 @@ test('the pinned monitor checks on visits, shares results with checks and runs a
   await expect(row.getByRole('checkbox')).toHaveCount(0)
   await row.getByText('local tests').click()
   await page.getByRole('button', { name: 'opportunistic' }).click()
+  await allow(page, workers, 'Opportunistic mode', true)
   expect(workers).toEqual([])
   await page.goto(relay + '?motion=off')
   await expect(page.locator('[data-local-relay]')).toContainText('checked by local tests')
@@ -246,6 +257,7 @@ test('directly opening a relay with no live sources tests just that address', as
     localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'sources.enabled': [] })),
   )
   await page.goto(relay + '?motion=off')
+  await allow(page, workers, 'wss://2-25-5-92.sslip.io')
   await expect(page.locator('[data-local-relay]')).toContainText('checked by local tests')
   expect(workers).toHaveLength(1)
   expect(frames.filter((type) => type === 'REQ')).toHaveLength(1)
@@ -261,6 +273,7 @@ test('switching off automatic failover leaves manual local checks available', as
   await expect(page.locator('[data-local-relay]')).not.toContainText('checked by local tests')
   expect(workers).toEqual([])
   await page.locator('[data-local-relay]').getByRole('button', { name: 'probe locally' }).click()
+  await allow(page, workers, 'this relay once')
   await expect(page.locator('[data-local-relay]')).toContainText('checked by local tests')
   expect(workers).toHaveLength(1)
 })
@@ -280,6 +293,7 @@ test('with all live providers unavailable, local tests supply the fourth source 
     localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'sources.order': ['rest', 'cvm', 'nip66'] })),
   )
   await page.goto('/relays/?motion=off')
+  await allow(page, workers, 'Live sources are unavailable')
   await expect(page.locator('[data-state-source]')).toHaveAttribute('data-state-source', 'local', {
     timeout: 15000,
   })

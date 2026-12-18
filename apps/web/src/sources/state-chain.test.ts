@@ -61,6 +61,8 @@ describe('browser current-state chain', () => {
     const out = await runStateChain(allDown)
     expect(out.source).toBe('local')
     expect(out.skipped.map((x) => x.source)).toEqual(['cvm', 'nip66'])
+    expect(log.recent().at(-1)?.msg).not.toContain('→ local')
+    out.confirmLocal?.()
     expect(log.recent().at(-1)?.msg).toContain('→ local')
     expect((await runStateChain({ ...allDown, enabled: [] })).source).toBe('local')
     expect((await runStateChain({ ...allDown, nip66: async () => [patch] })).source).toBe('nip66')

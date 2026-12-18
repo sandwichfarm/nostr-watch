@@ -65,6 +65,12 @@ export class ProbePool {
     this.pump()
   }
 
+  dropQueued(url: string) {
+    if (!this.queue.delete(url)) return false
+    if (!this.pending) this.stop()
+    return true
+  }
+
   stop() {
     clearTimeout(this.timer)
     this.nextStart = 0

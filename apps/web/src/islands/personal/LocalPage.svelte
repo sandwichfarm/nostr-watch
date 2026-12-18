@@ -87,7 +87,13 @@
       <h2 class="px-label">supplemental local probes</h2>
       <span class="end"
         ><span class="badge" class:live={$localMonitor.fallback}
-          >{!automatic ? 'fallback off' : $localMonitor.fallback ? 'fallback active' : 'fallback ready'}</span
+          >{!automatic
+            ? 'fallback off'
+            : $localMonitor.fallback
+              ? 'fallback active'
+              : $localMonitor.outage
+                ? 'fallback paused'
+                : 'fallback ready'}</span
         ></span
       >
     </div>
@@ -105,6 +111,19 @@
       {!automatic && $localMonitor.mode === 'fallback' ? 'only when you ask' : MODES[$localMonitor.mode]}.
       Automatic checks reuse results for ten minutes. Results expire after an hour.
     </p>
+    {#if $localMonitor.remembered || ($localMonitor.outage && !$localMonitor.fallback && !$localMonitor.stopped)}
+      <div class="row controls wrap">
+        {#if $localMonitor.remembered}
+          <span class="muted">Permission saved in this browser.</span>
+          <button class="btn ghost xs" onclick={() => localMonitor.forgetPermission()}
+            >ask before probing again</button
+          >
+        {/if}
+        {#if $localMonitor.outage && !$localMonitor.fallback && !$localMonitor.stopped}
+          <button class="btn xs" onclick={() => localMonitor.requestFallback()}>retry local fallback</button>
+        {/if}
+      </div>
+    {/if}
   </div>
   <div class="panel">
     <div class="panel-head">

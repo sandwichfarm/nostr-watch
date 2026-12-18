@@ -16,7 +16,26 @@ const HISTORY_MS = 60 * 60_000
 const FRESH_MS = 10 * 60_000
 const CACHE = 'nw.local-tests.v1'
 
+const PERMISSION = 'nw.local-probes.permission.v1'
+type Consent = { reason: Mode | 'manual' | 'network' | 'sweep'; url?: string; count?: number }
+
+function remembered() {
+  try {
+    return localStorage.getItem(PERMISSION) === 'allow'
+  } catch {
+    return false
+  }
+}
+
+const fallbackEnabled = () => prefs().get('sources.failover') !== false && prefs().get('table.live') !== false
+
+const isSupplemental = (reason: Consent['reason']) =>
+  reason === 'opportunistic' || reason === 'passive' || reason === 'exhaustive'
+
 export type LocalState = {
+  consent: Consent | null
+  remembered: boolean
+  outage: boolean
   mode: Mode
   fallback: boolean
   stopped: boolean
@@ -30,6 +49,9 @@ export type LocalState = {
 
 function initial(): LocalState {
   return {
+    consent: null,
+    remembered: false,
+    outage: false,
     mode: 'fallback',
     fallback: false,
     stopped: false,
@@ -112,6 +134,10 @@ export class LocalMonitor {
   private account = ''
   private loadingNetwork = false
   private generation = 0
+  private approved?: () => void
+  private onFallback?: () => void
+  private singleFallback?: { url: string; allowed: boolean }
+  private early?: { url: string; manual: boolean; onStart?: () => void }
 
   constructor(private create = browserWorker) {
     this.pool = this.newPool()
@@ -165,15 +191,80 @@ export class LocalMonitor {
     this.view.set(this.state)
   }
 
+  /** Only a positive answer can be remembered. This key never travels in exported preferences. */
+  private permit(consent: Consent, run: () => void) {
+    // A background source retry must never replace the action the visitor is reading about.
+    if (this.state.consent) return
+    if (this.state.remembered) return run()
+    this.approved = run
+    this.notify({ consent })
+  }
+
+  allowProbes(remember: boolean) {
+    const run = this.approved
+    if (!run) return
+    this.approved = undefined
+    if (remember) {
+      try {
+        localStorage.setItem(PERMISSION, 'allow')
+      } catch {
+        // Storage can be unavailable. The visitor still approved this action.
+      }
+    }
+    this.notify({ consent: null, remembered: this.state.remembered || (remember && remembered()) })
+    run()
+  }
+
+  declineProbes(error = this.state.error) {
+    const request = this.state.consent
+    if (!request) return
+    this.approved = undefined
+    this.notify({ consent: null, error })
+    // Both the preferences drawer and imports can request a mode. Restore the last active
+    // choice if the visitor cancels. A cancelled resume keeps the selected mode paused.
+    if (this.started && isSupplemental(request.reason) && prefs().get('local.mode') === request.reason)
+      prefs().set('local.mode', this.state.mode)
+  }
+
+  forgetPermission() {
+    try {
+      localStorage.removeItem(PERMISSION)
+    } catch {
+      // Always stop current work even when browser storage is unavailable.
+    }
+    this.stop()
+    this.notify({ remembered: false })
+  }
+
+  private get ready() {
+    return !this.loadingNetwork && (this.started || typeof window === 'undefined')
+  }
+
+  private afterRestore() {
+    if (!this.ready) return
+    const early = this.early
+    this.early = undefined
+    if (early) this.check(early.url, early.manual, early.onStart)
+    if (this.state.outage && !this.state.fallback && !this.state.stopped) this.requestFallback()
+    if (this.current) this.visit(this.current)
+  }
+
   start() {
     if (this.started || typeof window === 'undefined') return
     this.started = true
     if (!this.account) this.checks = readCache()
+    this.notify({ remembered: remembered() })
     const update = () => this.configure(prefs().get('local.mode') as Mode)
     prefs().subscribe((values, keys) => {
       // Stop automatic fallback immediately, even if a remote retry is still outstanding.
       if (values['sources.failover'] === false || values['table.live'] === false) this.useFallback(false)
       if (keys.includes('local.mode')) update()
+    })
+    window.addEventListener('storage', (event) => {
+      if (event.key !== PERMISSION && event.key !== null) return
+      const allowed = remembered()
+      if (!allowed && this.state.remembered) this.stop()
+      this.notify({ remembered: allowed })
     })
     window.addEventListener('pagehide', () => this.save())
     setInterval(() => {
@@ -182,12 +273,17 @@ export class LocalMonitor {
       this.notify()
     }, 60_000)
     update()
-    this.schedule()
-    this.notify()
+    this.afterRestore()
   }
 
   configure(mode: Mode) {
-    if (mode === this.state.mode && !this.state.stopped) return
+    if (this.state.consent && this.state.consent.reason !== mode) this.declineProbes()
+    if (mode === this.state.mode) return
+    if (mode === 'fallback') this.activate(mode)
+    else this.permit({ reason: mode }, () => this.activate(mode))
+  }
+
+  private activate(mode: Mode) {
     this.generation++
     this.pool.stop()
     this.state = { ...this.state, mode, stopped: false, error: '' }
@@ -232,12 +328,26 @@ export class LocalMonitor {
       urls.every((url, i) => this.network[i]?.url === url)
     )
       return
+    const request = this.state.consent
+    // A one-shot check only covers the destinations shown at the time of the request.
+    if (
+      request &&
+      (switched ||
+        request.reason === 'network' ||
+        request.reason === 'sweep' ||
+        (request.url && blocked.has(request.url)))
+    )
+      this.declineProbes()
     const next = new Set(urls)
     const removed = this.network.some((item) => !next.has(item.url) && this.pool.has(item.url))
     if (switched || newlyBlocked || removed) {
       this.generation++
       this.pool.stop()
       if (switched) {
+        if (this.started) this.early = undefined
+        this.singleFallback = undefined
+        if (!this.state.remembered && (this.state.mode !== 'fallback' || this.state.fallback))
+          this.state = { ...this.state, stopped: true, fallback: false }
         this.checks.clear()
         try {
           sessionStorage.removeItem(CACHE)
@@ -251,7 +361,7 @@ export class LocalMonitor {
     this.state = { ...this.state, blocked }
     this.network = urls.map((url) => ({ url }))
     this.rebuild()
-    if (wasLoading && !loading && this.current) this.visit(this.current)
+    if (wasLoading && !loading) this.afterRestore()
   }
 
   private rebuild() {
@@ -261,40 +371,71 @@ export class LocalMonitor {
   }
 
   private schedule() {
-    if (this.state.stopped || this.state.error || this.loadingNetwork) return
-    if (typeof window !== 'undefined' && !this.started) return
+    if (this.state.stopped || this.state.error || !this.ready) return
     const full = this.state.mode === 'exhaustive' || this.state.mode === 'passive'
     if (!full && !this.state.fallback) return
     if (!this.catalog.length && this.started) void this.ensureCatalog()
     this.queue(this.targets)
   }
 
-  useFallback(active: boolean) {
-    if (this.state.fallback === active) return
-    if (!active && (this.state.mode === 'fallback' || this.state.mode === 'opportunistic')) this.pool.stop()
-    this.state = { ...this.state, fallback: active }
-    this.schedule()
-    this.notify()
+  private endVisit() {
+    const previous = this.singleFallback
+    this.singleFallback = undefined
+    if (previous?.allowed && this.pool.dropQueued(previous.url)) this.notify()
+  }
+
+  // Remember a refusal until the source recovers so polling
+  // and catalog refreshes don't open the dialog again. The visitor can retry explicitly.
+  useFallback(active: boolean, onStart?: () => void) {
+    if (!active || !fallbackEnabled()) {
+      this.endVisit()
+      if (this.early && !this.early.manual) this.early = undefined
+      if (this.state.consent?.reason === 'fallback') this.declineProbes()
+      if (!this.state.outage) return
+      this.onFallback = undefined
+      if (this.state.fallback && (this.state.mode === 'fallback' || this.state.mode === 'opportunistic'))
+        this.pool.stop()
+      this.notify({ outage: false, fallback: false })
+      return
+    }
+    if (this.state.outage) return
+    this.onFallback = onStart
+    this.notify({ outage: true })
+    if (!this.state.stopped) this.requestFallback()
+  }
+
+  requestFallback() {
+    if (!this.ready || !this.state.outage || this.state.fallback || !fallbackEnabled()) return
+    this.permit({ reason: 'fallback' }, () => {
+      if (!this.state.outage || !fallbackEnabled()) return
+      this.onFallback?.()
+      this.onFallback = undefined
+      this.notify({ fallback: true, stopped: false, error: '' })
+      this.schedule()
+    })
   }
 
   visit(value?: string) {
-    this.current = value ? (probeTarget(value) ?? undefined) : undefined
-    if (
-      this.current &&
-      !this.loadingNetwork &&
-      !this.state.stopped &&
-      (this.state.mode !== 'fallback' || this.state.fallback)
-    )
-      this.queue([this.current], true)
+    const url = value ? (probeTarget(value) ?? undefined) : undefined
+    if (this.current !== url) {
+      if (this.state.consent?.url && this.state.consent.url !== url) this.declineProbes()
+      if (this.singleFallback?.url !== url) this.endVisit()
+      this.current = url
+    }
+    if (url && this.ready && !this.state.stopped && (this.state.mode !== 'fallback' || this.state.fallback))
+      this.queue([url], true)
+  }
+
+  private fresh(url: string, now = Date.now()) {
+    return now - (this.checks.get(url)?.at ?? -Infinity) < FRESH_MS
   }
 
   private queue(urls: string[], priority = false, force = false) {
+    if (!this.ready) return
     const now = Date.now()
     const ready = urls.filter(
       (url) =>
-        !this.state.blocked.has(url) &&
-        (priority || !this.pool.has(url)) &&
-        (force || now - (this.checks.get(url)?.at ?? -Infinity) >= FRESH_MS),
+        !this.state.blocked.has(url) && (priority || !this.pool.has(url)) && (force || !this.fresh(url, now)),
     )
     if (ready.length) {
       this.pool.enqueue(ready, priority)
@@ -302,40 +443,77 @@ export class LocalMonitor {
     }
   }
 
-  check(value: string, manual = true) {
+  check(value: string, manual = true, onStart?: () => void) {
     const url = probeTarget(value)
-    if (!url || this.state.blocked.has(url) || (!manual && (this.state.stopped || this.loadingNetwork)))
+    if (!url || this.state.blocked.has(url)) return
+    if (!manual && (!fallbackEnabled() || this.state.stopped || this.pool.has(url) || this.fresh(url))) return
+    if (!this.ready) {
+      // A server-rendered button can be pressed before the active account's blocklist arrives.
+      if (manual || !this.early) this.early = { url, manual, onStart }
       return
-    this.notify({ error: '' })
-    this.queue([url], true, manual)
+    }
+    if (!manual) {
+      if (this.singleFallback?.url === url) {
+        if (this.singleFallback.allowed) this.queue([url], true)
+        return
+      }
+      if (this.state.consent) return
+      this.singleFallback = { url, allowed: false }
+    }
+    this.permit({ reason: manual ? 'manual' : 'fallback', url }, () => {
+      if (!manual) {
+        if (!fallbackEnabled() || this.state.stopped) return
+        this.singleFallback = { url, allowed: true }
+      }
+      if (this.state.blocked.has(url)) return
+      onStart?.()
+      this.notify({ error: '' })
+      this.queue([url], true, manual)
+    })
   }
 
   resume() {
-    this.configure(this.state.mode)
+    if (!this.state.stopped) return
+    const { mode } = this.state
+    if (mode !== 'fallback') this.permit({ reason: mode }, () => this.activate(mode))
+    else if (this.state.outage) this.requestFallback()
+    else this.notify({ stopped: false })
   }
 
   checkNetwork() {
-    if (this.loadingNetwork || !this.account) return
-    this.notify({ stopped: false, error: '' })
+    if (!this.ready || !this.account) return
     const mine = new Set(this.network.map((item) => probeTarget(item.url)))
-    this.queue(
-      this.targets.filter((url) => mine.has(url)),
-      true,
-      true,
-    )
+    const targets = this.targets.filter((url) => mine.has(url))
+    if (!targets.length) return
+    this.permit({ reason: 'network', count: targets.length }, () => {
+      this.notify({ error: '' })
+      this.queue(targets, true, true)
+    })
   }
 
   async sweep() {
+    if (!this.ready) return
     const generation = this.generation
-    this.notify({ stopped: false, error: '' })
     await this.ensureCatalog()
-    if (generation === this.generation && !this.state.stopped) this.queue(this.targets, false, true)
+    if (generation !== this.generation || !this.targets.length) return
+    const targets = this.targets
+    this.permit({ reason: 'sweep', count: targets.length }, () => {
+      this.notify({ error: '' })
+      this.queue(targets, false, true)
+    })
+  }
+
+  cancelPending() {
+    this.generation++
+    this.early = undefined
+    this.endVisit()
+    this.declineProbes()
   }
 
   stop() {
-    this.generation++
+    this.cancelPending()
     this.pool.stop()
-    this.notify({ stopped: true })
+    this.notify({ stopped: true, fallback: false })
   }
 
   clear() {

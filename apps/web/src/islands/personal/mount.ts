@@ -48,11 +48,12 @@ function watchSources(header: HTMLElement) {
     }).then((out) => {
       if (id !== revision || document.querySelector('[data-relays-island]')) return
       if (relay) {
-        if (out.source === 'local' && relay.isConnected && !relay.closest('.choreo-ghost'))
-          localMonitor.check(relay.dataset.localRelay!, false)
+        if (!relay.isConnected || relay.closest('.choreo-ghost')) return
+        if (out.source === 'local') localMonitor.check(relay.dataset.localRelay!, false, out.confirmLocal)
+        else localMonitor.useFallback(false)
         return
       }
-      localMonitor.useFallback(out.source === 'local')
+      localMonitor.useFallback(out.source === 'local', out.confirmLocal)
     })
   }
   personal.subscribe(({ network }) => {
@@ -71,6 +72,7 @@ function watchSources(header: HTMLElement) {
     )
       refresh()
   })
+  document.addEventListener('astro:before-swap', () => revision++)
   document.addEventListener('astro:page-load', () => {
     if (
       location.pathname === '/monitors/local/' ||
@@ -122,6 +124,7 @@ export function installPersonal() {
   }
   document.addEventListener('astro:before-swap', () => {
     generation++
+    localMonitor.cancelPending()
     if (current) void unmount(current)
     current = undefined
   })

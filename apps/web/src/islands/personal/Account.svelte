@@ -25,6 +25,14 @@
   let session: Sigport | undefined
   let loading: Promise<Sigport> | undefined
   const profile = $derived($personal.network?.profile)
+  let ProbeConsent = $state<typeof import('./ProbeConsent.svelte').default>()
+
+  $effect(() => {
+    if (ProbeConsent || !$localMonitor.consent) return
+    void import('./ProbeConsent.svelte')
+      .then((component) => (ProbeConsent = component.default))
+      .catch(() => localMonitor.declineProbes('could not load the permission prompt. reload to retry.'))
+  })
 
   function login() {
     return (loading ??= import('../../personal/sigport.ts')
@@ -170,6 +178,7 @@
     {/if}
   </div>
 </dialog>
+{#if ProbeConsent}<ProbeConsent />{/if}
 
 <style>
   .user-menu {

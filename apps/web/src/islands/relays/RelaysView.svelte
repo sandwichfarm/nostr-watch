@@ -63,7 +63,7 @@
   import { byKey, mergePatch, startLive } from './live.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
-  import { nip66Since, runStateChain } from '../../sources/state-chain.ts'
+  import { nip66Since, runStateChain, stateNote } from '../../sources/state-chain.ts'
   import { patchesFrom30166 } from '../../sources/nip66.ts'
   import { healthLog } from '../../sources/health-log.ts'
   import { verifyEvent } from 'applesauce-core/helpers/event'
@@ -185,6 +185,8 @@
   const liveKeys = new Set<string>()
   let sourceNote = $state('')
   let stateSource = $state('')
+  let snapshotNote = $state('')
+  const showSnapshot = $derived(stateSource === 'local' && (!$localMonitor.fallback || $localMonitor.error))
 
   const cols = $derived(
     (mobile ? MOBILE_COLUMNS : (st.cols ?? DEFAULT_COLUMNS)).map((k) => columnByKey(k)!).filter(Boolean),
@@ -734,9 +736,10 @@
         log: healthLog(),
       }).then((out) => {
         if (chainId !== id) return
-        localMonitor.useFallback(out.source === 'local')
+        localMonitor.useFallback(out.source === 'local', out.confirmLocal)
         lastSync = out.source === 'nip66' ? started : 0
         stateSource = out.source
+        snapshotNote = stateNote('snapshot', out.skipped)
         sourceNote = out.skipped.length || out.source === 'local' ? out.note : ''
         if (!out.patches.length) return
         // server-judged rows drop their per-monitor reports, so the visitor's multiplier never re-filters them
@@ -884,8 +887,8 @@
   </div>
   {#if sourceNote}
     <!-- the current-state chain passed over a source ahead of the one serving: say which, and why -->
-    <p class="muted note src-note" data-state-source={stateSource} role="status">
-      {sourceNote}
+    <p class="muted note src-note" data-state-source={showSnapshot ? 'snapshot' : stateSource} role="status">
+      {showSnapshot ? snapshotNote : sourceNote}
       {#if stateSource === 'local'}
         · <a href="/monitors/local/">view local tests</a>{/if}
     </p>

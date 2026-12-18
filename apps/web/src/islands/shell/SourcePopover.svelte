@@ -55,9 +55,11 @@
       ? 'stopped'
       : $localMonitor.fallback
         ? 'fallback active'
-        : !failover && $localMonitor.mode === 'fallback'
-          ? 'manual'
-          : $localMonitor.mode}</a
+        : $localMonitor.outage
+          ? 'fallback paused'
+          : !failover && $localMonitor.mode === 'fallback'
+            ? 'manual'
+            : $localMonitor.mode}</a
   >
   <label class="fo"
     ><input

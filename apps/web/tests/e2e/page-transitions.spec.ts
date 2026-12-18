@@ -17,21 +17,33 @@ const RELAY = '/relays/wss/2-25-5-92.sslip.io/'
 const MONITOR = '/monitors/npub1nwza2nxyhjyx6crc97qdvahyr0rr0mf7e3ea9w664wkufxwk5dqqt8x00m/'
 const OPERATOR = '/operators/npub1lqulkec5tx98yv7snk759tuzejtcr5865468fuvyrtuskhynpyush5qaf3/'
 
-type PageType = { name: string; path: string; ready?: string }
+type PageType = { name: string; path: string; ready?: string; view?: string }
 const PAGES: PageType[] = [
   {
     name: 'relays · table',
+    view: 'table',
     path: '/relays/',
     ready: '[data-relays-island] .viewhost[data-view="table"] tbody tr',
   },
-  { name: 'relays · cards', path: '/relays/?view=cards', ready: '.viewhost[data-view="cards"] .card' },
-  { name: 'relays · map', path: '/relays/?view=map', ready: '.viewhost[data-view="map"] .map' },
+  {
+    name: 'relays · cards',
+    view: 'cards',
+    path: '/relays/?view=cards',
+    ready: '.viewhost[data-view="cards"] .card',
+  },
+  { name: 'relays · map', view: 'map', path: '/relays/?view=map', ready: '.viewhost[data-view="map"] .map' },
   {
     name: 'relays · globe',
+    view: 'globe',
     path: '/relays/?view=globe',
     ready: '.viewhost[data-view="globe"] .napplet-pane',
   },
-  { name: 'relays · charts', path: '/relays/?view=charts', ready: '.viewhost[data-view="charts"] .panel' },
+  {
+    name: 'relays · charts',
+    view: 'charts',
+    path: '/relays/?view=charts',
+    ready: '.viewhost[data-view="charts"] .panel',
+  },
   { name: 'relay · overview', path: RELAY },
   { name: 'relay · checks', path: `${RELAY}checks/` },
   { name: 'relay · audit', path: `${RELAY}audit/` },
@@ -138,6 +150,9 @@ function instrument() {
         enter: null,
         flashes: [] as string[],
         popOuts: [] as string[],
+        reflows: [] as string[],
+        drops: [] as string[],
+        view: null as string | null,
         ghostSeen: 0,
         ghostGone: 0,
         frames: 0,
@@ -146,6 +161,32 @@ function instrument() {
       const seen = new WeakMap<Element, number>() // highest visibility a new-page block has had
       const old = document.querySelector('main:not(.choreo-ghost)')
       let prevGhost = new Map<Element, number>()
+      let prevAt = new Map<Element, string>() // where each visible ghost block was last frame
+      const boxes = new Map<Element, string>() // the leaving page's layout when its exit began
+      // layout box within the ghost, transform-free (offsets summed up to the ghost)
+      const box = (el: Element) => {
+        const h = el as HTMLElement
+        let x = 0
+        let y = 0
+        for (
+          let n: HTMLElement | null = h;
+          n && !n.classList.contains('choreo-ghost');
+          n = n.offsetParent as HTMLElement | null
+        ) {
+          x += n.offsetLeft
+          y += n.offsetTop
+        }
+        return `${x},${y},${h.offsetWidth},${h.offsetHeight}`
+      }
+      // more than a 2 px shift (sub-pixel rounding of the frozen copy is not a re-flow)
+      const moved = (a: string, b: string) => {
+        const p = a.split(',').map(Number)
+        return b
+          .split(',')
+          .map(Number)
+          .some((v, i) => Math.abs(v - p[i]!) > 2)
+      }
+      let most = 0 // the most new-page blocks shown so far
       let lastT = 0
       const tick = () => {
         st.frames++
@@ -162,16 +203,58 @@ function instrument() {
         const cache0 = new Map<Element, number>()
         const nowGhost = new Map<Element, number>()
         if (ghost) for (const el of leaves(ghost)) nowGhost.set(el, vis(el, cache0))
-        if (gap < 50)
-          for (const [el, v] of prevGhost)
-            if (v >= 0.9 && !(ghost && ghost.contains(el)) && st.popOuts.length < 20)
-              st.popOuts.push(`${Math.round(now)}ms ${label(el)}`)
+        if (gap < 50) {
+          // a block the new page replaces in the same place (a lateral move's shared head, its crumb) is no pop
+          const kept = new Set<string>()
+          const at = (el: Element) => {
+            const r = el.getBoundingClientRect()
+            return `${Math.round(r.left / 4)},${Math.round(r.top / 4)}`
+          }
+          const live = document.querySelector('main:not(.choreo-ghost)')
+          let built = false
+          for (const [el, v] of prevGhost) {
+            if (v < 0.9 || (ghost && ghost.contains(el)) || st.popOuts.length >= 20) continue
+            if (!built && live) {
+              const cc = new Map<Element, number>()
+              for (const n of leaves(live)) if (vis(n, cc) >= 0.9) kept.add(at(n))
+              built = true
+            }
+            if (!kept.has(prevAt.get(el) ?? ''))
+              st.popOuts.push(
+                `${Math.round(now)}ms ${el.closest('.crumb, nav[aria-label="breadcrumb"]') ? 'crumb ' : ''}${label(el)}`,
+              )
+          }
+        }
+        prevAt = new Map()
+        for (const [el, v] of nowGhost)
+          if (v >= 0.9)
+            prevAt.set(
+              el,
+              (() => {
+                const r = el.getBoundingClientRect()
+                return `${Math.round(r.left / 4)},${Math.round(r.top / 4)}`
+              })(),
+            )
         prevGhost = nowGhost
+        // the leaving page keeps its layout to the end (no reflow when the new page's styles arrive)
+        for (const el of nowGhost.keys()) {
+          if (!(el instanceof HTMLElement)) continue
+          const b = box(el)
+          if (!boxes.has(el)) boxes.set(el, b)
+          else if (moved(boxes.get(el)!, b) && st.reflows.length < 20) {
+            st.reflows.push(`${Math.round(now)}ms ${label(el)} ${boxes.get(el)} → ${b}`)
+            boxes.set(el, b)
+          }
+        }
         if (!ghost && st.ghostSeen && !st.ghostGone) st.ghostGone = now
         const main = document.querySelector('main:not(.choreo-ghost)')
         const en = c.current?.()
         if (main && main !== old) {
-          if (en && !en.paused() && !st.enter) st.enter = scrub(en, main, false)
+          if (en && !en.paused() && !st.enter) {
+            st.enter = scrub(en, main, false)
+            st.view = (main.querySelector('.viewhost') as HTMLElement | null)?.dataset.view ?? null
+          }
+          let shown = 0
           const cache = new Map<Element, number>()
           for (const el of leaves(main)) {
             const v = vis(el, cache)
@@ -179,7 +262,12 @@ function instrument() {
             if (hi >= 0.9 && v <= 0.1 && st.flashes.length < 20)
               st.flashes.push(`${Math.round(now)}ms ${label(el)}`)
             if (v > hi) seen.set(el, v)
+            if (v >= 0.9) shown++
           }
+          // once arrived, blocks stay: content swapped in (an island) must not hide what was already shown
+          if (most >= 10 && shown < most * 0.8 && st.drops.length < 20)
+            st.drops.push(`${Math.round(now)}ms ${shown} of ${most} shown`)
+          most = Math.max(most, shown)
         }
         if (now < 4000) requestAnimationFrame(tick)
       }
@@ -221,6 +309,9 @@ type State = {
   enter: Scrub | null
   flashes: string[]
   popOuts: string[]
+  reflows: string[]
+  drops: string[]
+  view: string | null
   ghostSeen: number
   ghostGone: number
   frames: number
@@ -287,6 +378,15 @@ function expectEnter(s: Scrub | null, what: string) {
   expectChained(en, false, `${what} (enter)`)
 }
 
+/** What real time shows: no flash, no pop-out, no reflow of the leaving page, nothing un-shown, no lingering. */
+function expectClean(s: State, what: string, linger = 2000) {
+  expect(s.flashes, `${what}: blocks painted before their enter`).toEqual([])
+  expect(s.popOuts, `${what}: blocks of the leaving page vanish while visible`).toEqual([])
+  expect(s.reflows, `${what}: the leaving page re-flows during its exit`).toEqual([])
+  expect(s.drops, `${what}: blocks already shown are hidden again`).toEqual([])
+  expect(s.ghostGone - s.ghostSeen, `${what}: the old page stays on screen`).toBeLessThan(linger)
+}
+
 async function settle(page: Page, ready?: string) {
   await page.waitForFunction(() => !!(window as any).__nwChoreo)
   if (ready) await page.locator(ready).first().waitFor({ state: 'attached', timeout: 15_000 })
@@ -333,20 +433,13 @@ test.describe('page transitions: chained in and out, no survivors, no pops (ever
       const into = await go(page, p.path, p.ready)
       expectExit(into.exit, `home → ${p.name}`)
       expectEnter(into.enter, `home → ${p.name}`)
-      expect(into.flashes, `${p.name}: blocks painted before their enter`).toEqual([])
-      expect(into.popOuts, `home: blocks of the leaving page vanish while visible`).toEqual([])
-      expect(into.ghostGone - into.ghostSeen, `home → ${p.name}: the old page stays on screen`).toBeLessThan(
-        2000,
-      )
+      expectClean(into, `home → ${p.name}`)
+      if (p.view) expect(into.view, `home → ${p.name}: the enter ran on the view`).toBe(p.view)
 
       const back = await go(page, '/')
       expectExit(back.exit, `${p.name} → home`)
       expectEnter(back.enter, `${p.name} → home`)
-      expect(back.flashes, `home: blocks painted before their enter`).toEqual([])
-      expect(back.popOuts, `${p.name}: blocks of the leaving page vanish while visible`).toEqual([])
-      expect(back.ghostGone - back.ghostSeen, `${p.name} → home: the old page stays on screen`).toBeLessThan(
-        2000,
-      )
+      expectClean(back, `${p.name} → home`)
     })
   }
 
@@ -360,8 +453,9 @@ test.describe('page transitions: chained in and out, no survivors, no pops (ever
     ] as const) {
       const tab = page.locator('main:not(.choreo-ghost) nav.tabs a', { hasText: new RegExp(`^${label}`) })
       const s = await go(page, path, undefined, () => tab.click())
-      expect(s.flashes, `${path}: blocks painted before their enter`).toEqual([])
-      expect(s.ghostGone - s.ghostSeen, `${path}: the old page stays on screen`).toBeLessThan(1500)
+      // the shared head stays; only the crumb's last segment changes with the tab (as in the mockups)
+      s.popOuts = s.popOuts.filter((x) => !/^\d+ms crumb /.test(x))
+      expectClean(s, `tab → ${label}`, 1500)
     }
   })
 
@@ -369,7 +463,23 @@ test.describe('page transitions: chained in and out, no survivors, no pops (ever
     await page.goto('/?e2e&motion=reduced')
     await settle(page)
     const s = await go(page, '/relays/', PAGES[0]!.ready)
-    expect(s.ghostGone - s.ghostSeen).toBeLessThan(600)
-    expect(s.flashes).toEqual([])
+    expectClean(s, 'reduced: home → relays', 600)
   })
+
+  // On a real network an island's data arrives while the enter is already playing: its blocks must join the
+  // running chain in place of the static ones, never hiding what had already arrived.
+  for (const p of [PAGES[0]!, PAGES.find((x) => x.name === 'monitors')!]) {
+    test(`slow island data: home → ${p.name} joins the running enter`, async ({ page }) => {
+      await page.route('**/data.json', async (route) => {
+        await new Promise((r) => setTimeout(r, 900))
+        await route.continue()
+      })
+      await page.goto('/?e2e&motion=full')
+      await settle(page)
+      const s = await go(page, p.path, p.ready)
+      expectExit(s.exit, `home → ${p.name}`)
+      expectEnter(s.enter, `home → ${p.name}`)
+      expectClean(s, `home → ${p.name} (slow data)`)
+    })
+  }
 })

@@ -17,6 +17,9 @@ const HEX64 = /^[0-9a-f]{64}$/
 const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz'
 
 export interface AggregateOptions {
+  /** relays another source lists and judges (the API): its state wins, what the reports lack is filled from it, and
+      relays no report names are added. Everything derived (operators, software, totals) then covers both. */
+  judged?: SnapshotRelay[]
   /** Monitors whose reports and history count (the build's default set). Empty/absent = every announced monitor. */
   monitors?: string[]
   /** nostr.watch monitor names by pubkey (for labelling and the "nostr.watch only" count). */
@@ -340,6 +343,28 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       state,
       info: relayInfo(info, hasInfo, g),
     })
+  }
+
+  if (opts.judged) {
+    const byKey = new Map(relays.map((r) => [relayUrlKey(r.url)!, r]))
+    for (const j of opts.judged) {
+      const r = byKey.get(relayUrlKey(j.url)!)
+      if (!r) {
+        relays.push({ ...j })
+        continue
+      }
+      r.state = j.state
+      r.lastSeen = Math.max(r.lastSeen, j.lastSeen)
+      r.cc ??= j.cc
+      r.geo ??= j.geo
+      r.rtt = {
+        open: r.rtt.open ?? j.rtt.open,
+        read: r.rtt.read ?? j.rtt.read,
+        write: r.rtt.write ?? j.rtt.write,
+      }
+      if (!r.software.family) r.software = j.software
+      if (!r.nips.length) r.nips = j.nips
+    }
   }
 
   // history from 1066 (rstate aggregates first, else raw) on each monitor's own cadence

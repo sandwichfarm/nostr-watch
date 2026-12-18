@@ -153,12 +153,15 @@ export function deriveHistory(i: HistoryInput): HistoryResult {
         const to = transition(e)
         return to ? [{ at: e.created_at, to }] : []
       })
-      // and this relay's history with this monitor starts at its first event for the relay: before it the monitor
-      // said nothing about the relay, which is unknown, not down
-      const relayFrom = Math.max(
-        coverFrom,
-        rs.reduce((m, e) => Math.min(m, e.created_at), Infinity),
-      )
+      // Where this relay's history with this monitor starts. Monitors publish an `init` when they first see a relay
+      // and a `down` when it goes away. So if the earliest event in range is a successful heartbeat or a `down`, the
+      // relay was already up, back to the monitor's own first event. Anything else (an `init`, an `up` whose `down`
+      // may be lost, rstate's events) says nothing about the time before it: unknown, not down.
+      const first = rs.reduce((a, e) => (e.created_at < a.created_at ? e : a))
+      const wasUp =
+        !isRstate(first) &&
+        (tagOf(first, 'O') === 'down' || (!tagOf(first, 'O') && int(tagOf(first, 'rtt-open')) !== null))
+      const relayFrom = wasUp ? coverFrom : Math.max(coverFrom, first.created_at)
       const iv = upIntervals(ts, relayFrom, i.now, lastSeen, w)
       const a = acc.get(k) ?? { days: [], up: 0, covered: 0, series: [] }
       const row: (number | null)[] = []

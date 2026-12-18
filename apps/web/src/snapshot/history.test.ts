@@ -133,6 +133,29 @@ describe('deriveHistory from raw 1066', () => {
     expect(r.uptimeDays!.slice(20).every((d) => d === 1)).toBe(true)
   })
 
+  it('a relay that never changed state is up for the monitor’s whole coverage, not only its recent heartbeats', () => {
+    const r = (first: RawEvent) =>
+      deriveHistory(
+        input([beat(A, url, NOW - 20 * DAY, 100), first, beat(A, 'wss://b.example/', NOW - 600, 90)]),
+      ).relays.get('wss://b.example')!.uptimeDays!
+    const b: string[] = ['r', 'wss://b.example/']
+    // a heartbeat: no transition since the monitor's first event, so it was up all along
+    const steady = r(beat(A, 'wss://b.example/', NOW - DAY, 90))
+    expect(steady.slice(0, 9).every((d) => d === null)).toBe(true)
+    expect(steady.slice(10).every((d) => d === 1)).toBe(true)
+    // a `down` two days ago: up until then, down since
+    const went = r(ev(A, NOW - 2 * DAY, [b, ['O', 'down']]))
+    expect(went.slice(10, 27).every((d) => d === 1)).toBe(true)
+    expect(went[28]).toBe(0)
+    // first seen, or a failed heartbeat: nothing is known before it
+    for (const e of [ev(A, NOW - DAY, [b, ['O', 'init']]), ev(A, NOW - DAY, [b, ['retry', '3']])])
+      expect(
+        r(e)
+          .slice(0, 28)
+          .every((d) => d === null),
+      ).toBe(true)
+  })
+
   it('rtt series on the monitor’s own hourly slots, the slot in progress left out', () => {
     const s = one.rttSeries[0]!
     expect(s).toMatchObject({ monitor: A, step: 3600 })

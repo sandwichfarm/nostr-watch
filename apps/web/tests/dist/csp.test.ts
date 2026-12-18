@@ -76,6 +76,15 @@ describe('napplet frame documents', () => {
       for (const body of inline) expected.add(sha(body))
     }
     expect(new Set(scriptSrc.slice(1))).toEqual(expected)
+    // the shell reads profiles from its listed relays (NAP-COMMON); the napplet's own document connects to nothing
+    const connect = /connect-src ([^;]+)/.exec(csp)![1]!.split(/\s+/)
+    expect(connect[0]).toBe("'self'")
+    expect(connect.length).toBeGreaterThan(1)
+    for (const origin of connect.slice(1)) expect(origin).toMatch(/^wss:\/\/[a-z0-9.-]+$/)
+    const own = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(
+      read('napplets/monitor-globe/srcdoc.txt'),
+    )![1]!
+    expect(own).toMatch(/connect-src 'none'/)
     expect(html).toMatch(/<meta name="robots" content="noindex"/)
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/)
     expect(htmlFiles().filter((f) => /napplets\/monitor-/.test(f))).toEqual([])

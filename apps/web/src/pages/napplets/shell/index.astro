@@ -1,9 +1,17 @@
 ---
 // The napplet slot shell document (see src/napplets/host.ts). Not a content page: noindex, no twins.
-// Its own CSP: no inline script of its own, connect to self only, and frame-src 'none' (Kehto's
+// Its own CSP: no inline script of its own, connect to self and the profile relays only (common.ts; the
+// napplet's document has its own `connect-src 'none'`), and frame-src 'none' (Kehto's
 // navigation lock for the napplet's srcdoc frame). The srcdoc frame inherits this policy, so the
 // napplets' prepared inline scripts are allowed by hash, never by 'unsafe-inline'.
+import { config } from '../../../config/index.ts'
+import { profileRelays, shellConnectSrc } from '../../../napplets/common.ts'
 import { preparedNapplets } from '../../../napplets/srcdoc-build.ts'
+import { TEST_CONNECT_SRC } from '../../../security/csp.ts'
+
+// monitors publish their kind 0 to indexers and to the NIP-66 relays; neither set has all of them
+const relays = profileRelays([...config.sources.nip66.indexers, ...config.sources.nip66.relays].join(','))
+const testBuild = import.meta.env.DEV || import.meta.env.PUBLIC_NW_TEST_OVERRIDES === '1'
 
 const hashes = [...new Set(preparedNapplets().flatMap((p) => p.hashes))]
 const csp = [
@@ -12,7 +20,7 @@ const csp = [
   import.meta.env.DEV ? "script-src 'self' 'unsafe-inline'" : `script-src 'self' ${hashes.join(' ')}`.trim(),
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "connect-src 'self'",
+  shellConnectSrc(relays, testBuild ? [TEST_CONNECT_SRC] : []),
   "frame-src 'none'",
   "object-src 'none'",
   "base-uri 'none'",
@@ -21,7 +29,7 @@ const csp = [
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-profile-relays={relays.join(',')}>
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content={csp} />

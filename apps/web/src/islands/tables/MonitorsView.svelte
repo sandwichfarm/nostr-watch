@@ -16,7 +16,7 @@
   import { fmtN as fmtNum, monitorState, shortKey, type MonitorState } from '../../domain/monitor-view.ts'
   import { MULTIPLIER, clampMultiplier } from '../../domain/freshness.ts'
   import { liveAuthors, monitorFill, parseFill } from '../../sources/monitors.ts'
-  import { initialOrder, insertionQueue, keptRows, relayCount } from './monitors-model.ts'
+  import { initialOrder, insertionQueue, keptRows, judgeTime, relayCount } from './monitors-model.ts'
   // whole numbers in the visitor's digit grouping (preferences › numbers)
   const fmtN = (n: number | null | undefined) => fmtNum(n, numMode())
   import { prefs } from '../../prefs/index.ts'
@@ -88,8 +88,14 @@
   // svelte-ignore state_referenced_locally
   let judgeAt = $state(at)
   const lastOf = (r: MonitorRow) => Math.max(r.lastReport ?? 0, live.get(r.pubkey)?.lastReport ?? 0) || null
+  // per monitor: one the relays told us nothing about keeps the snapshot's judgement (judged at the snapshot's time);
+  // judging its snapshot report at now would turn an old build's monitors overdue as soon as any other one answered
   const stateOf = (r: MonitorRow): MonitorState =>
-    monitorState({ lastReport: lastOf(r), frequency: r.frequency }, judgeAt, multiplier)
+    monitorState(
+      { lastReport: lastOf(r), frequency: r.frequency },
+      judgeTime(live.get(r.pubkey)?.lastReport, at, judgeAt),
+      multiplier,
+    )
 
   /** automatic selection (sources/monitors.ts › liveAuthors): the defaults, topped up with the best other active
    *  monitors while fewer than `monitors.minActive` defaults were active at the snapshot */

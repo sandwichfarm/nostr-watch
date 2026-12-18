@@ -21,6 +21,14 @@ export function relayCount(r: MonitorRow, inBuild: boolean, live?: number | null
 }
 
 /**
+ * The time (unix s) a monitor's activity is judged at: `now` once the relays answered with a report of it, else the
+ * snapshot's time, so its snapshot judgement stands. Judging a snapshot report at now would turn every monitor of an
+ * old build overdue as soon as any other monitor answered (a slow or partial answer, a monitor the relays don't carry).
+ */
+export const judgeTime = (liveReport: number | null | undefined, snapshotAt: number, now: number): number =>
+  liveReport != null ? now : snapshotAt
+
+/**
  * The one-time order: monitors in use first, then by activity, then the most relays, then by name. Taken once;
  * the caller keeps the result and never re-runs it on live updates.
  */

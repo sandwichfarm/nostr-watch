@@ -132,7 +132,10 @@ export function rejudge(
   let changed = false
   const out = rows.map((r) => {
     if (!r.reports?.length) return r
-    const reports = only?.size ? r.reports.filter((x) => only.has(x[2])) : r.reports
+    // a relay none of the chosen monitors reports (e.g. a tor relay when no chosen monitor checks tor) is judged on
+    // all its reports: the choice has no opinion about it, and judging it on none would turn it offline
+    const chosen = only?.size ? r.reports.filter((x) => only.has(x[2])) : r.reports
+    const reports = chosen.length ? chosen : r.reports
     const { state, seenBy } = judgeReports(reports, multiplier, typeof at === 'number' ? at : at(r))
     if (state === r.state && seenBy === r.seenBy) return r
     changed = true

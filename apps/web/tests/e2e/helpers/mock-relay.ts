@@ -22,6 +22,8 @@ export type MockRelay = {
     template: { kind: number; tags: string[][]; content?: string; created_at: number },
     sk?: Uint8Array,
   ): NostrEvent
+  /** store an event that is already signed, for later matching REQs */
+  store(event: NostrEvent): void
   close(): Promise<void>
 }
 
@@ -82,6 +84,7 @@ export async function startMockRelay(): Promise<MockRelay> {
   return {
     url: `ws://127.0.0.1:${port}`,
     publish,
+    store: (e) => void stored.push(e),
     subscribed: (kind, timeoutMs = 15_000) =>
       new Promise<void>((res, rej) => {
         const t = setTimeout(() => rej(new Error(`no subscription for kind ${kind}`)), timeoutMs)

@@ -1,0 +1,30 @@
+[
+  {
+    "content": "{\"name\":\"Broodje Zeedijk (NL)\",\"about\":\"I bring the perfect balance of smoky chicken, crispy bacon, and creamy mayo—always with a little mystery in my sauce. NIP-66 Monitor based in Amsterdam, Netherlands.\",\"picture\":\"https://cdn.hzrd149.com/2abd1c10d5fe02d72550d940f110e36280547e3a7d117593487afae4a7c7605b.jpeg\",\"nip05\":\"amsterdam@nostr.watch\",\"lud16\":\"amsterdam@ln.nostr.watch\"}",
+    "created_at": 1795019056,
+    "id": "7ffda367f68b5206884f2fe36f23f1c8dea5d4fca75d9508ce3c3c21806254a1",
+    "kind": 0,
+    "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+    "sig": "c9a4161abc1133e3f186dd4c1f2763ac59c40093115094b989c128c23c03721bdc5f0f107eb767be1a2a82de0978e07c98ae5cdf4469a17073f408db8afd1b8d",
+    "tags": [
+      [
+        "client",
+        "@nostrwatch/relaymon"
+      ]
+    ]
+  },
+  {
+    "content": "{\"name\":\"Sanduíche de Mortadella (BR)\",\"about\":\"Bigger is always better, and I prove it with towering layers of mortadella and just the right touch of mustard—São Paulo's finest, no questions asked.\",\"nip05\":\"saopaulo@nostr.watch\",\"picture\":\"https://cdn.hzrd149.com/62fdd83eba2fef3d10bda217db9e9723be20530830bc922c56a020a2bd2f9cb0.jpeg\",\"lud16\":\"saopaulo@ln.nostr.watch\"}",
+    "created_at": 1795018941,
+    "id": "4c010853ab75d81a804a0a362c6e4225596d5fe05b413c952aa27fb512ff2df4",
+    "kind": 0,
+    "pubkey": "9ba1d7892cd057f5aca5d629a5a601f64bc3e0f1fc6ed9c939845e25d5e1e254",
+    "sig": "7f27bfe2a7d85af42f34baa2791ce4fe58be8c06b65ea095119ea8475c761224b4708ce10f290b8bd74ae9feefff564f4858acb9f1bd27dac60c76410a866fa4",
+    "tags": [
+      [
+        "client",
+        "@nostrwatch/relaymon"
+      ]
+    ]
+  }
+]

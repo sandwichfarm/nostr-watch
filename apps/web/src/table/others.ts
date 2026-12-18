@@ -96,13 +96,11 @@ const rowsOf = <R>(raw: unknown, f: (o: Record<string, unknown>) => R | null): R
   })
 const ago = (now: () => number, t: number | null) => (t === null ? null : now() - t)
 const short = (hex: string) => `${hex.slice(0, 12)}…`
-const top = (values: string[], n: number) => {
+/** Every distinct value, most common first: filters offer them all (qol item 19). */
+const top = (values: string[]) => {
   const c = new Map<string, number>()
   for (const v of values) c.set(v, (c.get(v) ?? 0) + 1)
-  return [...c.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, n)
-    .map(([k]) => k)
+  return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k)
 }
 const all = (id = 'all'): FilterPreset => ({
   id,
@@ -339,11 +337,7 @@ export function softwareSpec(): TableSpec<SoftwareRow> {
         type: 'enum',
         indexed: true,
         get: (r) => r.family.toLowerCase(),
-        options: (rows) =>
-          top(
-            rows.map((r) => r.family.toLowerCase()),
-            24,
-          ),
+        options: (rows) => top(rows.map((r) => r.family.toLowerCase())),
       },
       relays: { label: 'deployed', type: 'num', get: (r) => r.relays },
       online: { label: 'online %', type: 'num', get: (r) => (r.relays ? r.online / r.relays : 0) },

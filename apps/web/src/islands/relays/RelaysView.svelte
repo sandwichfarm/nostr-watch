@@ -53,6 +53,7 @@
   import UiIcon from '../../ui/UiIcon.svelte'
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
   import UptimeCell from '../../ui/UptimeCell.svelte'
+  import RichSelect, { type RichOption } from '../../ui/RichSelect.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
   import { placeOf } from '../../napplets/policy.ts'
   import { byKey, mergePatch, startLive } from './live.ts'
@@ -236,16 +237,31 @@
     return ''
   }
   const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
-  const toggleIn = (i: number, rule: Rule, o: string, asNum = false) => {
-    const cur = asList(rule.v)
-    const next = cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o]
-    updateRule(i, { v: asNum ? next.map(Number) : next })
+  /**
+   * A value rule's choices (qol item 19): every value in the data, no cutoff, most common first with its count.
+   * Enum fields keep their own order when it is fixed (state, access); NIPs order by frequency.
+   */
+  const valueOptions = (f: string): RichOption[] => {
+    const fd = fields[f]!
+    const n = new Map<string, number>()
+    for (const r of relays) {
+      const v = fd.get(r)
+      for (const x of Array.isArray(v) ? v : [v]) if (x != null) n.set(String(x), (n.get(String(x)) ?? 0) + 1)
+    }
+    const keys =
+      fd.type === 'nips'
+        ? [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || Number(a) - Number(b))
+        : (fd.options?.(relays) ?? [...n.keys()])
+    return keys.map((k) => ({ value: k, count: n.get(k) ?? 0 }))
   }
-  const commonNips = $derived(
-    countBy(relays, (r) => r.nips.map(String))
-      .slice(0, 24)
-      .map((p) => p.label),
-  )
+  const optionCache = new Map<string, RichOption[]>()
+  const optionsOf = (f: string) => {
+    let o = optionCache.get(f)
+    if (!o) optionCache.set(f, (o = valueOptions(f)))
+    return o
+  }
+  /** a NIP typed in that the data lacks (a new or rare one): 1–3 digits */
+  const nipTyped = (t: string) => (/^\d{1,3}$/.test(t.trim()) ? String(Number(t.trim())) : null)
   /** a save (or an imported link) that matched an existing preset: shown with "open it" and "rename it" */
   let dupNote: { where: 'filter' | 'cols'; preset: FilterPreset | ColumnPreset } | null = $state(null)
   let notice = $state('')
@@ -812,26 +828,18 @@
                 <button aria-pressed={it.v === true} onclick={() => updateRule(i, { v: true })}>yes</button>
                 <button aria-pressed={it.v === false} onclick={() => updateRule(i, { v: false })}>no</button>
               </div>
-            {:else if fd.type === 'enum'}
-              <div class="opt-chips" role="group" aria-label="value">
-                {#each fd.options?.(relays) ?? [] as o (o)}
-                  <button
-                    class="chip xs"
-                    aria-pressed={asList(it.v).includes(o)}
-                    onclick={() => toggleIn(i, it, o)}>{o}</button
-                  >
-                {/each}
-              </div>
-            {:else if fd.type === 'nips'}
-              <div class="opt-chips" role="group" aria-label="value">
-                {#each commonNips as n (n)}
-                  <button
-                    class="chip xs"
-                    aria-pressed={asList(it.v).includes(n)}
-                    onclick={() => toggleIn(i, it, n, true)}>{n}</button
-                  >
-                {/each}
-              </div>
+            {:else if fd.type === 'enum' || fd.type === 'nips'}
+              {@const opts = optionsOf(it.f)}
+              <RichSelect
+                mode="inline"
+                label={`${fd.label} values`}
+                options={opts}
+                value={asList(it.v)}
+                filterable={opts.length > 6 || fd.type === 'nips'}
+                placeholder={fd.type === 'nips' ? 'filter or add: 50, 59' : `filter ${fd.label}…`}
+                custom={fd.type === 'nips' ? nipTyped : undefined}
+                onchange={(v) => updateRule(i, { v: fd.type === 'nips' ? v.map(Number) : v })}
+              />
             {:else}
               <input
                 class="in xs"

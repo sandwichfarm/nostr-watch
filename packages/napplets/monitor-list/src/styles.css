@@ -11,7 +11,7 @@
 
 /* the "inactive" toggle chip */
 .chip.toggle { cursor: pointer; background: none; color: var(--muted); font: inherit; flex: none; }
-.chip.toggle[aria-pressed='true'] { color: var(--primary); border-color: var(--primary); }
+.chip.toggle[aria-pressed='true'] { color: var(--primary-text); border-color: var(--primary); }
 @container (max-width: 240px) { .chip.toggle { display: none; } }
 /* compact tier: the toolbar takes a second row rather than clip the chip and the indexer button */
 @container (max-width: 480px) and (min-width: 241px) {

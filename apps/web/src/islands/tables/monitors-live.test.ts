@@ -3,6 +3,7 @@ import { finalizeEvent, generateSecretKey, type NostrEvent } from 'applesauce-co
 import {
   announcedOf,
   collectOnce,
+  countLatest,
   countRelays,
   newestReports,
   watchAnnouncements,
@@ -78,6 +79,24 @@ describe('monitors live reads', () => {
     expect(await countRelays(pool([], { complete: false }), ['wss://r'], pk, 3600, 1.1, NOW, 20)).toBeNull()
     expect(await countRelays(pool([]), ['wss://r'], pk, 3600, 1.1, NOW)).toEqual({ n: 0, complete: true })
     expect(await countRelays(pool(evs), ['wss://r'], pk, null, 1.1, NOW)).toBeNull()
+  })
+  it("counts an inactive monitor's last reports whatever their age, with the newest report time", async () => {
+    const other = generateSecretKey()
+    const evs = [
+      report('wss://a.example/', NOW - 9 * 86400),
+      report('wss://A.example', NOW - 8 * 86400),
+      report('wss://b.example', NOW - 30 * 86400),
+      report('wss://c.example', NOW - 5 * 86400),
+      report('wss://x.example', NOW, other),
+    ]
+    const pk = evs[0]!.pubkey
+    const p = pool(evs)
+    expect(await countLatest(p, ['wss://r'], pk)).toEqual({ n: 3, complete: true, newest: NOW - 5 * 86400 })
+    // one request, no time bound
+    expect(p.reqs).toEqual([[{ kinds: [30166], authors: [pk] }]])
+    expect(await countLatest(pool([], { complete: false }), ['wss://r'], pk, 20)).toBeNull()
+    expect(await countLatest(pool([]), ['wss://r'], pk)).toEqual({ n: 0, complete: true, newest: null })
+    expect(await countLatest(pool(evs), ['wss://r'], 'nope')).toBeNull()
   })
   it('reads an announcement and reports only monitors the page does not list', async () => {
     const a = sign(10166, NOW, [

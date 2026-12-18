@@ -1,7 +1,8 @@
 // The monitors page's live NIP-66 reads, loaded on demand by MonitorsView (never in the first bundle):
 // - each monitor's newest report (kind 30166), so activity is judged again in the browser with the visitor's
 //   multiplier (domain/monitor-view.ts › monitorState);
-// - how many relays one monitor currently reports (the `?` in the relays column, and a monitor just ticked);
+// - how many relays one monitor currently reports (the `?` in the relays column, and a monitor just ticked); for a
+//   monitor that is not on schedule, how many its last reports cover, whatever their age;
 // - monitors announced (kind 10166) after the snapshot, so the page can add them.
 // Every event's signature is checked. Nothing here throws: a relay that doesn't answer leaves the value unknown.
 import { npubEncode, verifyEvent, type NostrEvent } from 'applesauce-core/helpers'
@@ -104,14 +105,48 @@ export async function countRelays(
     [{ kinds: [KIND_DISCOVERY], authors: [pubkey], since }],
     ms,
   )
+  const { n } = distinctRelays(events, pubkey, since)
+  if (!n && !complete) return null
+  return { n, complete }
+}
+
+/** The distinct relays (`d`) in `pubkey`'s reports at or after `since`, and the newest report's time. */
+function distinctRelays(events: NostrEvent[], pubkey: string, since: number): { n: number; newest: number } {
   const urls = new Set<string>()
+  let newest = 0
   for (const e of events) {
-    if (e.pubkey !== pubkey || e.created_at < since) continue
+    if (e.kind !== KIND_DISCOVERY || e.pubkey !== pubkey || e.created_at < since) continue
     const d = e.tags.find((t) => t[0] === 'd')?.[1]
-    if (d) urls.add(d.trim().toLowerCase().replace(/\/+$/, ''))
+    if (!d) continue
+    urls.add(d.trim().toLowerCase().replace(/\/+$/, ''))
+    newest = Math.max(newest, e.created_at)
   }
-  if (!urls.size && !complete) return null
-  return { n: urls.size, complete }
+  return { n: urls.size, newest }
+}
+
+/**
+ * How many relays a monitor that is not on schedule reported in its last reports, whatever their age: the distinct
+ * relays (`d`) of all its 30166 events (addressable, so a relay keeps one per relay reported). The freshness window
+ * would count 0 for such a monitor, which reads as "reports nothing"; this count is not current, and `newest` (its
+ * newest report, unix s) says how old it is. `complete` and null as for countRelays. A relay that caps how many
+ * events it returns makes the count a lower bound without saying so.
+ */
+export async function countLatest(
+  pool: LivePool,
+  relays: string[],
+  pubkey: string,
+  ms = 10_000,
+): Promise<{ n: number; complete: boolean; newest: number | null } | null> {
+  if (!HEX.test(pubkey)) return null
+  const { events, complete } = await collectOnce(
+    pool,
+    relays,
+    [{ kinds: [KIND_DISCOVERY], authors: [pubkey] }],
+    ms,
+  )
+  const { n, newest } = distinctRelays(events, pubkey, 0)
+  if (!n && !complete) return null
+  return { n, complete, newest: newest || null }
 }
 
 export type Announced = {

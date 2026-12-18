@@ -3,11 +3,18 @@ import { flushSync, mount, tick, unmount } from 'svelte'
 import type { MonitorRow } from '../../table/others'
 
 // the live module is mocked: what the relays answer is the test's choice
-const live = vi.hoisted(() => ({ newest: new Map<string, number>() }))
+const live = vi.hoisted(() => ({
+  newest: new Map<string, number>(),
+  countRelays: vi.fn(async (..._a: unknown[]): Promise<{ n: number; complete: boolean } | null> => null),
+  countLatest: vi.fn(
+    async (..._a: unknown[]): Promise<{ n: number; complete: boolean; newest: number | null } | null> => null,
+  ),
+}))
 vi.mock('./monitors-live.ts', () => ({
   newestReports: async () => live.newest,
   watchAnnouncements: () => () => {},
-  countRelays: async () => null,
+  countRelays: (...a: unknown[]) => live.countRelays(...a),
+  countLatest: (...a: unknown[]) => live.countLatest(...a),
 }))
 import MonitorsView from './MonitorsView.svelte'
 
@@ -48,5 +55,58 @@ describe('monitors view: live activity', () => {
   })
   it('judges again, now, when the relays answered (an old report is overdue now)', async () => {
     expect(await render(new Map([[pk('a'), AT - 60]]))).toBe('overdue')
+  })
+})
+
+describe('monitors view: the `?` count', () => {
+  // `a` is a default (counted at build); `b` (overdue) and `c` (on schedule) are not, so they show `?`
+  async function click(which: 'b' | 'c') {
+    live.newest = new Map()
+    live.countRelays.mockClear().mockResolvedValue({ n: 7, complete: true })
+    live.countLatest
+      .mockClear()
+      .mockResolvedValue({ n: 1234, complete: true, newest: Math.floor(Date.now() / 1000) - 3 * 86400 - 60 })
+    localStorage.clear()
+    history.replaceState(null, '', '/monitors/')
+    document.body.innerHTML = `<div data-table-island-host="monitors" data-monitors="${pk('a')}" data-live="wss://relay.example"></div>`
+    const host = document.querySelector<HTMLElement>('[data-table-island-host]')!
+    const rows = [row('a', AT - 60), row('b', AT - 10 * 86400), row('c', AT - 60)]
+    const app = mount(MonitorsView, { target: host, props: { rows, at: AT } })
+    flushSync()
+    await vi.waitFor(() => expect(host.dataset.monitorsLive).toBe('on'))
+    const hide = host.querySelector<HTMLInputElement>('.mon-hide input[type="checkbox"]')!
+    if (hide.checked) hide.click()
+    flushSync()
+    const tr = host.querySelector<HTMLElement>(`tr[data-pubkey="${pk(which)}"]`)!
+    const q = tr.querySelector<HTMLButtonElement>('button.mon-q')!
+    const qTitle = q.title
+    q.click()
+    await vi.waitFor(() => expect(tr.querySelector('.mon-count button')).toBeNull())
+    await vi.waitFor(() => expect(tr.querySelector('.mon-count [aria-label="counting"]')).toBeNull())
+    const span = tr.querySelector<HTMLElement>('.mon-count span')!
+    const out = { qTitle, text: span.textContent, cls: span.className, title: span.title }
+    unmount(app)
+    return out
+  }
+
+  it("counts an inactive monitor's last reports, whatever their age, and marks the count not current", async () => {
+    const r = await click('b')
+    expect(r.qTitle).toMatch(/last reports \(not current\)/)
+    expect(live.countLatest).toHaveBeenCalledTimes(1)
+    expect(live.countRelays).not.toHaveBeenCalled()
+    expect(r.text).toBe('1,234')
+    expect(r.cls).toContain('muted')
+    expect(r.cls).toContain('mon-stale')
+    expect(r.title).toBe('relays in its last reports (3 days old, not current)')
+  })
+
+  it('counts an active monitor within its window, shown as current', async () => {
+    const r = await click('c')
+    expect(r.qTitle).toMatch(/reports now/)
+    expect(live.countRelays).toHaveBeenCalledTimes(1)
+    expect(live.countLatest).not.toHaveBeenCalled()
+    expect(r.text).toBe('7')
+    expect(r.cls).not.toContain('mon-stale')
+    expect(r.title).toBe('')
   })
 })

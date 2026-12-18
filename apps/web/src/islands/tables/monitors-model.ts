@@ -70,3 +70,16 @@ export function insertionQueue(interacting: () => boolean) {
     size: () => pending.length,
   }
 }
+
+/**
+ * The title of a count taken from an inactive monitor's last reports (not current): "relays in its last reports
+ * (3 days old)". `newest` is its newest report (unix s), `now` in unix s; unknown age says so.
+ */
+export function staleTitle(newest: number | null, now: number): string {
+  if (!newest) return 'relays in its last reports (not current)'
+  const s = Math.max(0, now - newest)
+  const [n, unit] =
+    s >= 86400 ? [Math.round(s / 86400), 'day'] : s >= 3600 ? [Math.round(s / 3600), 'hour'] : [0, '']
+  const age = n ? `${n} ${unit}${n === 1 ? '' : 's'} old` : 'under an hour old'
+  return `relays in its last reports (${age}, not current)`
+}

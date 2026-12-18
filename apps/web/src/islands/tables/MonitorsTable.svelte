@@ -7,6 +7,7 @@
   import { freqLabel, monitorTitle, type MonitorState } from '../../domain/monitor-view.ts'
   import type { MonitorRow } from '../../table/others.ts'
   import SectionGlyph from '../../ui/SectionGlyph.svelte'
+  import { staleTitle } from './monitors-model.ts'
 
   export type RowInfo = {
     state: MonitorState
@@ -20,6 +21,10 @@
     counting: boolean
     /** a live count got no answer */
     failed: boolean
+    /** the count is of an inactive monitor's last reports, whatever their age: not current */
+    stale: boolean
+    /** the newest of those reports (unix s) */
+    staleAt: number | null
     /** a monitor found after the page loaded (appended at the end) */
     fresh: boolean
     lastReport: number | null
@@ -149,13 +154,20 @@
           <td class="muted ellipsis mon-checks">{r.checks.join(' ') || '—'}</td>
           <td class="num mon-count"
             >{#if s.counting}<span class="muted" aria-label="counting">…</span>{:else if s.count != null}<span
-                title={s.partial ? 'at least this many: a relay did not answer in time' : undefined}
-                >{fmtN(s.count)}{s.partial ? '+' : ''}</span
+                class={s.stale ? 'muted mon-stale' : undefined}
+                title={[
+                  s.stale ? staleTitle(s.staleAt, Math.floor(now / 1000)) : '',
+                  s.partial ? 'at least this many: a relay did not answer in time' : '',
+                ]
+                  .filter(Boolean)
+                  .join('; ') || undefined}>{fmtN(s.count)}{s.partial ? '+' : ''}</span
               >{:else}<button
                 class="btn ghost xs mon-q"
                 title={s.failed
                   ? 'no relay answered in time: click to try again'
-                  : 'not counted yet: click to count the relays it reports now'}
+                  : s.state.key === 'on'
+                    ? 'not counted yet: click to count the relays it reports now'
+                    : 'not counted yet: click to count the relays in its last reports (not current)'}
                 aria-label={`count the relays ${title} reports`}
                 onclick={() => onCount(r.pubkey)}>?</button
               >{/if}</td

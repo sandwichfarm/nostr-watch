@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialOrder, insertionQueue, keptRows, relayCount } from './monitors-model'
+import { initialOrder, insertionQueue, keptRows, relayCount, staleTitle } from './monitors-model'
 import type { MonitorRow } from '../../table/others'
 import type { MonitorStateKey } from '../../domain/monitor-view'
 
@@ -97,5 +97,16 @@ describe('insertionQueue', () => {
     expect(q.flush()).toEqual(['x', 'y'])
     expect(q.flush()).toEqual([])
     expect(q.add('z')).toBe(true)
+  })
+})
+
+describe('stale count title', () => {
+  const NOW = 1_800_000_000
+  it('says how old the last reports are, and that they are not current', () => {
+    expect(staleTitle(NOW - 3 * 86400 - 5, NOW)).toBe('relays in its last reports (3 days old, not current)')
+    expect(staleTitle(NOW - 86400, NOW)).toBe('relays in its last reports (1 day old, not current)')
+    expect(staleTitle(NOW - 2 * 3600, NOW)).toBe('relays in its last reports (2 hours old, not current)')
+    expect(staleTitle(NOW - 60, NOW)).toBe('relays in its last reports (under an hour old, not current)')
+    expect(staleTitle(null, NOW)).toBe('relays in its last reports (not current)')
   })
 })

@@ -112,6 +112,12 @@ const kept = rows.filter((r) => used.has(r.pubkey) || isActiveMonitor(r, at, mul
       min-width: 24px;
       padding-inline: 6px;
     }
+    /* a count from an inactive monitor's last reports: not current (its title says how old) */
+    .monitors-host .mon-dt .mon-stale {
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+      cursor: help;
+    }
     .monitors-host .mon-dt .badge.mon-new {
       margin-left: 6px;
     }

@@ -73,6 +73,10 @@
     counting?: boolean
     /** a live count got no answer */
     failed?: boolean
+    /** the count is of an inactive monitor's last reports, not current */
+    stale?: boolean
+    /** its newest report (unix s), when stale */
+    staleAt?: number | null
   }
   let live: Map<string, Live> = $state.raw(new Map())
   const setLive = (pk: string, patch: Live) => {
@@ -194,6 +198,8 @@
       partial: !!l?.partial,
       counting: !!l?.counting,
       failed: !!l?.failed,
+      stale: l?.count != null && !!l.stale,
+      staleAt: l?.staleAt ?? null,
       fresh: appended.includes(r.pubkey) && extra.some((x) => x.pubkey === r.pubkey),
       lastReport: lastOf(r),
     }
@@ -274,13 +280,27 @@
       }),
     ))
 
-  /** Count the relays one monitor reports now (the `?` button, and a monitor just ticked). */
+  /**
+   * Count the relays one monitor reports now (the `?` button, and a monitor just ticked). A monitor that is not on
+   * schedule has nothing in its window, and 0 would read as "reports no relays": its last reports are counted
+   * instead, whatever their age, and shown as not current.
+   */
   async function countNow(pk: string) {
     const r = all.find((x) => x.pubkey === pk)
     if (!r || !relays.length || live.get(pk)?.counting) return
     setLive(pk, { counting: true })
     try {
       const { mod, pool } = await loadLive()
+      if (stateOf(r).key !== 'on') {
+        const old = await mod.countLatest(pool, relays, pk)
+        setLive(
+          pk,
+          old
+            ? { counting: false, count: old.n, partial: !old.complete, stale: true, staleAt: old.newest }
+            : { counting: false, failed: true },
+        )
+        return
+      }
       const res = await mod.countRelays(
         pool,
         relays,
@@ -291,7 +311,9 @@
       )
       setLive(
         pk,
-        res ? { counting: false, count: res.n, partial: !res.complete } : { counting: false, failed: true },
+        res
+          ? { counting: false, count: res.n, partial: !res.complete, stale: false }
+          : { counting: false, failed: true },
       )
     } catch {
       setLive(pk, { counting: false, failed: true })

@@ -60,6 +60,7 @@
   import NappletSlot from '../../napplets/NappletSlot.svelte'
   import { placeOf } from '../../napplets/policy.ts'
   import { byKey, mergePatch, startLive } from './live.ts'
+  import { compareHref, keepSelection, takeSelection } from '../compare/model.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
   import { nip66Since, runStateChain } from '../../sources/state-chain.ts'
@@ -163,7 +164,9 @@
   let total = $state(0)
   let mobile = $state(false) // < 840 px: four columns (js/table.js › MOBILE_COLS)
   let stacked = $state(false) // < 560 px: two-line rows, no header
-  let selected: string[] = $state([])
+  // svelte-ignore state_referenced_locally
+  let selected: string[] = $state(takeSelection(relays)) // Back from /compare/ finds the selection again
+  const compareTo = $derived(compareHref(selected))
   let paused = $state(false)
   let queue: RelayPatch[] = $state([])
   let copied = $state(false)
@@ -1615,7 +1618,12 @@
 </div>
 
 <div class="compare-bar" hidden={!selected.length}>
-  <span class="sel-info">{selected.length} selected (max 4)</span>
-  <button class="btn" disabled title="side-by-side comparison is not built yet">compare</button>
+  <span class="sel-info" id="compare-why"
+    >{selected.length} selected (max 4){#if !compareTo}{' · '}{selected.length < 2
+        ? 'select one more to compare'
+        : 'these addresses can’t be compared'}{/if}</span
+  >
+  {#if compareTo}<a class="btn" href={compareTo} onclick={() => keepSelection(selected)}>compare</a
+    >{:else}<button class="btn" disabled aria-describedby="compare-why">compare</button>{/if}
   <button class="btn ghost" onclick={() => (selected = [])}>clear</button>
 </div>

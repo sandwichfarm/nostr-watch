@@ -19,6 +19,7 @@ describe('routes', () => {
       '/about/',
       '/preferences/',
       '/relays/_/',
+      '/compare/',
     ])
       expect(exists(file(p)), p).toBe(true)
     expect(exists('404.html')).toBe(true)

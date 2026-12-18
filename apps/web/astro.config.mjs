@@ -13,7 +13,7 @@ export default defineConfig({
   site: config.site.url,
   trailingSlash: 'always',
   build: { format: 'directory' },
-  integrations: [svelte(), sitemap(), devTwins],
+  integrations: [svelte(), sitemap({ filter: (page) => new URL(page).pathname !== '/compare/' }), devTwins],
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },
 })

@@ -1,0 +1,51 @@
+---
+// Relays side by side (/compare/?r=wss/relay.damus.io&r=wss/nos.lol). One page for every comparison: the island reads
+// the relays from the address. Kept out of search engines and the sitemap (astro.config.mjs).
+import App from '../../layouts/App.astro'
+import { config } from '../../config/index.ts'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { monitorFill, monitorFreqs } from '../../sources/monitors.ts'
+const snap = getSnapshot()
+---
+
+<App
+  title="Compare relays"
+  description="Nostr relays side by side: state, latency, uptime, software, NIPs, country, operator and access."
+  path="/compare/"
+  section="relays"
+  noindex
+>
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
+    <a href="/relays/">relays</a><span class="sep" aria-hidden="true">/</span><span aria-current="page"
+      >compare</span
+    >
+  </nav>
+  <div class="page-head">
+    <h1 class="px-h1" data-reveal="title">compare relays</h1>
+  </div>
+  <div
+    data-compare-island
+    data-live={config.sources.nip66.relays.join(',')}
+    data-indexers={config.sources.nip66.indexers.join(',')}
+    data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-freqs={monitorFreqs(snap.monitors)}
+    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
+    data-snapshot-at={snap.meta.snapshotAt}
+    data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
+  >
+    <noscript
+      ><p class="muted">
+        comparing relays needs javascript. every relay also has its own page, linked from the relays table.
+      </p></noscript
+    >
+  </div>
+</App>
+
+<script>
+  import { deferIslands } from '../../layouts/idle.ts'
+  deferIslands(
+    '[data-compare-island]',
+    () => import('../../islands/compare/mount.ts').then((m) => m.installCompare()),
+    'now',
+  )
+</script>

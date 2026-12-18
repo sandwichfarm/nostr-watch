@@ -45,7 +45,7 @@ map, and `relays-list: hide`.
   edge (hidden in a tiny frame). Zoom stays between 0.5× and 6×; latitude stops at the map's edge and longitude wraps
   round. Reset goes back to the view a fitted layer (`relay`, `reach`) chose, else the whole world.
 - **Groups:** on the relays, relay, reach and monitors layers, markers closer than about 26 px merge into one with a
-  count; they split as you zoom in (levels at 0.5×, 1×, 2×, 4×). Clicking a group zooms in until it splits; a group
+  count; they split as you zoom in (the level changes near 0.84×, 1.7× and 3.4×); the dots of a group are drawn as its badge. Clicking a group zooms in until it splits; a group
   whose members share one place lists them (each relay opens `relay`; Escape closes the list and the map has focus
   again). The reports layer's beacons never group: a click picks a monitor.
 - **Tooltips:** on hover and on the keyboard's marker, above it, below or beside it, always inside the frame.

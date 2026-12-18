@@ -23,7 +23,7 @@ import { h, s as svg } from '../kit/dom.ts';
 import { displayName, npubOf, who } from '../kit/identity.ts';
 import { indexerEditor, startIndexers } from '../kit/indexers.ts';
 import { decodeGeohash, type LonLat } from '../kit/geo.ts';
-import { createGlobe, reducedMotion } from '../kit/globe/index.ts';
+import { createGlobe, reducedMotion, type Beacon, type GlobePoint } from '../kit/globe/index.ts';
 import { FIBRE_EDGES, fibreRoute } from '../kit/globe/fibre.ts';
 import { bindParams } from '../kit/globe/params.ts';
 import { link, onOpen, openNapplet } from '../kit/links.ts';
@@ -467,11 +467,14 @@ async function showLayer(start = false): Promise<void> {
   else if (!start) app.status('');
 }
 
+/** The layer's points and beacons; those merged into a group are drawn as its badge, not each on its own (regroup). */
+let plotPoints: GlobePoint[] = [];
+let plotBeacons: Beacon[] = [];
 function paintPlot(): void {
   if (!plotted) return;
   const marker = /^#[0-9a-f]{6}$/i.test(now.marker) ? now.marker : undefined;
-  globe.setPoints(plotted.relays.map((r) => ({ id: r.url, at: r.at, color: now.tint ? relayHex(r.url, scheme()) : 'primary', exact: true, alpha: { online: 1, stale: 0.65, offline: 0.35 }[r.state], size: now.pointSize * (plotted!.fit ? 1.8 : 1) })));
-  globe.setBeacons([...plotted.monitors].map(([id, at]) => ({ id, at, color: marker })));
+  globe.setPoints(plotPoints = plotted.relays.map((r) => ({ id: r.url, at: r.at, color: now.tint ? relayHex(r.url, scheme()) : 'primary', exact: true, alpha: { online: 1, stale: 0.65, offline: 0.35 }[r.state], size: now.pointSize * (plotted!.fit ? 1.8 : 1) })));
+  globe.setBeacons(plotBeacons = [...plotted.monitors].map(([id, at]) => ({ id, at, color: marker })));
   marksDirty = true;
 }
 
@@ -557,10 +560,17 @@ function regroup(): void {
   const marks = currentMarks();
   // the reports layer's few beacons never group: a click picks a monitor
   groups = plotted ? groupMarks(marks, level, base) : ungrouped(marks);
-  if (focusId && !groups.some((g) => g.id === focusId)) focusId = (focusMember && groupOf(groups, focusMember)?.id) || null;
+  if (plotted) {
+    const lone = new Set(groups.filter((g) => g.members.length === 1).map((g) => g.id));
+    globe.setPoints(plotPoints.filter((p) => lone.has(p.id)));
+    globe.setBeacons(plotBeacons.filter((b) => lone.has(b.id)));
+  }
+  const was = focusId;
   stage.dataset.groups = String(groups.filter((g) => g.members.length > 1).length);
   stage.dataset.level = String(level);
   drawMarks();
+  // the keyboard's marker in its new group: its tooltip and what is said follow
+  if (was) focus((focusMember && groupOf(groups, focusMember)?.id) || (groups.some((g) => g.id === was) ? was : null));
 }
 
 type Drawn = { el: SVGGElement; at: LonLat; id: string };
@@ -704,9 +714,15 @@ function openList(g: Group): void {
   (groupList.querySelector<HTMLElement>('button.mg-item') ?? close).focus();
 }
 
-function closeList(): boolean {
+/** `restore`: the keyboard's marker and the map's focus come back (not when a click on the map closed it). */
+function closeList(restore = true): boolean {
   if (groupList.hidden) return false;
   groupList.hidden = true;
+  if (!restore) {
+    listFor = null;
+    applyPause();
+    return true;
+  }
   if (listFor) {
     focusMember = listFor.members[0].id;
     focus(listFor.id);
@@ -731,6 +747,7 @@ function focus(id: string | null): void {
   applyPause();
   const p = g ? onScreen.get(g.id) : undefined;
   if (g && p) {
+    delete tip.dataset.for;
     showTip(g, p, 'key');
     const { name, lines, hint } = describe(g);
     said.textContent = [name, ...lines].join(', ') + (hint ? `. ${hint}.` : '.');
@@ -777,7 +794,8 @@ stage.addEventListener('keydown', (event) => {
   }
 });
 stage.addEventListener('blur', () => {
-  if (tip.dataset.via === 'key') tip.hidden = true;
+  // focus gone into the list keeps the marker; gone anywhere else lets it go
+  if (groupList.hidden) focus(null);
 });
 stage.addEventListener('dblclick', (event) => {
   const box = stage.getBoundingClientRect();
@@ -792,7 +810,7 @@ zoomReset.addEventListener('click', resetMap);
 
 globe.onPick((id, x, y) => {
   if (!picker.hidden) showPicker(false);
-  if (!groupList.hidden) closeList();
+  if (!groupList.hidden) closeList(false);
   const g = groupAt(id, x, y);
   if (!g) return;
   if (g.members.length > 1) act(g);

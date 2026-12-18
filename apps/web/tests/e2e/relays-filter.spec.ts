@@ -35,8 +35,9 @@ test.describe('relays island', () => {
     await expect(page.getByRole('img', { name: /histogram/ })).toBeVisible()
     await page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'map' }).click()
     await expect(page.locator('.map[data-map-panel] .napplet-slot')).toBeVisible()
-    await page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'globe' }).click()
-    await expect(page.locator('.napplet-pane .napplet-slot')).toBeVisible()
+    await expect(
+      page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'globe' }),
+    ).toHaveCount(0)
     await page.getByRole('group', { name: 'view' }).getByRole('button', { name: 'table' }).click()
     await page.getByRole('button', { name: 'columns' }).click()
     await page.getByRole('checkbox', { name: /^state/ }).uncheck()

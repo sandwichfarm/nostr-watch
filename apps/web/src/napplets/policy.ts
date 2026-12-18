@@ -251,7 +251,8 @@ function configLook(
   monitors: readonly string[],
   places: string,
 ): Record<string, unknown> {
-  if (look === 'panel') return { layer: 'relays', toolbar: false, legend: false, texture: false }
+  // the relays and monitors map views keep the napplet's toolbar: its own flat/globe selector is the only one
+  if (look === 'panel') return { layer: 'relays', legend: false, texture: false }
   if (look === 'relay' && focusRelay(relay))
     return {
       layer: 'relay',
@@ -265,7 +266,6 @@ function configLook(
     return {
       layer: 'monitors',
       monitors: focusMonitors(monitors.join(',')).join(','),
-      toolbar: false,
       legend: false,
       texture: false,
     }

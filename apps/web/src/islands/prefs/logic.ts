@@ -254,22 +254,6 @@ export const PANEL: readonly PanelGroup[] = [
     ],
   },
   {
-    id: 'home',
-    label: 'home',
-    rows: [
-      {
-        key: NAPPLET_ROW,
-        label: 'monitors panel',
-        desc: 'how the monitor-globe napplet starts in the home monitors panel. a NIP-5D napplet that also works in other shells.',
-        kind: 'napplet',
-        options: [
-          ['flat', 'flat map'],
-          ['globe', 'globe'],
-        ],
-      },
-    ],
-  },
-  {
     id: 'nip66',
     label: 'nip-66',
     rows: [

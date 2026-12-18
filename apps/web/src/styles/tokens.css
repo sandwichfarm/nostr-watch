@@ -15,18 +15,29 @@
   --font-label: var(--font-num);
   --font-data: var(--font-num); /* r1 name, kept for code that still says data */
   --font-prose: var(--font-ui);
-  --w-display: 600; --track-display: -0.015em; --track-label: .07em;
-  --fs-ui: 13px;     --lh-ui: 18px;
-  --fs-label: 10.5px; --lh-label: 12px;
-  --fs-h2: 15px;     --lh-h2: 20px;
-  --fs-kpi: 26px;    --lh-kpi: 28px;
-  --fs-h1: 20px;     --lh-h1: 24px;
+  --w-display: 600;
+  --track-display: -0.015em;
+  --track-label: 0.07em;
+  --fs-ui: 13px;
+  --lh-ui: 18px;
+  --fs-label: 10.5px;
+  --lh-label: 12px;
+  --fs-h2: 15px;
+  --lh-h2: 20px;
+  --fs-kpi: 26px;
+  --lh-kpi: 28px;
+  --fs-h1: 20px;
+  --lh-h1: 24px;
   --fs-display: 32px;
 
   /* layout */
   --unit: 4px;
   /* spacing scale (r2, napplet-dense): 4 · 8 · 12 · 16 · 24 */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
   --gutter: 12px;
   --card-pad: var(--sp-3);
   --section-gap: var(--sp-4);
@@ -40,25 +51,56 @@
 
   /* density (compact default on fine pointers, U2) */
   --row-h: 28px;
-  --fs-data: 12.5px; --lh-data: 17px;
+  --fs-data: 12.5px;
+  --lh-data: 17px;
   --control-h: 28px;
   --tile-pad: var(--card-pad);
   --status-h: 24px;
 
   /* motion */
-  --dur-xs: 120ms; --dur-s: 220ms; --dur-m: 420ms; --dur-l: 800ms;
-  --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --ease-inout: cubic-bezier(.45, 0, .55, 1);
-  --ease-data: cubic-bezier(.2, .8, .2, 1);
-  --stagger-item: 12ms; --stagger-group: 60ms; --offset-y: 8px;
+  --dur-xs: 120ms;
+  --dur-s: 220ms;
+  --dur-m: 420ms;
+  --dur-l: 800ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-inout: cubic-bezier(0.45, 0, 0.55, 1);
+  --ease-data: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --stagger-item: 12ms;
+  --stagger-group: 60ms;
+  --offset-y: 8px;
 }
-@media (min-width: 721px) { :root { --gutter: 16px; } }
-@media (max-width: 559px) { :root { --card-pad: 10px; } }
-@media (pointer: coarse) { :root:not([data-density]) { --row-h: 36px; --fs-data: 13.5px; --lh-data: 20px; --control-h: 32px; --tile-pad: var(--card-pad); --status-h: 30px; } }
-:root[data-density='comfortable'] { --row-h: 36px; --fs-data: 13.5px; --lh-data: 20px; --control-h: 32px; --tile-pad: var(--card-pad); --status-h: 30px; }
+@media (min-width: 721px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+@media (max-width: 559px) {
+  :root {
+    --card-pad: 10px;
+  }
+}
+@media (pointer: coarse) {
+  :root:not([data-density]) {
+    --row-h: 36px;
+    --fs-data: 13.5px;
+    --lh-data: 20px;
+    --control-h: 32px;
+    --tile-pad: var(--card-pad);
+    --status-h: 30px;
+  }
+}
+:root[data-density='comfortable'] {
+  --row-h: 36px;
+  --fs-data: 13.5px;
+  --lh-data: 20px;
+  --control-h: 32px;
+  --tile-pad: var(--card-pad);
+  --status-h: 30px;
+}
 
 /* ---- dark (default) ---- */
-:root, :root[data-scheme='dark'] {
+:root,
+:root[data-scheme='dark'] {
   --bg: #05090b;
   --fg: #c9f5d9;
   --primary: #39ff88;
@@ -70,72 +112,244 @@
   --rule: color-mix(in srgb, var(--fg) 8%, transparent);
   --muted: #7f9a8a;
   --faint: #4b5f55;
-  --warn: #ffb000; --bad: #ff4d6d;
-  --primary-text: #39ff88; --live-text: #3ee8ff; --warn-text: #ffb000; --bad-text: #ff6b85;
-  --state-online: #39ff88; --state-stale: #ffb000; --state-offline: #ff4d6d; --state-dead: #5d7166;
-  --net-clearnet: #d4e0da; --net-tor: #b48cff; --net-i2p: #6aa8ff; --net-loki: #ff7ad9; --net-fips: #e8e36a;
-  --mark-lit: #39ff88; --mark-live: #3ee8ff; --mark-dim: #14462c; --mark-off: #0d2117; --mark-word: #c9f5d9;
+  --warn: #ffb000;
+  --bad: #ff4d6d;
+  --primary-text: #39ff88;
+  --live-text: #3ee8ff;
+  --warn-text: #ffb000;
+  --bad-text: #ff6b85;
+  --state-online: #39ff88;
+  --state-stale: #ffb000;
+  --state-offline: #ff4d6d;
+  --state-dead: #5d7166;
+  --net-clearnet: #d4e0da;
+  --net-tor: #b48cff;
+  --net-i2p: #6aa8ff;
+  --net-loki: #ff7ad9;
+  --net-fips: #e8e36a;
+  --mark-lit: #39ff88;
+  --mark-live: #3ee8ff;
+  --mark-dim: #14462c;
+  --mark-off: #0d2117;
+  --mark-word: #c9f5d9;
   --glow: 0 0 6px color-mix(in srgb, var(--primary) 55%, transparent);
   --glow-live: 0 0 8px color-mix(in srgb, var(--live) 60%, transparent);
   --glow-filter: drop-shadow(0 0 2px color-mix(in srgb, var(--primary) 45%, transparent));
-  --scan-opacity: .045;
-  --overlay: rgb(0 0 0 / .55);
+  --scan-opacity: 0.045;
+  --overlay: rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
 /* ---- light (a full peer) ---- */
 @media (prefers-color-scheme: light) {
   :root:not([data-scheme='dark']) {
-    --bg: #f3f6f2; --fg: #10241a; --primary: #0a8a45; --live: #0077a8;
+    --bg: #f3f6f2;
+    --fg: #10241a;
+    --primary: #0a8a45;
+    --live: #0077a8;
     --accent: color-mix(in srgb, var(--primary) 30%, #0069a0);
-    --surface: #ffffff; --surface-2: #e9eee9;
-    --border: color-mix(in srgb, var(--fg) 16%, transparent); --rule: color-mix(in srgb, var(--fg) 9%, transparent);
-    --muted: #4f5f56; --faint: #8a978f;
-    --warn: #a86300; --bad: #c4183c;
-    --primary-text: #08763b; --live-text: #006a96; --warn-text: #8f5400; --bad-text: #b0122f;
-    --state-online: #0a8a45; --state-stale: #a86300; --state-offline: #c4183c; --state-dead: #7b8a81;
-    --net-clearnet: #33433b; --net-tor: #6a3fc4; --net-i2p: #1f4fb8; --net-loki: #a8237e; --net-fips: #6f6a00;
-    --mark-lit: #0a8a45; --mark-live: #0077a8; --mark-dim: #bcd3c3; --mark-off: #dde7df; --mark-word: #10241a;
-    --glow: none; --glow-live: none; --glow-filter: none; --scan-opacity: 0; --overlay: rgb(16 36 26 / .28);
+    --surface: #ffffff;
+    --surface-2: #e9eee9;
+    --border: color-mix(in srgb, var(--fg) 16%, transparent);
+    --rule: color-mix(in srgb, var(--fg) 9%, transparent);
+    --muted: #4f5f56;
+    --faint: #8a978f;
+    --warn: #a86300;
+    --bad: #c4183c;
+    --primary-text: #08763b;
+    --live-text: #006a96;
+    --warn-text: #8f5400;
+    --bad-text: #b0122f;
+    --state-online: #0a8a45;
+    --state-stale: #a86300;
+    --state-offline: #c4183c;
+    --state-dead: #7b8a81;
+    --net-clearnet: #33433b;
+    --net-tor: #6a3fc4;
+    --net-i2p: #1f4fb8;
+    --net-loki: #a8237e;
+    --net-fips: #6f6a00;
+    --mark-lit: #0a8a45;
+    --mark-live: #0077a8;
+    --mark-dim: #bcd3c3;
+    --mark-off: #dde7df;
+    --mark-word: #10241a;
+    --glow: none;
+    --glow-live: none;
+    --glow-filter: none;
+    --scan-opacity: 0;
+    --overlay: rgb(16 36 26 / 0.28);
     color-scheme: light;
   }
 }
 :root[data-scheme='light'] {
-  --bg: #f3f6f2; --fg: #10241a; --primary: #0a8a45; --live: #0077a8;
+  --bg: #f3f6f2;
+  --fg: #10241a;
+  --primary: #0a8a45;
+  --live: #0077a8;
   --accent: color-mix(in srgb, var(--primary) 30%, #0069a0);
-  --surface: #ffffff; --surface-2: #e9eee9;
-  --border: color-mix(in srgb, var(--fg) 16%, transparent); --rule: color-mix(in srgb, var(--fg) 9%, transparent);
-  --muted: #4f5f56; --faint: #8a978f;
-  --warn: #a86300; --bad: #c4183c;
-  --primary-text: #08763b; --live-text: #006a96; --warn-text: #8f5400; --bad-text: #b0122f;
-  --state-online: #0a8a45; --state-stale: #a86300; --state-offline: #c4183c; --state-dead: #7b8a81;
-  --net-clearnet: #33433b; --net-tor: #6a3fc4; --net-i2p: #1f4fb8; --net-loki: #a8237e; --net-fips: #6f6a00;
-  --mark-lit: #0a8a45; --mark-live: #0077a8; --mark-dim: #bcd3c3; --mark-off: #dde7df; --mark-word: #10241a;
-  --glow: none; --glow-live: none; --glow-filter: none; --scan-opacity: 0; --overlay: rgb(16 36 26 / .28);
+  --surface: #ffffff;
+  --surface-2: #e9eee9;
+  --border: color-mix(in srgb, var(--fg) 16%, transparent);
+  --rule: color-mix(in srgb, var(--fg) 9%, transparent);
+  --muted: #4f5f56;
+  --faint: #8a978f;
+  --warn: #a86300;
+  --bad: #c4183c;
+  --primary-text: #08763b;
+  --live-text: #006a96;
+  --warn-text: #8f5400;
+  --bad-text: #b0122f;
+  --state-online: #0a8a45;
+  --state-stale: #a86300;
+  --state-offline: #c4183c;
+  --state-dead: #7b8a81;
+  --net-clearnet: #33433b;
+  --net-tor: #6a3fc4;
+  --net-i2p: #1f4fb8;
+  --net-loki: #a8237e;
+  --net-fips: #6f6a00;
+  --mark-lit: #0a8a45;
+  --mark-live: #0077a8;
+  --mark-dim: #bcd3c3;
+  --mark-off: #dde7df;
+  --mark-word: #10241a;
+  --glow: none;
+  --glow-live: none;
+  --glow-filter: none;
+  --scan-opacity: 0;
+  --overlay: rgb(16 36 26 / 0.28);
   color-scheme: light;
 }
 
 /* ---- font pairings (?font=, preferences › appearance › type). geist is the r2 default. ---- */
-:root[data-font='inter'], .specimen[data-font='inter'] { --font-ui: 'Inter', system-ui, sans-serif; --font-num: 'Inter', system-ui, sans-serif; --track-display: -0.02em; }
-:root[data-font='plex'], .specimen[data-font='plex'] { --font-ui: 'IBM Plex Sans', system-ui, sans-serif; --font-num: 'IBM Plex Mono', ui-monospace, monospace; --track-display: -0.01em; }
-:root[data-font='jetbrains'], .specimen[data-font='jetbrains'] { --font-ui: 'JetBrains Mono', ui-monospace, monospace; --font-num: 'JetBrains Mono', ui-monospace, monospace; --fs-ui: 12.5px; --w-display: 500; --track-display: 0; }
-:root[data-font='commit'], .specimen[data-font='commit'] { --font-ui: 'Commit Mono', ui-monospace, monospace; --font-num: 'Commit Mono', ui-monospace, monospace; --fs-ui: 12.5px; --w-display: 500; --track-display: 0; }
-:root[data-font='martian'], .specimen[data-font='martian'] { --font-ui: 'Martian Mono', ui-monospace, monospace; --font-num: 'Martian Mono', ui-monospace, monospace; --fs-ui: 11.5px; --fs-data: 11.5px; --w-display: 500; --track-display: -0.01em; }
-:root[data-font='fragment'], .specimen[data-font='fragment'] { --font-ui: 'Inter', system-ui, sans-serif; --font-num: 'Fragment Mono', ui-monospace, monospace; --track-display: -0.02em; }
+:root[data-font='inter'],
+.specimen[data-font='inter'] {
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-num: 'Inter', system-ui, sans-serif;
+  --track-display: -0.02em;
+}
+:root[data-font='plex'],
+.specimen[data-font='plex'] {
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, monospace;
+  --track-display: -0.01em;
+}
+:root[data-font='jetbrains'],
+.specimen[data-font='jetbrains'] {
+  --font-ui: 'JetBrains Mono', ui-monospace, monospace;
+  --font-num: 'JetBrains Mono', ui-monospace, monospace;
+  --fs-ui: 12.5px;
+  --w-display: 500;
+  --track-display: 0;
+}
+:root[data-font='commit'],
+.specimen[data-font='commit'] {
+  --font-ui: 'Commit Mono', ui-monospace, monospace;
+  --font-num: 'Commit Mono', ui-monospace, monospace;
+  --fs-ui: 12.5px;
+  --w-display: 500;
+  --track-display: 0;
+}
+:root[data-font='martian'],
+.specimen[data-font='martian'] {
+  --font-ui: 'Martian Mono', ui-monospace, monospace;
+  --font-num: 'Martian Mono', ui-monospace, monospace;
+  --fs-ui: 11.5px;
+  --fs-data: 11.5px;
+  --w-display: 500;
+  --track-display: -0.01em;
+}
+:root[data-font='fragment'],
+.specimen[data-font='fragment'] {
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-num: 'Fragment Mono', ui-monospace, monospace;
+  --track-display: -0.02em;
+}
 /* the type lab scopes a pairing to one specimen; the derived roles are re-declared so they follow it */
-.specimen { --font-display: var(--font-ui); --font-label: var(--font-num); --font-data: var(--font-num); --font-prose: var(--font-ui); --w-display: 600; --track-display: -0.015em; font-family: var(--font-ui); font-size: var(--fs-ui); line-height: var(--lh-ui); }
-.specimen[data-font='geist'] { --font-ui: 'Geist', system-ui, sans-serif; --font-num: 'Geist Mono', ui-monospace, monospace; }
+.specimen {
+  --font-display: var(--font-ui);
+  --font-label: var(--font-num);
+  --font-data: var(--font-num);
+  --font-prose: var(--font-ui);
+  --w-display: 600;
+  --track-display: -0.015em;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+.specimen[data-font='geist'] {
+  --font-ui: 'Geist', system-ui, sans-serif;
+  --font-num: 'Geist Mono', ui-monospace, monospace;
+}
 /* heading face (?display=): sans = the pairing's ui face; the pixel faces only at whole-pixel sizes */
-:root[data-display='departure'], .specimen[data-display='departure'] { --font-display: 'Departure Mono', monospace; --w-display: 400; --track-display: 0; --fs-h1: 22px; --lh-h1: 22px; --fs-kpi: 22px; --lh-kpi: 22px; --fs-h2: 11px; --lh-h2: 11px; }
-:root[data-display='geist-pixel'], .specimen[data-display='geist-pixel'] { --font-display: 'Geist Pixel Square', monospace; --w-display: 400; --track-display: 0; --fs-h1: 24px; --lh-h1: 24px; --fs-kpi: 24px; --lh-kpi: 24px; --fs-h2: 16px; --lh-h2: 16px; }
-:root[data-display='silkscreen'], .specimen[data-display='silkscreen'] { --font-display: 'Silkscreen', monospace; --w-display: 400; --track-display: 0; --fs-h1: 16px; --lh-h1: 20px; --fs-kpi: 24px; --lh-kpi: 24px; --fs-h2: 8px; --lh-h2: 12px; }
+:root[data-display='departure'],
+.specimen[data-display='departure'] {
+  --font-display: 'Departure Mono', monospace;
+  --w-display: 400;
+  --track-display: 0;
+  --fs-h1: 22px;
+  --lh-h1: 22px;
+  --fs-kpi: 22px;
+  --lh-kpi: 22px;
+  --fs-h2: 11px;
+  --lh-h2: 11px;
+}
+:root[data-display='geist-pixel'],
+.specimen[data-display='geist-pixel'] {
+  --font-display: 'Geist Pixel Square', monospace;
+  --w-display: 400;
+  --track-display: 0;
+  --fs-h1: 24px;
+  --lh-h1: 24px;
+  --fs-kpi: 24px;
+  --lh-kpi: 24px;
+  --fs-h2: 16px;
+  --lh-h2: 16px;
+}
+:root[data-display='silkscreen'],
+.specimen[data-display='silkscreen'] {
+  --font-display: 'Silkscreen', monospace;
+  --w-display: 400;
+  --track-display: 0;
+  --fs-h1: 16px;
+  --lh-h1: 20px;
+  --fs-kpi: 24px;
+  --lh-kpi: 24px;
+  --fs-h2: 8px;
+  --lh-h2: 12px;
+}
 
 /* ---- relay colours: the old site's hues, re-normalised per theme (see core.js relayColor) ---- */
-:root { --rc-s: 62%; --rc-l: 72%; }
-:root[data-scheme='light'] { --rc-s: 50%; --rc-l: 27%; }
-@media (prefers-color-scheme: light) { :root:not([data-scheme='dark']) { --rc-s: 50%; --rc-l: 27%; } }
+:root {
+  --rc-s: 62%;
+  --rc-l: 72%;
+}
+:root[data-scheme='light'] {
+  --rc-s: 50%;
+  --rc-l: 27%;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-scheme='dark']) {
+    --rc-s: 50%;
+    --rc-l: 27%;
+  }
+}
 
 /* ---- the relay flash (ported verbatim from apps/gui, see table.js) ---- */
-@property --flash-bg { syntax: '<color>'; inherits: true; initial-value: rgb(238 130 238 / 0); }
-:root { --flash-violet: 238 130 238; --flash-text: #f0a0f0; }
-:root[data-scheme='light'] { --flash-text: #9b2f9b; }
-@media (prefers-color-scheme: light) { :root:not([data-scheme='dark']) { --flash-text: #9b2f9b; } }
+@property --flash-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(238 130 238 / 0);
+}
+:root {
+  --flash-violet: 238 130 238;
+  --flash-text: #f0a0f0;
+}
+:root[data-scheme='light'] {
+  --flash-text: #9b2f9b;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-scheme='dark']) {
+    --flash-text: #9b2f9b;
+  }
+}

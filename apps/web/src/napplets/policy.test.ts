@@ -117,7 +117,6 @@ describe('napplet policy', () => {
     expect(configFor('flat', 'panel')).toEqual({
       projection: 'flat',
       layer: 'relays',
-      toolbar: false,
       legend: false,
       texture: false,
     })
@@ -141,7 +140,6 @@ describe('napplet policy', () => {
     expect(configFor('globe', 'panel', null, [], null, '', '0')).toEqual({
       projection: 'globe',
       layer: 'relays',
-      toolbar: false,
       legend: false,
       texture: false,
       tint: false,
@@ -278,7 +276,6 @@ describe('napplet policy', () => {
       projection: 'flat',
       layer: 'monitors',
       monitors: `${a},${b}`,
-      toolbar: false,
       legend: false,
       texture: false,
     })
@@ -374,7 +371,6 @@ describe('napplet policy', () => {
     ).toEqual({
       projection: 'globe',
       layer: 'relays',
-      toolbar: false,
       legend: false,
       texture: false,
       filter: 'eu',

@@ -3,12 +3,9 @@
   // NAP-CONFIG), remembered per slot id, switched live and re-themed live (NAP-THEME) from the page's skin colours.
   import { onMount, untrack } from 'svelte'
   import {
-    PROJECTIONS,
-    readSlot,
     shellSrc,
     toHex,
     overPage,
-    writeSlot,
     type Look,
     type PageSettings,
     type Projection,
@@ -19,7 +16,8 @@
     id = 'monitors',
     initial = 'flat' as Projection,
     label = 'monitors',
-    // chrome: the map/globe switcher row (home); a page with its own view switcher turns it off.
+    // chrome: the napplet badge row above the frame; a bare panel turns it off. Flat or globe is the napplet's own
+    // selector (its toolbar): the page only gives the starting projection.
     // fill: the slot fills its pane (mockups components.css › .napplet-slot.fill).
     chrome = true,
     fill = false,
@@ -50,9 +48,8 @@
     compact?: boolean
     settings?: PageSettings
   } = $props()
-  const store = typeof localStorage === 'undefined' ? null : localStorage
-  // Seeded once from the props (and the remembered choice); later switches go through choose().
-  let current = $state<Projection>(untrack(() => readSlot(store, id, initial)))
+  // the starting projection; the napplet's own selector switches (and remembers) it from there
+  const current: Projection = untrack(() => initial)
   let frame: HTMLIFrameElement | undefined = $state()
   let host: HTMLDivElement | undefined = $state()
   let src = $state('')
@@ -107,18 +104,6 @@
     }
   }
 
-  /**
-   * Switch the view (the slot's own tabs, or a page's switch wired by mount.ts › data-switch). The shell starts
-   * monitor-globe with the projection as its first NAP-CONFIG push: a live push would be remembered as the
-   * visitor's own setting and carried into every other slot, so the slot reloads instead.
-   */
-  export function choose(name: Projection) {
-    if (name === current) return
-    current = name
-    writeSlot(store, id, name)
-    src = shellSrc(name, pageTheme(), look, relay, monitors, places, settings)
-  }
-
   // a new look or page context (the table's filter, …) restarts the napplet with it in its first NAP-CONFIG push
   $effect(() => {
     const next = shellSrc(current, untrack(pageTheme), look, relay, monitors, places, settings)
@@ -159,16 +144,7 @@
   data-napplet-slot={id}
   data-current={current}
 >
-  {#if chrome}<div class="slot-switch" role="tablist" aria-label={`${label} view`}>
-      {#each PROJECTIONS as name (name)}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={name === current}
-          class:on={name === current}
-          onclick={() => choose(name)}>{name === 'flat' ? 'map' : 'globe'}</button
-        >
-      {/each}
+  {#if chrome}<div class="slot-switch">
       <span class="badge" title="NIP-5D napplet">napplet</span>
     </div>{/if}
   {#if src}
@@ -196,19 +172,6 @@
     gap: 4px;
     align-items: center;
     padding-bottom: 8px;
-  }
-  .slot-switch button {
-    font: inherit;
-    padding: 2px 8px;
-    border-radius: var(--radius-sm, 4px);
-    background: transparent;
-    color: var(--muted, inherit);
-    border: 0;
-    cursor: pointer;
-  }
-  .slot-switch button.on {
-    color: var(--fg);
-    background: var(--surface-2);
   }
   .badge {
     margin-left: auto;

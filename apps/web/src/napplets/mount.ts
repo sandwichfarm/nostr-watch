@@ -7,33 +7,6 @@ import { adoptLate } from '../motion/router.ts'
 
 const mounted = new Map<Element, ReturnType<typeof mount>>()
 
-/**
- * A page's own map/globe switch for a slot (home's `.seg-ctl.xs` in the panel head): `data-switch` names the id of
- * a group of `button[data-projection]` (flat|globe). A click switches the slot's projection live (remembered, as
- * the slot's own tabs are) and the pressed button follows the slot's current view.
- */
-function wireSwitch(el: HTMLElement): void {
-  const group = el.dataset.switch ? document.getElementById(el.dataset.switch) : null
-  if (!group) return
-  const buttons = [...group.querySelectorAll<HTMLButtonElement>('button[data-projection]')]
-  const press = (name: string | undefined) =>
-    buttons.forEach((b) =>
-      b.setAttribute('aria-pressed', String(projectionOf(b.dataset.projection) === name)),
-    )
-  press(el.querySelector<HTMLElement>('[data-napplet-slot]')?.dataset.current)
-  for (const b of buttons) {
-    if (b.dataset.wired) continue
-    b.dataset.wired = 'on'
-    b.addEventListener('click', () => {
-      const view = projectionOf(b.dataset.projection)
-      if (!el.isConnected || !view) return
-      const app = mounted.get(el) as unknown as { choose(n: Projection): void } | undefined
-      app?.choose(view)
-      press(view)
-    })
-  }
-}
-
 export function mountSlots(root: ParentNode = document): number {
   for (const [el, app] of mounted) if (!el.isConnected) (unmount(app), mounted.delete(el))
   let n = 0
@@ -61,7 +34,6 @@ export function mountSlots(root: ParentNode = document): number {
         },
       }),
     )
-    wireSwitch(el)
     flushSync() // onMount and its first render run now, so the enter adopts the island's real DOM
     adoptLate(el)
     n++

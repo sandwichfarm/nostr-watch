@@ -2,7 +2,7 @@
 import { emptyFilter, sanitizeNode, type FieldLike, type Group } from './query.ts'
 import type { Sort } from './engine.ts'
 
-export const VIEWS = ['table', 'cards', 'map', 'globe', 'charts'] as const
+export const VIEWS = ['table', 'cards', 'map', 'charts'] as const
 export type View = (typeof VIEWS)[number]
 export type TableState = {
   filter: Group
@@ -72,7 +72,9 @@ export function decodeState<R>(
     if (ok.length) s.cols = [...new Set(ok)]
   }
   const view = get('view')
-  if (view && (VIEWS as readonly string[]).includes(view)) s.view = view as View
+  // one map view hosts monitor-globe, whose own selector picks flat or globe: an old ?view=globe link opens it
+  if (view === 'globe') s.view = 'map'
+  else if (view && (VIEWS as readonly string[]).includes(view)) s.view = view as View
   const preset = get('preset')
   if (preset && /^[a-z0-9-]{1,40}$/.test(preset)) s.preset = preset
   s.q = (get('q') ?? '').slice(0, 128)

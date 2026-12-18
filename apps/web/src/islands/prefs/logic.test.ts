@@ -20,15 +20,7 @@ import { invert, shouldMorph } from '../shell/morph-logic.ts'
 
 describe('prefs UI logic', () => {
   it('lays out the registry in the mockup groups: every key once, a row or knowingly none', () => {
-    expect(PANEL.map((g) => g.id)).toEqual([
-      'appearance',
-      'motion',
-      'data',
-      'home',
-      'nip66',
-      'storage',
-      'a11y',
-    ])
+    expect(PANEL.map((g) => g.id)).toEqual(['appearance', 'motion', 'data', 'nip66', 'storage', 'a11y'])
     const keys = PANEL.flatMap((g) => g.rows.map((r) => r.key))
     expect(new Set(keys).size).toBe(keys.length)
     const regKeys = (REGISTRY as readonly PrefDef[]).map((d) => d.key)
@@ -48,7 +40,6 @@ describe('prefs UI logic', () => {
       'data',
       'appearance',
       'motion',
-      'home',
       'nip66',
       'storage',
       'a11y',

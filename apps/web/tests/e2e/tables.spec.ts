@@ -211,7 +211,7 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
     { timeout: 15_000 },
   )
   await expect(shell.frameLocator('#frame iframe').locator('#app')).toHaveAttribute('data-layer', 'monitors')
-  await expect(shell.frameLocator('#frame iframe').getByRole('toolbar')).toBeHidden()
+  await expect(shell.frameLocator('#frame iframe').getByTestId('projections')).toBeVisible()
   await page.getByRole('button', { name: 'table', exact: true }).click()
   await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
 })

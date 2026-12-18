@@ -169,16 +169,6 @@ describe('PrefsPanel', () => {
     expect(prefs().get('sources.enabled')).toEqual(['nip66', 'rest', 'cvm'])
   })
 
-  it('the home monitors panel row writes the napplet slot the home page reads', async () => {
-    const { container } = render(PrefsPanel)
-    const home = row(container, 'home.napplet')
-    await fireEvent.click(home.querySelectorAll('.seg-ctl button')[1]!)
-    expect(JSON.parse(localStorage.getItem(SLOT_KEY)!)).toEqual({ home: 'globe' })
-    expect(home.querySelectorAll('.seg-ctl button')[1]!.getAttribute('aria-pressed')).toBe('true')
-    await fireEvent.click(home.querySelector('.reset')!)
-    expect(JSON.parse(localStorage.getItem(SLOT_KEY)!)).toEqual({ home: 'flat' })
-  })
-
   it('monitors: auto clears a custom selection; custom with none chosen goes to the monitors page', async () => {
     prefs().set('monitors.selected', ['a'.repeat(64)])
     const { container } = render(PrefsPanel)

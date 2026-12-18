@@ -53,3 +53,43 @@
 .mg-legend .offline { background: var(--fg); opacity: .35; }
 @container (max-width: 360px) { .mg-legend { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mg-chosen.cycling::after { animation: none; content: none; } }
+
+/* the map's own layer above the canvas: groups, rings, the keyboard's marker (src/groups.ts, src/seen.ts) */
+.globe-stage:focus { outline: none; }
+.globe-stage:focus-visible { outline: 1px solid var(--primary); outline-offset: -1px; }
+.mg-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: hidden; }
+.mg-marks circle { fill: none; vector-effect: non-scaling-stroke; }
+.mg-group circle { fill: color-mix(in srgb, var(--bg) 78%, transparent); stroke: var(--primary); stroke-width: 1.2; }
+.mg-group-monitor circle { stroke: var(--accent); }
+.mg-group text { fill: var(--fg); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mg-seen { stroke: var(--primary); stroke-width: 1.4; opacity: .9; }
+.mg-active { stroke: var(--warn); stroke-width: 1.8; }
+.mg-sched { stroke: var(--accent); stroke-width: 1.2; opacity: .85; }
+.mg-sched-hourly { stroke-dasharray: 4 2; }
+.mg-sched-slow { stroke-dasharray: 1 3; }
+.mg-sched-unknown { opacity: .25; }
+.mg-focus { stroke: var(--fg); stroke-width: 2; stroke-dasharray: 3 2; }
+.mg-ping { animation: mg-ping 1.6s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes mg-ping { from { stroke-width: 4; opacity: 1; } to { stroke-width: 1.4; opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .mg-ping { animation: none; } }
+
+/* zoom: + − ⟲ */
+.mg-zoom { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); z-index: 4; display: grid; gap: 2px; }
+.mg-zoom .btn { width: 24px; height: 24px; min-width: 0; padding: 0; justify-content: center; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+@media (max-width: 240px), (max-height: 180px) { .mg-zoom { display: none; } }
+
+/* a group at one place, listed */
+.mg-list { width: min(240px, calc(100% - 8px)); max-height: calc(100% - 8px); overflow: auto; padding: 4px; z-index: 7; display: grid; gap: 1px; }
+.mg-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 0 2px 4px; }
+.mg-list-close { width: 22px; height: 22px; padding: 0; justify-content: center; }
+.mg-item { display: block; width: 100%; height: 24px; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: inherit; font-size: 12px; }
+button.mg-item { cursor: pointer; }
+button.mg-item:hover, button.mg-item:focus-visible { background: color-mix(in srgb, var(--primary) 12%, transparent); outline: none; }
+.mg-tip { white-space: normal; max-width: min(240px, calc(100% - 8px)); max-height: calc(100% - 8px); }
+.mg-tip-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mg-legend .seen { border: 1.4px solid var(--primary); }
+.mg-legend .active { border: 1.8px solid var(--warn); }
+.mg-legend .sched-frequent { border: 1px solid var(--accent); }
+.mg-legend .sched-hourly { border: 1px dashed var(--accent); }
+.mg-legend .sched-slow { border: 1px dotted var(--accent); }

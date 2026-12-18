@@ -19,11 +19,11 @@
 import { boot } from '../kit/app.ts';
 import { loadMonitors, loadObservations, NoOutbox, subscribeReports } from '../kit/data.ts';
 import { loadActivity, referenceTime } from '../kit/activity.ts';
-import { h } from '../kit/dom.ts';
+import { h, s as svg } from '../kit/dom.ts';
 import { displayName, npubOf, who } from '../kit/identity.ts';
 import { indexerEditor, startIndexers } from '../kit/indexers.ts';
 import { decodeGeohash, type LonLat } from '../kit/geo.ts';
-import { createGlobe } from '../kit/globe/index.ts';
+import { createGlobe, reducedMotion } from '../kit/globe/index.ts';
 import { FIBRE_EDGES, fibreRoute } from '../kit/globe/fibre.ts';
 import { bindParams } from '../kit/globe/params.ts';
 import { link, onOpen, openNapplet } from '../kit/links.ts';
@@ -36,6 +36,11 @@ import { commandOf, pubkeysOf, type Command } from './src/intent.ts';
 import { askOf, plot, reportsFor, type Plot } from './src/layers.ts';
 import { cleanSelection, cycleOrder, enter, interleave, nextOf, pickDefault, pingMs, placed, press, replace, reportsBy, shown, slots, type Mode, type Selection } from './src/model.ts';
 import { PARAMS, type Settings } from './src/params.ts';
+import { baseCell, groupMarks, groupOf, levelOf, splitLevel, ungrouped, zoomOfLevel, type Group, type Mark } from './src/groups.ts';
+import { onMapKey, type KeyMarker } from './src/keyboard.ts';
+import { SCHEDULE_WORDS, scheduleOf, Session } from './src/seen.ts';
+import { placeTip } from './src/tooltip.ts';
+import { panStep, resetView, zoomStep } from './src/zoom.ts';
 import './styles.css';
 
 const NAME = 'monitor-globe';
@@ -69,15 +74,25 @@ const gear = h('button', { class: 'btn', type: 'button', 'data-testid': 'gear', 
 app.toolbar.append(pause, chosen, modes.el, spacer(), hint, projections.el, listButton, gear);
 
 // ---- body: the globe and, beside it, the reports
-const stage = h('div', { class: 'globe-stage', 'data-testid': 'stage' });
+const KEYS_HELP = 'Arrow keys move between markers, Shift and arrows pan, plus and minus zoom, 0 resets, Enter opens.';
+const stage = h('div', { class: 'globe-stage', 'data-testid': 'stage', tabindex: '0', role: 'application', 'aria-roledescription': 'map', 'aria-label': `Map. ${KEYS_HELP}` });
 const listHead = h('div', { class: 'side-head' }, h('span', { 'data-testid': 'reports-count' }, 'reports'), h('span', { class: 'r' }, 'open'), h('span', { class: 'r' }, 'cc'));
 const list = h('div', { class: 'side-rows', 'data-testid': 'reports' });
 const side = h('aside', { class: 'side hide-compact', 'aria-label': 'Reports', 'data-testid': 'relays-list' }, listHead, list);
 const panel = h('div', { class: 'overlay mg-panel', hidden: true }, bound.panel, indexerEditor(indexers));
 const picker = h('div', { class: 'overlay mg-picker', id: 'mg-picker', role: 'group', 'aria-label': 'Monitors', 'data-testid': 'picker', hidden: true });
 const legend = h('div', { class: 'mg-legend', 'data-testid': 'legend' });
-const tip = h('div', { class: 'mg-tip', 'data-testid': 'tip', hidden: true });
-const wrap = h('div', { class: 'mg-wrap' }, h('div', { class: 'mg-globe' }, stage, legend, panel, picker, tip), side);
+const tip = h('div', { class: 'mg-tip', 'data-testid': 'tip', role: 'tooltip', hidden: true });
+// above the canvas: rings, group counts and the focused marker's ring (src/groups.ts, src/seen.ts)
+const marksLayer = svg('svg', { class: 'mg-marks', 'aria-hidden': 'true', 'data-testid': 'marks' });
+const zoomButton = (testid: string, text: string, label: string) => h('button', { class: 'btn', type: 'button', 'data-testid': testid, title: label, 'aria-label': label }, text);
+const zoomIn = zoomButton('zoom-in', '+', 'Zoom in');
+const zoomOut = zoomButton('zoom-out', '−', 'Zoom out');
+const zoomReset = zoomButton('zoom-reset', '⟲', 'Reset the view');
+const zoomBar = h('div', { class: 'mg-zoom', role: 'group', 'aria-label': 'Zoom' }, zoomIn, zoomOut, zoomReset);
+const groupList = h('div', { class: 'overlay mg-list', role: 'dialog', 'data-testid': 'group-list', hidden: true });
+const said = h('div', { class: 'mg-sr', 'aria-live': 'polite', 'data-testid': 'map-live' });
+const wrap = h('div', { class: 'mg-wrap' }, h('div', { class: 'mg-globe' }, stage, marksLayer, legend, zoomBar, panel, picker, groupList, tip, said), side);
 app.body.prepend(wrap);
 
 const globe = createGlobe(stage, now);
@@ -109,6 +124,13 @@ let queue: Observation[] = [];
 let volleyTimer: ReturnType<typeof setTimeout> | undefined;
 let cycleTimer: ReturnType<typeof setTimeout> | undefined;
 let live: { key: string; stop: () => void } | undefined;
+/** The reports layer's beacons, as markers. */
+let beaconMarks: Mark[] = [];
+/** What arrived live this session (the rings), from the moment the data is in. */
+const session = new Session();
+/** The marker the keyboard is on (a group's id, or a marker's), and one of its members, to find it again when the groups change. */
+let focusId: string | null = null;
+let focusMember: string | null = null;
 
 const nothingPlotted = () => !!plotted && plotted.relays.length + plotted.monitors.size === 0;
 const layerNow = () => askOf(now).layer;
@@ -156,7 +178,12 @@ function chrome(): void {
   gear.setAttribute('aria-expanded', String(now.controls));
   stage.dataset.animation = now.animation;
   legend.hidden = !now.legend;
-  legend.replaceChildren(...(reporting ? [['mon', 'monitor'], ['sel', 'selected'], ['rel', 'its report lands']] : [['online', 'online'], ['stale', 'stale'], ['offline', 'offline'], ['mon', 'monitor']]).map(([kind, text]) => h('span', {}, h('i', { class: `k ${kind}` }), text)));
+  const keys = reporting
+    ? [['mon', 'monitor'], ['sel', 'selected'], ['rel', 'its report lands'], ['seen', 'seen live']]
+    : layer === 'monitors'
+      ? [['sched-frequent', SCHEDULE_WORDS.frequent], ['sched-hourly', SCHEDULE_WORDS.hourly], ['sched-slow', SCHEDULE_WORDS.slow], ['active', 'published just now']]
+      : [['online', 'online'], ['stale', 'stale'], ['offline', 'offline'], ['mon', 'monitor'], ['seen', 'seen live']];
+  legend.replaceChildren(...keys.map(([kind, text]) => h('span', { 'data-key': kind }, h('i', { class: `k ${kind}` }), text)));
   if (!reporting) showPicker(false);
 }
 
@@ -194,7 +221,7 @@ function applySettings(next: Settings): void {
 }
 
 /** Paused, or a layer fitted to its places: the globe holds still. */
-const applyPause = () => globe.setPaused(now.paused || !!plotted?.fit);
+const applyPause = () => globe.setPaused(now.paused || !!plotted?.fit || !!focusId || !groupList.hidden);
 
 // ---- reports on their way
 /** Fire the next queued report, then schedule the one after (staggered; loops while running). */
@@ -372,6 +399,8 @@ function present({ focus, smooth = true, step = false }: { focus: boolean; smoot
   const turn = now.mode === 'cycle' ? `next in turn every ${now.cycle}s` : now.mode === 'many' ? 'click beacons to add or remove' : 'click a beacon';
   hint.textContent = `${geo.size} active monitors with geo · ${turn}`;
   hint.title = `${hint.textContent}\n${geoAll.size - geo.size} inactive monitors (nothing within twice their frequency) are not shown`;
+  beaconMarks = [...beacons].map(([id, at]) => ({ id, at, kind: 'monitor' as const }));
+  marksDirty = true;
   paintChosen();
   paintPicker();
   paintList();
@@ -443,6 +472,7 @@ function paintPlot(): void {
   const marker = /^#[0-9a-f]{6}$/i.test(now.marker) ? now.marker : undefined;
   globe.setPoints(plotted.relays.map((r) => ({ id: r.url, at: r.at, color: now.tint ? relayHex(r.url, scheme()) : 'primary', exact: true, alpha: { online: 1, stale: 0.65, offline: 0.35 }[r.state], size: now.pointSize * (plotted!.fit ? 1.8 : 1) })));
   globe.setBeacons([...plotted.monitors].map(([id, at]) => ({ id, at, color: marker })));
+  marksDirty = true;
 }
 
 // ---- controls
@@ -460,23 +490,342 @@ app.root.addEventListener('keydown', (event) => {
     gear.focus();
   }
 });
-globe.onPick((id) => {
-  if (!picker.hidden) showPicker(false);
-  if (!id) return;
-  if (/^wss?:/i.test(id)) void openNapplet(NAME, 'relay', { url: id }, stage);
+// ---- the map's markers: groups by zoom level, rings, tooltips, the keyboard (src/groups.ts, src/seen.ts, src/keyboard.ts)
+let marksDirty = true;
+let groups: Group[] = [];
+let groupKey = '';
+let base = 1;
+let level = 0;
+/** Each group's place on screen this frame. */
+let onScreen = new Map<string, { x: number; y: number; front: boolean }>();
+/** Relays seen a moment ago: their ring pings once (not under reduced motion). */
+const fresh = new Set<string>();
+const still = reducedMotion();
+const isRelay = (id: string) => /^wss?:/i.test(id);
+const frameSize = () => ({ width: stage.clientWidth, height: stage.clientHeight });
+
+function currentMarks(): Mark[] {
+  if (!plotted) return beaconMarks;
+  return [...plotted.relays.map((r) => ({ id: r.url, at: r.at, kind: 'relay' as const })), ...[...plotted.monitors].map(([id, at]) => ({ id, at, kind: 'monitor' as const }))];
+}
+
+/** Relays the reports layer lands that were seen live: their rings. */
+function seenSpots(): Mark[] {
+  if (plotted) return [];
+  const out = new Map<string, Mark>();
+  for (const id of ids()) for (const o of reports.get(id) ?? []) {
+    const at = session.seen(o.url) ? decodeGeohash(o.geohash) : null;
+    if (at) out.set(o.url, { id: o.url, at, kind: 'relay' });
+  }
+  return [...out.values()];
+}
+
+const seenIn = (g: Group) => (g.kind === 'relay' ? g.members.filter((m) => session.seen(m.id)).length : 0);
+const activeIn = (g: Group) => (g.kind === 'monitor' && layerNow() === 'monitors' ? g.members.filter((m) => session.active(m.id)).length : 0);
+const groupRadius = (g: Group) => Math.min(16, 8 + 2 * Math.log2(g.members.length));
+
+/** Words for a marker or group: its tooltip and what a screen reader hears on focus. */
+function describe(g: Group): { title: string | Node; name: string; lines: string[]; hint: string } {
+  const n = g.members.length;
+  if (n === 1) {
+    const { id } = g.members[0];
+    if (isRelay(id)) {
+      const state = plotted?.relays.find((r) => r.url === id)?.state;
+      return { title: shortUrl(id), name: shortUrl(id), lines: [state ?? '', session.seen(id) ? 'seen live' : ''].filter(Boolean), hint: 'Enter opens it' };
+    }
+    const lines = layerNow() === 'monitors' ? [SCHEDULE_WORDS[scheduleOf(monitors.find((m) => m.pubkey === id))]] : [];
+    if (layerNow() === 'monitors' && session.active(id)) lines.push('published just now');
+    return { title: who(id), name: `monitor ${displayName(id)}`, lines, hint: layerNow() === 'monitor' ? 'Enter picks it' : '' };
+  }
+  const [seen, active] = [seenIn(g), activeIn(g)];
+  const title = `${n} ${g.kind}s`;
+  return { title, name: title, lines: [seen ? `${seen} seen live` : '', active ? `${active} published just now` : ''].filter(Boolean), hint: g.splittable ? 'click or Enter zooms in' : 'click or Enter lists them' };
+}
+
+/** The groups again when the marks, the level or the cell size changed. */
+function regroup(): void {
+  const { lon, lat, zoom } = globe.view();
+  const a = globe.screenOf([lon, lat]);
+  const b = globe.screenOf([lon, Math.max(-89, Math.min(89, lat + (lat > 80 ? -1 : 1)))]);
+  const perDegree = Math.hypot(b.x - a.x, b.y - a.y);
+  if (perDegree > 0) base = Math.round(baseCell(perDegree, zoom) * 50) / 50;
+  level = levelOf(zoom);
+  const key = `${level}|${base}`;
+  if (!marksDirty && key === groupKey) return;
+  marksDirty = false;
+  groupKey = key;
+  const marks = currentMarks();
+  // the reports layer's few beacons never group: a click picks a monitor
+  groups = plotted ? groupMarks(marks, level, base) : ungrouped(marks);
+  if (focusId && !groups.some((g) => g.id === focusId)) focusId = (focusMember && groupOf(groups, focusMember)?.id) || null;
+  stage.dataset.groups = String(groups.filter((g) => g.members.length > 1).length);
+  stage.dataset.level = String(level);
+  drawMarks();
+}
+
+type Drawn = { el: SVGGElement; at: LonLat; id: string };
+let drawn: Drawn[] = [];
+const focusRing = svg('circle', { class: 'mg-focus', r: 10, 'data-testid': 'focus-ring' });
+const focusMark = svg('g', { class: 'mg-mark-at', visibility: 'hidden' }, focusRing);
+
+/** The SVG for each group and ring; `placeMarks` moves them every frame. */
+function drawMarks(): void {
+  drawn = [];
+  const items: SVGGElement[] = [];
+  const add = (id: string, at: LonLat, ...children: SVGElement[]) => {
+    const el = svg('g', { class: 'mg-mark-at', 'data-id': id }, ...children);
+    drawn.push({ el, at, id });
+    items.push(el);
+  };
+  const ping = (id: string) => (fresh.has(id) && !still ? ' mg-ping' : '');
+  for (const g of groups) {
+    const n = g.members.length;
+    const seen = seenIn(g);
+    const active = activeIn(g);
+    const r = n > 1 ? groupRadius(g) : 0;
+    const parts: SVGElement[] = [];
+    if (n === 1 && g.kind === 'monitor' && layerNow() === 'monitors') {
+      const schedule = scheduleOf(monitors.find((m) => m.pubkey === g.id));
+      parts.push(svg('circle', { class: `mg-sched mg-sched-${schedule}`, r: 9, 'data-testid': 'schedule-ring', 'data-id': g.id, 'data-schedule': schedule }));
+    }
+    if (seen) parts.push(svg('circle', { class: `mg-seen${g.members.some((m) => fresh.has(m.id)) ? ping(g.members.find((m) => fresh.has(m.id))!.id) : ''}`, r: n > 1 ? r + 3 : 7, 'data-testid': 'seen-ring', 'data-id': g.id, 'data-seen': seen }));
+    if (active) parts.push(svg('circle', { class: 'mg-active', r: n > 1 ? r + 4 : 13, 'data-testid': 'active-ring', 'data-id': g.id, 'data-active': active }));
+    if (n > 1) parts.push(svg('g', { class: `mg-group mg-group-${g.kind}`, 'data-testid': 'group', 'data-id': g.id, 'data-count': n, 'data-splittable': String(g.splittable) }, svg('circle', { r }), svg('text', { 'text-anchor': 'middle', dy: '0.35em' }, String(n))));
+    if (parts.length) add(g.id, g.at, ...parts);
+  }
+  for (const spot of seenSpots()) add(spot.id, spot.at, svg('circle', { class: `mg-seen${ping(spot.id)}`, r: 7, 'data-testid': 'seen-ring', 'data-id': spot.id }));
+  marksLayer.replaceChildren(...items, focusMark);
+  placeMarks();
+}
+
+/** Move the overlay to where the surface is drawn now (it turns, pans and zooms). */
+function placeMarks(): void {
+  const { width, height } = frameSize();
+  const inside = (p: { x: number; y: number; front: boolean }, margin: number) => p.front && p.x > -margin && p.y > -margin && p.x < width + margin && p.y < height + margin;
+  onScreen = new Map(groups.map((g) => [g.id, globe.screenOf(g.at)]));
+  for (const d of drawn) {
+    const p = onScreen.get(d.id) ?? globe.screenOf(d.at);
+    if (inside(p, 24)) {
+      d.el.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      d.el.removeAttribute('visibility');
+    } else d.el.setAttribute('visibility', 'hidden');
+  }
+  const focused = focusId ? groups.find((g) => g.id === focusId) : undefined;
+  const p = focused ? onScreen.get(focused.id) : undefined;
+  if (focused && p && inside(p, 0)) {
+    focusRing.setAttribute('r', String(focused.members.length > 1 ? groupRadius(focused) + 6 : 10));
+    focusRing.dataset.for = focused.id;
+    focusMark.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+    focusMark.removeAttribute('visibility');
+    if (tip.dataset.via === 'key') placeTipAt(p);
+  } else focusMark.setAttribute('visibility', 'hidden');
+}
+
+function frame(): void {
+  requestAnimationFrame(frame);
+  if (!ready || !stage.clientWidth) return;
+  regroup();
+  placeMarks();
+}
+requestAnimationFrame(frame);
+
+// ---- tooltips: on hover, and on the marker the keyboard is on (src/tooltip.ts keeps them inside the frame)
+function placeTipAt(at: { x: number; y: number }): void {
+  const place = placeTip(at, { width: tip.offsetWidth, height: tip.offsetHeight }, frameSize());
+  tip.style.left = `${place.left}px`;
+  tip.style.top = `${place.top}px`;
+  tip.dataset.place = place.place;
+}
+
+function showTip(g: Group | null, at: { x: number; y: number }, via: 'pointer' | 'key'): void {
+  tip.hidden = !g;
+  if (!g) return;
+  tip.dataset.via = via;
+  if (tip.dataset.for !== g.id) {
+    tip.dataset.for = g.id;
+    const { title, lines, hint } = describe(g);
+    tip.replaceChildren(h('div', { class: 'mg-tip-title' }, title), ...lines.map((line) => h('div', { class: 'muted' }, line)), hint && g.members.length > 1 ? h('div', { class: 'muted mg-tip-hint' }, hint) : '');
+  }
+  placeTipAt(at);
+}
+
+/** The group or marker at (x, y) in the window: a group's badge first, then what the globe picked. */
+function groupAt(id: string | null, x: number, y: number): Group | null {
+  const box = stage.getBoundingClientRect();
+  const [px, py] = [x - box.left, y - box.top];
+  for (const g of groups) {
+    if (g.members.length < 2) continue;
+    const p = onScreen.get(g.id);
+    if (p?.front && Math.hypot(p.x - px, p.y - py) <= groupRadius(g) + 2) return g;
+  }
+  if (!id) return null;
+  return groupOf(groups, id) ?? { id, kind: isRelay(id) ? 'relay' : 'monitor', at: [0, 0], members: [{ id, at: [0, 0], kind: isRelay(id) ? 'relay' : 'monitor' }], splittable: false };
+}
+
+// ---- opening: a relay opens `relay` (NAP-INTENT); a beacon on the reports layer is picked. A monitor opens nowhere else: monitor-globe may not link to `monitor` (kit/registry.ts: monitor links here, and links go one way).
+function openMember(id: string, origin: Element): void {
+  if (isRelay(id)) void openNapplet(NAME, 'relay', { url: id }, origin);
   else if (layerNow() === 'monitor') tapMonitor(id);
+}
+
+/** A group: zoom in until it splits, or list its members when they are at one place. */
+function act(g: Group): void {
+  focusMember = g.members[0].id;
+  if (g.members.length === 1) return openMember(g.members[0].id, stage);
+  const split = g.splittable ? splitLevel(g.members, level, base) : null;
+  if (split === null) return openList(g);
+  const zoom = Math.max(globe.view().zoom, zoomOfLevel(split));
+  globe.setView({ lon: g.at[0], lat: g.at[1], zoom });
+  if (!plotted?.fit) bound.set({ zoom });
+  rememberView();
+}
+
+let listFor: Group | null = null;
+function openList(g: Group): void {
+  listFor = g;
+  tip.hidden = true;
+  const close = h('button', { class: 'btn mg-list-close', type: 'button', 'data-testid': 'group-list-close', title: 'Close', 'aria-label': 'Close', onclick: () => closeList() }, '×');
+  const { name } = describe(g);
+  groupList.setAttribute('aria-label', `${name} at one place`);
+  groupList.replaceChildren(
+    h('div', { class: 'mg-list-head' }, h('span', { class: 'sec' }, `${name} here`), close),
+    ...g.members.map((m) =>
+      isRelay(m.id)
+        ? h('button', { class: 'mg-item', type: 'button', 'data-testid': 'group-item', 'data-id': m.id, title: m.id, onclick: (e: Event) => openMember(m.id, e.currentTarget as Element) }, shortUrl(m.id))
+        : h('div', { class: 'mg-item', 'data-testid': 'group-item', 'data-id': m.id }, who(m.id)),
+    ),
+  );
+  groupList.hidden = false;
+  const p = onScreen.get(g.id) ?? { x: stage.clientWidth / 2, y: stage.clientHeight / 2 };
+  const place = placeTip(p, { width: groupList.offsetWidth, height: groupList.offsetHeight }, frameSize());
+  groupList.style.left = `${place.left}px`;
+  groupList.style.top = `${place.top}px`;
+  applyPause();
+  (groupList.querySelector<HTMLElement>('button.mg-item') ?? close).focus();
+}
+
+function closeList(): boolean {
+  if (groupList.hidden) return false;
+  groupList.hidden = true;
+  if (listFor) {
+    focusMember = listFor.members[0].id;
+    focus(listFor.id);
+  }
+  listFor = null;
+  applyPause();
+  stage.focus();
+  return true;
+}
+groupList.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeList();
+});
+
+/** The keyboard's marker: its ring, its tooltip and what is said of it. */
+function focus(id: string | null): void {
+  focusId = id;
+  const g = id ? groups.find((x) => x.id === id) : undefined;
+  if (g) focusMember = g.members[0].id;
+  applyPause();
+  const p = g ? onScreen.get(g.id) : undefined;
+  if (g && p) {
+    showTip(g, p, 'key');
+    const { name, lines, hint } = describe(g);
+    said.textContent = [name, ...lines].join(', ') + (hint ? `. ${hint}.` : '.');
+  } else {
+    if (tip.dataset.via === 'key') tip.hidden = true;
+    said.textContent = '';
+  }
+  stage.dataset.focus = id ?? '';
+  placeMarks();
+}
+
+const zoomBy = (steps: number, at?: { x: number; y: number }) => globe.zoomTo(zoomStep(globe.view().zoom, steps), at);
+function resetMap(): void {
+  const next = resetView(now.projection, plotted?.fit ?? null, globe.view().lon);
+  globe.setView(next);
+  if (!plotted?.fit) bound.set({ zoom: next.zoom });
+  rememberView();
+}
+
+stage.addEventListener('keydown', (event) => {
+  if (event.target !== stage) return;
+  const handled = onMapKey(event, {
+    markers: () => {
+      const { width, height } = frameSize();
+      return groups.flatMap((g): KeyMarker[] => {
+        const p = onScreen.get(g.id);
+        return p?.front && p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= height ? [{ id: g.id, x: p.x, y: p.y, members: g.members.map((m) => m.id), splittable: g.splittable }] : [];
+      });
+    },
+    frame: frameSize,
+    focused: () => focusId,
+    focus,
+    open: (id) => openMember(id, stage),
+    zoomInto: (m) => act(groups.find((g) => g.id === m.id)!),
+    list: (m) => openList(groups.find((g) => g.id === m.id)!),
+    zoom: zoomBy,
+    reset: resetMap,
+    pan: (dir) => globe.panBy(...panStep(dir, stage.clientWidth, stage.clientHeight)),
+    close: closeList,
+  });
+  if (handled) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+});
+stage.addEventListener('blur', () => {
+  if (tip.dataset.via === 'key') tip.hidden = true;
+});
+stage.addEventListener('dblclick', (event) => {
+  const box = stage.getBoundingClientRect();
+  const [x, y] = [event.clientX - box.left, event.clientY - box.top];
+  // over a marker or a group the two clicks already did what a click does
+  if ([...onScreen.values()].some((p) => p.front && Math.hypot(p.x - x, p.y - y) <= 16)) return;
+  globe.zoomTo(globe.view().zoom * 2, { x, y });
+});
+zoomIn.addEventListener('click', () => zoomBy(1));
+zoomOut.addEventListener('click', () => zoomBy(-1));
+zoomReset.addEventListener('click', resetMap);
+
+globe.onPick((id, x, y) => {
+  if (!picker.hidden) showPicker(false);
+  if (!groupList.hidden) closeList();
+  const g = groupAt(id, x, y);
+  if (!g) return;
+  if (g.members.length > 1) act(g);
+  else openMember(g.members[0].id, stage);
 });
 globe.onHover((id, x, y) => {
-  tip.hidden = !id;
-  if (!id) return;
-  if (tip.dataset.for !== id) {
-    tip.dataset.for = id;
-    tip.replaceChildren(/^wss?:/i.test(id) ? shortUrl(id) : who(id));
+  const g = groupAt(id, x, y);
+  if (!g) {
+    if (tip.dataset.via !== 'key') tip.hidden = true;
+    return;
   }
   const box = stage.getBoundingClientRect();
-  tip.style.left = `${Math.max(0, Math.min(x - box.left + 12, box.width - tip.offsetWidth - 4))}px`;
-  tip.style.top = `${Math.max(0, Math.min(y - box.top + 14, box.height - tip.offsetHeight - 4))}px`;
+  showTip(g, { x: x - box.left, y: y - box.top }, 'pointer');
 });
+
+/** The live feed for the rings: every monitor, every layer, from the moment the data is in. */
+function watch(): void {
+  try {
+    subscribeReports({}, (report) => {
+      const heard = session.hear(report);
+      if (!heard.relay && !heard.monitor) return;
+      if (heard.relay && !still) {
+        fresh.add(heard.relay);
+        setTimeout(() => fresh.delete(heard.relay!), 1600);
+      }
+      stage.dataset.seen = String(session.relaysSeen);
+      marksDirty = true;
+    });
+  } catch {
+    // no live feed: no rings
+  }
+}
+
 onColours(() => {
   if (!ready) return;
   if (plotted) paintPlot();
@@ -545,6 +894,7 @@ try {
     if (mine.monitor) selection = enter(mine, now.mode);
     else selection = replace(mine, now.mode, given.length ? given : [pickDefault([...(geo.size ? geo : geoAll).keys()], reports)].filter(Boolean));
     ready = true;
+    watch();
     const left = typeof view?.lon === 'number' && typeof view.lat === 'number' ? { lon: view.lon, lat: view.lat } : null;
     // only a globe the user left somewhere goes back there; otherwise it opens on the monitor
     const at = geoAll.get(selection.monitor);

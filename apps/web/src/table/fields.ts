@@ -17,16 +17,13 @@ export type Field<R> = {
 export const access = (r: SnapshotRelay) =>
   r.requirements.payment ? 'paid' : r.requirements.auth || r.nips.includes(42) ? 'auth' : 'open'
 
-const top = (values: string[], n: number) => {
+/** Every distinct value, most common first (no cutoff: a filter must offer every value in the data, qol item 19). */
+const top = (values: string[]) => {
   const c = new Map<string, number>()
   for (const v of values) c.set(v, (c.get(v) ?? 0) + 1)
-  return [...c.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, n)
-    .map(([k]) => k)
+  return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k)
 }
-const topOf = (get: (r: SnapshotRelay) => string, n: number) => (rows: SnapshotRelay[]) =>
-  top(rows.map(get), n)
+const topOf = (get: (r: SnapshotRelay) => string) => (rows: SnapshotRelay[]) => top(rows.map(get))
 
 /** The picker's groups, in order. */
 export const GROUPS = [
@@ -164,7 +161,7 @@ function defs(now: () => number): Def[] {
         type: 'enum',
         indexed: true,
         get: (r) => r.network,
-        options: topOf((r) => r.network, 8),
+        options: topOf((r) => r.network),
       },
     },
     // status
@@ -245,7 +242,7 @@ function defs(now: () => number): Def[] {
         type: 'enum',
         indexed: true,
         get: (r) => r.software.family ?? 'unknown',
-        options: topOf((r) => r.software.family ?? 'unknown', 24),
+        options: topOf((r) => r.software.family ?? 'unknown'),
       },
     },
     text('version', 'version', 'software', (r) => r.software.version, { empty: NO_NIP11 }),
@@ -315,7 +312,7 @@ function defs(now: () => number): Def[] {
         type: 'enum',
         indexed: true,
         get: (r) => (r.cc ?? '—').toLowerCase(),
-        options: topOf((r) => (r.cc ?? '—').toLowerCase(), 24),
+        options: topOf((r) => (r.cc ?? '—').toLowerCase()),
       },
     },
     text('country', 'country', 'location', (r) => r.country, { title: 'country name' }),

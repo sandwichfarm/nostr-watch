@@ -60,8 +60,9 @@ describe('RelaysView', () => {
     await fireEvent.click(ui.getByRole('button', { name: 'all', pressed: false }))
     for (const f of ['state', 'paid', 'nips', 'host', 'last']) {
       await fireEvent.change(ui.getByLabelText('field'), { target: { value: f } })
-      const group = ui.queryByRole('group', { name: 'value' })
-      if (group) await fireEvent.click(group.querySelector('button')!)
+      const group =
+        ui.queryByRole('group', { name: 'value' }) ?? ui.queryByRole('listbox', { name: /values$/ })
+      if (group) await fireEvent.click(group.querySelector('button, [role="option"]')!)
       else await fireEvent.input(ui.getByLabelText('value'), { target: { value: '1h' } })
     }
     await fireEvent.change(ui.getByLabelText('field'), { target: { value: 'open' } })

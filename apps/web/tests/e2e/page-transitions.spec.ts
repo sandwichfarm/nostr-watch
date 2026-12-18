@@ -181,6 +181,7 @@ function instrument() {
         flashes: [] as string[],
         popOuts: [] as string[],
         reflows: [] as string[],
+        relinked: [] as string[],
         drops: [] as string[],
         view: null as string | null,
         ghostSeen: 0,
@@ -188,6 +189,15 @@ function instrument() {
         frames: 0,
         t0: performance.now(),
       })
+      // a stylesheet <link> taken out of <head> while the leaving page shows is fetched and parsed again when put
+      // back: until then the leaving page renders without it (a re-flow, one frame or many under load)
+      new MutationObserver((ms) => {
+        if (!document.querySelector('main.choreo-ghost')) return
+        for (const m of ms)
+          for (const n of Array.from(m.removedNodes))
+            if (n instanceof HTMLLinkElement && n.rel === 'stylesheet' && st.relinked.length < 20)
+              st.relinked.push(n.getAttribute('href') ?? '')
+      }).observe(document.head, { childList: true })
       const seen = new WeakMap<Element, number>() // highest visibility a new-page block has had
       const old = document.querySelector('main:not(.choreo-ghost)')
       let prevGhost = new Map<Element, number>()
@@ -319,6 +329,13 @@ function instrument() {
         ghosts: document.querySelectorAll('.choreo-ghost').length,
         preEnter: document.documentElement.classList.contains('nw-pre-enter'),
         running: !!c?.current?.() || !!c?.exiting?.(),
+        // when still running: never begun (paused at 0) or playing but never ending (diagnostics only)
+        enter: (() => {
+          const en = c?.current?.()
+          return en
+            ? `paused=${en.paused()} p=${en.progress().toFixed(3)} t=${en.time().toFixed(2)}/${en.duration().toFixed(2)}`
+            : null
+        })(),
         hidden: hidden.slice(0, 10).map(label),
         styled: styled.slice(0, 10).map(label),
       }
@@ -342,6 +359,7 @@ type State = {
   flashes: string[]
   popOuts: string[]
   reflows: string[]
+  relinked: string[]
   drops: string[]
   view: string | null
   ghostSeen: number
@@ -416,6 +434,9 @@ function expectClean(s: State, what: string, linger = 2000) {
   expect(s.flashes, `${what}: blocks painted before their enter`).toEqual([])
   expect(s.popOuts, `${what}: blocks of the leaving page vanish while visible`).toEqual([])
   expect(s.reflows, `${what}: the leaving page re-flows during its exit`).toEqual([])
+  expect(s.relinked, `${what}: the leaving page's stylesheets are taken out (and reloaded) mid-exit`).toEqual(
+    [],
+  )
   expect(s.drops, `${what}: blocks already shown are hidden again`).toEqual([])
   expect(s.ghostGone - s.ghostSeen, `${what}: the old page stays on screen`).toBeLessThan(linger)
 }
@@ -497,6 +518,21 @@ test.describe('page transitions: chained in and out, no survivors, no pops (ever
     await settle(page)
     const s = await go(page, '/relays/', PAGES[0]!.ready)
     expectClean(s, 'reduced: home → relays', 600)
+  })
+
+  // A next page slower than the exit: the leaving page has gone when it arrives. It must still be held hidden from
+  // the swap until its enter applies the hidden state, never painted in full and then hidden (a flash).
+  test('slow page: home → relays · table arrives after the exit has ended', async ({ page }) => {
+    await page.goto('/?e2e&motion=full')
+    await settle(page)
+    await page.route('**/relays/', async (route) => {
+      await new Promise((r) => setTimeout(r, 1800))
+      await route.continue()
+    })
+    const s = await go(page, '/relays/', PAGES[0]!.ready)
+    expectEnter(s.enter, 'home → relays (slow page)')
+    expect(s.flashes, 'home → relays (slow page): blocks painted before their enter').toEqual([])
+    expect(s.drops, 'home → relays (slow page): blocks already shown are hidden again').toEqual([])
   })
 
   // On a real network an island's data arrives while the enter is already playing: its blocks must join the

@@ -28,11 +28,16 @@ How it works:
 - The exit starts while the next page is fetched (`before-preparation` loader).
 - The exit plays on an inert copy of the old `<main>` (`snapshot()`): it takes the live page's place at once, so the
   live islands can unmount on `before-swap` without tearing content out of the leaving page. The copy survives the
-  swap as the ghost, and the native view-transition animation is skipped. The stylesheets only the leaving page
-  had (Astro's head swap drops them) are put back first in `<head>` until the ghost is gone (`keepStyles()`), so the
-  ghost never re-flows mid-exit. Island mounts and page scripts skip anything inside `.choreo-ghost`.
+  swap as the ghost, and the native view-transition animation is skipped. The stylesheets only the leaving page had
+  stay until the ghost is gone, so the ghost never re-flows mid-exit: its `<link>`s are never taken out of `<head>`
+  (`pinLinks()` gives the incoming document a twin with the same href, which Astro's head swap takes for "already on
+  the page"; a link taken out and put back is fetched and parsed again, a frame or more unstyled), and its
+  `<style>`s, which Astro does drop, are put back first in `<head>` (`keepStyles()`; parsed at once). Island mounts and page scripts skip anything inside
+  `.choreo-ghost`.
 - From the swap until its enter is built, the new `<main>` is held hidden (`nw-pre-enter`; a lateral move holds only
-  the sliding body), so it never paints before its turn. Reduced motion holds it too: its short fade starts from
+  the sliding body), so it never paints before its turn, also when the exit has already ended (a next page slower
+  than the exit). The hold is marked `nw-held`, so the hard load's 800 ms safety timer (prefs/head-script) never
+  lifts it when the first soft navigation comes that soon. Reduced motion holds it too: its short fade starts from
   hidden, never from a painted page.
 - The enter starts at 50% of the exit (in real seconds: a reversed timeline reports a negative time scale), so the
   two overlap.

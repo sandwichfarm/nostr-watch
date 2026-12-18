@@ -48,6 +48,7 @@ type NavEvent = Event & {
   sourceElement?: Element
   loader?: () => Promise<void>
   swap?: () => void
+  newDocument?: Document
   viewTransition?: { skipTransition?: () => void }
 }
 export type RouterDeps = {
@@ -124,6 +125,31 @@ export function snapshot(live: HTMLElement): HTMLElement {
  * re-flow the ghost mid-exit. Put them back first in <head> (the new page's rules still win a tie) until the
  * ghost is removed; returns the re-inserted ones.
  */
+/**
+ * A stylesheet <link> taken out of <head> and put back is fetched and parsed again: until then the ghost renders
+ * without it (one frame or many, under load), a re-flow. So the leaving page's own links are never taken out:
+ * each gets a matching link in the incoming document, which Astro's head swap takes for "already on the page"
+ * (same href) and drops, leaving the old one in place (ahead of the new page's sheets, which still win a tie).
+ * Returns the pinned links, to remove with the ghost.
+ */
+export function pinLinks(before: Element[], next: Document | undefined): Element[] {
+  if (!next?.head) return []
+  const pinned: Element[] = []
+  const has = new Set(
+    Array.from(next.head.querySelectorAll('link[rel="stylesheet"]'), (l) => l.getAttribute('href')),
+  )
+  for (const el of before) {
+    const href = el.matches('link[rel="stylesheet"]') ? el.getAttribute('href') : null
+    if (!href || has.has(href)) continue
+    const twin = next.createElement('link')
+    twin.rel = 'stylesheet'
+    twin.setAttribute('href', href)
+    next.head.append(twin)
+    pinned.push(el)
+  }
+  return pinned
+}
+
 export function keepStyles(doc: Document, before: Element[]): Element[] {
   const dropped = before.filter((el) => !el.isConnected)
   for (const el of dropped.reverse()) doc.head.prepend(el)
@@ -227,7 +253,8 @@ export function installChoreoRouter(deps: RouterDeps) {
     const root = doc.documentElement
     const parts = slide ? lateralParts(main).move : []
     if (slide) parts.forEach((p) => (p.style.opacity = '0'))
-    else root.classList.add('nw-pre-enter')
+    // nw-held: the hard load's 800 ms safety timer (prefs/head-script) must not lift this hold
+    else root.classList.add('nw-pre-enter', 'nw-held')
     let done = false
     const h = {
       release: () => {
@@ -235,7 +262,7 @@ export function installChoreoRouter(deps: RouterDeps) {
         done = true
         if (held === h) held = null
         if (slide) parts.forEach((p) => (p.style.opacity = ''))
-        else root.classList.remove('nw-pre-enter')
+        else root.classList.remove('nw-pre-enter', 'nw-held')
       },
     }
     held = h
@@ -324,16 +351,23 @@ export function installChoreoRouter(deps: RouterDeps) {
       e.swap = () => {
         orig()
         restore()
+        // the exit had already ended (a next page slower than it): the new page is still held until its enter is
+        // built, or it would paint in full and then be hidden by the enter's start state (a flash)
+        const fresh = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
+        if (fresh && deps.mode() !== 'off' && concept() !== 'none') hold(fresh)
         pending?.reattach()
       }
       return
     }
     e.viewTransition?.skipTransition?.()
     const sheets = Array.from(doc.head.querySelectorAll('link[rel="stylesheet"], style'))
+    // the leaving page's own links stay where they are (no reload); its <style>s are put back (parsed at once)
+    const pinned = g.done ? [] : pinLinks(sheets, e.newDocument)
     e.swap = () => {
       orig()
       restore()
-      if (ghost === g && !g.done) g.css = keepStyles(doc, sheets)
+      if (ghost === g && !g.done) g.css = [...keepStyles(doc, sheets), ...pinned]
+      else pinned.forEach((c) => c.remove())
       const fresh = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
       if (fresh && deps.mode() !== 'off') hold(fresh) // reduced too: its fade starts from hidden, never from a painted page
       // Astro replaces the body: the band keeps sweeping over the new page (scan's enter starts with it)
@@ -352,7 +386,7 @@ export function installChoreoRouter(deps: RouterDeps) {
 
   const unhold = () => {
     held?.release()
-    doc.documentElement.classList.remove('nw-pre-enter')
+    doc.documentElement.classList.remove('nw-pre-enter', 'nw-held')
   }
   const onLoad = async () => {
     const main = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)

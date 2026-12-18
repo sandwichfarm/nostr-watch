@@ -10,7 +10,7 @@ import { relayPath } from '../../domain/relay-path.ts'
 import { ago, text } from '../../domain/format.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { historyNote } from '../../domain/home-view.ts'
-import { lineGeom } from '../../ui/svg.ts'
+import { lineGeom, uptimeCell } from '../../ui/svg.ts'
 import { operatorPath, softwarePath } from '../../seo/routes.ts'
 import { NIP_CELLS, checkSummary, fmtN, monRows, nipHref, peersOf, type Peer } from '../relay-view.ts'
 import type { SnapshotRelay } from '../../snapshot/schema.ts'
@@ -39,7 +39,8 @@ const info = relayPath(r.url, 'info')!
 const days: (number | null)[] =
   r.uptimeDays?.length === 30 ? r.uptimeDays : Array.from({ length: 30 }, () => null)
 const up = r.uptime30d ?? null
-const outageDays = days.filter((d) => d != null && d < 1).length
+// counted as the strip draws them (ui/svg.ts › uptimeCell): a day under 99 % up is a day with an outage
+const outageDays = days.filter((d) => uptimeCell(d) === 'part' || uptimeCell(d) === 'down').length
 const histFrom = historyNote(snap.meta.provenance?.history)
 // the relay's best open-rtt series (the monitor with the most points), on that monitor's own cadence
 const series = [...(r.rttSeries ?? [])].sort(

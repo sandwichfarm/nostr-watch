@@ -37,6 +37,9 @@ describe('monitorState', () => {
       label: 'no reports in window',
       cls: 'dead',
     })
+    expect(monitorState({ lastReport: null, frequency: 60, nostrwatch: false }, now).label).toBe(
+      'live only (not in the build)',
+    )
     expect(monitorState({ lastReport: now - 4000, frequency: null }, now).key).toBe('on')
     expect(monitorState({ lastReport: now - 5000, frequency: 0 }, now).key).toBe('behind')
   })

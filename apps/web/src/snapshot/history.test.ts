@@ -114,6 +114,25 @@ describe('deriveHistory from raw 1066', () => {
     expect(today).toBeCloseTo(1 - 2 / 12, 2) // noon: 12 h elapsed, 2 h down
   })
 
+  it('a relay first seen mid-range is unknown before its first event, not down (lost or no history)', () => {
+    // the monitor's history reaches 20 days back (another relay), but this one's starts with an `up` 10 days ago
+    const late = 'wss://late.example/'
+    const h2 = deriveHistory(
+      input([
+        beat(A, url, NOW - 20 * DAY, 100),
+        ev(A, NOW - 10 * DAY, [
+          ['r', late],
+          ['O', 'up'],
+        ]),
+        beat(A, late, NOW - 600, 90),
+      ]),
+    )
+    const r = h2.relays.get('wss://late.example')!
+    expect(r.uptime30d).toBe(100)
+    expect(r.uptimeDays!.slice(0, 19).every((d) => d === null)).toBe(true)
+    expect(r.uptimeDays!.slice(20).every((d) => d === 1)).toBe(true)
+  })
+
   it('rtt series on the monitor’s own hourly slots, the slot in progress left out', () => {
     const s = one.rttSeries[0]!
     expect(s).toMatchObject({ monitor: A, step: 3600 })

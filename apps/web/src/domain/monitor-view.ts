@@ -15,9 +15,13 @@ export interface MonitorState {
  * its frequency, behind up to 2×, then overdue; no report in the window at all is "no reports in window".
  */
 export function monitorState(
-  m: { lastReport: number | null; frequency: number | null },
+  m: { lastReport: number | null; frequency: number | null; nostrwatch?: boolean },
   now: number,
 ): MonitorState {
+  // the build snapshot reads only the nostr.watch monitors' reports (config monitors.defaults); the others are
+  // announced and selectable, and their reports are read live in the browser once chosen
+  if (m.lastReport == null && m.nostrwatch === false)
+    return { key: 'silent', label: 'live only (not in the build)', cls: 'dead' }
   if (m.lastReport == null) return { key: 'silent', label: 'no reports in window', cls: 'dead' }
   const age = now - m.lastReport
   const fr = m.frequency || 3600

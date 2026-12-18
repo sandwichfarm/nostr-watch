@@ -153,17 +153,23 @@ export function deriveHistory(i: HistoryInput): HistoryResult {
         const to = transition(e)
         return to ? [{ at: e.created_at, to }] : []
       })
-      const iv = upIntervals(ts, coverFrom, i.now, lastSeen, w)
+      // and this relay's history with this monitor starts at its first event for the relay: before it the monitor
+      // said nothing about the relay, which is unknown, not down
+      const relayFrom = Math.max(
+        coverFrom,
+        rs.reduce((m, e) => Math.min(m, e.created_at), Infinity),
+      )
+      const iv = upIntervals(ts, relayFrom, i.now, lastSeen, w)
       const a = acc.get(k) ?? { days: [], up: 0, covered: 0, series: [] }
       const row: (number | null)[] = []
       for (let d = 0; d < days; d++) {
-        const s = Math.max(firstDay + d * DAY, coverFrom)
+        const s = Math.max(firstDay + d * DAY, relayFrom)
         const t = Math.min(firstDay + (d + 1) * DAY, i.now)
         row.push(t > s ? overlap(iv, s, t) / (t - s) : null)
       }
       a.days.push(row)
-      a.up += overlap(iv, coverFrom, i.now)
-      a.covered += i.now - coverFrom
+      a.up += overlap(iv, relayFrom, i.now)
+      a.covered += i.now - relayFrom
       // open RTT per slot of this monitor's cadence: the newest heartbeat with rtt-open in the slot
       const points: (number | null)[] = Array.from({ length: slots }, () => null)
       const at: number[] = Array.from({ length: slots }, () => -1)

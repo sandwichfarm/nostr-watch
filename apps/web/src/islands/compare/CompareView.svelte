@@ -60,6 +60,7 @@
   let said = $state('')
   let input: HTMLInputElement | undefined = $state()
   let alive = true
+  let rowsIn: Promise<void> = Promise.resolve()
   let patches = new Map<string, RelayPatch>()
 
   const left = [
@@ -121,6 +122,7 @@
 
   async function load(url: string) {
     got.set(url, BLANK)
+    await rowsIn // a relay added before the table's rows are in waits for them
     const key = relayKey(url)
     const row = table.get(key)
     if (!row) {
@@ -200,10 +202,13 @@
   onMount(() => {
     address()
     const clock = setInterval(() => (now = Date.now()), 30_000)
+    rowsIn = tableRows(sources).then((t) => {
+      table = t
+    })
+    for (const u of urls) void load(u)
     void (async () => {
-      table = await tableRows(sources)
+      await rowsIn
       if (!alive) return
-      for (const u of urls) void load(u)
       patches = await currentPatches(sources).catch(() => new Map<string, RelayPatch>())
       if (!alive) return
       for (const u of urls) {
@@ -455,6 +460,8 @@
     gap: var(--sp-2);
   }
   .cmp-field {
+    background: var(--surface);
+    border-color: var(--border);
     width: 280px;
     max-width: 100%;
   }

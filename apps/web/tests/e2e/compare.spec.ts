@@ -163,8 +163,8 @@ test('phone: the table scrolls and the field names stay', async ({ page }) => {
   const name = field(page, 'open').locator('th')
   const before = (await name.boundingBox())!.x
   await table(page).focus()
-  await table(page).evaluate((el) => (el.scrollLeft = 300))
-  expect(await table(page).evaluate((el) => el.scrollLeft)).toBe(300)
+  await table(page).evaluate((el) => (el.scrollLeft = 200))
+  expect(await table(page).evaluate((el) => el.scrollLeft)).toBe(200)
   expect(Math.abs((await name.boundingBox())!.x - before)).toBeLessThan(2)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })

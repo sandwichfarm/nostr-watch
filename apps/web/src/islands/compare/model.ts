@@ -141,10 +141,15 @@ export const TEXT_FIELDS: CompareField[] = [
   { key: 'software', label: 'software', get: (r) => r.software.family },
   { key: 'version', label: 'version', get: (r) => r.software.version },
 ]
+/** The table's access, except where no monitor reported a nip list, a nip-11 document or a requirement: unknown. */
+export const accessOf = (r: RelayRow): string | null => {
+  const a = access(r)
+  return a === 'open' && !r.nips.length && !r.info?.nip11 ? null : a
+}
 export const PLACE_FIELDS: CompareField[] = [
   { key: 'country', label: 'country', get: (r) => r.country ?? r.cc },
   { key: 'operator', label: 'operator', get: (r) => r.operator ?? null },
-  { key: 'access', label: 'access', get: (r) => access(r) },
+  { key: 'access', label: 'access', get: accessOf },
 ]
 
 // ---- the table's selection, kept on its history entry so Back finds it ----

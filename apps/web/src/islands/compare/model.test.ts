@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { toRow } from '../../table/row.ts'
 import {
+  accessOf,
   bestOf,
   compareHref,
   diffOf,
@@ -92,4 +94,11 @@ it('readings: the longest usable series, drawn on a given scale', () => {
   expect(readingsOf([{ step: 1, points: [5] }])).toBeNull()
   expect(readingsOf('nope')).toBeNull()
   expect(tracePath([0, 100], 100, 10, 12)).toBe('M0.0 11.0L10.0 1.0')
+})
+
+it('access is unknown when nothing was reported, never a guess', () => {
+  const row = (o: object) => toRow({ url: 'wss://a.com/', ...o })!
+  expect(accessOf(row({}))).toBeNull()
+  expect(accessOf(row({ nips: [1] }))).toBe('open')
+  expect(accessOf(row({ requirements: { payment: true } }))).toBe('paid')
 })

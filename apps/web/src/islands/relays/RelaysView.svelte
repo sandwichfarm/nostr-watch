@@ -4,6 +4,7 @@
   // snapshot and kept live by NIP-66. State lives in the URL; presets persist locally; rows flash like the old site.
   // The island's nodes sit directly in `main.app-main`, so the shell's `.app-head` / `.viewhost` rules apply.
   import { onMount } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
   import {
     Virtualizer,
     elementScroll,
@@ -127,7 +128,7 @@
   let relayColors = $state(true)
   let applyPatches: (p: RelayPatch[], quiet?: boolean) => void = () => {}
   /** rows the live layer has refreshed since mount: judged at the wall clock, the rest at the snapshot's time */
-  const liveKeys = new Set<string>()
+  const liveKeys = new SvelteSet<string>()
   let sourceNote = $state('')
   let stateSource = $state('')
 
@@ -1216,21 +1217,30 @@
       </div>
     </div>
   {:else if st.view === 'map'}
-    <!-- mockups js/pages/relays.js › map(vis, { monitors, tint }): the .map panel, here drawn by the real
-         monitor-map napplet (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
+    <!-- mockups js/pages/relays.js › map(vis, { monitors, tint }): the .map panel, drawn in the page (islands/map,
+         a lazy chunk) so it zooms, groups by zoom level, takes the keyboard and rings the relays seen live -->
     <div class="scrollpane pad">
       <div class="map" data-map-panel data-reveal="chart">
-        <NappletSlot id="relays-map" initial="monitor-map" label="relays" chrome={false} look="panel" />
+        {#await import('../map/RelayMap.svelte') then { default: RelayMap }}
+          <RelayMap
+            rows={shown}
+            seen={liveKeys}
+            monitors={liveAuthors(prefs().get('monitors.selected'), defaultMonitors)}
+            {scheme}
+            tint={relayColors}
+          />
+        {/await}
         <div class="legend">
           <span class="state online">online</span>
           <span class="state stale">stale</span>
           <span class="state offline">offline</span>
+          <span class="live-text">□ seen live</span>
           <span class="live-text">■ monitor</span>
         </div>
       </div>
       <p class="muted note" data-reveal="2">
-        {fmtN(shown.filter((r) => r.geo).length)} relays with a geohash · dots in each relay’s colour · cyan squares
-        are nostr.watch monitors
+        {fmtN(shown.filter((r) => r.geo).length)} relays with a geohash · dots in each relay’s colour, grouped
+        until you zoom in · cyan squares are the monitors in use
       </p>
     </div>
   {:else if st.view === 'globe'}

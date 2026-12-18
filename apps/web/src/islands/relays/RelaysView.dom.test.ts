@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import RelaysView from './RelaysView.svelte'
@@ -107,24 +107,31 @@ describe('RelaysView', () => {
     ui.unmount()
     document.querySelector('[data-shown-n]')?.remove()
   })
-  it('draws the map view as the mockup panel: napplet, legend and caption', async () => {
+  it('draws the map view as the mockup panel: the interactive map, legend and caption', async () => {
     const geoRows = rows.map((r, i) => ({ ...r, geo: i % 2 ? ([10, 20] as [number, number]) : null }))
     history.replaceState(null, '', '/relays/?view=map')
     const ui = render(RelaysView, { relays: geoRows })
     await tick()
     const panel = ui.container.querySelector('.scrollpane.pad > .map[data-map-panel]')!
     expect(panel).not.toBeNull()
-    expect(panel.querySelector('.napplet-slot.bare[data-napplet-slot="relays-map"]')).not.toBeNull()
+    // the map is a lazy chunk (islands/map), never a napplet; every located row is on it
+    await vi.waitFor(() => expect(panel.querySelector('[data-testid="relays-map"] svg')).not.toBeNull())
+    expect(panel.querySelector('.napplet-slot')).toBeNull()
+    const marks = [...panel.querySelectorAll('[data-cells] [data-mark]')]
+    expect(marks.length).toBeGreaterThan(0)
+    expect(marks.filter((m) => m.getAttribute('tabindex') === '0')).toHaveLength(1)
+    expect(marks[0].getAttribute('aria-label')).toMatch(/relays?/)
     expect([...panel.querySelectorAll('.legend > span')].map((e) => e.textContent)).toEqual([
       'online',
       'stale',
       'offline',
+      '□ seen live',
       '■ monitor',
     ])
     expect(
       ui.container.querySelector('.scrollpane.pad > p.muted.note')!.textContent!.replace(/\s+/g, ' '),
     ).toMatch(
-      /^\s*\d+ relays with a geohash · dots in each relay’s colour · cyan squares are nostr\.watch monitors\s*$/,
+      /^\s*\d+ relays with a geohash · dots in each relay’s colour, grouped until you zoom in · cyan squares are the monitors in use\s*$/,
     )
     ui.unmount()
     history.replaceState(null, '', '/')

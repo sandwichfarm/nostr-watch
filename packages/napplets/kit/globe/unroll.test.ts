@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arcPoints, toVector } from './model.ts';
-import { placeOf, toPlace, turn, unroll } from './unroll.ts';
+import { contain, cover, panLimit, placeOf, reach, repeats, toPlace, turn, unroll } from './unroll.ts';
 
 const near = (a: readonly number[], b: readonly number[], digits = 5) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], digits));
 
@@ -42,5 +42,54 @@ describe('unrolling the globe', () => {
   it('turns the short way round', () => {
     expect(turn(Math.PI * 1.5)).toBeCloseTo(-Math.PI / 2);
     expect(turn(-Math.PI * 1.5)).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe('the flat map', () => {
+  const SIZES = [[200, 160], [320, 560], [900, 600], [1600, 1000], [1200, 300]] as const;
+  it('covers every frame, and exactly fits it one way', () => {
+    for (const [w, h] of SIZES) {
+      const scale = cover(w, h);
+      const [over, under] = [2 * Math.PI * scale - w, Math.PI * scale - h];
+      expect(Math.min(over, under)).toBeCloseTo(0);
+      expect(Math.max(over, under)).toBeGreaterThanOrEqual(0);
+    }
+  });
+  it('stops with a pole at the frame\'s edge, at any zoom', () => {
+    for (const [w, h] of SIZES) {
+      for (const zoom of [1, 1.7, 6]) {
+        const half = (h / 2 / (cover(w, h) * zoom)) * (180 / Math.PI);
+        expect(panLimit(w, h, zoom) + half).toBeCloseTo(90);
+      }
+    }
+    // as tall as the world: it does not move up or down
+    expect(panLimit(900, 600, 1)).toBeCloseTo(0);
+  });
+  it('shows a box whole at any aspect', () => {
+    for (const [w, h] of SIZES) {
+      // a 60° × 30° box: its zoom is 6
+      const scale = cover(w, h) * 6 * contain(w, h);
+      expect((Math.PI / 3) * scale).toBeLessThanOrEqual(w + 1e-6);
+      expect((Math.PI / 6) * scale).toBeLessThanOrEqual(h + 1e-6);
+    }
+  });
+  it('repeats a place in every world in sight, and once on the globe', () => {
+    expect(repeats(0.5, reach(0))).toEqual([0.5]);
+    const flat = repeats(0.5, reach(1));
+    expect(flat).toHaveLength(3);
+    near(flat, [0.5 - 2 * Math.PI, 0.5, 0.5 + 2 * Math.PI]);
+    // just past one side is just inside the other
+    near(repeats(Math.PI + 0.1, Math.PI), [0.1 - Math.PI]);
+  });
+  it('lays an arc on the places it passes, so it leaves one side where it enters the other', () => {
+    expect(unroll(3, 1, 1.28, 1).at.slice(0, 2)).toEqual([3, 1]);
+    expect(unroll(3, 1, 1.28, 1).at[2]).toBeLessThan(1.01);
+  });
+  it('closes behind the globe all the way, so no edge opens', () => {
+    for (const f of [0, 0.2, 0.5, 0.65]) {
+      const [x, , z] = unroll(reach(f), 0, 1, f).at;
+      expect(x).toBeCloseTo(0);
+      expect(z).toBeCloseTo(1 - 2 / (1 - f));
+    }
   });
 });

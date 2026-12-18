@@ -84,12 +84,16 @@ else:
                 path = bindir / name
                 path.write_text(shim)
                 path.chmod(0o755)
+            # Only a scenario that must hit a deadline gets a short one. The launcher counts whole seconds, so a
+            # 1s budget can run out on a busy runner while every (Python) shim is healthy.
+            bootstrap = "1" if scenario in ("missing-tor", "missing-i2p", "hung-curl", "hung-sam") else "10"
+            probe, websocket = ("1", "0.5") if scenario == "hung-websocket" else ("10", "10")
             env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}",
                        BASH_ENV=str(root / "bash-env"), ENTRYPOINT_TEST_ROOT=str(root),
                        ENTRYPOINT_TEST_SCENARIO=scenario, RELAYMON_MODE=mode,
                        VERIFY_CONNECTIVITY=verify, REQUIRE_NETWORK_CONNECTIVITY=require,
-                       TOR_BOOTSTRAP_TIMEOUT="1", I2P_BOOTSTRAP_TIMEOUT="1",
-                       NETWORK_PROBE_TIMEOUT="1", TOR_WEBSOCKET_TIMEOUT="0.5")
+                       TOR_BOOTSTRAP_TIMEOUT=bootstrap, I2P_BOOTSTRAP_TIMEOUT=bootstrap,
+                       NETWORK_PROBE_TIMEOUT=probe, TOR_WEBSOCKET_TIMEOUT=websocket)
             env.pop("RELAYMON_CACHE_ONLY", None)
             env.update(overrides or {})
             timed_out = False
@@ -98,7 +102,7 @@ else:
                                            stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
                 try:
                     try:
-                        process.wait(timeout=8)
+                        process.wait(timeout=30)  # well under the shims' 60s hang
                     except subprocess.TimeoutExpired:
                         timed_out = True
                     alive = {}

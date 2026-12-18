@@ -15,7 +15,7 @@ import {
   type Concept,
   type Geometry,
 } from './choreo'
-import { adoptLate, dirOf, ensureBand, freeze, installChoreoRouter, originOf } from './router'
+import { adoptLate, dirOf, ensureBand, freeze, installChoreoRouter, originOf, snapshot } from './router'
 import { lateralEnter, lateralExit, lateralParts, lateralSign, SLIDE_PX } from './lateral'
 import { changedKeys, createFlasher, FIELD_CLASS, ROW_CLASS, STATIC_CLASS } from './flash'
 import { reveal } from './reveal'
@@ -78,6 +78,14 @@ function fakeG() {
         return self
       },
       time: () => 0,
+      totalTime() {
+        return self
+      },
+      added: [] as [unknown, number][],
+      add(child: unknown, at: number) {
+        self.added.push([child, at])
+        return self
+      },
       eventCallback(n: string, f: () => void) {
         cbs[n] = f
         return self
@@ -160,8 +168,19 @@ describe('choreo', () => {
       ['<div class="tile"></div>', 'number'],
       ['<div class="crumb"></div>', 'crumb'],
       ['<p></p>', 'card'],
+      // the mockups' numeric phases, when no selector says otherwise
+      ['<p data-reveal="0"></p>', 'title'],
+      ['<span data-reveal="1"></span>', 'toolbar'],
+      ['<div data-reveal="2"></div>', 'card'],
+      ['<div data-reveal="3"></div>', 'chart'],
+      ['<tr data-reveal="2"></tr>', 'row'],
+      ['<h1 class="px-h1" data-reveal="0"></h1>', 'title'],
+      ['<div class="tile" data-reveal="2"></div>', 'number'],
+      ['<div class="app-row"></div>', 'toolbar'],
+      ['<div class="napplet-host"></div>', 'chart'],
+      ['<div class="section-head"></div>', 'head'],
     ] as const) {
-      const d = document.createElement('div')
+      const d = document.createElement(html.startsWith('<tr') ? 'tbody' : 'div')
       d.innerHTML = html
       expect(roleOf(d.firstElementChild!)).toBe(role)
     }
@@ -226,9 +245,14 @@ describe('router (ClientRouter spike)', () => {
     document.dispatchEvent(prep)
     await (prep as unknown as { loader: () => Promise<void> }).loader()
     expect(loaded).toHaveBeenCalled()
-    expect(main.classList.contains('choreo-ghost')).toBe(true)
-    expect(main.style.position).toBe('fixed')
+    // the exit plays on an inert copy that took the live page's place (its islands keep their own DOM)
+    const ghost = document.querySelector<HTMLElement>('main.choreo-ghost')!
+    expect(ghost).not.toBe(main)
+    expect(main.isConnected).toBe(false)
+    expect(ghost.textContent).toBe(main.textContent)
+    expect(ghost.style.position).toBe('fixed')
     const exitTl = G.made.at(-1)!
+    expect(exitTl.tweens.every((t) => t.targets().every((e) => ghost.contains(e as Node)))).toBe(true)
     expect(exitTl.state).toContain('reverse')
     // Astro swap replaces the body; the ghost must be re-attached
     const skip = vi.fn()
@@ -241,16 +265,19 @@ describe('router (ClientRouter spike)', () => {
     document.dispatchEvent(swap)
     ;(swap as unknown as { swap: () => void }).swap()
     expect(skip).toHaveBeenCalled()
-    expect(document.body.contains(main)).toBe(true)
+    expect(document.body.contains(ghost)).toBe(true)
+    // the new page stays hidden from the swap until its enter has applied the hidden state (no flash)
+    expect(document.documentElement.classList.contains('nw-pre-enter')).toBe(true)
     t = 100
     document.dispatchEvent(nav('astro:page-load'))
     await vi.waitFor(() => expect(G.delayedCall).toHaveBeenCalled())
+    expect(document.documentElement.classList.contains('nw-pre-enter')).toBe(false)
     const wait = G.delayedCall.mock.calls.at(-1)![0] as number
     expect(wait).toBeCloseTo((1 / 1.8) * TIME.enterAfterExit - 0.1)
     expect(G.made.at(-1)!.state).toContain('play')
     expect(document.activeElement?.textContent).toBe('Relay')
     exitTl.cbs.onReverseComplete!()
-    expect(document.body.contains(main)).toBe(false)
+    expect(document.body.contains(ghost)).toBe(false)
     timers.forEach((f) => f())
     G.made.at(-1)!.cbs.onComplete!()
     expect(r.current()).toBeNull()
@@ -280,6 +307,53 @@ describe('router (ClientRouter spike)', () => {
     document.dispatchEvent(nav('astro:before-swap', { swap: () => {} }))
     document.dispatchEvent(nav('astro:page-load'))
     off.uninstall()
+  })
+  it('an island that mounts before the enter starts rebuilds it; one that mounts later chains in', async () => {
+    page()
+    const G = fakeG()
+    const pending: (() => void)[] = []
+    G.delayedCall.mockImplementation((_s: number, fn: () => void) => void pending.push(fn))
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => 0 })
+    const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const swap = nav('astro:before-swap', {
+      swap: () => (document.body.innerHTML = '<main><h1>n</h1><div class="host"><p>static</p></div></main>'),
+    })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
+    document.dispatchEvent(nav('astro:page-load'))
+    await vi.waitFor(() => expect(pending.length).toBe(1))
+    const first = r.current() as unknown as FakeTl
+    const host = document.querySelector<HTMLElement>('main .host')!
+    host.innerHTML = '<p>live</p><p>more</p>'
+    expect(adoptLate(host)).toBe(true)
+    expect(first.state).toEqual(['progress', 'kill']) // the old one leaves no hidden state behind
+    const second = r.current() as unknown as FakeTl
+    expect(second).not.toBe(first)
+    const targets = second.tweens.flatMap((t) => t.targets()) as Element[]
+    expect(targets.length).toBeGreaterThan(0)
+    expect(targets.every((e) => e.isConnected)).toBe(true) // built on the live DOM, island included
+    expect(targets.some((e) => e.contains(host.firstElementChild))).toBe(true)
+    pending[0]!() // its scheduled start plays whichever enter is current
+    expect(second.state).toContain('play')
+    // now playing: a later island's blocks join as their own chain inside the running enter
+    host.innerHTML = '<p>later</p>'
+    expect(adoptLate(host)).toBe(true)
+    expect(r.current()).toBe(second as never)
+    expect(second.added).toHaveLength(1)
+    const sub = second.added[0]![0] as FakeTl
+    expect(sub.tweens.flatMap((t) => t.targets()).map((e) => (e as Element).textContent)).toEqual(['later'])
+    r.uninstall()
+  })
+  it('snapshot: an inert copy takes the live page’s place', () => {
+    document.body.innerHTML = '<main id="main"><p>x</p><canvas width="5" height="5"></canvas></main>'
+    const live = document.querySelector('main')!
+    const copy = snapshot(live)
+    expect(copy).not.toBe(live)
+    expect(live.isConnected).toBe(false)
+    expect(document.querySelector('main')).toBe(copy)
+    expect(copy.querySelectorAll('canvas')).toHaveLength(1)
   })
   it('direction hints and freeze', () => {
     const a = document.createElement('a')
@@ -426,20 +500,24 @@ describe('lateral tab moves', () => {
     const exitTl = G.made.at(-1)!
     expect(exitTl.state).toContain('play')
     expect(exitTl.tweens[0].vars.x).toBe(-SLIDE_PX)
+    const ghost = document.querySelector('main.choreo-ghost')!
+    expect(main.isConnected).toBe(false)
     exitTl.cbs.onComplete!() // exit finished before the swap: the ghost stays until the swap
-    expect(document.body.contains(main)).toBe(true)
+    expect(document.body.contains(ghost)).toBe(true)
     const swap = nav('astro:before-swap', { swap: () => (document.body.innerHTML = '') })
     document.dispatchEvent(swap)
     ;(swap as unknown as { swap: () => void }).swap()
-    expect(document.body.contains(main)).toBe(false)
+    expect(document.body.contains(ghost)).toBe(false)
     tabPage(2)
     document.dispatchEvent(nav('astro:page-load'))
     await vi.waitFor(() => expect(G.delayedCall).toHaveBeenCalled())
     const en = G.made.at(-1)!
     expect(en.tweens.find((t) => (t.targets()[0] as Element).matches?.('.relay-body'))!.vars.x).toBe(SLIDE_PX)
-    // a late island joins the running enter
+    // a late island in the new page joins the running enter; one outside it doesn't
     en.state.length = 0
     const late = document.createElement('div')
+    expect(adoptLate(late)).toBe(false)
+    document.querySelector('main .relay-body')!.append(late)
     expect(adoptLate(late)).toBe(true)
     r.uninstall()
     expect(adoptLate(late)).toBe(false)
@@ -456,12 +534,14 @@ describe('lateral tab moves', () => {
     await (prep as unknown as { loader: () => Promise<void> }).loader()
     const exitTl = G.made.at(-1)!
     expect(exitTl.tweens[0].vars.x).toBe(SLIDE_PX)
+    const ghost = document.querySelector('main.choreo-ghost')!
+    expect(ghost).not.toBe(main)
     const swap = nav('astro:before-swap', { swap: () => (document.body.innerHTML = '') })
     document.dispatchEvent(swap)
     ;(swap as unknown as { swap: () => void }).swap()
-    expect(document.body.contains(main)).toBe(true)
+    expect(document.body.contains(ghost)).toBe(true)
     exitTl.cbs.onComplete!()
-    expect(document.body.contains(main)).toBe(false)
+    expect(document.body.contains(ghost)).toBe(false)
     r.uninstall()
   })
 })

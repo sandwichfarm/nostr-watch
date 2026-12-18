@@ -12,6 +12,10 @@
 import {
   enterTimeline,
   exitSeconds,
+  groupsOf,
+  inView,
+  units,
+  CONCEPTS,
   exitTimeline,
   domGeometry,
   isMirror,
@@ -21,10 +25,16 @@ import {
 } from './choreo'
 import type { Gsap } from './gsap'
 import { EASE, TIME, type Dir } from './tokens'
-import { lateralEnter, lateralExit, lateralSign } from './lateral'
+import { lateralEnter, lateralExit, lateralParts, lateralSign } from './lateral'
 import { keepRootAttrs } from './carry'
 
 type Timeline = ReturnType<Gsap['timeline']>
+type Child = { targets?: () => unknown[]; startTime?: () => number; kill?: () => void }
+type AdoptTl = Timeline & {
+  add?: (child: unknown, at: number) => unknown
+  time?: () => number
+  getChildren?: (nested: boolean, tweens: boolean, timelines: boolean) => Child[]
+}
 export type Mode = 'full' | 'reduced' | 'off'
 type NavEvent = Event & {
   direction?: string
@@ -71,6 +81,27 @@ export function freeze(el: HTMLElement, r: DOMRect, vpH: number) {
 }
 
 let adoptHook: ((el: HTMLElement) => boolean) | null = null
+
+/**
+ * The leaving page as an inert snapshot: a deep copy (identicon canvases repainted) takes the live <main>'s place,
+ * and the exit plays on the copy. The live islands keep their own DOM, detached, until Astro's swap unmounts
+ * them, so nothing in the leaving page is torn out mid-exit and no live view keeps working under the new page.
+ */
+export function snapshot(live: HTMLElement): HTMLElement {
+  const copy = live.cloneNode(true) as HTMLElement
+  const from = live.querySelectorAll('canvas')
+  copy.querySelectorAll('canvas').forEach((c, i) => {
+    const src = from[i]
+    if (!src || !src.width || !src.height) return
+    try {
+      c.getContext('2d')?.drawImage(src, 0, 0)
+    } catch {
+      /* a canvas we can't read stays blank */
+    }
+  })
+  live.replaceWith(copy)
+  return copy
+}
 
 /** The scan concept's phosphor band (mockups shell.js renders it in the shell): one fixed, inert line. */
 export function ensureBand(doc: Document): HTMLElement {
@@ -129,14 +160,41 @@ export function installChoreoRouter(deps: RouterDeps) {
   }
   doc.addEventListener('pointerdown', onPointer, { capture: true, passive: true })
 
+  let lastG: Gsap | null = null
+  let started = false // the enter in flight has begun playing
+  let seq = 0 // navigations; a stale delayed start is ignored
+  let held: { release: () => void } | null = null
+  const remove = (el: HTMLElement) => el.remove()
   const dropGhost = (G: Gsap | null, fast = false) => {
     const g = ghost
     ghost = null
     if (!g) return
     g.tl?.kill()
-    if (fast && G)
-      G.to(g.el, { opacity: 0, duration: 0.12, ease: EASE.exit, onComplete: () => g.el.remove() })
-    else g.el.remove()
+    if (fast && G) G.to(g.el, { opacity: 0, duration: 0.12, ease: EASE.exit, onComplete: () => remove(g.el) })
+    else remove(g.el)
+  }
+  /**
+   * Between Astro's swap and page-load the new <main> would paint in full, then vanish when its enter applies the
+   * hidden state (a flash). Hold it hidden until the enter is built; a lateral move holds only the sliding body.
+   */
+  const hold = (main: HTMLElement) => {
+    held?.release()
+    const root = doc.documentElement
+    const parts = slide ? lateralParts(main).move : []
+    if (slide) parts.forEach((p) => (p.style.opacity = '0'))
+    else root.classList.add('nw-pre-enter')
+    let done = false
+    const h = {
+      release: () => {
+        if (done) return
+        done = true
+        if (held === h) held = null
+        if (slide) parts.forEach((p) => (p.style.opacity = ''))
+        else root.classList.remove('nw-pre-enter')
+      },
+    }
+    held = h
+    later(h.release, TIME.ghostMax * 1000) // whatever happens, never leave the page hidden
   }
 
   const onPrep = (ev: Event) => {
@@ -150,12 +208,16 @@ export function installChoreoRouter(deps: RouterDeps) {
     const orig = e.loader
     e.loader = async () => {
       const G = await deps.loadG()
+      lastG = G
+      seq++
       enter?.pause() // interrupted: whatever is entering freezes and exits from there (no snap)
       enter = null
+      rebuild = null
       dropGhost(G, true)
-      const old = doc.querySelector<HTMLElement>(sel)
-      if (old) {
-        const r = geo.rect(old)
+      const live = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
+      if (live) {
+        const r = geo.rect(live)
+        const old = snapshot(live)
         freeze(old, r, geo.viewport().h)
         if (m === 'full' && slide) {
           // the shared head stays on screen until the swap, so the tab strip never blinks
@@ -183,7 +245,12 @@ export function installChoreoRouter(deps: RouterDeps) {
           else tl.play()
         } else {
           ghost = { el: old, tl: null, startedAt: now() }
-          G.to(old, { opacity: 0, duration: 0.12, ease: EASE.exit })
+          G.to(old, {
+            opacity: 0,
+            duration: 0.12,
+            ease: EASE.exit,
+            onComplete: () => ghost?.el === old && dropGhost(G),
+          })
         }
         later(() => ghost?.el === old && dropGhost(G), TIME.ghostMax * 1000)
       }
@@ -208,6 +275,8 @@ export function installChoreoRouter(deps: RouterDeps) {
     e.swap = () => {
       orig()
       restore()
+      const fresh = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
+      if (fresh && deps.mode() === 'full') hold(fresh)
       // Astro replaces the body: the band keeps sweeping over the new page (scan's enter starts with it)
       if (band && !band.isConnected) doc.body.append(band)
       if (ghost !== g) return
@@ -220,18 +289,29 @@ export function installChoreoRouter(deps: RouterDeps) {
     }
   }
 
+  const unhold = () => {
+    held?.release()
+    doc.documentElement.classList.remove('nw-pre-enter')
+  }
   const onLoad = async () => {
     const main = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
-    doc.documentElement.classList.remove('nw-pre-enter')
     const m = deps.mode()
-    if (!main || m === 'off' || concept() === 'none') return
+    if (!main || m === 'off' || concept() === 'none') return unhold()
     if (navigated) {
       const h = main.querySelector<HTMLElement>('h1') ?? main
       if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1')
       h.focus({ preventScroll: true })
     }
-    const G = await deps.loadG()
+    let G: Gsap
+    try {
+      G = await deps.loadG()
+    } catch (err) {
+      unhold()
+      throw err
+    }
+    lastG = G
     if (m === 'reduced') {
+      unhold()
       G.fromTo(
         main,
         { opacity: 0 },
@@ -240,31 +320,70 @@ export function installChoreoRouter(deps: RouterDeps) {
       return
     }
     const c = concept()
-    const tl = slide
-      ? lateralEnter(G, main, slide)
-      : enterTimeline(G, main, { dir, concept: c, geo, origin: navigated ? origin : null })
-    enter = tl
+    const build = () =>
+      slide
+        ? lateralEnter(G, main, slide)
+        : enterTimeline(G, main, { dir, concept: c, geo, origin: navigated ? origin : null })
+    unhold() // same task as the build below, which applies the hidden state: nothing paints in between
+    const tl = build()
+    track(tl)
+    rebuild = () => {
+      // islands replaced part of the page before the enter began: build it again on the live DOM. Ending the
+      // old one first clears its hidden state from the nodes that stayed, in the same task (nothing paints).
+      enter?.progress(1).kill()
+      track(build())
+    }
+    started = false
     const ex = ghost?.tl
     // the enter starts once the exit has used its concept's share (cascade half; scan none: with the band)
     const share = slide ? TIME.enterAfterExit : overlapOf(c)
     const wait = ex ? Math.max(0, exitSeconds(ex) * share - (now() - ghost!.startedAt) / 1000) : 0
+    const token = seq
     G.delayedCall(wait, () => {
-      if (enter === tl) tl.play()
+      if (token !== seq || !enter) return
+      started = true
+      enter.play()
     })
+  }
+  let rebuild: (() => void) | null = null
+  const track = (tl: Timeline) => {
+    enter = tl
     tl.eventCallback('onComplete', () => {
       if (enter === tl) enter = null
     })
   }
 
   adoptHook = (el) => {
-    const tl = enter as (Timeline & { fromTo?: Function; time?: () => number }) | null
-    if (!tl || typeof tl.fromTo !== 'function') return false
-    tl.fromTo(
-      el,
-      { opacity: 0, y: 6 },
-      { opacity: 1, y: 0, duration: 0.24, ease: EASE.enter },
-      Math.max(0, tl.time ? tl.time() : 0),
-    )
+    const tl = enter as AdoptTl | null
+    const G = lastG
+    const main = doc.querySelector(`${sel}:not(.choreo-ghost)`)
+    if (!tl || !G || !main?.contains(el)) return false
+    if (!started && rebuild) {
+      rebuild()
+      return true
+    }
+    if (slide || typeof tl.add !== 'function') return true // the sliding body carries the island
+    // already playing: the island's own blocks chain in, in the slot of the content they replaced, so
+    // whatever had already arrived stays put and the rest arrives on time (as if the island had been there)
+    const def = CONCEPTS[concept()] ?? CONCEPTS.cascade
+    const vp = geo.viewport()
+    const list = units(el, geo).filter((u) => inView(geo.rect(u), vp))
+    if (!list.length || !def.enter) return true
+    const now = Math.max(0, tl.time?.() ?? 0)
+    let at = Infinity
+    for (const tw of tl.getChildren?.(false, true, true) ?? []) {
+      const gone = tw.targets?.().some((t: unknown) => t instanceof Element && !t.isConnected)
+      if (gone) {
+        at = Math.min(at, tw.startTime?.() ?? now)
+        tw.kill?.()
+      }
+    }
+    if (!Number.isFinite(at)) at = now
+    const sub = G.timeline({ paused: true })
+    def.enter(sub, groupsOf(list, geo), { dir, origin: null, geo })
+    tl.add(sub, at)
+    sub.play()
+    sub.totalTime?.(Math.max(0, now - at)) // render at once at the playhead: no frame of wrong state
     return true
   }
   const listen = deps.listen !== false

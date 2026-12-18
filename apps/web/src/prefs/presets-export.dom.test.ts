@@ -19,7 +19,7 @@ const doc = {
       id: 'mine',
       name: 'mine',
       pinned: true,
-      filter: { mode: 'and', items: [{ f: 'state', op: 'in', v: ['online'] }] },
+      filter: { mode: 'and', items: [{ f: 'state', op: 'in', v: ['online', 'stale'] }] },
     },
   ],
   columns: [],
@@ -55,8 +55,8 @@ describe('presets in prefs export/import', () => {
     const r = createPrefsStore({ storage: b }).importJson(JSON.stringify(out))
     expect(r.applied).toContain('table.presets')
     const stored = JSON.parse(b.m.get(PRESETS_KEY)!)
-    expect(stored.filters.map((p: { id: string }) => p.id)).toEqual(['mine', 'evil'])
-    expect(stored.filters[1].filter.items).toEqual([])
+    // "evil" sanitises to the empty filter, the built-in "all": a duplicate, so the import drops it
+    expect(stored.filters.map((p: { id: string }) => p.id)).toEqual(['mine'])
   })
   it('omits missing or broken stored presets and rejects bad imports', () => {
     const a = mem()

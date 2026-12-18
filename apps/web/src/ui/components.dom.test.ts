@@ -140,7 +140,40 @@ describe('data glyphs', () => {
     ])
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe('uptime 60.0%')
     render(UptimeStrip, { days: [null] })
-    expect(screen.getByRole('img', { name: 'no uptime data' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'no uptime data' })).toBeTruthy()
+  })
+  it('UptimeStrip is one continuous bar: same-status days merge, colour changes only at a status change', () => {
+    const days = [1, 1, 1, 0.8, 0.8, null, null, 1, 0, 1]
+    const { container } = render(UptimeStrip, { days })
+    const bar = container.querySelector('.uptime')!
+    const runs = [...bar.children]
+    // only runs inside the bar: no gap or spacer elements, and no two neighbouring runs share a status
+    expect(runs.every((r) => r.classList.contains('run'))).toBe(true)
+    expect(runs.map((r) => r.className.replace('run ', ''))).toEqual([
+      'up',
+      'part',
+      'none',
+      'up',
+      'down',
+      'up',
+    ])
+    expect(runs.map((r) => (r as HTMLElement).style.flexGrow)).toEqual(['3', '2', '2', '1', '1', '1'])
+    for (let i = 1; i < runs.length; i++) expect(runs[i]!.className).not.toBe(runs[i - 1]!.className)
+    // every day keeps its own tooltip and keyboard focus (full size)
+    const cells = [...bar.querySelectorAll('i')]
+    expect(cells).toHaveLength(days.length)
+    expect(cells[0]!.getAttribute('title')).toBe('9 days ago: 100.0% up')
+    expect(cells[5]!.getAttribute('title')).toBe('4 days ago: no data')
+    expect(cells[9]!.getAttribute('title')).toBe('today: 100.0% up')
+    expect(cells.every((c) => c.getAttribute('tabindex') === '0')).toBe(true)
+  })
+  it('the uptime bar CSS draws no gap between days or runs', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${process.cwd()}/src/styles/components.css`, 'utf8')
+    const rule = (sel: string) => css.split('\n').find((l) => l.startsWith(`${sel} {`)) ?? ''
+    expect(rule('.uptime')).toMatch(/gap: 0/)
+    expect(rule('.uptime.sm')).not.toMatch(/gap/)
+    expect(rule('.uptime .run')).not.toMatch(/margin|gap: [1-9]/)
   })
   it('StateDot shows state text', () => {
     const { container } = render(StateDot, { state: 'stale' })

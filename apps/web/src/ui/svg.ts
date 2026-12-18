@@ -22,6 +22,19 @@ export function uptimeCell(ratio: number | null | undefined): UptimeCell {
   return 'part'
 }
 
+/** Consecutive days of the same status, merged (the continuous uptime bar): each run's status and day indices. */
+export type UptimeRun = { status: UptimeCell; start: number; days: number[] }
+export function uptimeRuns(days: readonly (number | null | undefined)[]): UptimeRun[] {
+  const runs: UptimeRun[] = []
+  days.forEach((d, i) => {
+    const status = uptimeCell(d)
+    const last = runs.at(-1)
+    if (last && last.status === status) last.days.push(i)
+    else runs.push({ status, start: i, days: [i] })
+  })
+  return runs
+}
+
 /** The mockups' sparkline geometry (js/charts.js › sparkline): 1 px inset, 2 px top/bottom, end point for the live cell. */
 export function sparkGeom(
   values: number[],

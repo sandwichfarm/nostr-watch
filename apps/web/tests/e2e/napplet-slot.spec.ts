@@ -74,7 +74,17 @@ for (const projection of ['flat', 'globe'] as const) {
     const shell = page.frameLocator('[data-napplet-slot="home"] iframe')
     await expectRendered(shell)
     const napplet = shell.frameLocator('#frame iframe')
-    if (projection === 'globe') await napplet.getByTestId('projections').getByText('3D').click()
+    // the napplet is up (its first NAP-CONFIG push says flat) before its own selector is used
+    await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'flat', {
+      timeout: 15_000,
+    })
+    if (projection === 'globe')
+      await expect(async () => {
+        await napplet.getByTestId('projections').getByText('3D').click()
+        await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'globe', {
+          timeout: 2_000,
+        })
+      }).toPass({ timeout: 15_000 })
     await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', projection, {
       timeout: 15_000,
     })

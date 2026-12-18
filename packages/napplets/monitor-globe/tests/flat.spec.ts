@@ -78,7 +78,8 @@ test('it starts as a globe, cycling, with no list of relays', async ({ page }) =
 for (const renderer of ['webgl', '2d']) {
   test.describe(`the flat map (${renderer})`, () => {
     test.beforeEach(async ({ page }) => {
-      // a browser without WebGL
+      // without WebGL the whole map is drawn in script, every frame
+      test.slow(renderer === '2d');
       if (renderer === '2d') await page.addInitScript(() => {
         const get = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
@@ -89,7 +90,6 @@ for (const renderer of ['webgl', '2d']) {
 
     for (const [name, size] of Object.entries({ ...SIZES, strip: [1200, 320] as [number, number] })) {
       test(`fills the frame and stops at the poles, ${name}`, async ({ page }) => {
-        test.slow(renderer === '2d', 'the whole map is drawn in script, every frame');
         const n = await start(page, { size, config: { ...STILL, zoom: 0.5 } });
         await expect(globe(n)).toHaveAttribute('data-renderer', renderer);
         expect(await bare(n)).toBe(0);

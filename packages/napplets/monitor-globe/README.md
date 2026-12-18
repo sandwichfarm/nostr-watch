@@ -38,6 +38,30 @@ closed counts as 2.
 **From monitor-map:** its settings have the same names and values here. Add `projection: flat`, `rotation: 0` for a still
 map, and `relays-list: hide`.
 
+## Using the map
+
+- **Zoom and pan:** drag to pan, the wheel to zoom (on the flat map about the pointer: the place under it stays put;
+  the globe zooms about its centre), double-click empty map to zoom in there, or the `+` `−` `⟲` buttons at the left
+  edge (hidden in a tiny frame). Zoom stays between 0.5× and 6×; latitude stops at the map's edge and longitude wraps
+  round. Reset goes back to the view a fitted layer (`relay`, `reach`) chose, else the whole world.
+- **Groups:** on the relays, relay, reach and monitors layers, markers closer than about 26 px merge into one with a
+  count; they split as you zoom in (levels at 0.5×, 1×, 2×, 4×). Clicking a group zooms in until it splits; a group
+  whose members share one place lists them (each relay opens `relay`; Escape closes the list and the map has focus
+  again). The reports layer's beacons never group: a click picks a monitor.
+- **Tooltips:** on hover and on the keyboard's marker, above it, below or beside it, always inside the frame.
+- **Keyboard:** the map is one tab stop. Arrows move to the nearest marker that way (the first press from the centre;
+  with none that way they pan), Shift+arrows pan a quarter of the frame, `+`/`=` and `−`/`_` zoom (about the focused
+  marker on the flat map), `0` resets, Enter or Space opens the focused marker (a relay opens `relay`; a beacon on the
+  reports layer is picked; a group zooms in or lists), Escape closes the list or lets go of the marker. The globe holds
+  still while a marker is focused; a screen reader hears the marker's name and state.
+- **Seen live:** a relay gets a ring once a 30166 for it arrives while the napplet is open (the history it starts with
+  never counts), on the relay layers and on the reports layer where its report lands.
+- **Monitors layer:** each monitor's ring says how often it announces it checks (solid ≤15 min, dashed ≤1 h, dotted
+  less often, faint: no `frequency`), and a monitor that publishes while the napplet is open gets an outer ring.
+- A monitor marker on the layers other than reports opens nothing: `monitor` links to monitor-globe, and links go
+  one way (kit/registry.ts).
+- Reduced motion: no glide, no unrolling, no ping on a new ring; zoom and pan are always instant.
+
 ## Intent
 
 `napplet:monitor-globe/open`, every parameter optional:

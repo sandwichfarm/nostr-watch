@@ -1,12 +1,13 @@
 // Live-update flash (#13): the old nostr.watch full-row flash, exactly (apps/gui tailwind.config.ts:31-48,
 // DataTable.svelte:52-75: violet rgba(238,130,238,.05) peaking at 5%, `1s ease-out`, 1000 ms), plus a text
-// flash on only the cells whose value changed, started in the same frame. CSS lives in flash.css.
+// flash on only the cells whose value changed, started in the same frame. CSS lives in styles/components.css: the
+// row animates a registered colour (--flash-bg) that every cell paints as its top layer, so sticky cells flash too.
+// Reduced motion: the same classes hold a static highlight for the same second.
 // Batched per animation frame; nothing changes layout; a flashing row reports isFlashing() so the table
 // can hold its sort position until the flash ends.
 export const FLASH_MS = 1000
-export const ROW_CLASS = 'nw-flash-row'
-export const FIELD_CLASS = 'nw-flash-field'
-export const STATIC_CLASS = 'nw-flash-static'
+export const ROW_CLASS = 'animate-flash'
+export const FIELD_CLASS = 'changed'
 
 export type FlashMode = 'full' | 'reduced' | 'off'
 type Deps = {
@@ -32,24 +33,21 @@ export function createFlasher(deps: Deps) {
   }
   const flushNow = () => {
     scheduled = false
-    const m = deps.mode()
     const id = ++tick
     for (const [row, cells] of queue) {
       if (!row.isConnected) continue
-      const cls = m === 'full' ? ROW_CLASS : STATIC_CLASS
-      restart(row, cls)
-      if (m === 'full') cells.forEach((c) => restart(c, FIELD_CLASS))
+      restart(row, ROW_CLASS)
+      // a re-flash drops the marks of the flash it replaces: only this report's values are tinted
+      row.querySelectorAll(`.${FIELD_CLASS}`).forEach((c) => c.classList.remove(FIELD_CLASS))
+      cells.forEach((c) => restart(c, FIELD_CLASS))
       flashing.add(row)
       until.set(row, id)
-      later(
-        () => {
-          if (until.get(row) !== id) return // re-flashed since: the newer flash owns the cleanup
-          row.classList.remove(ROW_CLASS, STATIC_CLASS)
-          cells.forEach((c) => c.classList.remove(FIELD_CLASS))
-          flashing.delete(row)
-        },
-        m === 'full' ? FLASH_MS : 300,
-      )
+      later(() => {
+        if (until.get(row) !== id) return // re-flashed since: the newer flash owns the cleanup
+        row.classList.remove(ROW_CLASS)
+        cells.forEach((c) => c.classList.remove(FIELD_CLASS))
+        flashing.delete(row)
+      }, FLASH_MS)
     }
     queue.clear()
   }

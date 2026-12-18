@@ -156,6 +156,7 @@
     return presets.columnSets(cards ? 'cards' : 'table').map((p) => ({ ...p }))
   })
   let scrollEl: HTMLDivElement | undefined = $state()
+  let cardsEl: HTMLDivElement | undefined = $state()
   let items: { index: number; start: number; end: number; key: string | number | bigint }[] = $state([])
   let total = $state(0)
   let mobile = $state(false) // < 840 px: four columns (js/table.js › MOBILE_COLS)
@@ -167,7 +168,8 @@
   let scheme: 'dark' | 'light' = $state('dark')
   /** preferences › relay colours: the chart series take the relay's own colour, or one neutral colour */
   let relayColors = $state(true)
-  let applyPatches: (p: RelayPatch[], quiet?: boolean) => void = () => {}
+  /** `quiet` (a re-judgement) and `caughtUp` (the reports since the build, on load): no flash, no announcement */
+  let applyPatches: (p: RelayPatch[], how?: 'quiet' | 'caughtUp') => void = () => {}
   /** rows the live layer has refreshed since mount: judged at the wall clock, the rest at the snapshot's time */
   const liveKeys = new Set<string>()
   let sourceNote = $state('')
@@ -601,7 +603,7 @@
     // screen readers hear the live changes at the visitor's level (preferences › live announcements)
     const announcer = appAnnouncer((k) => prefs().get(k))
     region(document)
-    applyPatches = (patches, quiet = false) => {
+    applyPatches = (patches, how) => {
       const rows = engine.rows()
       const idx = byKey(rows)
       const changes: { key: string; changed: string[] }[] = []
@@ -617,9 +619,9 @@
         changes.push({ key: k, changed })
         heard.push({ host: row.host, state: row.state, was: cur.state, open: row.rtt.open })
       }
-      if (!quiet) announcer.report(heard)
+      if (!how) announcer.report(heard)
       if (!changes.length) return
-      if (quiet) {
+      if (how === 'quiet') {
         // a re-judgement (the visitor's multiplier or monitor choice): repaint in place, no flash or announcement
         engine.setRows([...idx.values()])
         version++
@@ -628,19 +630,21 @@
       frozen ??= shown.map((r) => relayKey(r.url)) // hold positions while flashing
       engine.setRows([...idx.values()])
       version++
-      queueMicrotask(() => {
-        for (const c of changes) {
-          const row = scrollEl?.querySelector<HTMLElement>(`[data-key="${CSS.escape(c.key)}"]`)
-          if (!row) continue
-          const cells = c.changed
-            .flatMap((k) => CELL_OF[k] ?? [])
-            .map((col) => row.querySelector<HTMLElement>(`[data-col="${col}"]`))
-          flasher.flash(
-            row,
-            cells.filter((x): x is HTMLElement => !!x),
-          )
-        }
-      })
+      // the reports since the build, read once on load, are not live changes: no flash (and none on first render)
+      if (!how)
+        queueMicrotask(() => {
+          for (const c of changes) {
+            const row = (scrollEl ?? cardsEl)?.querySelector<HTMLElement>(`[data-key="${CSS.escape(c.key)}"]`)
+            if (!row) continue
+            const cells = c.changed
+              .flatMap((k) => CELL_OF[k] ?? [])
+              .map((col) => row.querySelector<HTMLElement>(`[data-col="${col}"]`))
+            flasher.flash(
+              row,
+              cells.filter((x): x is HTMLElement => !!x),
+            )
+          }
+        })
       setTimeout(() => {
         frozen = null
         version++
@@ -680,7 +684,7 @@
       if (next === rows) return
       applyPatches(
         next.flatMap((r, i) => (r === rows[i] ? [] : [{ url: r.url, state: r.state, seenBy: r.seenBy }])),
-        true,
+        'quiet',
       )
     }
     reJudge()
@@ -714,6 +718,7 @@
           out.source === 'rest' || out.source === 'cvm'
             ? out.patches.map((x) => ({ ...x, reports: [] }))
             : out.patches,
+          'caughtUp',
         )
       })
     }
@@ -1384,7 +1389,7 @@
     </div>
   {:else if st.view === 'cards'}
     <div class="scrollpane">
-      <div class="cards">
+      <div class="cards" bind:this={cardsEl}>
         {#each shown.slice(0, 90) as r (r.url)}
           {@const t = tint(r.url)}
           <a

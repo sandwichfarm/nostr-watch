@@ -214,6 +214,14 @@
   .prefs .pref .ctl.wide {
     grid-column: 2 / 3;
   }
+  /* except the skin picker on a phone: its swatches leave the label column 0 px wide and share its row, so "skin" is
+     drawn under them (the mockup's is). It takes its own line there, as every other control does at that width. The
+     drawer already puts each control on its own row, so the label shows above it, as in the mockup */
+  @media (max-width: 559px) {
+    .prefs:not(.compact) .pref[data-pref='appearance.skin'] .ctl.wide {
+      grid-column: 1 / -1;
+    }
+  }
   .off {
     visibility: hidden;
   }

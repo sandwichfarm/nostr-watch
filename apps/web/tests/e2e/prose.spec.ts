@@ -100,3 +100,32 @@ test('the status bar’s preferences opens the drawer; it changes prefs live and
   await page.locator('.scrim').click({ position: { x: 20, y: 300 } })
   await expect(drawer).toHaveCount(0)
 })
+
+test('no preference label is clipped on a phone or in the drawer', async ({ page }) => {
+  // a label is clipped when its text has no box, leaves the viewport, or is drawn under its row's control
+  const clipped = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.pref .lbl')]
+        .filter((l) => l.offsetParent)
+        .filter((l) => {
+          const range = document.createRange()
+          range.selectNodeContents(l.firstChild!)
+          const t = range.getBoundingClientRect()
+          const c = l.parentElement!.querySelector('.ctl')!.getBoundingClientRect()
+          const under = t.right > c.left && t.left < c.right && t.bottom > c.top && t.top < c.bottom
+          return t.width === 0 || t.right > innerWidth || under
+        })
+        .map((l) => l.textContent?.trim()),
+    )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/preferences/')
+  await expect(page.locator('.pref[data-pref="sources.order"] .srcrow').first()).toBeVisible()
+  expect(await clipped()).toEqual([])
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/sources/')
+    await page.locator('[data-open-prefs]').click()
+    await expect(page.locator('aside.drawer .pref').first()).toBeVisible()
+    expect(await clipped()).toEqual([])
+  }
+})

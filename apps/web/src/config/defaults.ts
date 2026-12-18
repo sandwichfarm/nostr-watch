@@ -1,4 +1,4 @@
-import type { NwConfig } from './schema.ts'
+import { FRESHNESS_MULTIPLIER, type NwConfig } from './schema.ts'
 
 /** nostr.watch monitor fleet (NIP-66 kind 10166/30166 authors). */
 export const NOSTR_WATCH_MONITORS = [
@@ -39,12 +39,16 @@ export const DEFAULTS: NwConfig = {
   },
   monitors: { defaults: NOSTR_WATCH_MONITORS, minActive: 3, discover: true, fallback: 'rank' },
   operators: { featured: [] },
-  liveness: { leniency: 1.2, deadThreshold: '30d' },
+  liveness: { deadThreshold: '30d' },
+  nip66: { freshnessMultiplier: FRESHNESS_MULTIPLIER.default },
   snapshot: {
-    order: ['nip66', 'last-good'],
-    offline: false,
-    sinceDays: 7,
+    mode: 'auto',
+    lastGood: true,
     strict: false,
+    maxSyncRelays: 40,
+    relayTimeoutMs: 120_000,
+    timeoutMs: 600_000,
+    concurrency: 8,
     maxRelayPages: 20000,
     relayPageWindow: '30d',
   },

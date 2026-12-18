@@ -1,0 +1,799 @@
+{
+  "monitors": [
+    {
+      "pubkey": "aafeeb2657fd68f64843d59960f0991bae74011b0bcef48bd68b36f75c2d7928",
+      "frequency": 600,
+      "timeout": {
+        "open": 10000,
+        "read": 10000,
+        "nip11": 10000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1797583978,
+      "eventId": "0532c50bf19454ce98306c8d7f3e70645d181dbe37c5fdcb919e5473a1a763e8"
+    },
+    {
+      "pubkey": "3e3cf4f932be5f84f3d2ba04b79ae10ffbaf5155a04c6de8497bedab610232b7",
+      "frequency": 3600,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "info",
+        "nip11",
+        "dns",
+        "ssl"
+      ],
+      "lastSeen": 1797583832,
+      "eventId": "eb02a8f498cc8a8b5325477529d17d21816584678e54a327d630581c06d55bb1"
+    },
+    {
+      "pubkey": "7b05ec0ff58e8cc238c2528114591c8b5d1c49edeb6b83216e2f2a1bb859cd54",
+      "frequency": 3600,
+      "timeout": {
+        "open": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "write",
+        "nip11"
+      ],
+      "lastSeen": 1797570910,
+      "eventId": "197bb70bf736fae3a689bc2f6ed3d2533f8ab87b1f199d729473e4637017b450"
+    },
+    {
+      "pubkey": "6e1a40cf272d94dac84e5d977635dc65cc853034458e4566d9c46fc2573b0554",
+      "frequency": 21600,
+      "timeout": {
+        "open": 5000,
+        "read": 5000,
+        "nip11": 3000,
+        "dns": 2000,
+        "ssl": 5000,
+        "write": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "write",
+        "nip11",
+        "dns",
+        "ssl"
+      ],
+      "lastSeen": 1797533217,
+      "eventId": "a957f0fb6c6bd1f4a5fa77b7bfd27a48dce0d12834afc48a5db842708a697d36"
+    },
+    {
+      "pubkey": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
+      "frequency": 86400,
+      "timeout": {
+        "open": 30000,
+        "read": 1000
+      },
+      "checks": [
+        "open",
+        "read",
+        "info"
+      ],
+      "lastSeen": 1797496509,
+      "eventId": "0ddf09b4e9442c901e8372c0aee41c3b5296a3cd7df6507291f9048ed3a33511"
+    },
+    {
+      "pubkey": "a4257d790e4c7b4fa05c5f15d486962b9027ce12ae8ba02e095670bb775f80a8",
+      "frequency": 86400,
+      "timeout": {
+        "open": 30000,
+        "read": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1797480849,
+      "eventId": "ff3d100e6ad6240b6b923f70d85bd0bb1c2a56bc5102ff1b28d7ebed8b01003a"
+    },
+    {
+      "pubkey": "cb9b5ea05872c772f542901eb25a8b744a69659eeebc4feaa8634ee31a0f8ce0",
+      "frequency": 300,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read"
+      ],
+      "lastSeen": 1797261468,
+      "eventId": "368d717696036e339a1b4dfb3d114eb3498f90b7e0ce65f1d4efcecf3650c6d2"
+    },
+    {
+      "pubkey": "082257f7e3d41e2c091fbdb3f7047a16a39b60f1a2d938eed815a6578ed47659",
+      "frequency": 3600,
+      "timeout": {
+        "open": 15000,
+        "read": 15000,
+        "nip11": 15000,
+        "dns": 15000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11",
+        "http",
+        "ssl",
+        "dns"
+      ],
+      "lastSeen": 1797208460,
+      "eventId": "1646df008778b3c45a9a59711f3f778e03d718f167d5c0186e66387b842576e4"
+    },
+    {
+      "pubkey": "5a1273ea37da1148762af8b67521172e552e2730ebcc83ae854dcfff5cbf5001",
+      "frequency": 3600,
+      "timeout": {
+        "open": 15000,
+        "read": 15000,
+        "nip11": 15000,
+        "dns": 15000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11",
+        "http",
+        "ssl",
+        "dns"
+      ],
+      "lastSeen": 1797208460,
+      "eventId": "56a3dc4a7163437c1c920dbee70e4cb78b00593907586ea542cd97fc38e2b476"
+    },
+    {
+      "pubkey": "f23df4dc9d0f3807e163e92325dd8cea6f1e1be85aa63e58be6a224e342231e7",
+      "frequency": 3600,
+      "timeout": {
+        "open": 15000,
+        "read": 15000,
+        "nip11": 15000,
+        "dns": 15000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11",
+        "http",
+        "ssl",
+        "dns"
+      ],
+      "lastSeen": 1797208460,
+      "eventId": "dc301c0ab6ed54417b2d026ea7539188701d433a41f7b16cf6348ff6e5501c3b"
+    },
+    {
+      "pubkey": "7b97932aa5d6d86471a3fa2c88c8aa7f2d7180113e4b948ef9070903bb6e55d3",
+      "frequency": 3600,
+      "timeout": {
+        "open": 15000,
+        "read": 15000,
+        "nip11": 15000,
+        "dns": 15000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11",
+        "http",
+        "ssl",
+        "dns"
+      ],
+      "lastSeen": 1797189891,
+      "eventId": "432a851f25e7d13abafeda7b99dae4e1217e557764185991933032ec0ef44c9a"
+    },
+    {
+      "pubkey": "b2c949c0fb79eaa2837d38e3ef4fe7d57fede6cfc3c00f2cf75c8ccbdad2c8a1",
+      "frequency": 900,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read"
+      ],
+      "lastSeen": 1797033779,
+      "eventId": "424927d82b179e6fdf15177c616a9e8145ec21f93cabd3c06cce9056e198e834"
+    },
+    {
+      "pubkey": "b038084bd61db6563a5da36b4dc747794d0d8b68341ce7ec67e9fdf81393d775",
+      "frequency": 3600,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1795976224,
+      "eventId": "1f14edd66bfef2dd7f6209d5505f084105903901a8f97760c5b8eb643d79fe27"
+    },
+    {
+      "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "frequency": 86400,
+      "timeout": {
+        "read": 1000,
+        "open": 1000
+      },
+      "checks": [
+        "open",
+        "read"
+      ],
+      "lastSeen": 1795881490,
+      "eventId": "6aa1cca76896748fc23f301f7b8d3ad2348f0911d4d9ae5dac27c0f06280106d"
+    },
+    {
+      "pubkey": "9bac3d58ef5a34c7c4a9b05b07c98e4afc56655542387b4d36c9d270f898592e",
+      "frequency": 14400,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info"
+      ],
+      "lastSeen": 1795517493,
+      "eventId": "6d6f5bb82d1fdd39dd51211c2bac1ed58558bf48e3053637dd448fa7bb5767e8"
+    },
+    {
+      "pubkey": "52f69cd506060d23d22f05937aea065799a52da06e22b4ffbd228b5d4e9b43ec",
+      "frequency": 3600,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1795274392,
+      "eventId": "af7515fe336b4b7ecec4ba7fa47d5df543c19a1f7dd1104b630badea25fe2f58"
+    },
+    {
+      "pubkey": "0bffd9b5522abc0dddf9ddf874caef3926d1f36b2380ca053802dce31a5dafa7",
+      "frequency": 14400,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1795019503,
+      "eventId": "4d4b77475fe79bc5a8d0e606220d540d07aa56ccb230ecd95db0448adf172555"
+    },
+    {
+      "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+      "frequency": 3600,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1795019056,
+      "eventId": "d91fcfc2d3e2930a5fb6787ab4414c5c357d4db04d0e64ca017f3e96013f20cb"
+    },
+    {
+      "pubkey": "9ba1d7892cd057f5aca5d629a5a601f64bc3e0f1fc6ed9c939845e25d5e1e254",
+      "frequency": 14400,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1795018941,
+      "eventId": "df062849bf74cd1e888d2ddda4e6bff11d4962161ef8d20833c192e9c5f787eb"
+    },
+    {
+      "pubkey": "9ba0ce3dcc28c26da0d0d87fa460c78b602a180b61eb70b62aba04505c6331f4",
+      "frequency": 14400,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1795018830,
+      "eventId": "7bfaa3965e5935791005da57b69252878b9d05fd26b6f2dc90207bdd52350a68"
+    },
+    {
+      "pubkey": "9ba6484003e8e88600f97ebffd897b2fe82753082e8e0cd8ea19aac0ff2b712b",
+      "frequency": 14400,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1795018709,
+      "eventId": "d23f8695fa83fe29da5c43f389d5178bb164629c04637e23f2d711b6bac7fb8a"
+    },
+    {
+      "pubkey": "9b85d54cc4bc886d60782f80d676e41bc637ed3ecc73d2bb5aabadc499d6a340",
+      "frequency": 14400,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info"
+      ],
+      "lastSeen": 1795018601,
+      "eventId": "4fe28bf2be8f610c36ff19519c5e28026a65dffb66b11b94fb2dfc1571a11885"
+    },
+    {
+      "pubkey": "9bb7cd94d7b688a4070205d9fb5e9cca6bd781fe7cabe780e19fdd23a036e0a1",
+      "frequency": 14400,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1795018496,
+      "eventId": "f6b1ca5d23cd27389f6f8c9112ab0d82cc516d6f02c4018729c8b98957433177"
+    },
+    {
+      "pubkey": "9ba046db56b8e6682c48af8d6425ffe80430a3cd0854d95381af27c5d27ca0f7",
+      "frequency": 14400,
+      "timeout": {
+        "open": 30000,
+        "read": 10000,
+        "info": 10000,
+        "dns": 10000,
+        "geo": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "geo",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1795018378,
+      "eventId": "95acc9a4ce490bddd0dad7174ee169a61c3cf9e3133061b16bc7d48bf58a709d"
+    },
+    {
+      "pubkey": "db57acaa893ea49b059b2e72e36f3c219ff10e5a14f135af18d52d7a2a43a2cb",
+      "frequency": 600,
+      "timeout": {
+        "open": 10000,
+        "read": 10000,
+        "nip11": 10000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1794700842,
+      "eventId": "0a36a6b43b569fdaac32e463c418472d891ef47c8a2348f5a7814ad3401433a5"
+    },
+    {
+      "pubkey": "93ae72855597185b1bae599b4a5cee49c32cef30d9b62f0b0cb3e6c78cb68e4b",
+      "frequency": 21600,
+      "timeout": {
+        "open": 12000,
+        "read": 12000,
+        "info": 10000
+      },
+      "checks": [
+        "open",
+        "read",
+        "info"
+      ],
+      "lastSeen": 1794615868,
+      "eventId": "c550d352feea37882275c9906c8c73f2e41f757ec313623dd20e29ef032c2e7a"
+    },
+    {
+      "pubkey": "d8524a3134781e302283dab267330abea87323b9828c3c19587ba5aa70629b89",
+      "frequency": 21600,
+      "timeout": {},
+      "checks": [
+        "open"
+      ],
+      "lastSeen": 1793794462,
+      "eventId": "1dbc79622f0635e94b381a751ff0ac6551e7473ed29ab40d3704445ea6674301"
+    },
+    {
+      "pubkey": "8bdd1affd985394a23736d8a0af459accaa386038655bae624aa15180d4b1543",
+      "frequency": 7200,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "write",
+        "nip11"
+      ],
+      "lastSeen": 1793160469,
+      "eventId": "0a19cc1591bddc5dee98cf7f032f60d2211700228e31272c68536917f345dd58"
+    },
+    {
+      "pubkey": "5c0b10190044b0a959edd06ebed7b52b19b95a9ac5451ccfdc9ec581c3f87e4b",
+      "frequency": 3600,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1792213129,
+      "eventId": "a759963593dd91cd80a22dbd33fb8fe3184c8c38dcf2cc9ff5e3ee12531ea849"
+    },
+    {
+      "pubkey": "38ffac63bdb6248759d4a0f00f05a6504e1307baa6cbfc540276ebd2eb173b43",
+      "frequency": 3600,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1792176850,
+      "eventId": "1c39d0a6f5251c48dd62301a2c4f18e0be07dab26355b268cd431cf3a929ba5e"
+    },
+    {
+      "pubkey": "0bcd864d30d766d47b7cef7f096deacf2c8088db488cacc3486ad15c39da658a",
+      "frequency": 3600,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1792166441,
+      "eventId": "81bd2d8ee0c0a7dd0aef17e80d9ba5d9cb57dbff95597b3451c62b6ab1937e48"
+    },
+    {
+      "pubkey": "7cdc8613cd2ad16f816a99d045ad54af2ff23f164ab1e95f232daa716180604c",
+      "frequency": 3600,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1792104412,
+      "eventId": "ebdc643b26cb48d7e4f2a4b085f526268b014f7e3fb5f24223458efc9100998d"
+    },
+    {
+      "pubkey": "fef7242bf1129ab75b67a3513d77ea74b40a45b036c63387d1580b17da197df8",
+      "frequency": 600,
+      "timeout": {
+        "open": 10000,
+        "read": 10000,
+        "nip11": 10000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1791129965,
+      "eventId": "e324d8116113a55b40edaf4b6ddcc415b80607a22372bf84fd8a6e4da30797ad"
+    },
+    {
+      "pubkey": "6d9717bc8758ddf99bc1b0e325d60bf5c41418dc122d81de6cd1a35138e51fe3",
+      "frequency": 900,
+      "timeout": {},
+      "checks": [
+        "nip11",
+        "ws"
+      ],
+      "lastSeen": 1790828094,
+      "eventId": "03c3b4de48d3916acc2276bb8789edbf1ca79ac6f37ff28b8ac1a77d324a6120"
+    },
+    {
+      "pubkey": "e4a5fab234b564db7220a524a942c02acfb455165ddadf32880153a64c5f212b",
+      "frequency": 600,
+      "timeout": {
+        "open": 10000,
+        "read": 10000,
+        "nip11": 10000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1790614178,
+      "eventId": "3f78519b7c6240f5dca3f944bda93e531bcb585fd757f6b73749df3608716138"
+    },
+    {
+      "pubkey": "00bd2fde7ae7b83c1cc249a7f29e7336aca5171f2dd7430f38de57150c3fa6f2",
+      "frequency": 3600,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1789401498,
+      "eventId": "ce8bb9c046e3e8a6342b8d34a184a4f4b97b2f88d864d3c4172452172440f245"
+    },
+    {
+      "pubkey": "813fda1ed75e838f056a5960cffc1efeaf47e037d149bee00b2bb16769ef59f9",
+      "frequency": 600,
+      "timeout": {
+        "open": 10000,
+        "read": 10000,
+        "nip11": 10000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1787758285,
+      "eventId": "552fe942925c7871cbd562a8fc750cccf4179b27961d2b1cbc461561e0015eff"
+    },
+    {
+      "pubkey": "a53e1e5efc3f275f16e9e184b442d074d3a49ca6d89cfe7194f451c08a57cd88",
+      "frequency": 600,
+      "timeout": {
+        "open": 10000,
+        "read": 10000,
+        "nip11": 10000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1787729220,
+      "eventId": "2f9a543ab8d9cf14fb12b4459f3ed1d098456fc654fd07aceed27b71dc270fd2"
+    },
+    {
+      "pubkey": "086cdebca2a38e8aeb919d0a8630e53a4bafdb5d6350ed659748d3aa1678eb42",
+      "frequency": 600,
+      "timeout": {
+        "open": 10000,
+        "read": 10000,
+        "nip11": 10000
+      },
+      "checks": [
+        "open",
+        "read",
+        "nip11"
+      ],
+      "lastSeen": 1786555727,
+      "eventId": "9fe39c1d4e006a048cac5285733780ceca29ed76de633560ed5daea39db57b26"
+    },
+    {
+      "pubkey": "45df0580711f37c547270480d7aed2c7fc03ba5a4f8fef5a8787db0b19343de0",
+      "frequency": 21600,
+      "timeout": {
+        "open": 30000,
+        "read": 10000
+      },
+      "checks": [
+        "open",
+        "read"
+      ],
+      "lastSeen": 1786076965,
+      "eventId": "834945ad4869b302140444ba5a73cea47726130b93e42d8df43dfc5f8df9d026"
+    },
+    {
+      "pubkey": "63019a1fc7c441c523b6be977c43ecebab474f7d541b77d0e45232f1c2279fbc",
+      "frequency": 21600,
+      "timeout": {
+        "open": 30000,
+        "read": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "info"
+      ],
+      "lastSeen": 1772395866,
+      "eventId": "9031e9ac5a87b351a2216865ab293d874a7228ed3bbdbdb185691316e2413b61"
+    },
+    {
+      "pubkey": "50ca89805b271741fa2e92a74f5b844d8da8882686817d33b6b16eb97a5fce41",
+      "frequency": 300,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "write"
+      ],
+      "lastSeen": 1772275978,
+      "eventId": "8e6c21fdf8af05ca1913acc1be81a3aaa5339ea0b58b4813a72c9f28e7efb766"
+    },
+    {
+      "pubkey": "599f67a3c5ec783423633161a26bea9cf03fab3bfd834532d52b2099568ef724",
+      "frequency": 300,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read"
+      ],
+      "lastSeen": 1772243855,
+      "eventId": "c89cb935b5c3aa6fd559dd37c9d96998fbf5d0eb20f6921cbc79561b38f6438b"
+    },
+    {
+      "pubkey": "0b01aa38c2cc9abfbe4a10d54b182793479fb80da14a91d13be38ea555b22bfd",
+      "frequency": 300,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read",
+        "write"
+      ],
+      "lastSeen": 1770274309,
+      "eventId": "de4f598b725b30bbe77d3ec6cd54d7318f3162e20fe4d19516656149a5bfdb1d"
+    },
+    {
+      "pubkey": "b81c7bb901b60dc51a1f0d6d294835ec92a8bf4c365b8772aded0eaedfa088fd",
+      "frequency": 86400,
+      "timeout": {
+        "open": 30000,
+        "read": 5000
+      },
+      "checks": [
+        "open",
+        "read",
+        "info",
+        "dns"
+      ],
+      "lastSeen": 1769369893,
+      "eventId": "abd847f3a0e7c786054563edf1c4b21fff3bb8ec382b736ea7399793f1acf4b3"
+    },
+    {
+      "pubkey": "9e81fadfe8c07351d806b47bc6c0d0dfb189343656e400e207a2be9b37411e79",
+      "frequency": 3600,
+      "timeout": {
+        "open": 30000,
+        "read": 5000
+      },
+      "checks": [
+        "open"
+      ],
+      "lastSeen": 1762769554,
+      "eventId": "9bd41731e2b61dd1ca74d6083e0a653f0252ceae27d9513f760879892c5c7396"
+    },
+    {
+      "pubkey": "2d92344d84df2d3758b4ee3132a23af712589b1d753c1fbb1603d1003d6eaa07",
+      "frequency": 120,
+      "timeout": {
+        "open": 30000,
+        "read": 5000
+      },
+      "checks": [
+        "open"
+      ],
+      "lastSeen": 1762768002,
+      "eventId": "861ed5509d7bc1e9983eced98f68ed83cb67b357c409fe937adac86c9270f663"
+    },
+    {
+      "pubkey": "de61a370a506bcb95f5395aa2538d71fc1981613219ffbc93dd7452d17113ea8",
+      "frequency": 10,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read"
+      ],
+      "lastSeen": 1759639403,
+      "eventId": "0bf9a7c6b81b8751b5a0ced0b6121a284bcbfd41b128b0b7cdeefd837f7fe77b"
+    },
+    {
+      "pubkey": "599f67fc4805615d3fcf80b57a61fad01370bbeaafc37fe3abfabf98d33935ae",
+      "frequency": 300,
+      "timeout": {},
+      "checks": [
+        "open",
+        "read"
+      ],
+      "lastSeen": 1740675425,
+      "eventId": "413ef31307ea0d97db1761960e8013565051a7d328ffff225d89fee426d53fc7"
+    },
+    {
+      "pubkey": "abcde937081142db0d50d29bf92792d4ee9b3d79a83c483453171a6004711832",
+      "frequency": 3600,
+      "timeout": {
+        "open": 30000,
+        "read": 30000,
+        "write": 30000
+      },
+      "checks": [
+        "open",
+        "read",
+        "write",
+        "info",
+        "dns",
+        "geo",
+        "ssl"
+      ],
+      "lastSeen": 1721459327,
+      "eventId": "9750a1d5da91399b9c7c973523d010292604c6dd295084cb60db83fff28cfca8"
+    },
+    {
+      "pubkey": "151c17c9d234320cf0f189af7b761f63419fd6c38c6041587a008b7682e4640f",
+      "frequency": 3600,
+      "timeout": {
+        "open": 15000,
+        "read": 15000,
+        "write": 15000,
+        "dns": 3000,
+        "geo": 3000,
+        "info": 6000,
+        "ssl": 3000
+      },
+      "checks": [
+        "open",
+        "read",
+        "write",
+        "info",
+        "dns",
+        "geo",
+        "ssl"
+      ],
+      "lastSeen": 1710942638,
+      "eventId": "711f734254de20ad675675f002a4726feb064d2a5e7bb85b6f284c90965f3adc"
+    }
+  ]
+}

@@ -4,6 +4,20 @@
   "snapshotAt": 1797503944,
   "fetchedAt": "2026-12-17T10:39:10.811Z",
   "source": "fixture",
+  "mode": "fixture",
+  "provenance": {
+   "history": {
+    "source": "none",
+    "note": "no monitor publishes 1066 history",
+    "monitors": 0
+   },
+   "trends": {
+    "source": "none",
+    "note": "no 1166 snapshots or 1066 heartbeats",
+    "monitors": 0
+   }
+  },
+  "freshnessMultiplier": 1.1,
   "sources": {
    "relays": [
     "wss://relay.nostr.watch",
@@ -18,9 +32,16 @@
   "counts": {
    "events30166": 1394,
    "events10166": 47,
+   "invalidAnnouncements": 0,
+   "unannouncedReports": 0,
+   "unselectedReports": 0,
+   "monitorsSelected": 8,
+   "futureReports": 0,
    "profiles": 92,
    "relaysObserved": 182,
-   "relaysInSnapshot": 182
+   "relaysDead": 0,
+   "relaysInSnapshot": 182,
+   "onlineNostrwatch": 182
   },
   "degraded": [],
   "synthesized": []
@@ -33,7 +54,14 @@
   "monitors": 47,
   "operators": 95,
   "software": 51,
-  "medianOpen": 666
+  "medianOpen": 666,
+  "byNetwork": {
+   "clearnet": {
+    "relays": 182,
+    "online": 182
+   }
+  },
+  "trends": null
  },
  "relays": [
   {

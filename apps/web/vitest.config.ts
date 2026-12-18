@@ -26,6 +26,8 @@ const enforced = Object.fromEntries(
 export default defineConfig({
   test: {
     passWithNoTests: true,
+    // unit and dom tests run against the committed fixture (the only place it is allowed: the test profile)
+    env: { NW_PROFILE: 'test' },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'src/**/*.svelte'],

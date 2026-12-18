@@ -8,14 +8,22 @@ const ROOT = process.env.NW_APP_ROOT ?? process.cwd()
 let cached: Snapshot | undefined
 
 /**
- * The build snapshot, loaded once per build (memoised). Reads `.cache/snapshot.json`
- * (written by `scripts/snapshot.ts`), else the committed fixture so offline builds work.
+ * The build snapshot, loaded once per build (memoised), from `.cache/snapshot.json` (written by
+ * `scripts/snapshot.ts`, which `pnpm build` runs first). Under NW_PROFILE=test it is the committed fixture.
+ * Nothing else falls back to the fixture: a missing snapshot fails the build loudly.
  */
-export function getSnapshot(root: string = ROOT): Snapshot {
+export function getSnapshot(
+  root: string = ROOT,
+  env: Record<string, string | undefined> = process.env,
+): Snapshot {
   if (cached) return cached
+  if (env.NW_PROFILE === 'test') return (cached = readSnapshotFile(`${root}/fixtures/snapshot.fixture.json`))
   const live = `${root}/.cache/snapshot.json`
-  cached = readSnapshotFile(existsSync(live) ? live : `${root}/fixtures/snapshot.fixture.json`)
-  return cached
+  if (!existsSync(live))
+    throw new Error(
+      `no build snapshot at ${live}: run \`pnpm snapshot\` (pnpm build runs it first), or build with NW_PROFILE=test for the test fixture`,
+    )
+  return (cached = readSnapshotFile(live))
 }
 
 /** Test hook. */

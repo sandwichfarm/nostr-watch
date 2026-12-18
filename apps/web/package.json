@@ -11,9 +11,9 @@
   "scripts": {
     "predev": "node scripts/copy-napplets.mjs --optional",
     "dev": "astro dev --host 127.0.0.1",
-    "prebuild": "node scripts/copy-napplets.mjs",
+    "prebuild": "node scripts/copy-napplets.mjs && node --experimental-strip-types --no-warnings scripts/snapshot.ts",
     "build": "astro build",
-    "prebuild:e2e": "node scripts/copy-napplets.mjs",
+    "prebuild:e2e": "node scripts/copy-napplets.mjs && node --experimental-strip-types --no-warnings scripts/snapshot.ts",
     "build:e2e": "PUBLIC_NW_TEST_OVERRIDES=1 astro build --outDir dist-e2e",
     "preview": "astro preview --host 127.0.0.1",
     "check": "astro check && svelte-check --tsconfig ./tsconfig.json && node scripts/check-boundaries.mjs",

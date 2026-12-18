@@ -81,6 +81,10 @@ export function resolveConfig(input: NwConfigInput = {}, env: Env = {}): Readonl
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`)
     throw new ConfigError(`Invalid build config:\n${lines.join('\n')}`)
   }
+  if (parsed.data.snapshot.mode === 'fixture' && profileName !== 'test')
+    throw new ConfigError(
+      'Invalid build config:\n  - snapshot.mode: "fixture" is only allowed with NW_PROFILE=test (production builds never use the test fixture)',
+    )
   return deepFreeze(parsed.data)
 }
 

@@ -8,7 +8,8 @@ describe('config defaults', () => {
   it('validates and matches the plan defaults', () => {
     const c = resolveConfig()
     expect(c.sources.defaultOrder).toEqual(['nip66', 'rest', 'cvm'])
-    expect(c.snapshot.order).toEqual(['nip66', 'last-good'])
+    expect(c.snapshot.mode).toBe('auto')
+    expect(c.nip66.freshnessMultiplier).toBe(1.1)
     expect(c.ui.skin).toBe('refined-graphite')
     expect(c.ui.font).toBe('geist')
     expect(c.monitors.defaults).toHaveLength(8)
@@ -46,10 +47,10 @@ describe('env overrides', () => {
   it('coerces numbers and booleans', () => {
     const c = resolveConfig(
       {},
-      { NW_SNAPSHOT__SINCE_DAYS: '3', NW_SNAPSHOT__OFFLINE: 'true', NW_FEATURES__AUDIT: 'off' },
+      { NW_SNAPSHOT__CONCURRENCY: '3', NW_SNAPSHOT__STRICT: 'true', NW_FEATURES__AUDIT: 'off' },
     )
-    expect(c.snapshot.sinceDays).toBe(3)
-    expect(c.snapshot.offline).toBe(true)
+    expect(c.snapshot.concurrency).toBe(3)
+    expect(c.snapshot.strict).toBe(true)
     expect(c.features.audit).toBe(false)
   })
 
@@ -60,7 +61,7 @@ describe('env overrides', () => {
 
   it('rejects unknown keys and bad values with readable errors', () => {
     expect(() => resolveConfig({}, { NW_NOPE: '1' })).toThrow(/unknown config key "nope"/)
-    expect(() => resolveConfig({}, { NW_SNAPSHOT__SINCE_DAYS: 'abc' })).toThrow(/expected a number/)
+    expect(() => resolveConfig({}, { NW_SNAPSHOT__CONCURRENCY: 'abc' })).toThrow(/expected a number/)
     expect(() => resolveConfig({}, { NW_FEATURES__AUDIT: 'maybe' })).toThrow(/expected a boolean/)
     expect(() => resolveConfig({}, { NW_SITE__NAME__X: 'a' })).toThrow(/is not an object/)
     expect(() => resolveConfig({}, { NW_SOURCES__ENABLED: 'ftp' })).toThrow(ConfigError)
@@ -72,6 +73,36 @@ describe('env overrides', () => {
 
   it('rejects invalid input from nw.config.ts', () => {
     expect(() => resolveConfig({ site: { url: 'ftp://x' } })).toThrow(/site\.url/)
+  })
+})
+
+describe('snapshot mode and NIP-66 freshness', () => {
+  it('accepts auto, api and nip66', () => {
+    for (const m of ['auto', 'api', 'nip66'])
+      expect(resolveConfig({}, { NW_SNAPSHOT__MODE: m }).snapshot.mode).toBe(m)
+  })
+
+  it('rejects unknown modes', () => {
+    expect(() => resolveConfig({}, { NW_SNAPSHOT__MODE: 'rest' })).toThrow(/snapshot\.mode/)
+  })
+
+  it('only allows the fixture under the test profile', () => {
+    expect(() => resolveConfig({}, { NW_SNAPSHOT__MODE: 'fixture' })).toThrow(
+      /only allowed with NW_PROFILE=test/,
+    )
+    expect(resolveConfig({}, { NW_PROFILE: 'test' }).snapshot.mode).toBe('fixture')
+    expect(() => resolveConfig({}, { NW_PROFILE: 'production', NW_SNAPSHOT__MODE: 'fixture' })).toThrow(
+      ConfigError,
+    )
+  })
+
+  it('validates the freshness multiplier range (1.0–2.0)', () => {
+    expect(resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '1.05' }).nip66.freshnessMultiplier).toBe(1.05)
+    expect(resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '1' }).nip66.freshnessMultiplier).toBe(1)
+    expect(resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '2' }).nip66.freshnessMultiplier).toBe(2)
+    expect(() => resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '0.9' })).toThrow(/freshnessMultiplier/)
+    expect(() => resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '2.5' })).toThrow(/freshnessMultiplier/)
+    expect(() => resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: 'x' })).toThrow(/expected a number/)
   })
 })
 

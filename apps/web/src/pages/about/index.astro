@@ -64,8 +64,12 @@ const fetched = meta.fetchedAt.slice(0, 16).replace('T', ' ')
     <div class="panel" data-reveal="2">
       <div class="panel-head"><h2 class="px-label">methodology</h2></div>
       <dl class="kv">
-        <dt>online</dt><dd>seen by a selected monitor within its frequency × {config.liveness.leniency}</dd>
-        <dt>stale</dt><dd>last seen within 2× frequency</dd>
+        <dt>online</dt><dd>
+          a selected monitor's report is younger than that monitor's own frequency × {
+            config.nip66.freshnessMultiplier
+          } (nip-66; a preference)
+        </dd>
+        <dt>stale</dt><dd>no monitor is current, but one missed its window by less than one more</dd>
         <dt>offline</dt><dd>not seen for longer</dd>
         <dt>dead</dt><dd>offline for {dead}</dd>
         <dt>rtt</dt><dd>median across the monitors you use</dd>

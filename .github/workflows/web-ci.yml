@@ -29,6 +29,10 @@ jobs:
     defaults:
       run:
         working-directory: apps/web
+    # CI builds and tests from the committed fixture: the test profile is the only way to use it, so a production
+    # build can never ship it silently (apps/web/src/config/profiles.ts).
+    env:
+      NW_PROFILE: test
     steps:
       - uses: actions/checkout@v4
 

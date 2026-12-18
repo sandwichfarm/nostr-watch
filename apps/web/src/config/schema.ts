@@ -1,7 +1,11 @@
 import { z } from 'zod'
+import { MULTIPLIER } from '../domain/freshness.ts'
 
 export const SOURCE_IDS = ['rest', 'cvm', 'nip66'] as const
-export const SNAPSHOT_SOURCES = ['nip66', 'rest', 'last-good'] as const
+/** How the build snapshot is produced: auto = API, then NIP-66. `fixture` is only for the `test` profile. */
+export const SNAPSHOT_MODES = ['auto', 'api', 'nip66', 'fixture'] as const
+/** NIP-66 freshness: a report is current while age ≤ the monitor's frequency × this (domain/freshness.ts). */
+export const FRESHNESS_MULTIPLIER = MULTIPLIER
 
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/, 'expected a 64-char lowercase hex pubkey')
 const wsUrl = z.string().regex(/^wss?:\/\/[^\s/?#]+[^\s]*$/, 'expected a ws:// or wss:// URL')
@@ -42,15 +46,28 @@ export const configSchema = z
       })
       .strict(),
     operators: z.object({ featured: z.array(hex64) }).strict(),
-    liveness: z
-      .object({ leniency: z.number().positive(), deadThreshold: z.string().regex(/^\d+[mhd]$/) })
+    liveness: z.object({ deadThreshold: z.string().regex(/^\d+[mhd]$/) }).strict(),
+    nip66: z
+      .object({
+        freshnessMultiplier: z
+          .number()
+          .min(FRESHNESS_MULTIPLIER.min, `must be ≥ ${FRESHNESS_MULTIPLIER.min}`)
+          .max(FRESHNESS_MULTIPLIER.max, `must be ≤ ${FRESHNESS_MULTIPLIER.max}`),
+      })
       .strict(),
     snapshot: z
       .object({
-        order: z.array(z.enum(SNAPSHOT_SOURCES)).min(1),
-        offline: z.boolean(),
-        sinceDays: z.number().int().positive(),
+        mode: z.enum(SNAPSHOT_MODES),
+        /** fall back to the last good snapshot (labelled) when every live mode fails */
+        lastGood: z.boolean(),
         strict: z.boolean(),
+        /** NIP-66 relays worth syncing beyond the seeds and the monitors' NIP-65 lists: cap */
+        maxSyncRelays: z.number().int().positive(),
+        /** per-relay sync budget, ms */
+        relayTimeoutMs: z.number().int().positive(),
+        /** whole NIP-66 fetch budget, ms */
+        timeoutMs: z.number().int().positive(),
+        concurrency: z.number().int().positive(),
         maxRelayPages: z.number().int().positive(),
         relayPageWindow: z.string().regex(/^\d+[mhd]$/),
       })

@@ -9,24 +9,36 @@ import {
   type SnapshotRelay,
   type SnapshotSoftware,
 } from './schema.ts'
+import { MULTIPLIER, ageOf, parseFrequency, relayLiveness, verdict } from '../domain/freshness.ts'
+import { deriveHistory } from './history.ts'
 
 const HEX64 = /^[0-9a-f]{64}$/
 const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz'
 
 export interface AggregateOptions {
-  /** Monitor pubkeys whose 30166 reports count. Empty = every announced monitor. */
-  monitors: string[]
-  /** nostr.watch monitor names by pubkey (for labelling). */
+  /** Monitors whose reports and history count (the build's default set). Empty/absent = every announced monitor. */
+  monitors?: string[]
+  /** nostr.watch monitor names by pubkey (for labelling and the "nostr.watch only" count). */
   named?: Record<string, string>
   /** Max relays kept in detail (sorted by seenBy desc, then open RTT asc). */
   maxRelays?: number
-  /** Liveness leniency multiplier over the monitor frequency. */
-  leniency?: number
-  /** ISO time the events were fetched; defaults to the newest event. */
+  /** NIP-66 freshness multiplier (domain/freshness.ts): a report is current while age ≤ frequency × this. */
+  multiplier?: number
+  /** The time the snapshot is judged at (unix s); defaults to the newest report. */
+  now?: number
+  /** Relays whose newest report is older than this (s) are dead: counted, not kept. Default 30 days. */
+  deadThresholdS?: number
+  /** ISO time the events were fetched; defaults to `now`. */
   fetchedAt?: string
   source?: Snapshot['meta']['source']
+  mode?: Snapshot['meta']['mode']
   sources?: Snapshot['meta']['sources']
   degraded?: string[]
+  provenance?: Snapshot['meta']['provenance']
+  counts?: Record<string, number>
+  elapsedMs?: number
+  /** derive history from 1066/1166 in `events` (default true) */
+  history?: boolean
 }
 
 export const tagValues = (e: RawEvent, k: string): string[] =>
@@ -108,14 +120,49 @@ function latestBy<T extends RawEvent>(events: T[], key: (e: T) => string): Map<s
   return out
 }
 
+/** A relay URL's key: lowercase host, no trailing slash (wss://a.b/ and wss://A.b are one relay). */
+export function relayUrlKey(u: string): string | null {
+  if (!/^wss?:\/\/[^\s]+$/.test(u)) return null
+  try {
+    const x = new URL(u.trim())
+    if (x.protocol !== 'wss:' && x.protocol !== 'ws:') return null
+    return `${x.protocol}//${x.host.toLowerCase()}${x.pathname.replace(/\/+$/, '')}${x.search}`
+  } catch {
+    return null
+  }
+}
+
+/** The network from the URL, as relaymon's nocap parseRelayNetwork does (findings §2), for reports without `n`. */
+export function networkOf(url: string): string {
+  const host = url
+    .replace(/^wss?:\/\//, '')
+    .split(/[/:?]/)[0]!
+    .toLowerCase()
+    .replace(/\.$/, '')
+  if (host.endsWith('.onion')) return 'tor'
+  if (host.endsWith('.i2p')) return 'i2p'
+  if (host.endsWith('.fips')) return 'fips'
+  if (host.endsWith('.loki')) return 'loki'
+  return 'clearnet'
+}
+
+const parseDuration = (d: string) => {
+  const m = /^(\d+)([mhd])$/.exec(d)
+  return m ? Number(m[1]) * { m: 60, h: 3600, d: 86400 }[m[2] as 'm' | 'h' | 'd'] : null
+}
+export const durationS = (d: string, fallback: number) => parseDuration(d) ?? fallback
+
 /**
- * Pure, deterministic aggregation of raw NIP-66 events into a Snapshot.
+ * Pure, deterministic aggregation of raw NIP-66 events into a Snapshot (findings §4).
+ * - Monitors are the authors of a 10166 with a valid `frequency`; reports by anyone else are ignored and counted.
+ * - Each report is judged against its own monitor's frequency × the multiplier (domain/freshness.ts).
+ * - History (uptime, RTT series, trends) comes from 1066/1166 in `events` (snapshot/history.ts).
  * Never synthesizes data: anything NIP-66 does not carry is left out or null.
  */
 export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot {
-  const allow = new Set(opts.monitors)
-  const leniency = opts.leniency ?? 3
+  const multiplier = opts.multiplier ?? MULTIPLIER.default
   const named = opts.named ?? {}
+  const deadAfter = opts.deadThresholdS ?? 30 * 86400
 
   const profiles = new Map<string, Profile>()
   for (const [pk, e] of latestBy(
@@ -125,16 +172,22 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     profiles.set(pk, profileOf(e.content))
 
   const monitors = new Map<string, SnapshotMonitor>()
+  let invalidAnnouncements = 0
   for (const e of latestBy(
     events.filter((e) => e.kind === 10166),
     (e) => e.pubkey,
   ).values()) {
+    const frequency = parseFrequency(tagValues(e, 'frequency')[0])
+    if (frequency === null) {
+      invalidAnnouncements++
+      continue
+    }
     const g = longestGeohash(e)
     monitors.set(e.pubkey, {
       pubkey: e.pubkey,
       name: named[e.pubkey] ?? profiles.get(e.pubkey)?.name ?? null,
       nostrwatch: e.pubkey in named,
-      frequency: int(tagValues(e, 'frequency')[0]) || 3600,
+      frequency,
       checks: [...new Set(tagValues(e, 'c'))].sort(cmp),
       networks: tagValues(e, 'n').length ? [...new Set(tagValues(e, 'n'))].sort(cmp) : ['clearnet'],
       geo: g ? decodeGeohash(g) : null,
@@ -144,27 +197,46 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     })
   }
 
-  const reports = events.filter(
-    (e) =>
-      e.kind === 30166 &&
-      (allow.size === 0 || allow.has(e.pubkey)) &&
-      /^wss?:\/\/[^\s]+$/.test(tagValues(e, 'd')[0] ?? ''),
+  const all30166 = events.filter((e) => e.kind === 30166 && relayUrlKey(tagValues(e, 'd')[0] ?? '') !== null)
+  const newestAt = all30166.reduce((m, e) => Math.max(m, e.created_at), 0)
+  const now = opts.now ?? newestAt
+  let unannounced = 0
+  let future = 0
+  const allow = new Set(opts.monitors ?? [])
+  const selected = (pk: string) => allow.size === 0 || allow.has(pk)
+  let unselected = 0
+  const reports = all30166.filter((e) => {
+    if (!monitors.has(e.pubkey)) return (unannounced++, false)
+    if (!selected(e.pubkey)) return (unselected++, false)
+    if (ageOf(e.created_at, now) === null) return (future++, false)
+    return true
+  })
+  const snapshotAt = Math.min(
+    now,
+    reports.reduce((m, e) => Math.max(m, e.created_at), 0),
   )
-  const snapshotAt = reports.reduce((m, e) => Math.max(m, e.created_at), 0)
   // one report per (monitor, relay): the newest
-  const perPair = latestBy(reports, (e) => `${e.pubkey} ${tagValues(e, 'd')[0]}`)
+  const perPair = latestBy(reports, (e) => `${e.pubkey} ${relayUrlKey(tagValues(e, 'd')[0]!)}`)
   const byRelay = new Map<string, RawEvent[]>()
   for (const e of perPair.values()) {
-    const d = tagValues(e, 'd')[0]!
-    const list = byRelay.get(d) ?? []
+    const k = relayUrlKey(tagValues(e, 'd')[0]!)!
+    const list = byRelay.get(k) ?? []
     list.push(e)
-    byRelay.set(d, list)
+    byRelay.set(k, list)
   }
 
+  const reportedAt = new Map<string, Map<string, number>>()
   const relays: SnapshotRelay[] = []
-  for (const [url, es] of byRelay) {
+  let dead = 0
+  for (const [key, es] of byRelay) {
     es.sort((a, b) => b.created_at - a.created_at || cmp(a.pubkey, b.pubkey))
     const latest = es[0]!
+    if (now - latest.created_at > deadAfter) {
+      dead++
+      continue
+    }
+    reportedAt.set(key, new Map(es.map((e) => [e.pubkey, e.created_at])))
+    const url = /^wss?:\/\/[^/?]+$/.test(key) ? `${key}/` : key
     let info: Record<string, unknown> = {}
     try {
       const parsed: unknown = latest.content ? JSON.parse(latest.content) : {}
@@ -183,14 +255,17 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       }))
       .sort((a, b) => cmp(a.monitor, b.monitor))
     for (const o of observations) {
-      const m = monitors.get(o.monitor)
-      if (m) {
-        m.relaysSeen++
-        m.lastReport = Math.max(m.lastReport ?? 0, o.at)
-      }
+      const m = monitors.get(o.monitor)!
+      m.relaysSeen++
+      m.lastReport = Math.max(m.lastReport ?? 0, o.at)
     }
+    const judged = observations.map((o) => ({ ...o, frequency: monitors.get(o.monitor)!.frequency }))
+    const state = relayLiveness(judged, multiplier, now)
+    // RTT from the monitors whose reports are current; when none are, from every report (labelled by state)
+    const current = judged.filter((o) => verdict(o.at, o.frequency, multiplier, now) === 'current')
+    const basis = current.length ? current : judged
     const med = (k: 'open' | 'read' | 'write') =>
-      median(observations.map((o) => o[k]).filter((v): v is number => v !== null))
+      median(basis.map((o) => o[k]).filter((v): v is number => v !== null))
     const softUrl = tagValues(latest, 's')[0] ?? null
     const g = longestGeohash(latest)
     const pTags = tagValues(latest, 'p').filter((p) => HEX64.test(p))
@@ -201,16 +276,12 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       info.limitation && typeof info.limitation === 'object'
         ? (info.limitation as Record<string, unknown>)
         : null
-    const freq = Math.max(...es.map((e) => monitors.get(e.pubkey)?.frequency ?? 3600))
-    const age = snapshotAt - latest.created_at
-    const state: SnapshotRelay['state'] =
-      age <= freq * leniency ? 'online' : age <= freq * leniency * 4 ? 'stale' : 'offline'
     const proto = url.startsWith('wss://') ? 'wss' : 'ws'
     relays.push({
       url,
       host: url.replace(/^wss?:\/\//, '').replace(/\/+$/, ''),
       proto,
-      network: tagValues(latest, 'n')[0] ?? 'clearnet',
+      network: tagValues(latest, 'n')[0] ?? networkOf(url),
       name: str(info.name, 80),
       description: str(info.description, 400),
       contact: str(info.contact, 120),
@@ -240,13 +311,35 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
         pow: req.has('pow'),
         writes: req.has('writes') || Boolean(limitation?.restricted_writes),
       },
-      seenBy: new Set(observations.map((o) => o.monitor)).size,
+      seenBy: current.length,
       lastSeen: latest.created_at,
       state,
     })
   }
 
-  relays.sort((a, b) => b.seenBy - a.seenBy || (a.rtt.open ?? 1e9) - (b.rtt.open ?? 1e9) || cmp(a.url, b.url))
+  // history from 1066 (rstate aggregates first, else raw) on each monitor's own cadence
+  const frequency = new Map([...monitors].filter(([pk]) => selected(pk)).map(([pk, m]) => [pk, m.frequency]))
+  const hist =
+    opts.history === false
+      ? null
+      : deriveHistory({ events, frequency, multiplier, now, reportedAt, key: relayUrlKey })
+  if (hist)
+    for (const r of relays) {
+      const h = hist.relays.get(relayUrlKey(r.url)!)
+      if (!h) continue
+      r.uptime30d = h.uptime30d
+      r.uptimeDays = h.uptimeDays
+      r.rttSeries = h.rttSeries
+      r.rttDelta24h = h.rttDelta24h
+    }
+
+  relays.sort(
+    (a, b) =>
+      STATE_RANK[a.state] - STATE_RANK[b.state] ||
+      b.seenBy - a.seenBy ||
+      (a.rtt.open ?? 1e9) - (b.rtt.open ?? 1e9) ||
+      cmp(a.url, b.url),
+  )
   const all = relays
   const kept = opts.maxRelays ? relays.slice(0, opts.maxRelays) : relays
 
@@ -280,20 +373,61 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
   const monitorList = [...monitors.values()].sort(
     (a, b) => Number(b.nostrwatch) - Number(a.nostrwatch) || cmp(a.pubkey, b.pubkey),
   )
+  const byNetwork: Record<string, { relays: number; online: number }> = {}
+  for (const r of all) {
+    const n = (byNetwork[r.network] ??= { relays: 0, online: 0 })
+    n.relays++
+    if (r.state === 'online') n.online++
+  }
+  const onlineNostrwatch = all.filter(
+    (r) =>
+      r.state === 'online' &&
+      r.observations.some(
+        (o) =>
+          o.monitor in named &&
+          verdict(o.at, monitors.get(o.monitor)!.frequency, multiplier, now) === 'current',
+      ),
+  ).length
+
+  const provenance = { ...(opts.provenance ?? {}) }
+  if (hist && !provenance.history)
+    provenance.history = {
+      source: hist.source,
+      note: hist.source === 'none' ? 'no monitor publishes 1066 history' : null,
+      monitors: hist.monitors.length,
+    }
+  if (hist && !provenance.trends)
+    provenance.trends = {
+      source: hist.trendSource,
+      note: hist.trendSource === 'none' ? 'no 1166 snapshots or 1066 heartbeats' : null,
+      monitors: hist.trendMonitors.length,
+    }
 
   return parseSnapshot({
     snapshotVersion: SNAPSHOT_VERSION,
     meta: {
       snapshotAt,
-      fetchedAt: opts.fetchedAt ?? new Date(snapshotAt * 1000).toISOString(),
+      fetchedAt: opts.fetchedAt ?? new Date(now * 1000).toISOString(),
       source: opts.source ?? 'nip66',
+      ...(opts.mode ? { mode: opts.mode } : {}),
+      ...(Object.keys(provenance).length ? { provenance } : {}),
+      freshnessMultiplier: multiplier,
+      ...(opts.elapsedMs !== undefined ? { elapsedMs: opts.elapsedMs } : {}),
       sources: opts.sources ?? { relays: [], indexers: [] },
       counts: {
+        ...(opts.counts ?? {}),
         events30166: reports.length,
         events10166: monitors.size,
+        invalidAnnouncements,
+        unannouncedReports: unannounced,
+        unselectedReports: unselected,
+        monitorsSelected: [...monitors.keys()].filter(selected).length,
+        futureReports: future,
         profiles: profiles.size,
         relaysObserved: all.length,
+        relaysDead: dead,
         relaysInSnapshot: kept.length,
+        onlineNostrwatch,
       },
       degraded: [...(opts.degraded ?? [])].sort(cmp),
       synthesized: [],
@@ -306,7 +440,14 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       monitors: monitors.size,
       operators: operators.length,
       software: software.length,
-      medianOpen: median(all.map((r) => r.rtt.open).filter((v): v is number => v !== null)),
+      medianOpen: median(
+        all
+          .filter((r) => r.state === 'online')
+          .map((r) => r.rtt.open)
+          .filter((v): v is number => v !== null),
+      ),
+      byNetwork: Object.fromEntries(Object.entries(byNetwork).sort(([a], [b]) => cmp(a, b))),
+      ...(hist ? { trends: hist.trends } : {}),
     },
     relays: kept,
     monitors: monitorList,
@@ -314,3 +455,5 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     software,
   })
 }
+
+const STATE_RANK: Record<SnapshotRelay['state'], number> = { online: 0, stale: 1, offline: 2 }

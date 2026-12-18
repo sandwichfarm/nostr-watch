@@ -9,16 +9,15 @@ export interface Nip66Sample {
   events: RawEvent[]
 }
 
-/** The committed offline fixture: the recorded sample aggregated with the nostr.watch monitors. */
+/** The committed test fixture: the recorded sample aggregated as a NIP-66 snapshot, judged at the newest report. */
 export function buildFixtureSnapshot(sample: Nip66Sample): Snapshot {
-  const monitors = Object.keys(NOSTRWATCH_MONITORS)
-  const s = aggregate(sample.events, {
-    monitors,
+  return aggregate(sample.events, {
+    monitors: Object.keys(NOSTRWATCH_MONITORS),
     named: NOSTRWATCH_MONITORS,
-    leniency: 1.2,
+    multiplier: 1.1,
     fetchedAt: sample.recordedAt,
     source: 'fixture',
+    mode: 'fixture',
     sources: { relays: [...sample.relays], indexers: [...sample.indexers] },
   })
-  return s
 }

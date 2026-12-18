@@ -23,6 +23,12 @@ export async function startMockRelay(events: RawEvent[], opts: { silent?: boolea
         return
       }
       if (!Array.isArray(msg)) return
+      if (msg[0] === 'NEG-OPEN') {
+        if (opts.silent) return
+        // no NIP-77 here: refuse the negotiation the way strfry does
+        ws.send(JSON.stringify(['NEG-ERR', msg[1], 'error: negentropy disabled']))
+        return
+      }
       if (msg[0] === 'REQ') {
         const [, id, ...filters] = msg as [string, string, ...Filter[]]
         reqs.push(filters)

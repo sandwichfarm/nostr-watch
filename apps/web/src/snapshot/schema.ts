@@ -15,6 +15,23 @@ export const observationSchema = z
   .object({ monitor: hex64, open: ms, read: ms, write: ms, at: z.number().int() })
   .strict()
 
+const ratio = z.number().min(0).max(1).nullable()
+
+/** One monitor's open-RTT series on its own cadence: point i is the slot [start + i·step, start + (i+1)·step). */
+export const rttSeriesSchema = z
+  .object({ monitor: hex64, start: z.number().int(), step: z.number().int().positive(), points: z.array(ms) })
+  .strict()
+
+/** Where a capability's data came from (provenance), shown in the status bar and per panel. */
+export const PROVENANCE = ['rest', 'cvm', 'rstate-events', 'nip66', 'last-good', 'fixture', 'none'] as const
+export const provenanceSchema = z
+  .object({
+    source: z.enum(PROVENANCE),
+    note: z.string().nullable(),
+    monitors: z.number().int().nonnegative(),
+  })
+  .strict()
+
 export const relaySchema = z
   .object({
     url: z.string().regex(/^wss?:\/\//),
@@ -42,6 +59,12 @@ export const relaySchema = z
     seenBy: z.number().int().nonnegative(),
     lastSeen: z.number().int(),
     state: z.enum(['online', 'stale', 'offline']),
+    /** history (optional: a snapshot from a source without history, or older last-good, has none) */
+    uptime30d: z.number().min(0).max(100).nullable().optional(),
+    uptimeDays: z.array(ratio).max(30).nullable().optional(),
+    rttSeries: z.array(rttSeriesSchema).optional(),
+    /** relative change of the open RTT over the 24 h series (last vs first, same monitor) */
+    rttDelta24h: z.number().nullable().optional(),
   })
   .strict()
 
@@ -89,6 +112,12 @@ export const snapshotSchema = z
         snapshotAt: z.number().int(),
         fetchedAt: z.string(),
         source: z.enum(['nip66', 'rest', 'last-good', 'fixture']),
+        /** the mode that produced the data (for last-good: the mode that produced it originally) */
+        mode: z.enum(['api', 'nip66', 'fixture']).optional(),
+        /** per-capability provenance: state, monitors, history, trends */
+        provenance: z.record(z.string(), provenanceSchema).optional(),
+        freshnessMultiplier: z.number().min(1).max(2).optional(),
+        elapsedMs: z.number().int().nonnegative().optional(),
         sources: z.object({ relays: z.array(z.string()), indexers: z.array(z.string()) }).strict(),
         counts: z.record(z.string(), z.number().int().nonnegative()),
         degraded: z.array(z.string()),
@@ -105,6 +134,20 @@ export const snapshotSchema = z
         operators: z.number().int().nonnegative(),
         software: z.number().int().nonnegative(),
         medianOpen: ms,
+        byNetwork: z
+          .record(z.string(), z.object({ relays: z.number().int(), online: z.number().int() }).strict())
+          .optional(),
+        /** network trend series (one slot per step), from rstate 1166 or raw 1066 heartbeats */
+        trends: z
+          .object({
+            start: z.number().int(),
+            step: z.number().int().positive(),
+            online: z.array(z.number().int().nonnegative().nullable()),
+            medianOpen: z.array(ms),
+          })
+          .strict()
+          .nullable()
+          .optional(),
       })
       .strict(),
     relays: z.array(relaySchema),
@@ -115,6 +158,8 @@ export const snapshotSchema = z
   .strict()
 
 export type Observation = z.infer<typeof observationSchema>
+export type RttSeries = z.infer<typeof rttSeriesSchema>
+export type Provenance = z.infer<typeof provenanceSchema>
 export type SnapshotRelay = z.infer<typeof relaySchema>
 export type SnapshotMonitor = z.infer<typeof monitorSchema>
 export type SnapshotOperator = z.infer<typeof operatorSchema>

@@ -14,6 +14,7 @@ const committed = readFileSync(new URL('../../fixtures/snapshot.fixture.json', i
 const A = 'a'.repeat(64)
 const B = 'b'.repeat(64)
 const C = 'c'.repeat(64)
+const D = 'd'.repeat(64)
 let n = 0
 const ev = (p: Partial<RawEvent> & { kind: number }): RawEvent => ({
   id: (n++).toString(16).padStart(64, '0'),
@@ -71,6 +72,8 @@ describe('aggregate (synthetic)', () => {
     ],
   })
   const monNoTags = ev({ kind: 10166, pubkey: B, created_at: 999_999 })
+  // D announces a 6-hour cadence: its reports stay current four times longer than A's
+  const monD = ev({ kind: 10166, pubkey: D, tags: [['frequency', '21600']] })
   const prof = ev({
     kind: 0,
     pubkey: C,
@@ -113,17 +116,27 @@ describe('aggregate (synthetic)', () => {
   })
   const r1b = ev({
     kind: 30166,
-    pubkey: B,
+    pubkey: D,
     created_at: t0 - 5,
     tags: [
-      ['d', 'wss://one.example/'],
+      ['d', 'wss://ONE.example'],
       ['rtt-open', '300'],
+    ],
+  })
+  // B has no valid frequency: its report is ignored
+  const r1unannounced = ev({
+    kind: 30166,
+    pubkey: B,
+    created_at: t0,
+    tags: [
+      ['d', 'wss://one.example/'],
+      ['rtt-open', '1'],
     ],
   })
   const r2 = ev({
     kind: 30166,
     pubkey: A,
-    created_at: t0 - 3600 * 3,
+    created_at: t0 - 5000,
     content: '[]',
     tags: [
       ['d', 'ws://two.example'],
@@ -145,16 +158,56 @@ describe('aggregate (synthetic)', () => {
     tags: [['d', 'wss://one.example/']],
   })
   const noD = ev({ kind: 30166, pubkey: A, tags: [['d', 'not-a-url']] })
-  const events = [mon, monNoTags, prof, badProf, r1a, r1old, r1b, r2, r3, foreign, noD]
+  const future = ev({ kind: 30166, pubkey: A, created_at: t0 + 3600, tags: [['d', 'wss://future.example']] })
+  const ancient = ev({
+    kind: 30166,
+    pubkey: A,
+    created_at: t0 - 40 * 86400,
+    tags: [['d', 'wss://dead.example']],
+  })
+  const events = [
+    mon,
+    monNoTags,
+    monD,
+    prof,
+    badProf,
+    r1a,
+    r1old,
+    r1b,
+    r1unannounced,
+    r2,
+    r3,
+    foreign,
+    noD,
+    future,
+    ancient,
+  ]
 
-  const s = aggregate(events, { monitors: [A, B], named: { [A]: 'amsterdam' }, leniency: 1.2 })
+  const opts = { now: t0, named: { [A]: 'amsterdam' }, multiplier: 1.1 }
+  const s = aggregate(events, opts)
 
-  it('keeps only allowed monitors and the newest report per monitor', () => {
-    expect(s.meta.counts.events30166).toBe(5)
+  it('takes only announced monitors with a valid frequency, and the newest report per monitor and relay', () => {
+    // r1a, r1old, r1b (D), r2, r3 and the dead one are judged (r1old then loses to r1a); B (no frequency) and the
+    // stranger are unannounced; the future-dated one is rejected
+    expect(s.meta.counts.events30166).toBe(6)
+    expect(s.meta.counts.unannouncedReports).toBe(2)
+    expect(s.meta.counts.invalidAnnouncements).toBe(1)
+    expect(s.meta.counts.futureReports).toBe(1)
+    expect(s.meta.counts.relaysDead).toBe(1)
     const one = s.relays.find((r) => r.url === 'wss://one.example/')!
     expect(one.observations.map((o) => o.open)).toEqual([100, 300])
     expect(one.rtt).toEqual({ open: 200, read: 200, write: null })
     expect(one.seenBy).toBe(2)
+  })
+  it('merges URL variants of one relay (case, trailing slash)', () => {
+    expect(s.relays.filter((r) => r.host === 'one.example')).toHaveLength(1)
+  })
+  it('restricts reports to the selected monitors when given, keeping every announcement listed', () => {
+    const onlyA = aggregate(events, { ...opts, monitors: [A] })
+    const one = onlyA.relays.find((r) => r.url === 'wss://one.example/')!
+    expect(one.observations.map((o) => o.monitor)).toEqual([A])
+    expect(onlyA.meta.counts.unselectedReports).toBe(1)
+    expect(onlyA.monitors.map((m) => m.pubkey).sort()).toEqual([A, D])
   })
   it('derives NIP-11 facts, requirements and geo from the newest report', () => {
     const one = s.relays.find((r) => r.url === 'wss://one.example/')!
@@ -171,17 +224,27 @@ describe('aggregate (synthetic)', () => {
     expect(one.geo).not.toBeNull()
   })
   it('falls back to p tags for operators and tolerates bad content', () => {
-    const two = s.relays.find((r) => r.url === 'ws://two.example')!
+    const two = s.relays.find((r) => r.url === 'ws://two.example/')!
     expect(two.operator).toBe(C)
     expect(two.proto).toBe('ws')
     expect(two.name).toBeNull()
-    const three = s.relays.find((r) => r.url === 'wss://three.example')!
+    const three = s.relays.find((r) => r.url === 'wss://three.example/')!
     expect(three.software.family).toBeNull()
   })
-  it('derives liveness from observation age, never synthesized', () => {
+  it('judges each relay by its monitors’ own frequency × multiplier, never synthesized', () => {
     const state = Object.fromEntries(s.relays.map((r) => [r.host, r.state]))
+    // two: 5000 s old for a 3600 s monitor (window 3960): lapsed, but within one more window → stale
     expect(state).toEqual({ 'one.example': 'online', 'two.example': 'stale', 'three.example': 'offline' })
     expect(s.meta.synthesized).toEqual([])
+    expect(s.meta.freshnessMultiplier).toBe(1.1)
+  })
+  it('a lapsed 1-hour report and a current 6-hour report: online, counted once as current', () => {
+    const at = t0 + 5000 // A's r1a is now 5000 s old (lapsed); D's r1b is 5005 s old (current for 21600)
+    const later = aggregate(events, { ...opts, now: at })
+    const one = later.relays.find((r) => r.host === 'one.example')!
+    expect(one.state).toBe('online')
+    expect(one.seenBy).toBe(1)
+    expect(one.rtt.open).toBe(300)
   })
   it('labels monitors and counts their reports', () => {
     const m = s.monitors.find((x) => x.pubkey === A)!
@@ -193,9 +256,10 @@ describe('aggregate (synthetic)', () => {
       networks: ['clearnet'],
       relaysSeen: 3,
     })
+    expect(s.monitors.find((x) => x.pubkey === B)).toBeUndefined()
     expect(m.geo).toEqual(decodeGeohash('u173zq'))
-    const b = s.monitors.find((x) => x.pubkey === B)!
-    expect(b).toMatchObject({ name: null, frequency: 3600, geo: null, relaysSeen: 1 })
+    const d = s.monitors.find((x) => x.pubkey === D)!
+    expect(d).toMatchObject({ name: null, frequency: 21600, geo: null, relaysSeen: 1 })
   })
   it('groups operators and software', () => {
     expect(s.operators).toEqual([
@@ -205,23 +269,28 @@ describe('aggregate (synthetic)', () => {
         // the profile's claim, normalised (lowercase) and trimmed; nothing verifies it here
         nip05: 'op@example.com',
         about: 'runs relays',
-        relays: ['wss://one.example/', 'ws://two.example'].sort(),
+        relays: ['wss://one.example/', 'ws://two.example/'].sort(),
       },
     ])
     expect(s.software[0]).toMatchObject({ family: 'strfry', relays: 2, versions: { '9': 1, unknown: 1 } })
     expect(s.network).toMatchObject({ relays: 3, online: 1, stale: 1, offline: 1, operators: 1, software: 1 })
   })
-  it('accepts every author when no monitor list is given, and trims to maxRelays', () => {
-    const all = aggregate(events, { monitors: [], maxRelays: 1 })
-    expect(all.meta.counts.relaysObserved).toBe(3)
-    expect(all.relays).toHaveLength(1)
-    expect(all.meta.counts.events30166).toBe(6)
+  it('trims to maxRelays, online first', () => {
+    const top = aggregate(events, { ...opts, maxRelays: 1 })
+    expect(top.meta.counts.relaysObserved).toBe(3)
+    expect(top.relays.map((r) => r.host)).toEqual(['one.example'])
+  })
+  it('counts relays by network, from the n tag or the URL', () => {
+    const tor = ev({ kind: 30166, pubkey: A, created_at: t0, tags: [['d', 'ws://abc.onion']] })
+    const x = aggregate([...events, tor], opts)
+    expect(x.network.byNetwork).toMatchObject({
+      clearnet: { relays: 3, online: 1 },
+      tor: { relays: 1, online: 1 },
+    })
   })
   it('is deterministic regardless of input order', () => {
     const shuffled = [...events].reverse()
-    expect(
-      JSON.stringify(aggregate(shuffled, { monitors: [A, B], named: { [A]: 'amsterdam' }, leniency: 1.2 })),
-    ).toBe(JSON.stringify(s))
+    expect(JSON.stringify(aggregate(shuffled, opts))).toBe(JSON.stringify(s))
   })
 })
 
@@ -240,7 +309,8 @@ describe('operator profiles', () => {
       pubkey: C,
       content: JSON.stringify({ name: 'x', nip05: 'not an id <script>', about: 42 }),
     })
-    const op = aggregate([p, relay(C)], { monitors: [A] }).operators[0]!
+    const mon = ev({ kind: 10166, pubkey: A, tags: [['frequency', '3600']] })
+    const op = aggregate([p, mon, relay(C)], {}).operators[0]!
     expect(op).toMatchObject({ name: 'x', nip05: null, about: null })
   })
   it('still parses a snapshot written before operators carried nip05 and about', () => {

@@ -159,7 +159,12 @@ describe('table islands mount', () => {
     flushSync()
     await tick()
     expect(document.querySelector('[data-static-table]')).toBeNull()
-    const names = () => [...document.querySelectorAll('tbody .mon-name')].map((a) => a.textContent)
+    const names = () => {
+      const local = document.querySelector('tbody tr:first-child[data-local-monitor]')!
+      expect(local.querySelector('a')?.getAttribute('href')).toBe('/monitors/local/')
+      expect(local.querySelector('input')).toBeNull()
+      return [...document.querySelectorAll('tbody tr[data-pubkey] .mon-name')].map((a) => a.textContent)
+    }
     // the monitors in use first (alpha is a default), then by activity
     expect(names()).toEqual(['alpha', 'beta'])
     expect(document.querySelector('[data-shown-n]')!.textContent).toBe('2')

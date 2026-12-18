@@ -98,20 +98,42 @@ export function restSource(opts: RestOptions): DataSource {
   let nextSlot = 0
   const nowSec = () => opts.now?.() ?? Math.floor(Date.now() / 1000)
 
-  async function throttle() {
+  async function throttle(signal?: AbortSignal) {
+    signal?.throwIfAborted()
     const gap = 1000 / opts.rps
     const t = Date.now()
     const wait = Math.max(0, nextSlot - t)
     nextSlot = Math.max(t, nextSlot) + gap
-    if (wait) await new Promise((r) => setTimeout(r, wait))
+    if (wait)
+      await new Promise<void>((resolve, reject) => {
+        const abort = () => {
+          clearTimeout(timer)
+          reject(signal?.reason)
+        }
+        const timer = setTimeout(() => {
+          signal?.removeEventListener('abort', abort)
+          resolve()
+        }, wait)
+        signal?.addEventListener('abort', abort, { once: true })
+      })
   }
 
   async function get<T>(path: string, signal?: AbortSignal, post?: unknown): Promise<T> {
-    await throttle()
-    const url = `${base}${path}`
+    await throttle(signal)
+    signal?.throwIfAborted()
     const ctl = new AbortController()
-    const timer = setTimeout(() => ctl.abort(), opts.timeoutMs)
-    signal?.addEventListener('abort', () => ctl.abort(), { once: true })
+    const abort = () => ctl.abort()
+    const timer = setTimeout(abort, opts.timeoutMs)
+    signal?.addEventListener('abort', abort, { once: true })
+    try {
+      return await read<T>(`${base}${path}`, ctl.signal, post)
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+    }
+  }
+
+  async function read<T>(url: string, signal: AbortSignal, post?: unknown): Promise<T> {
     const cached = post === undefined ? etags.get(url) : undefined
     let res: Response
     try {
@@ -120,7 +142,7 @@ export function restSource(opts: RestOptions): DataSource {
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         redirect: 'error',
-        signal: ctl.signal,
+        signal,
         headers: {
           accept: 'application/json',
           ...(cached ? { 'if-none-match': cached.etag } : {}),
@@ -130,8 +152,6 @@ export function restSource(opts: RestOptions): DataSource {
       })
     } catch (e) {
       throw new SourceError(`rest: ${(e as Error).message}`, 'unavailable')
-    } finally {
-      clearTimeout(timer)
     }
     if (res.status === 304 && cached) return cached.body as T
     if (res.status === 402) throw new SourceError('rest: payment required', 'payment', undefined, 402)

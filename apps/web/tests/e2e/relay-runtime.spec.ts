@@ -1,6 +1,8 @@
 // A relay the build has no page for: looked up live at its own address, "404 · no signal" only when nobody reported it.
 import { expect, test, type Page } from '@playwright/test'
 import { finalizeEvent, generateSecretKey, type NostrEvent } from 'applesauce-core/helpers'
+import { probeFixture } from './helpers/account'
+import { mockApi } from './helpers/mock-api'
 
 const HOST = 'unlisted-relay.example'
 const PATH = `/relays/wss/${HOST}/`
@@ -31,6 +33,14 @@ function reported(host = HOST): NostrEvent[] {
 
 /** Every relay socket answers from `events` after `delay` ms. */
 async function stubRelays(page: Page, events: NostrEvent[], delay = 0) {
+  // This fixture exercises signed monitor reports, including the 404 when none exist.
+  // Separate tests cover the full source order and consent for local fallback.
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'nw.prefs.v1',
+      JSON.stringify({ 'sources.enabled': ['nip66'], 'sources.failover': false }),
+    ),
+  )
   await page.routeWebSocket(/.*/, (ws) => {
     ws.onMessage((raw) => {
       const [type, id, ...filters] = JSON.parse(String(raw)) as [string, string, ...{ kinds?: number[] }[]]
@@ -94,6 +104,42 @@ test('full load: loading, then the relay, never the 404', async ({ page }) => {
   await expect(page.locator('[data-relay-tab="checks"] tbody tr[data-monitor]')).toHaveCount(1)
   expect(new URL(page.url()).pathname).toBe(`${PATH}checks/`)
   expect(await saw404(page)).toBe(false)
+})
+
+test('an unlisted address uses a single API lookup before considering local probes', async ({ page }) => {
+  const { workers } = await probeFixture(page)
+  const calls = await mockApi(page, [])
+  await watch404(page)
+  await page.goto(PATH)
+  await expect(page.locator('[data-fallback="ok"][data-phase="complete"]')).toBeVisible()
+  await expect(page.locator('.hero-sub')).toContainText('via api')
+  await expect(page.locator('.local-action [data-add-relay]')).toHaveCount(1)
+  await expect(page.getByRole('dialog', { name: 'Allow local probes?' })).toBeHidden()
+  expect(calls).toEqual([`GET /v2/relays/state?relayUrl=${encodeURIComponent('wss://' + HOST)}`])
+  expect(workers).toEqual([])
+  expect(await saw404(page)).toBe(false)
+})
+
+test('a late live overview includes a cached local observation without changing published RTT', async ({
+  page,
+}) => {
+  const { workers } = await probeFixture(page)
+  await stubRelays(page, reported(), 250)
+  await page.addInitScript((url) => {
+    sessionStorage.setItem(
+      'nw.local-tests.v1',
+      JSON.stringify([{ url, at: Date.now(), outcome: 'online', open: 17, read: 31, events: 89 }]),
+    )
+  }, `wss://${HOST}`)
+  await page.goto(PATH)
+  await expectRelay(page)
+  await expect(page.locator('.local-action')).toContainText('checked by local tests')
+  await expect(page.locator('[data-local-breakdown="open"]')).toContainText('17 ms')
+  await expect(page.locator('[data-local-count]')).toHaveText('2')
+  await expect(page.locator('[data-local-indicator]')).toBeVisible()
+  await expect(page.locator('.local-action [data-add-relay]')).toHaveCount(1)
+  await expect(page.getByRole('dialog', { name: 'Allow local probes?' })).toBeHidden()
+  expect(workers).toEqual([])
 })
 
 test('in-app navigation: the same, also the second time', async ({ page }) => {

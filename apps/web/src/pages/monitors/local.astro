@@ -1,0 +1,33 @@
+---
+import App from '../../layouts/App.astro'
+import Glyph from '../../ui/Glyph.astro'
+import { sectionGrid } from '../../ui/glyphs.ts'
+import '../../layouts/hero.css'
+---
+
+<App
+  title="Local tests · monitors"
+  description="Check Nostr relays directly from this browser."
+  path="/monitors/local/"
+  section="monitors"
+  noindex
+>
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
+    <a href="/monitors/">monitors</a><span class="sep" aria-hidden="true">/</span><span aria-current="page"
+      >local tests</span
+    >
+  </nav>
+  <div class="relay-hero" data-reveal="title">
+    <div class="hero-line">
+      <Glyph rows={sectionGrid('monitors')} scale={3} class="sec-monitors" />
+      <h1 class="px-h1">local tests</h1>
+      <span class="badge">this browser</span>
+      <div class="hero-facts"><a href="/for-you/">for you</a><a href="/lists/">relay lists</a></div>
+    </div>
+    <div class="hero-sub">
+      Relays see your IP address. Results stay in this tab and are never published as NIP-66 events.
+    </div>
+  </div>
+  <hr class="rule" />
+  <div data-personal-page="local"><p class="muted">Local checks require JavaScript and web workers.</p></div>
+</App>

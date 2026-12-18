@@ -1,5 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from '@playwright/test'
+import { useRelaySnapshot } from './helpers/snapshot'
+
+test.beforeEach(useRelaySnapshot)
 
 // qol item 19: a value rule (nips, software, country, network) offers every value in the data, most common first
 // with counts, filterable and keyboard-driven; every applied value is a visible, selected, removable chip.

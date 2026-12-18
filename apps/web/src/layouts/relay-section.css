@@ -126,7 +126,8 @@
   padding: 8px 0;
   font: 12px/18px var(--font-data);
   overflow: auto;
-  max-height: 480px;
+  /* Reserve the document viewport while the live response replaces the snapshot. */
+  height: clamp(320px, 55vh, 480px);
 }
 .relay-body .json-view .jl {
   display: block;

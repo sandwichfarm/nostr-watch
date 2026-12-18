@@ -20,6 +20,10 @@
   } from '../../layouts/relay-view.ts'
   import type { Snapshot, SnapshotRelay } from '../../sources/relay-lookup.ts'
   import HistoryPart from './HistoryPart.svelte'
+  import LocalLatency from './LocalLatency.svelte'
+  import { localMonitor } from '../../local/monitor.ts'
+  import { applyMeasurements } from '../personal/measurements.ts'
+  import AddButton from '../personal/AddButton.svelte'
 
   let {
     relay: r,
@@ -37,10 +41,18 @@
     now: number
   } = $props()
 
+  // A live overview can mount after a check has already finished.
+  let vitals: HTMLDivElement
+  $effect(() => {
+    const main = vitals?.closest('main')
+    if (main) applyMeasurements(main, r.url, $localMonitor)
+  })
+
   const tint = $derived(relayTint(r.url))
   const count = (k: 'open' | 'read' | 'write') => r.observations.filter((o) => o[k] != null).length
   const times = (n: number) => `${n} monitor${n === 1 ? '' : 's'}`
   const reported = $derived(new Set(r.observations.map((o) => o.monitor)))
+  const seenBy = $derived(r.observations.length || r.seenBy)
   const perMon = $derived(monRows(r, snap, 'open'))
   const sums = $derived(checkSummary(r))
   const checks = $derived(relayPath(r.url, 'checks')!)
@@ -71,7 +83,7 @@
   )
 </script>
 
-<div class="vitals" data-reveal="vitals">
+<div class="vitals" data-reveal="vitals" bind:this={vitals}>
   <div class="tile">
     <dl>
       <dt class="px-label">open</dt>
@@ -115,12 +127,14 @@
     <dl>
       <dt class="px-label">monitors</dt>
       <dd>
-        <span class="px-kpi">{r.observations.length || r.seenBy}</span><span class="unit"
-          >/{snap.monitors.length}</span
+        <span class="px-kpi" data-local-count={seenBy}>{seenBy}</span><span
+          class="unit"
+          data-local-total={snap.monitors.length}>/{snap.monitors.length}</span
         >
       </dd>
     </dl>
     <div class="seenbar" aria-hidden="true">
+      <i data-local-indicator hidden></i>
       {#each snap.monitors as m (m.pubkey)}<i class={reported.has(m.pubkey) ? 'on' : ''}></i>{/each}
     </div>
   </div>
@@ -133,6 +147,7 @@
       <a class="end" href={checks}>all checks →</a>
     </div>
     <div class="fill-list mon-rows">
+      <LocalLatency metric="open" max={Math.max(1, ...perMon.map((row) => row.value ?? 0))} overview />
       {#each perMon as p (p.monitor)}
         <div class="mon-row">
           <a href={p.href} class="ellipsis">{text(p.name, 60)}</a>
@@ -190,6 +205,7 @@
         {#each c.list as x (x.url)}
           <div class="peer">
             <span class={`state ${x.state}`}></span>
+            <AddButton url={x.url} />
             <a class="ellipsis grow" href={x.href}>{text(x.host, 120)}</a>
             <span class="muted num">{fmtN(x.open)}</span>
           </div>

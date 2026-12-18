@@ -2,6 +2,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { finalizeEvent, generateSecretKey, type NostrEvent } from 'applesauce-core/helpers'
+import { probeFixture } from './helpers/account'
 
 const LIVE = 'unlisted-relay.example'
 const HIDDEN = /snapshot|fallback|prerendered/i
@@ -99,6 +100,43 @@ test('values side by side, with differences in words', async ({ page }) => {
   await expect(field(page, 'uptime').locator('td')).toHaveText(['—', '—'])
   await expect(field(page, 'readings')).toHaveCount(0)
   expect(await page.locator('main').innerText()).not.toMatch(HIDDEN)
+})
+
+test('list actions and existing local observations belong to the exact compared relay', async ({ page }) => {
+  await offline(page)
+  const { workers } = await probeFixture(page)
+  const urls = [`wss://${A}`, 'wss://nobody.example', 'wss://nobody.example/inbox']
+  await page.addInitScript(([root, , inbox]) => {
+    const result = { at: Date.now(), open: 5, read: null, events: null }
+    sessionStorage.setItem(
+      'nw.local-tests.v1',
+      JSON.stringify([
+        { ...result, url: root, outcome: 'restricted' },
+        { ...result, url: inbox, outcome: 'online', read: 11 },
+      ]),
+    )
+  }, urls)
+  await page.goto(`/compare/?r=wss/${A}&r=wss/nobody.example&r=wss/nobody.example/inbox&motion=off`)
+  await ready(page)
+  const buttons = table(page).locator('thead [data-add-relay]')
+  await expect(buttons).toHaveCount(urls.length)
+  for (const [i, url] of urls.entries()) await expect(buttons.nth(i)).toHaveAttribute('data-add-relay', url)
+
+  const states = field(page, 'state').locator('td')
+  await expect(states.nth(0)).toContainText('checked by local tests · restricted')
+  await expect(states.nth(0).getByRole('link', { name: 'local tests' })).toHaveAttribute(
+    'href',
+    '/monitors/local/',
+  )
+  await expect(states.nth(1).locator('[data-local-result]')).toHaveCount(0)
+  await expect(states.nth(2)).toContainText('no published state')
+  await expect(states.nth(2)).toContainText('checked by local tests · online')
+  await expect(field(page, 'open').locator('td').first()).toContainText('87 ms')
+  await expect(field(page, 'open').locator('td').last()).toHaveText('—')
+  await expect(page.getByRole('dialog', { name: 'Allow local probes?' })).toBeHidden()
+  expect(workers).toEqual([])
+  await buttons.first().click()
+  await expect(page.getByRole('dialog').getByText('Read-only', { exact: true })).toBeVisible()
 })
 
 test('a relay the table lacks is looked up live; one nobody reports is not found', async ({ page }) => {

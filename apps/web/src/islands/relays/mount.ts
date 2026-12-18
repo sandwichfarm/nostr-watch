@@ -9,18 +9,12 @@ import { flushSync, mount, unmount } from 'svelte'
 import RelaysView from './RelaysView.svelte'
 import { toRows } from '../../table/row.ts'
 import { liveAuthors, parseFill, parseFreqs } from '../../sources/monitors.ts'
+import { liveRelaysOf, parseCvm } from '../../sources/browser-config.ts'
 import { prefs } from '../../prefs/store.ts'
 import { TEST_OVERRIDES, testRelayOverride } from '../relay/test-overrides.ts'
 
 type Mounted = ReturnType<typeof mount>
 const live = new Map<Element, Mounted>()
-
-export const liveRelaysOf = (raw: string | undefined): string[] =>
-  (raw ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => /^wss:\/\/[^\s/]+\/?$/i.test(s))
-    .slice(0, 8)
 
 /** a unix time in seconds (2001…2286), else 0 */
 const secondsOf = (raw: string | undefined): number => {
@@ -83,13 +77,6 @@ export async function mountRelaysIslands(
     }
   }
   return n
-}
-
-/** `data-cvm`: the server's pubkey, then its relays; undefined when the build has none or it is malformed. */
-export function parseCvm(raw: string | undefined): { pubkey: string; relays: string[] } | undefined {
-  const [pubkey = '', ...rest] = (raw ?? '').split(',')
-  const relays = liveRelaysOf(rest.join(','))
-  return /^[0-9a-f]{64}$/.test(pubkey) && relays.length ? { pubkey, relays } : undefined
 }
 
 export function installRelaysIslands(): void {

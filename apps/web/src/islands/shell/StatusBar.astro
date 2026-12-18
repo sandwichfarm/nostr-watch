@@ -10,6 +10,7 @@ interface Props {
 }
 const { path, shown } = Astro.props
 const snap = getSnapshot()
+const hideTwins = ['/monitors/local/', '/for-you/', '/lists/'].includes(path)
 const twin = path.endsWith('/') ? path : `${path}/`
 const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ').slice(0, 16)
 // how the build snapshot was made (snapshot/build.ts › meta.mode, meta.source) and where each capability came from
@@ -50,6 +51,37 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
     }
     <span class="src-name" data-snapshot-via={via} title={provTitle}>{via}</span>
   </button>
+  <div data-probe-menu>
+    <button type="button" class="seg probe-switch" popovertarget="probe-options" aria-haspopup="dialog">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <path d="M0 8h4l2-5 4 10 2-5h4" stroke-linejoin="round"></path>
+      </svg>
+      <span><span class="sr-only">supplemental local </span>probes</span>
+      <b>off</b>
+      <svg
+        width="10"
+        height="10"
+        viewBox="0 0 10 10"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+        aria-hidden="true"
+      >
+        <path d="m1.5 6.5 3.5-3.5 3.5 3.5"></path>
+      </svg>
+    </button>
+    <div id="probe-options" popover="auto" role="dialog" aria-label="supplemental local probes">
+      <a class="menu-row" href="/monitors/local/">local tests</a>
+    </div>
+  </div>
   {
     shown && (
       <span class="seg hide-sm" data-shown title="rows shown / total">
@@ -80,7 +112,7 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
   <button type="button" class="seg hide-sm motion" title="motion: full › reduced › off">motion</button>
   <button type="button" class="seg hide-sm skin" title="skin (how blocks look)">skin</button>
   <span class="seg hide-sm storage" title="local cache">storage …</span>
-  <span class="seg twins hide-sm">
+  <span class="seg twins hide-sm" data-twin-links hidden={hideTwins}>
     <a href={`${twin}index.md`} rel="alternate" type="text/markdown" title="this page as Markdown">md</a><span
       class="faint">·</span
     ><a href={`${twin}data.json`} rel="alternate" type="application/json" title="this page as JSON">json</a>
@@ -88,7 +120,7 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
   <details class="seg menu end">
     <summary aria-label="more" title="sources, about, llms.txt, github">⋯</summary>
     <div class="menu-pop">
-      <div class="only-sm">
+      <div class="only-sm" data-twin-links hidden={hideTwins}>
         <a class="menu-row" href={`${twin}index.md`}>md</a>
         <a class="menu-row" href={`${twin}data.json`}>json</a>
         <hr />
@@ -114,15 +146,47 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
 </footer>
 <style is:global>
   /* overlays clear the status bar, and the tab bar where there is one (shell.css › .popover) */
-  .statusbar-pop {
+  .statusbar-pop,
+  #probe-options {
     position: fixed;
     bottom: calc(var(--status-h) + 8px);
     left: 8px;
     z-index: 50;
   }
   @media (max-width: 839px) {
-    .app:has(> .tabbar) .statusbar-pop {
+    .app:has(> .tabbar) :is(.statusbar-pop, #probe-options) {
       bottom: calc(var(--status-h) + var(--tabbar-h) + 8px);
+    }
+  }
+  #probe-options {
+    inset-block-start: auto;
+    right: auto;
+    left: clamp(8px, var(--probe-x, 8px), 100vw - 284px);
+    margin: 0;
+    padding: 0;
+    width: min(276px, 100vw - 16px);
+    overflow: visible;
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 40px #0004;
+    white-space: normal;
+  }
+  @media (min-width: 540px) {
+    #probe-options {
+      left: clamp(8px, var(--probe-x, 8px), 100vw - 518px);
+    }
+  }
+  @supports not selector(:popover-open) {
+    .statusbar .probe-switch {
+      display: none;
+    }
+    #probe-options {
+      all: unset;
+      display: flex;
+      height: 100%;
+      align-items: center;
     }
   }
   .statusbar .dot.down {

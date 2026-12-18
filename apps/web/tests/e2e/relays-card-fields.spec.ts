@@ -1,4 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import { useRelaySnapshot } from './helpers/snapshot'
+
+test.beforeEach(useRelaySnapshot)
 
 /** the names a set chooser (RichSelect, qol item 13) offers: open it, read the options, close it */
 async function setNames(page: Page, name: string) {

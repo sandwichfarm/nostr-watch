@@ -1,6 +1,7 @@
 ---
 // The shell header (mockups js/shell.js › header): compact lockup, section nav with the brand glyphs,
 // search, preferences and the theme toggle. Glyphs and icons are inline SVG so they take the token colours.
+import { browserCvm, config } from '../../config/index.ts'
 import Lockup from '../../ui/Lockup.svelte'
 import Glyph from '../../ui/Glyph.astro'
 import Icon from '../../ui/Icon.astro'
@@ -47,6 +48,18 @@ const items: { id: Section; href: string; label: string }[] = [
     >
       <Icon name="sun" class="if-dark" /><Icon name="moon" class="if-light" />
     </button>
+    <div
+      data-account-slot
+      data-indexers={config.sources.nip66.indexers.join(',')}
+      data-live={config.sources.enabled.includes('nip66') ? config.sources.nip66.relays.join(',') : ''}
+      data-cvm={browserCvm}
+      data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
+    >
+      <button class="btn sm" type="button" aria-haspopup="dialog" popovertarget="account-loading"
+        >sign in</button
+      >
+      <div id="account-loading" popover="auto" class="panel" role="status">opening sign-in…</div>
+    </div>
   </div>
 </header>
 <nav class="tabbar" aria-label="sections" transition:persist="tabbar" data-persist>

@@ -50,16 +50,26 @@ const URL_PAGE = 500
 export function cvmSource(opts: CvmOptions): DataSource {
   const nowSec = () => opts.now?.() ?? Math.floor(Date.now() / 1000)
   async function call<T>(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+    signal?.throwIfAborted()
     let timer: ReturnType<typeof setTimeout> | undefined
+    let abort: (() => void) | undefined
     const timeout = new Promise<never>((_, rej) => {
       timer = setTimeout(() => rej(new SourceError(`cvm: timeout ${name}`, 'unavailable')), opts.timeoutMs)
+      if (signal) {
+        abort = () => rej(signal.reason)
+        signal.addEventListener('abort', abort, { once: true })
+      }
     })
     try {
-      return toolPayload<T>(await Promise.race([opts.callTool(name, args, signal), timeout]))
+      const result = await Promise.race([opts.callTool(name, args, signal), timeout])
+      signal?.throwIfAborted()
+      return toolPayload<T>(result)
     } catch (e) {
+      signal?.throwIfAborted()
       throw e instanceof SourceError ? e : new SourceError(`cvm: ${(e as Error).message}`, 'unavailable')
     } finally {
       clearTimeout(timer)
+      if (abort) signal?.removeEventListener('abort', abort)
     }
   }
   /** Every URL a paged availability tool lists; a short answer is a failure, never a partial list. */
@@ -127,7 +137,9 @@ export function cvmSource(opts: CvmOptions): DataSource {
 export async function contextVmCallTool(
   serverPubkey: string,
   relays: string[],
+  signal?: AbortSignal,
 ): Promise<CallTool & { close(): Promise<void> }> {
+  signal?.throwIfAborted()
   const [{ NostrClientTransport }, { PrivateKeySigner }, { ApplesauceRelayPool }, { Client }] =
     await Promise.all([
       import('@contextvm/sdk/transport'),
@@ -137,13 +149,21 @@ export async function contextVmCallTool(
         Client: new (info: { name: string; version: string }) => McpClient
       }>,
     ])
+  signal?.throwIfAborted()
   const transport = new NostrClientTransport({
     serverPubkey,
     signer: new PrivateKeySigner(), // ephemeral: a fresh random key per session
     relayHandler: new ApplesauceRelayPool(relays),
   })
   const client = new Client({ name: 'nostr.watch-web', version: '0' })
-  await client.connect(transport)
+  const abort = () => void client.close().catch(() => {})
+  signal?.addEventListener('abort', abort, { once: true })
+  try {
+    await client.connect(transport)
+    signal?.throwIfAborted()
+  } finally {
+    signal?.removeEventListener('abort', abort)
+  }
   const fn = ((name, args) => client.callTool({ name, arguments: args })) as CallTool & {
     close(): Promise<void>
   }
@@ -161,10 +181,19 @@ export function lazyCvmCallTool(
   connect: typeof contextVmCallTool = contextVmCallTool,
 ): CallTool & { close(): void } {
   let session: ReturnType<typeof contextVmCallTool> | undefined
-  const fn = (async (name, args, signal) =>
-    (await (session ??= connect(serverPubkey, relays)))(name, args, signal)) as CallTool & { close(): void }
+  let closed = false
+  const fn = (async (name, args, signal) => {
+    signal?.throwIfAborted()
+    if (closed) throw new SourceError('cvm: session closed', 'unavailable')
+    const connected = await (session ??= connect(serverPubkey, relays, signal))
+    signal?.throwIfAborted()
+    if (closed) throw new SourceError('cvm: session closed', 'unavailable')
+    return connected(name, args, signal)
+  }) as CallTool & { close(): void }
   fn.close = () => {
-    void session?.then((s) => s.close()).catch(() => {})
+    if (!session) return
+    closed = true
+    void session.then((s) => s.close()).catch(() => {})
     session = undefined
   }
   return fn

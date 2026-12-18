@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/svelte'
 import { flushSync } from 'svelte'
+import { wirePage } from './mount.ts'
 import PrefsPanel from './PrefsPanel.svelte'
 import { filterRows, PANEL, rowText } from './logic.ts'
 import { prefs, STORAGE_KEY, _resetShared } from '../../prefs/store.ts'
@@ -19,6 +20,20 @@ beforeEach(() => {
 afterEach(() => _resetShared())
 
 describe('filterRows', () => {
+  it('applies a search entered before the panel loads and lets the visitor clear it', async () => {
+    const { container } = render(PrefsPanel)
+    container.dataset.prefsIsland = ''
+    const search = document.createElement('input')
+    search.dataset.prefsSearch = ''
+    search.value = 'supplemental'
+    container.prepend(search)
+    const cleanup = wirePage()
+    expect(row(container, 'local.mode').hidden).toBe(false)
+    expect(row(container, 'appearance.scheme').hidden).toBe(true)
+    await fireEvent.input(search, { target: { value: '' } })
+    expect(row(container, 'appearance.scheme').hidden).toBe(false)
+    cleanup()
+  })
   it('hides the rows whose label and description miss the query', () => {
     const root = document.createElement('div')
     for (const r of PANEL[0]!.rows) {

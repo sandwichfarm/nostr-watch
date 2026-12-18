@@ -1,0 +1,142 @@
+/* Keep actions on screen at phone widths. A row uses the same cells and controls at every width. */
+[data-personal-page] .in,
+.account-dialog .quick .in {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+[data-personal-page] .chip[aria-pressed='true'] {
+  color: var(--primary-text);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 36%, transparent);
+}
+@media (max-width: 759px) {
+  .dt.personal-table,
+  .dt.personal-table tbody,
+  .dt.personal-table thead {
+    display: block;
+  }
+  .dt.personal-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+    padding: 8px 4px;
+    border-top: 1px solid var(--rule);
+  }
+  .dt.personal-table tbody td {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+    position: static;
+    background: none;
+  }
+  .dt.personal-table tbody td.host {
+    grid-row: 1;
+    grid-column: 1/3;
+  }
+  .dt.personal-table tbody td.host a {
+    max-width: 100%;
+    vertical-align: middle;
+  }
+  .dt.personal-table td:last-child {
+    grid-row: 1;
+    grid-column: 4;
+    text-align: right;
+  }
+  .dt.personal-table td[colspan] {
+    grid-column: 1/-1;
+  }
+  .dt.personal-table td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--muted);
+    font: 10px var(--font-num);
+    margin-bottom: 2px;
+  }
+  .dt.personal-table .bar {
+    display: none;
+  }
+  .dt.personal-table .actions {
+    display: inline-flex;
+    gap: 0;
+    justify-content: end;
+  }
+  .dt.personal-table .actions .btn {
+    padding-inline: 2px;
+  }
+  .dt.personal-table .list-add {
+    width: 24px;
+    height: 28px;
+  }
+  .dt.local-results thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .dt.local-results thead th {
+    position: static;
+    padding: 4px;
+    font-size: 11px;
+  }
+  .dt.local-results thead th:not(:has(button)) {
+    display: none;
+  }
+  .dt.local-results tbody tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px 84px;
+  }
+  .dt.local-results td:nth-child(2) {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .dt.local-results .latency {
+    justify-content: start;
+  }
+  .dt.network-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .dt.network-table td:nth-child(7) {
+    grid-row: 1;
+    grid-column: 3;
+    text-align: right;
+  }
+  .dt.network-table td:nth-child(6) {
+    grid-column: 1/-1;
+    grid-row: 3;
+    color: var(--muted);
+  }
+  .dt.network-table td:nth-child(6):has(.no-lists) {
+    display: none;
+  }
+  .dt.network-table td.host {
+    grid-column: 1/3;
+  }
+  .dt.network-table tr {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 68px 62px;
+  }
+  .dt.network-table .people {
+    gap: 0;
+  }
+  .dt.network-table .membership {
+    max-width: none;
+  }
+}
+@media (max-width: 359px) {
+  .dt.network-table .people {
+    display: none;
+  }
+  .dt.local-results tbody tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 67px 77px;
+  }
+  .dt.local-results tbody td {
+    font-size: 11px;
+  }
+}

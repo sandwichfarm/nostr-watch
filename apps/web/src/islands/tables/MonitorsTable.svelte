@@ -2,6 +2,8 @@
   // The monitors table (mockups js/pages/monitors.js › table.dt), presentational: MonitorsView decides the rows, their
   // order and what each one shows. The "use" checkbox is the first column, as the relays table's select column is.
   // Three row looks: in use, active but not in use, and inactive (no report within its own frequency × multiplier).
+  import { localMonitor, summary } from '../../local/monitor.ts'
+  const local = $derived(summary($localMonitor))
   import { timeMode } from '../../prefs/modes.svelte.ts'
   import { ago } from '../../domain/format.ts'
   import { freqLabel, monitorTitle, type MonitorState } from '../../domain/monitor-view.ts'
@@ -114,6 +116,38 @@
       </tr>
     </thead>
     <tbody>
+      <tr class="mon-local" data-reveal="2" data-local-monitor onclick={(e) => open(e, e.currentTarget)}>
+        <td class="mon-use"
+          ><span role="img" title="always available" aria-label="always available">◆</span></td
+        >
+        <td
+          ><a href="/monitors/local/" class="row"
+            ><SectionGlyph section="monitors" /><span class="mon-name">local tests</span><span class="badge"
+              >this browser</span
+            ></a
+          ></td
+        >
+        <td
+          ><span class="badge" class:warn={!!$localMonitor.error}
+            >{$localMonitor.error
+              ? 'unavailable'
+              : $localMonitor.stopped
+                ? 'stopped'
+                : $localMonitor.pending
+                  ? 'checking'
+                  : $localMonitor.fallback
+                    ? 'in use'
+                    : $localMonitor.mode === 'fallback'
+                      ? 'standby'
+                      : 'ready'}</span
+          ></td
+        >
+        <td class="num"><a href="/monitors/local/">{$localMonitor.mode}</a></td>
+        <td class="muted">{local.last ? ago(local.last, Date.now(), timeMode()) : '—'}</td>
+        <td>clearnet</td>
+        <td class="muted">open read count</td>
+        <td class="num">{fmtN(local.checked)}</td>
+      </tr>
       {#each rows as r (r.pubkey)}
         {@const s = info(r)}
         {@const title = monitorTitle(r)}

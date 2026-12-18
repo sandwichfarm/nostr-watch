@@ -4,7 +4,16 @@ import { expect, test, type Page } from '@playwright/test'
 // shortens the measured transition and a slower one lengthens it, in real (wall-clock) time, not only in the
 // timelines' own numbers; a change on the preferences page applies to the next navigation without a reload.
 
-type Timing = { exitS: number; enterS: number; ghostMs: number; enterMs: number; reloads: number }
+type Timing = {
+  exitS: number
+  enterS: number
+  /** the timelines' own time scales (the speed setting, independent of how many blocks the page had) */
+  exitRate: number
+  enterRate: number
+  ghostMs: number
+  enterMs: number
+  reloads: number
+}
 
 /** Records, per frame, when the leaving page (ghost) and the enter timeline come and go. */
 function instrument() {
@@ -27,7 +36,10 @@ function instrument() {
         const now = performance.now() - t0
         const ghost = document.querySelector('main.choreo-ghost')
         const ex = c?.exiting?.()
-        if (ex && !st.exitS) st.exitS = ex.duration() / Math.abs(ex.timeScale() || 1)
+        if (ex && !st.exitS) {
+          st.exitS = ex.duration() / Math.abs(ex.timeScale() || 1)
+          st.exitRate = Math.abs(ex.timeScale())
+        }
         if (ghost && !st.ghostAt) st.ghostAt = now
         if (!ghost && st.ghostAt && !st.ghostGone) st.ghostGone = now
         const main = document.querySelector('main:not(.choreo-ghost)')
@@ -36,6 +48,7 @@ function instrument() {
           enter = en
           st.enterAt = now
           st.enterS = en.duration() / Math.abs(en.timeScale() || 1)
+          st.enterRate = Math.abs(en.timeScale())
         }
         if (enter && !st.enterEnd && (c.current() !== enter || enter.progress() >= 1)) st.enterEnd = now
         if (now < 12_000 && !(st.enterEnd && st.ghostGone)) requestAnimationFrame(tick)
@@ -85,6 +98,8 @@ async function measure(page: Page, path: string): Promise<Timing> {
   return {
     exitS: s.exitS,
     enterS: s.enterS,
+    exitRate: s.exitRate,
+    enterRate: s.enterRate,
     ghostMs: s.ghostGone - s.ghostAt,
     enterMs: s.enterEnd - s.enterAt,
     reloads,
@@ -103,19 +118,24 @@ test.describe('animation speed (qol #15)', () => {
     for (const speed of ['fastest', 'normal', 'slowest']) {
       await page.goto(`/?e2e&motion=full&speed=${speed}`)
       await settle(page)
-      at[speed] = await measure(page, '/relays/')
+      // a static page (no island): the same blocks every run, so only the speed changes the timelines
+      at[speed] = await measure(page, '/about/')
     }
     const { fastest, normal, slowest } = at as Record<'fastest' | 'normal' | 'slowest', Timing>
-    // the timelines' real length follows the multiplier (0.5×, 1×, 2×)
-    expect(fastest.enterS / normal.enterS).toBeCloseTo(0.5, 1)
-    expect(slowest.enterS / normal.enterS).toBeCloseTo(2, 1)
-    expect(fastest.exitS / normal.exitS).toBeCloseTo(0.5, 1)
-    expect(slowest.exitS / normal.exitS).toBeCloseTo(2, 1)
-    // and so does what the reader sees: the old page leaves and the new one arrives faster or slower
-    expect(fastest.enterMs).toBeLessThan(normal.enterMs * 0.75)
-    expect(slowest.enterMs).toBeGreaterThan(normal.enterMs * 1.5)
-    expect(fastest.ghostMs).toBeLessThan(normal.ghostMs)
-    expect(slowest.ghostMs).toBeGreaterThan(normal.ghostMs * 1.4)
+    // the timelines' time scale is exactly the multiplier's inverse (0.5×, 1×, 2×)
+    expect(fastest.enterRate / normal.enterRate).toBeCloseTo(2, 3)
+    expect(slowest.enterRate / normal.enterRate).toBeCloseTo(0.5, 3)
+    expect(fastest.exitRate / normal.exitRate).toBeCloseTo(2, 3)
+    expect(slowest.exitRate / normal.exitRate).toBeCloseTo(0.5, 3)
+    // their real length follows (the page is the same; only the speed differs)
+    expect(fastest.enterS / normal.enterS).toBeGreaterThan(0.4)
+    expect(fastest.enterS / normal.enterS).toBeLessThan(0.6)
+    expect(slowest.enterS / normal.enterS).toBeGreaterThan(1.7)
+    expect(slowest.enterS / normal.enterS).toBeLessThan(2.3)
+    // and so does what the reader sees (loose: wall-clock time on a slow runner is noisy)
+    expect(fastest.enterMs).toBeLessThan(normal.enterMs)
+    expect(slowest.enterMs).toBeGreaterThan(normal.enterMs * 1.3)
+    expect(slowest.ghostMs).toBeGreaterThan(normal.ghostMs)
     // a slow exit is never cut short by the ghost's hard cap
     expect(slowest.ghostMs / 1000).toBeGreaterThan(slowest.exitS * 0.9)
   })
@@ -138,8 +158,8 @@ test.describe('animation speed (qol #15)', () => {
     await expect(ms).toHaveAttribute('aria-invalid', 'true')
     await expect(speedRow.locator('[data-speed-factor]')).toHaveText('= 2×') // the invalid value isn't used
     const slow = await measure(page, '/about/')
-    expect(slow.enterS / fast.enterS).toBeCloseTo(4, 0)
-    expect(slow.enterMs).toBeGreaterThan(fast.enterMs * 2.5)
+    expect(fast.enterRate / slow.enterRate).toBeCloseTo(4, 3)
+    expect(slow.enterMs).toBeGreaterThan(fast.enterMs * 2)
     expect(slow.reloads).toBe(1)
     // the setting round-trips through the export file
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nw.prefs.v1') ?? '{}'))

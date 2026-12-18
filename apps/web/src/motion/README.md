@@ -101,6 +101,9 @@ Islands that mount after the page's enter timeline was built (they fetch data fi
 call `flushSync()` and then `adoptLate(el)` from `motion/router` right after mounting.
 
 - Before the enter has started, it is rebuilt on the live DOM, island included.
+- A static stand-in that an island replaces with something else (the relays table, when the URL names cards, map,
+  globe or charts) holds the enter: `awaitIslands` (`[data-static-relays]`) keeps it from starting until the stand-in
+  is gone, at most `TIME.islandWait` (1.5 s), so the enter never runs on blocks that are about to be swapped out.
 - While it plays, the island's own blocks chain in with the page's concept, in the slot of the
   static content they replaced: the island's blocks start at least as far along as the share of the
   replaced content that was already showing, so what had arrived stays shown and the rest arrives on time.

@@ -19,6 +19,8 @@ export const TIME = {
   reducedFade: 0.14,
   /** hard cap: a ghost page is removed after this many seconds whatever happens */
   ghostMax: 2.5,
+  /** the longest an enter waits for an island that replaces its page's static content (router awaitIslands) */
+  islandWait: 1.5,
 } as const
 
 export const ROLES = [

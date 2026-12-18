@@ -931,3 +931,58 @@ describe('an enter that ends without onComplete', () => {
     r.uninstall()
   })
 })
+
+describe('an enter waits for an island that replaces the static view', () => {
+  const run = async () => {
+    document.body.innerHTML =
+      '<main><h1>Relays</h1><div data-relays-island><table data-static-relays><tr><td>a</td></tr></table></div></main>'
+    const G = fakeG()
+    const timers: (() => void)[] = []
+    const r = installChoreoRouter({
+      mode: () => 'full',
+      loadG: async () => G,
+      geo: geo(),
+      later: (fn) => timers.push(fn),
+      awaitIslands: '[data-static-relays]',
+    })
+    document.dispatchEvent(new Event('astro:page-load'))
+    await vi.waitFor(() => expect(G.made.length).toBe(1))
+    await Promise.resolve()
+    return { G, timers, r, first: G.made[0]! }
+  }
+  it('starts on the island’s view once it mounts (rebuilt), not on the static stand-in', async () => {
+    const { G, r, first } = await run()
+    expect(G.delayedCall).not.toHaveBeenCalled()
+    const host = document.querySelector<HTMLElement>('[data-relays-island]')!
+    host.innerHTML = '<div class="viewhost" data-view="cards"><div class="card">c</div></div>'
+    expect(adoptLate(host)).toBe(true)
+    expect(first.state).toContain('kill') // rebuilt on the live DOM
+    expect(G.delayedCall).toHaveBeenCalledTimes(1)
+    expect(G.made.at(-1)!.state).toContain('play')
+    r.uninstall()
+  })
+  it('an island that keeps the stand-in (or another island) doesn’t release it; a stale cap is ignored', async () => {
+    const { G, timers, r } = await run()
+    const other = document.createElement('div')
+    document.querySelector('main')!.append(other)
+    adoptLate(other)
+    expect(G.delayedCall).not.toHaveBeenCalled()
+    // a second navigation: the first one's cap must not start it
+    document.dispatchEvent(new Event('astro:page-load'))
+    await vi.waitFor(() => expect(G.made.length).toBeGreaterThan(1))
+    await Promise.resolve()
+    const calls = G.delayedCall.mock.calls.length
+    timers[0]!()
+    expect(G.delayedCall.mock.calls.length).toBe(calls)
+    timers.at(-1)!()
+    expect(G.delayedCall.mock.calls.length).toBe(calls + 1)
+    r.uninstall()
+  })
+  it('never waits past the cap', async () => {
+    const { G, timers, r } = await run()
+    timers.forEach((f) => f())
+    expect(G.delayedCall).toHaveBeenCalledTimes(1)
+    expect(G.made.at(-1)!.state).toContain('play')
+    r.uninstall()
+  })
+})

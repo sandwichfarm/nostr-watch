@@ -18,7 +18,7 @@
     role={label ? 'img' : undefined}
     aria-label={label}
     aria-hidden={label ? undefined : 'true'}
-    ><path d={g.d} class="trace" data-reveal="chart" /><rect
+    ><path d={g.d} class="trace" /><rect
       class="end"
       x={g.end[0] - 1.5}
       y={g.end[1] - 1.5}

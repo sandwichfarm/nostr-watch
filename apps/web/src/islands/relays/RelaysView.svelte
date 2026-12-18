@@ -541,7 +541,7 @@
 
 <div class="app-head">
   <div class="app-row">
-    <h1 class="px-h1 app-title">relays</h1>
+    <h1 class="px-h1 app-title" data-reveal="0">relays</h1>
     <div class="preset-bar" role="group" aria-label="presets">
       {#each presetList.filter((p) => p.pinned) as p (p.id)}
         <button
@@ -941,7 +941,7 @@
 
 <div class="viewhost" data-view={st.view}>
   {#if st.view === 'table'}
-    <div class="table-wrap" bind:this={scrollEl} data-testid="relays-scroll">
+    <div class="table-wrap" bind:this={scrollEl} data-testid="relays-scroll" data-reveal="2">
       <table class="dt" aria-label="relays" aria-rowcount={shown.length + 1}>
         {#if !stacked}
           <colgroup
@@ -949,10 +949,11 @@
           >
           <thead>
             <tr>
-              <th class="chk" scope="col"><span class="sr-only">select</span></th>
+              <th class="chk" scope="col" data-reveal="1"><span class="sr-only">select</span></th>
               {#each cols as c (c.key)}
                 {@const sorted = st.sort?.key === c.key}
                 <th
+                  data-reveal="1"
                   scope="col"
                   class:num={c.num}
                   aria-sort={sorted ? (st.sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}
@@ -979,6 +980,7 @@
               {@const t = tint(r.url)}
               {#if stacked}
                 <tr
+                  data-reveal="2"
                   tabindex="-1"
                   class:offline={r.state === 'offline'}
                   data-key={relayKey(r.url)}
@@ -1001,6 +1003,7 @@
                 </tr>
               {:else}
                 <tr
+                  data-reveal="2"
                   tabindex="-1"
                   class:offline={r.state === 'offline'}
                   class:selected={selected.includes(r.url)}
@@ -1089,6 +1092,7 @@
           {@const t = tint(r.url)}
           <a
             class="card"
+            data-reveal="2"
             href={relayPath(r.url)}
             data-url={r.url}
             data-key={relayKey(r.url)}
@@ -1119,7 +1123,7 @@
   {:else if st.view === 'charts' && charts}
     <div class="scrollpane pad">
       <div class="grid-2">
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head">
             <h2 class="px-label">open rtt distribution</h2>
             <span class="end">ms · median {fmtN(medianOpen)}</span>
@@ -1144,7 +1148,7 @@
               >{/each}
           </svg>
         </div>
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head"><h2 class="px-label">fastest open · per-relay colour</h2></div>
           <div class="series">
             {#each charts.fastest as f (f.row.url)}
@@ -1159,7 +1163,7 @@
             {/each}
           </div>
         </div>
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head"><h2 class="px-label">software share</h2></div>
           <div>
             <div
@@ -1185,7 +1189,7 @@
             </div>
           </div>
         </div>
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head"><h2 class="px-label">countries</h2></div>
           <div class="hbars">
             {#each charts.cc as b (b.label)}
@@ -1197,7 +1201,7 @@
             {/each}
           </div>
         </div>
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head"><h2 class="px-label">nip support</h2></div>
           <div class="hbars">
             {#each charts.nips as b (b.label)}
@@ -1215,7 +1219,7 @@
     <!-- mockups js/pages/relays.js › map(vis, { monitors, tint }): the .map panel, here drawn by the real
          monitor-map napplet (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
     <div class="scrollpane pad">
-      <div class="map" data-map-panel>
+      <div class="map" data-map-panel data-reveal="chart">
         <NappletSlot id="relays-map" initial="monitor-map" label="relays" chrome={false} look="panel" />
         <div class="legend">
           <span class="state online">online</span>
@@ -1224,14 +1228,14 @@
           <span class="live-text">■ monitor</span>
         </div>
       </div>
-      <p class="muted note">
+      <p class="muted note" data-reveal="2">
         {fmtN(shown.filter((r) => r.geo).length)} relays with a geohash · dots in each relay’s colour · cyan squares
         are nostr.watch monitors
       </p>
     </div>
   {:else if st.view === 'globe'}
     <!-- the real monitor-globe napplet in the Kehto shell, as the mockup's globe view -->
-    <div class="napplet-pane">
+    <div class="napplet-pane" data-reveal="chart">
       <NappletSlot id="relays-globe" initial="monitor-globe" label="relays" chrome={false} fill />
       <div class="napplet-cap muted">
         monitor-globe · a NIP-5D napplet in a Kehto shell · fed this snapshot’s NIP-66 events · the same build

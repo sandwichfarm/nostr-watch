@@ -1,6 +1,13 @@
-import { SourceError, validPatch, type DataSource, type MonitorInfo, type RelayPatch } from './contract.ts'
+import {
+  relayKey,
+  SourceError,
+  validPatch,
+  type DataSource,
+  type MonitorInfo,
+  type RelayPatch,
+} from './contract.ts'
 import { CAPABILITIES } from './matrix.ts'
-import { patchFromRest, type RestMonitor, type RestRelay } from './rest.ts'
+import { MAX_PAGE, patchFromRest, serverState, type RestMonitor, type RestRelay } from './rest.ts'
 
 /** The one call the adapter needs; the default implementation is ContextVM over Nostr. */
 export type CallTool = (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>
@@ -31,10 +38,14 @@ export type CvmOptions = { callTool: CallTool; timeoutMs: number; now?: () => nu
 
 /** Tool names mirror the REST paths (architecture/data-sources.md). The sources page lists them. */
 export const CVM_TOOLS = {
-  list: 'relays/list/detailed',
+  online: 'relays/online',
+  offline: 'relays/offline',
   state: 'relays/state',
   monitors: 'monitors/list',
 } as const
+
+/** URLs per page. Replies travel as one nostr event, which relays drop above a few tens of kB; 500 URLs are ~15 kB. */
+const URL_PAGE = 500
 
 export function cvmSource(opts: CvmOptions): DataSource {
   const nowSec = () => opts.now?.() ?? Math.floor(Date.now() / 1000)
@@ -51,12 +62,39 @@ export function cvmSource(opts: CvmOptions): DataSource {
       clearTimeout(timer)
     }
   }
+  /** Every URL a paged availability tool lists; a short answer is a failure, never a partial list. */
+  async function urls(name: string, signal?: AbortSignal): Promise<string[]> {
+    type Page = { relays?: unknown; total?: number }
+    const page = (offset: number) => call<Page>(name, { limit: URL_PAGE, offset }, signal)
+    const first = await page(0)
+    if (!Array.isArray(first.relays)) throw new SourceError(`cvm: ${name}: not a list`, 'invalid')
+    const offsets: number[] = []
+    for (let o = first.relays.length; first.relays.length && o < (first.total ?? 0); o += first.relays.length)
+      offsets.push(o)
+    const more = await Promise.all(
+      offsets.map(async (o) => {
+        const { relays } = await page(o)
+        if (!Array.isArray(relays) || !relays.length)
+          throw new SourceError(`cvm: ${name}: partial list`, 'invalid')
+        return relays
+      }),
+    )
+    return [...first.relays, ...more.flat()].filter((u): u is string => typeof u === 'string')
+  }
   return {
     id: 'cvm',
     capabilities: new Set(CAPABILITIES.cvm),
     async listRelays(signal) {
-      const body = await call<{ relays?: RestRelay[] }>(CVM_TOOLS.list, { limit: 500 }, signal)
-      return (body.relays ?? []).map((r) => patchFromRest(r, nowSec())).filter(validPatch)
+      // the server's own judgement, as URL lists: `relays/list/detailed` only fits about ten relays in a reply, so
+      // the full list would take over a hundred calls. Detail (rtt, nips…) stays as the page already has it.
+      const [online, offline] = await Promise.all([
+        urls(CVM_TOOLS.online, signal),
+        urls(CVM_TOOLS.offline, signal),
+      ])
+      const state = serverState(online, offline)
+      return [...new Set([...online, ...offline].map(relayKey))]
+        .map((url): RelayPatch => ({ url, state: state(url) }))
+        .filter(validPatch)
     },
     async relayState(url, signal) {
       const body = await call<{ relay?: RestRelay }>(CVM_TOOLS.state, { relayUrl: url }, signal)
@@ -65,7 +103,7 @@ export function cvmSource(opts: CvmOptions): DataSource {
       return validPatch(p) ? p : null
     },
     async listMonitors(signal) {
-      const body = await call<{ monitors?: RestMonitor[] }>(CVM_TOOLS.monitors, { limit: 500 }, signal)
+      const body = await call<{ monitors?: RestMonitor[] }>(CVM_TOOLS.monitors, { limit: MAX_PAGE }, signal)
       return (body.monitors ?? [])
         .filter((m) => typeof m?.pubkey === 'string' && /^[0-9a-f]{64}$/.test(m.pubkey))
         .map(
@@ -110,6 +148,32 @@ export async function contextVmCallTool(
     close(): Promise<void>
   }
   fn.close = () => client.close()
+  return fn
+}
+
+/**
+ * `contextVmCallTool`, connected on the first call only, so a visit the API serves never opens a CVM socket.
+ * `close` ends the session (also one still connecting).
+ */
+export function lazyCvmCallTool(
+  serverPubkey: string,
+  relays: string[],
+  connect: typeof contextVmCallTool = contextVmCallTool,
+): CallTool & { close(): void } {
+  let session: ReturnType<typeof contextVmCallTool> | undefined
+  let closed = false
+  const fn = (async (name, args, signal) => {
+    if (closed) throw new SourceError('cvm: session closed', 'unavailable')
+    const connected = await (session ??= connect(serverPubkey, relays))
+    if (closed) throw new SourceError('cvm: session closed', 'unavailable')
+    return connected(name, args, signal)
+  }) as CallTool & { close(): void }
+  fn.close = () => {
+    if (!session) return
+    closed = true
+    void session.then((s) => s.close()).catch(() => {})
+    session = undefined
+  }
   return fn
 }
 

@@ -8,7 +8,7 @@ import { PROBE_MODES } from '../local/modes.ts'
 import { SPEED_KEYS, SPEED_MS } from '../motion/speed.ts'
 import { LOADER_DELAY, LOADER_INTENSITIES, LOADER_STYLES } from '../motion/loader/config.ts'
 
-export const SOURCES = ['nip66', 'rest', 'cvm'] as const
+export const SOURCES = ['rest', 'cvm', 'nip66'] as const
 export type SourceId = (typeof SOURCES)[number]
 
 type Base<T> = {
@@ -34,6 +34,16 @@ export type PrefDef = EnumDef | BoolDef | NumberDef | ListDef
 export function buildFreshness(root: { dataset: DOMStringMap } | null | undefined): number {
   const n = Number(root?.dataset.freshness)
   return Number.isFinite(n) && n >= MULTIPLIER.min && n <= MULTIPLIER.max ? n : MULTIPLIER.default
+}
+
+/**
+ * The build's source order (config sources.defaultOrder, published as <html data-source-order>) is the preference's
+ * default in the browser; it always lists every source, the ones the build left out last.
+ */
+export function buildOrder(root: { dataset: DOMStringMap } | null | undefined): SourceId[] {
+  const named = (root?.dataset.sourceOrder ?? '').split(',')
+  const order = [...new Set(named)].filter((s): s is SourceId => (SOURCES as readonly string[]).includes(s))
+  return [...order, ...SOURCES.filter((s) => !order.includes(s))]
 }
 
 export const REGISTRY = [
@@ -215,7 +225,7 @@ export const REGISTRY = [
     type: 'list',
     options: SOURCES,
     ordered: true,
-    default: ['nip66', 'rest', 'cvm'],
+    default: buildOrder(globalThis.document?.documentElement),
   },
   { key: 'sources.failover', group: 'sources', label: 'Automatic failover', type: 'bool', default: true },
   {

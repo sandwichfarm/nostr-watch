@@ -29,10 +29,10 @@ test('the last enabled source cannot be switched off', async ({ page }) => {
 test('a source row moves up in the order', async ({ page }) => {
   await page.goto('/preferences/')
   const rows = page.locator('[data-pref="sources.order"] .srcrow')
-  await expect(rows.first()).toHaveAttribute('data-src', 'nip66')
+  await expect(rows.first()).toHaveAttribute('data-src', 'rest')
   await page.getByRole('button', { name: 'move cvm up' }).click()
-  await expect(rows.nth(1)).toHaveAttribute('data-src', 'cvm')
+  await expect(rows.first()).toHaveAttribute('data-src', 'cvm')
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('nw.prefs.v1') ?? '{}')['sources.order']),
-  ).toEqual(['nip66', 'cvm', 'rest'])
+  ).toEqual(['cvm', 'rest', 'nip66'])
 })

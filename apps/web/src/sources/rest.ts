@@ -21,6 +21,7 @@ export type RestRelay = {
   nips?: { list?: number[] }
   requirements?: { auth?: Agg<boolean>; payment?: Agg<boolean>; pow?: Agg<boolean>; writes?: Agg<boolean> }
   geo?: { country?: Agg<string> }
+  labels?: Record<string, string[]>
 }
 export type RestMonitor = {
   pubkey: string
@@ -36,6 +37,8 @@ export function patchFromRest(r: RestRelay, now: number): RelayPatch {
   const lastSeen = r.lastSeenAt ?? undefined
   const age = lastSeen === undefined ? Infinity : now - lastSeen
   const req = r.requirements
+  const family = softwareFamily(v(r.software?.family))
+  const version = v(r.software?.version) ?? r.labels?.['nip11.version']?.[0]
   return {
     url: relayKey(r.relayUrl),
     network: v(r.network),
@@ -49,10 +52,24 @@ export function patchFromRest(r: RestRelay, now: number): RelayPatch {
       : undefined,
     cc: v(r.geo?.country) ?? undefined,
     // rstate reports the software repository URL; the family name is derived exactly as the snapshot does.
-    software: r.software
-      ? { family: softwareFamily(v(r.software.family)), version: v(r.software.version) ?? null }
-      : undefined,
+    // Only what the server knows: a missing family or version never blanks the one the page already has.
+    software:
+      family || version ? { ...(family ? { family } : {}), ...(version ? { version } : {}) } : undefined,
   }
+}
+
+/** rstate rejects a larger `limit` on its list routes with a 400 (apps/rstate/src/rest/routes: `maximum: 200`). */
+export const MAX_PAGE = 200
+
+/**
+ * Relay state as the server judges it (each monitor's own frequency), from its online and offline lists; a relay in
+ * neither is offline. Never re-derived from `lastSeenAt`: a fixed window calls relays of slower monitors stale.
+ */
+export function serverState(online: readonly string[], offline: readonly string[]) {
+  const on = new Set(online.map(relayKey))
+  const off = new Set(offline.map(relayKey))
+  return (url: string): 'online' | 'stale' | 'offline' =>
+    on.has(relayKey(url)) ? 'online' : off.has(relayKey(url)) ? 'stale' : 'offline'
 }
 
 export type RestOptions = {
@@ -89,13 +106,13 @@ export function restSource(opts: RestOptions): DataSource {
     if (wait) await new Promise((r) => setTimeout(r, wait))
   }
 
-  async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  async function get<T>(path: string, signal?: AbortSignal, post?: unknown): Promise<T> {
     await throttle()
     const url = `${base}${path}`
     const ctl = new AbortController()
     const timer = setTimeout(() => ctl.abort(), opts.timeoutMs)
     signal?.addEventListener('abort', () => ctl.abort(), { once: true })
-    const cached = etags.get(url)
+    const cached = post === undefined ? etags.get(url) : undefined
     let res: Response
     try {
       // Fetch policy (security parity 14): no credentials, no referrer, never follow redirects.
@@ -104,7 +121,12 @@ export function restSource(opts: RestOptions): DataSource {
         referrerPolicy: 'no-referrer',
         redirect: 'error',
         signal: ctl.signal,
-        headers: { accept: 'application/json', ...(cached ? { 'if-none-match': cached.etag } : {}) },
+        headers: {
+          accept: 'application/json',
+          ...(cached ? { 'if-none-match': cached.etag } : {}),
+          ...(post !== undefined ? { 'content-type': 'application/json' } : {}),
+        },
+        ...(post !== undefined ? { method: 'POST', body: JSON.stringify(post) } : {}),
       })
     } catch (e) {
       throw new SourceError(`rest: ${(e as Error).message}`, 'unavailable')
@@ -128,26 +150,47 @@ export function restSource(opts: RestOptions): DataSource {
       throw new SourceError('rest: invalid JSON', 'invalid')
     }
     const etag = res.headers.get('etag')
-    if (etag) etags.set(url, { etag, body })
+    if (etag && post === undefined) etags.set(url, { etag, body })
     return body as T
   }
 
-  const size = opts.pageSize ?? 500
+  const size = Math.min(opts.pageSize ?? MAX_PAGE, MAX_PAGE)
+  type Page = { relays?: RestRelay[]; total?: number }
+  const relayPage = (offset: number, signal?: AbortSignal) =>
+    get<Page>(`/relays/detailed?limit=${size}&offset=${offset}`, signal)
+  async function urlList(path: string, signal?: AbortSignal): Promise<string[]> {
+    const body = await get<{ relays?: unknown }>(path, signal, {})
+    if (!Array.isArray(body.relays)) throw new SourceError(`rest: ${path}: not a list`, 'invalid')
+    return body.relays.filter((u): u is string => typeof u === 'string')
+  }
   return {
     id: 'rest',
     capabilities: new Set(CAPABILITIES.rest),
     async listRelays(signal) {
-      const out: RelayPatch[] = []
-      for (let offset = 0; ; offset += size) {
-        const page = await get<{ relays?: RestRelay[] }>(
-          `/relays/detailed?limit=${size}&offset=${offset}`,
-          signal,
-        )
-        const rows = page.relays ?? []
-        out.push(...rows.map((r) => patchFromRest(r, nowSec())).filter(validPatch))
-        if (rows.length < size) break
+      // the first page alone: a 402, 429 or outage costs one request, and it says how many pages there are
+      const first = await relayPage(0, signal)
+      const rows = first.relays ?? []
+      if (!rows.length) return []
+      const total = first.total ?? rows.length
+      const offsets: number[] = []
+      for (let o = size; o < total; o += size) offsets.push(o)
+      const [online, offline, ...rest] = await Promise.all([
+        urlList('/relays/online', signal),
+        urlList('/relays/offline', signal),
+        ...offsets.map(async (o) => {
+          const got = (await relayPage(o, signal)).relays ?? []
+          // the list may shrink by a few rows while it is read; an empty page inside it is a partial answer
+          if (!got.length) throw new SourceError('rest: partial relay list', 'invalid')
+          return got
+        }),
+      ])
+      const state = serverState(online, offline)
+      const out = new Map<string, RelayPatch>() // by key: a list that grows between pages repeats rows
+      for (const r of [...rows, ...rest.flat()]) {
+        const p = { ...patchFromRest(r, nowSec()), state: state(r.relayUrl) }
+        if (validPatch(p)) out.set(p.url, p)
       }
-      return out
+      return [...out.values()]
     },
     async relayState(url, signal) {
       const body = await get<{ relay?: RestRelay } & Partial<RestRelay>>(
@@ -160,7 +203,7 @@ export function restSource(opts: RestOptions): DataSource {
       return validPatch(p) ? p : null
     },
     async listMonitors(signal) {
-      const body = await get<{ monitors?: RestMonitor[] }>(`/monitors?limit=500`, signal)
+      const body = await get<{ monitors?: RestMonitor[] }>(`/monitors?limit=${MAX_PAGE}`, signal)
       // Entries without a pubkey are dropped (a local rstate can return empty objects here).
       return (body.monitors ?? [])
         .filter((m) => typeof m?.pubkey === 'string' && /^[0-9a-f]{64}$/.test(m.pubkey))

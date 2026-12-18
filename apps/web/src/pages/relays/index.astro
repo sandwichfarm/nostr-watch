@@ -3,7 +3,7 @@ import { monitorFill, monitorFreqs } from '../../sources/monitors.ts'
 import App from '../../layouts/App.astro'
 import RelayTable from '../../layouts/RelayTable.astro'
 import { getSnapshot } from '../../data/snapshot.ts'
-import { config } from '../../config/index.ts'
+import { browserCvm, config } from '../../config/index.ts'
 import { datasetLd } from '../../seo/meta.ts'
 const snap = getSnapshot()
 const title = 'Relays'
@@ -34,6 +34,7 @@ const pool = (nw.length ? nw : snap.monitors).length
     data-monitor-freqs={monitorFreqs(snap.monitors)}
     data-snapshot-at={snap.meta.snapshotAt}
     data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
+    data-cvm={browserCvm}
     data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
   >
     <!-- the complete no-JS page; the island replaces it with the same chrome plus the live, virtualised table -->

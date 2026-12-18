@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { mockApi } from './helpers/mock-api'
 import { choreoOrphans, clsScore, layoutShift } from './helpers/choreo'
-import { useRelaySnapshot } from './helpers/snapshot'
 
 // #19/#20 on real built pages: nothing pops in outside the choreography, nothing moves after it.
 const RELAY = '/relays/wss/2-25-5-92.sslip.io/'
@@ -18,8 +18,7 @@ const PAGES = [
 
 for (const path of PAGES) {
   test(`choreography covers every element and settles without shifts: ${path}`, async ({ page }) => {
-    // A live report can replace an offscreen virtual row between the two layout samples.
-    if (path === '/relays/') await useRelaySnapshot({ page })
+    await mockApi(page, ['wss://r0.example']) // the api serves: no fallback note joins the page
     await page.goto(`${path}?e2e&motion=full`)
     const { orphans, checked } = await choreoOrphans(page)
     expect(checked).toBeGreaterThan(5)

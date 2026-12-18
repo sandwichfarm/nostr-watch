@@ -1,4 +1,5 @@
 import { type Page, expect } from '@playwright/test'
+import { mockApi } from './mock-api'
 import {
   finalizeEvent,
   generateSecretKey,
@@ -85,7 +86,7 @@ export async function accountFixture(page: Page) {
       body: '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><path fill="#273955" d="M0 0h32v32H0z"/><path fill="#f9a449" d="M16 4a9 9 0 1 1 0 18 9 9 0 1 1 0-18"/><path fill="#5db588" d="M0 28 9 14l6 6 8-10 9 13v9H0z"/></svg>',
     }),
   )
-  await page.route('https://api.nostr.watch/**', (route) => route.fulfill({ status: 503 }))
+  await mockApi(page, relays)
   await page.routeWebSocket(/^wss?:/, (ws) =>
     ws.onMessage((raw) => {
       const [op, id, ...filters] = JSON.parse(String(raw))

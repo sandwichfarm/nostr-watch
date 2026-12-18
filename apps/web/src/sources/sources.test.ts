@@ -9,7 +9,7 @@ import {
   type MonitorInfo,
   type SourceId,
 } from './contract.ts'
-import { cvmSource } from './cvm.ts'
+import { cvmSource, lazyCvmCallTool } from './cvm.ts'
 import { HealthStore } from './health.ts'
 import { isActive, selectMonitors } from './monitors.ts'
 import { monitorsFrom10166, nip66Source, patchesFrom30166 } from './nip66.ts'
@@ -333,7 +333,9 @@ describe('REST adapter', () => {
         return n > 3
           ? res(304)
           : res(200, { monitors: [{ pubkey: 'a'.repeat(64), lastSeen: 5 }, {}] }, { etag: '"m"' })
-      return res(200, u.includes('offset=0') ? page(2) : page(1))
+      if (u.endsWith('/relays/online')) return res(200, { relays: ['wss://r0.example/'] })
+      if (u.endsWith('/relays/offline')) return res(200, { relays: ['wss://r1.example'] })
+      return res(200, { ...(u.includes('offset=0') ? page(2) : page(1)), total: 3 })
     })
     const s = restSource({
       base: 'http://h/',
@@ -344,7 +346,13 @@ describe('REST adapter', () => {
       now: () => 100,
     })
     const relays = await s.listRelays!()
-    expect(relays.map((r) => r.url)).toEqual(['wss://r0.example/', 'wss://r1.example/', 'wss://r0.example/'])
+    // a row repeated by a list that grew between pages counts once; states are the server's, not a time window
+    expect(relays.map((r) => [r.url, r.state])).toEqual([
+      ['wss://r0.example/', 'online'],
+      ['wss://r1.example/', 'stale'],
+    ])
+    expect(calls.filter(([, i]) => i.method === 'POST')).toHaveLength(2)
+    n = 1
     expect(calls[0]![1]).toMatchObject({
       credentials: 'omit',
       redirect: 'error',
@@ -355,6 +363,34 @@ describe('REST adapter', () => {
     ])
     expect((await s.listMonitors!()).length).toBe(1) // 304 → cached body
     expect((calls.at(-1)![1].headers as Record<string, string>)['if-none-match']).toBe('"m"')
+  })
+
+  it('never asks for more than the server allows, and refuses a partial list', async () => {
+    const urls: string[] = []
+    const make = (second: unknown) =>
+      restSource({
+        base: 'http://h',
+        timeoutMs: 1000,
+        rps: 1000,
+        pageSize: 500,
+        fetch: (async (u: string) => {
+          urls.push(u)
+          if (/online|offline/.test(u)) return res(200, { relays: [] })
+          if (u.includes('/monitors')) return res(200, { monitors: [] })
+          return res(200, u.includes('offset=0') ? { ...page(200), total: 201 } : second)
+        }) as never,
+      })
+    await expect(make({ relays: [] }).listRelays!()).rejects.toThrow(/partial relay list/)
+    await make(page(1)).listMonitors!()
+    for (const u of urls.filter((x) => x.includes('limit=')))
+      expect(Number(new URL(u).searchParams.get('limit'))).toBeLessThanOrEqual(200)
+    const bad = restSource({
+      base: 'http://h',
+      timeoutMs: 1000,
+      rps: 1000,
+      fetch: (async (u: string) => res(200, /online|offline/.test(u) ? {} : page(1))) as never,
+    })
+    await expect(bad.listRelays!()).rejects.toThrow(/not a list/)
   })
 
   it('maps HTTP failures to typed source errors', async () => {
@@ -425,6 +461,13 @@ describe('REST adapter', () => {
       cc: 'DE',
       requirements: { auth: true, writes: false },
     })
+    // the public api carries the version as a label; what it doesn't know is left out, so a merge keeps the known value
+    const strfry = { family: { value: 'https://github.com/hoytech/strfry' } }
+    expect(
+      patchFromRest({ relayUrl: 'wss://y', software: strfry, labels: { 'nip11.version': ['1.1.2'] } }, 0)
+        .software,
+    ).toEqual({ family: 'strfry', version: '1.1.2' })
+    expect(patchFromRest({ relayUrl: 'wss://y', software: strfry }, 0).software).toEqual({ family: 'strfry' })
     expect(patchFromRest({ relayUrl: 'wss://y' }, 0)).toMatchObject({
       state: 'offline',
       requirements: undefined,
@@ -454,7 +497,7 @@ describe('CVM adapter', () => {
       timeoutMs: 1000,
       now: () => 0,
     })
-    expect(await empty.listRelays!()).toEqual([])
+    await expect(empty.listRelays!()).rejects.toThrow(/not a list/)
     expect(await empty.relayState!('wss://a')).toBeNull()
     expect(await empty.listMonitors!()).toEqual([])
     const bad = cvmSource({
@@ -462,6 +505,60 @@ describe('CVM adapter', () => {
       timeoutMs: 1000,
     })
     expect(await bad.relayState!('http://x')).toBeNull()
+  })
+})
+
+describe('CVM relay list and session', () => {
+  const server = (online: string[], offline: string[], cap = 1000) =>
+    vi.fn(async (name: string, a: Record<string, unknown>) => {
+      const all = name === 'relays/online' ? online : offline
+      const from = Number(a.offset)
+      return {
+        structuredContent: {
+          relays: all.slice(from, from + Math.min(Number(a.limit), cap)),
+          total: all.length,
+        },
+      }
+    })
+  const many = Array.from({ length: 1201 }, (_, i) => `wss://r${i}.example`)
+
+  it('pages the server-judged online and offline lists to the end', async () => {
+    const call = server(many, ['wss://down.example'])
+    const got = await cvmSource({ callTool: call, timeoutMs: 1000 }).listRelays!()
+    expect(got).toHaveLength(1202)
+    expect(got[0]).toEqual({ url: 'wss://r0.example/', state: 'online' })
+    expect(got.at(-1)).toEqual({ url: 'wss://down.example/', state: 'stale' })
+    expect(call).toHaveBeenCalledTimes(4)
+  })
+  it('a partial list is a failure, never served', async () => {
+    const call = vi.fn(async (_n: string, a: Record<string, unknown>) => ({
+      structuredContent: { relays: a.offset ? [] : many.slice(0, 500), total: 1201 },
+    }))
+    await expect(cvmSource({ callTool: call, timeoutMs: 1000 }).listRelays!()).rejects.toThrow(/partial list/)
+  })
+  it('closing during connection prevents a late tool call or reconnect', async () => {
+    const close = vi.fn(async () => {})
+    const send = vi.fn(async () => ({}))
+    const connect = vi.fn(async () => Object.assign(send, { close }))
+    const call = lazyCvmCallTool('a'.repeat(64), ['wss://x'], connect)
+    const pending = call('a', {})
+    call.close()
+    await expect(pending).rejects.toThrow('session closed')
+    await expect(call('b', {})).rejects.toThrow('session closed')
+    expect(send).not.toHaveBeenCalled()
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(connect).toHaveBeenCalledTimes(1)
+  })
+  it('connects on the first call only, once, and closes', async () => {
+    const close = vi.fn(async () => {})
+    const connect = vi.fn(async () => Object.assign(async (name: string) => name, { close }))
+    const call = lazyCvmCallTool('a'.repeat(64), ['wss://x'], connect)
+    call.close()
+    expect(connect).not.toHaveBeenCalled()
+    expect(await Promise.all([call('a', {}), call('b', {})])).toEqual(['a', 'b'])
+    expect(connect).toHaveBeenCalledTimes(1)
+    call.close()
+    await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1))
   })
 })
 

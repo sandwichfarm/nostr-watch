@@ -6,7 +6,7 @@ import { queryRelays, type RequestPool } from './relay-query.ts'
 import { relayKey, SourceError, type DataSource, type RelayPatch, type SourceId } from './contract.ts'
 import { CAPABILITIES } from './matrix.ts'
 import { restSource } from './rest.ts'
-import { cvmSource, type CallTool } from './cvm.ts'
+import { cvmSource, lazyCvmCallTool, type CallTool } from './cvm.ts'
 import { SourceRouter, NoSourceAvailable, type Routed } from './router.ts'
 import type { HealthLog, HealthSource } from './health-log.ts'
 
@@ -19,10 +19,13 @@ export type StateChainOptions = {
   restBase?: string
   /** NIP-66: the reports since the snapshot, as patches */
   nip66: (signal?: AbortSignal) => Promise<RelayPatch[]>
-  /** the CVM transport; the browser build has none yet, so the slot reports itself unavailable */
+  /** The transport opens only when this lookup reaches CVM. Tests can supply an in-process tool. */
+  cvm?: { pubkey: string; relays: string[] }
   callTool?: CallTool
   /** On a relay page, ask each source for this address only. */
   relay?: string
+  /** A healthy empty delta leaves a prerendered relay's snapshot intact. */
+  hasSnapshot?: boolean
   log?: HealthLog
   fetch?: typeof fetch
   timeoutMs?: number
@@ -45,12 +48,9 @@ const NAME: Record<string, string> = {
   snapshot: 'the build snapshot',
   local: 'local tests',
 }
-const SOURCES: SourceId[] = ['nip66', 'rest', 'cvm']
-const noCvm: CallTool = async () => {
-  throw new SourceError('cvm: no transport in this build', 'unavailable')
-}
+const SOURCES: SourceId[] = ['rest', 'cvm', 'nip66']
 
-/** "current state via nip-66 · api: payment required · cvm: no transport in this build" */
+/** "current state via nip-66 · api: payment required · cvm: timeout relays/online" */
 export function stateNote(source: string, skipped: { source: string; reason: string }[]): string {
   const why = skipped.map(
     (s) => `${NAME[s.source] ?? s.source}: ${s.reason.replace(/^(rest|cvm|nip66): /, '')}`,
@@ -59,7 +59,11 @@ export function stateNote(source: string, skipped: { source: string; reason: str
 }
 
 export async function runStateChain(o: StateChainOptions): Promise<StateOutcome> {
-  const enabled = SOURCES.filter((s) => o.enabled.includes(s) && (s !== 'rest' || o.restBase))
+  const session = o.cvm && !o.callTool ? lazyCvmCallTool(o.cvm.pubkey, o.cvm.relays) : undefined
+  const callTool = o.callTool ?? session
+  const enabled = SOURCES.filter(
+    (s) => o.enabled.includes(s) && (s !== 'rest' || o.restBase) && (s !== 'cvm' || callTool),
+  )
   const order = o.order.filter((s): s is SourceId => enabled.includes(s as SourceId))
   const sources: DataSource[] = [
     { id: 'nip66', capabilities: new Set(CAPABILITIES.nip66), listRelays: o.nip66 },
@@ -68,13 +72,12 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
           restSource({
             base: o.restBase,
             timeoutMs: o.timeoutMs ?? 8000,
-            rps: 2,
+            rps: 8,
             fetch: o.fetch,
-            pageSize: 500,
           }),
         ]
       : []),
-    cvmSource({ callTool: o.callTool ?? noCvm, timeoutMs: o.timeoutMs ?? 8000 }),
+    ...(callTool ? [cvmSource({ callTool, timeoutMs: o.timeoutMs ?? 8000 })] : []),
   ]
   const allowed = o.failover === false ? (order.length ? order : enabled).slice(0, 1) : enabled
   const router = new SourceRouter({ sources, enabled: allowed, order })
@@ -91,7 +94,8 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
             const patch = await source.relayState!(url)
             return patch ? [patch] : []
           },
-          (rows) => {
+          (rows, source) => {
+            if (!rows.length && source === 'nip66' && o.hasSnapshot) return null
             if (!rows.length) return { empty: 'no report for this relay' }
             return relayKey(rows[0]!.url) === relayKey(url) ? null : { invalid: 'wrong relay' }
           },
@@ -107,6 +111,8 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
     const confirmLocal =
       source === 'local' && log && from ? () => log.failover(capability, from, 'local') : undefined
     return { source, patches: [], skipped, note: stateNote(source, skipped), confirmLocal }
+  } finally {
+    session?.close()
   }
   for (const s of r.skipped) o.log?.fail(s.source as HealthSource, s.reason)
   o.log?.ok(r.source as HealthSource, Date.now() - t0, `${r.value.length} relays`)
@@ -124,18 +130,19 @@ export function nip66Since(
   toPatches: (events: NostrEvent[]) => RelayPatch[],
   verify: (e: NostrEvent) => boolean,
   ms = 8000,
-  limit?: number,
+  query?: { limit: number; '#d'?: string[] },
 ): (signal?: AbortSignal) => Promise<RelayPatch[]> {
   return async (signal) => {
     const events = new Map<string, NostrEvent>()
     const { answered, reason } = await queryRelays(
       pool,
       relays,
-      [{ kinds: [30166], since, ...(authors.length ? { authors } : {}), ...(limit ? { limit } : {}) }],
+      [{ kinds: [30166], since, ...(authors.length ? { authors } : {}), ...query }],
       (e) => {
         if (
           e?.kind === 30166 &&
           e.created_at >= since &&
+          (!query?.['#d'] || query['#d'].includes(e.tags.find((t) => t[0] === 'd')?.[1] ?? '')) &&
           (!authors.length || authors.includes(e.pubkey)) &&
           !events.has(e.id) &&
           verify(e)

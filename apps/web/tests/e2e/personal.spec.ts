@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { accountFixture, probeFixture } from './helpers/account'
+import { mockApi } from './helpers/mock-api'
 
 const relay = '/relays/wss/2-25-5-92.sslip.io/'
 
@@ -263,6 +264,31 @@ test('directly opening a relay with no live sources tests just that address', as
   expect(frames.filter((type) => type === 'REQ')).toHaveLength(1)
 })
 
+test('a direct relay visit asks for that address only and needs no fallback when the API answers', async ({
+  page,
+}) => {
+  const { workers } = await probeFixture(page)
+  const calls = await mockApi(page, [])
+  const cvm: string[] = []
+  page.on('websocket', (ws) => {
+    if (new URL(ws.url()).hostname.endsWith('.contextvm.org')) cvm.push(ws.url())
+  })
+  await page.goto(relay + '?motion=off')
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (JSON.parse(sessionStorage.getItem('nw.health.v1') ?? '{}').log ?? []).some(
+          (e: { src: string; kind: string }) => e.src === 'rest' && e.kind === 'ok',
+        ),
+      ),
+    )
+    .toBe(true)
+  expect(calls).toEqual(['GET /v2/relays/state?relayUrl=wss%3A%2F%2F2-25-5-92.sslip.io'])
+  await expect(page.getByRole('dialog', { name: 'Allow local probes?' })).toBeHidden()
+  expect(workers).toEqual([])
+  expect(cvm).toEqual([])
+})
+
 test('switching off automatic failover leaves manual local checks available', async ({ page }) => {
   const { workers } = await probeFixture(page)
   await page.addInitScript(() =>
@@ -282,18 +308,18 @@ test('with all live providers unavailable, local tests supply the fourth source 
   page,
 }) => {
   const { workers } = await probeFixture(page)
-  await page.route('https://api.nostr.watch/**', (route) => route.fulfill({ status: 402 }))
-  await page.routeWebSocket(/^wss?:/, (ws) =>
+  await page.route('https://api.nostr.watch/**', (route) =>
+    route.fulfill({ status: 402, headers: { 'access-control-allow-origin': '*' } }),
+  )
+  await page.routeWebSocket(/^wss:\/\/(?![^/]*\.contextvm\.org)/, (ws) =>
     ws.onMessage((frame) => {
       const [op, id] = JSON.parse(String(frame))
       if (op === 'REQ') ws.send(JSON.stringify(['CLOSED', id, 'restricted: offline']))
     }),
   )
-  await page.addInitScript(() =>
-    localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'sources.order': ['rest', 'cvm', 'nip66'] })),
-  )
   await page.goto('/relays/?motion=off')
   await allow(page, workers, 'Live sources are unavailable')
+  await expect(page.locator('[data-state-source]')).toHaveText(/api: payment required · cvm: .+ · nip-66: /)
   await expect(page.locator('[data-state-source]')).toHaveAttribute('data-state-source', 'local', {
     timeout: 15000,
   })

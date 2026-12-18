@@ -25,6 +25,10 @@ test('a pushed 30166 flashes the row (violet, 1 s ease-out) and only the changed
   page,
 }) => {
   // The checks and the local fallback decision must use the same NIP-66 provider.
+  await page.addInitScript(() => {
+    if (window === window.top)
+      localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'sources.enabled': ['nip66'] }))
+  })
   const external: string[] = []
   await page.routeWebSocket(/^wss:/, (socket) => {
     external.push(socket.url())

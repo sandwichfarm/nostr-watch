@@ -7,11 +7,13 @@ import { getRuntime } from '../../runtime/store.ts'
 import { nip66Since, runStateChain } from '../../sources/state-chain.ts'
 import { liveAuthors } from '../../sources/monitors.ts'
 import { patchesFrom30166 } from '../../sources/nip66.ts'
+import { parseCvm } from '../../sources/browser-config.ts'
 import { healthLog } from '../../sources/health-log.ts'
 import { verifyEvent } from 'applesauce-core/helpers/event'
 import Account from './Account.svelte'
 import LocalAction from './LocalAction.svelte'
 import { probeTarget } from '../../local/targets.ts'
+import { dVariants } from '../relay/checks-model.ts'
 import { TEST_OVERRIDES, testRelayOverride } from '../relay/test-overrides.ts'
 
 /** Signed-in visitors may never open /relays/. Run the same fallback decision for their network. */
@@ -20,11 +22,14 @@ function watchSources(header: HTMLElement) {
   let revision = 0
   function refresh() {
     const id = ++revision
-    if (document.querySelector('[data-relays-island]')) return // the table runs this chain itself
-    // A visitor opening a relay directly needs a fallback for that address only.
-    const individual = !lastOwner && !get(localMonitor).fallback && location.pathname !== '/monitors/local/'
-    const relay = individual ? document.querySelector<HTMLElement>('main [data-local-relay]') : null
-    if (individual && !relay) return
+    const main = document.querySelector('main:not(.choreo-ghost)')
+    // The directory and the page for an unknown address each run their own source lookup.
+    if (!main || main.querySelector('[data-relays-island], [data-fallback-live]')) return
+    const state = get(localMonitor)
+    const relay = main.querySelector<HTMLElement>('[data-local-relay]')
+    const url = relay ? probeTarget(relay.dataset.localRelay) : undefined
+    if (relay && (!url || state.blocked.has(url))) return
+    if (!url && !lastOwner && !state.fallback && location.pathname !== '/monitors/local/') return
     const p = prefs()
     if (!p.get('table.live')) return localMonitor.useFallback(false)
     const live =
@@ -33,7 +38,10 @@ function watchSources(header: HTMLElement) {
     const defaults = document.querySelector<HTMLElement>('[data-mon-seg]')?.dataset.monitors?.split(',') ?? []
     const authors = liveAuthors(p.get('monitors.selected'), defaults)
     void runStateChain({
+      relay: url ?? undefined,
+      hasSnapshot: !!url,
       restBase: header.dataset.rest,
+      cvm: parseCvm(header.dataset.cvm),
       enabled: p.get('sources.enabled') as string[],
       order: p.get('sources.order') as string[],
       failover: p.get('sources.failover') !== false,
@@ -45,15 +53,15 @@ function watchSources(header: HTMLElement) {
         (events) => patchesFrom30166(events, Math.floor(Date.now() / 1000)),
         verifyEvent,
         8000,
-        1,
+        { limit: 1, ...(url ? { '#d': dVariants(url) } : {}) },
       ),
       log: healthLog(),
     }).then((out) => {
-      if (id !== revision || document.querySelector('[data-relays-island]')) return
-      if (relay) {
-        if (!relay.isConnected || relay.closest('.choreo-ghost')) return
-        if (out.source === 'local') localMonitor.check(relay.dataset.localRelay!, false, out.confirmLocal)
-        else localMonitor.useFallback(false)
+      if (id !== revision || !main.isConnected || main.classList.contains('choreo-ghost')) return
+      if (relay && url) {
+        if (!relay.isConnected || !main.contains(relay)) return
+        if (out.source === 'local') localMonitor.check(url, false, out.confirmLocal)
+        else if (!get(localMonitor).fallback) localMonitor.useFallback(false)
         return
       }
       localMonitor.useFallback(out.source === 'local', out.confirmLocal)
@@ -79,7 +87,7 @@ function watchSources(header: HTMLElement) {
   document.addEventListener('astro:page-load', () => {
     if (
       location.pathname === '/monitors/local/' ||
-      (!lastOwner && document.querySelector('main [data-local-relay]'))
+      document.querySelector('main:not(.choreo-ghost) [data-local-relay]')
     )
       refresh()
   })
@@ -106,7 +114,9 @@ export function installPersonal() {
   let current: ReturnType<typeof mount> | undefined
   let generation = 0
   const load = async () => {
-    const target = document.querySelector<HTMLElement>('main [data-personal-page], main [data-local-relay]')
+    const target = document.querySelector<HTMLElement>(
+      'main:not(.choreo-ghost) :is([data-personal-page], [data-local-relay])',
+    )
     if (!target || target.closest('.choreo-ghost') || current) return
     const page = target.dataset.personalPage
     const gen = ++generation

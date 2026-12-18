@@ -165,10 +165,10 @@ describe('PrefsPanel', () => {
     const { container } = render(PrefsPanel)
     const src = row(container, 'sources.order')
     const names = () => [...src.querySelectorAll('.srcrow')].map((r) => r.getAttribute('data-src'))
-    expect(names()).toEqual(['nip66', 'rest', 'cvm'])
+    expect(names()).toEqual(['rest', 'cvm', 'nip66'])
     expect(src.querySelector<HTMLButtonElement>('.srcrow .iconbtn')!.disabled).toBe(true)
-    await fireEvent.click(src.querySelectorAll('.srcrow .iconbtn')[2]!) // move cvm up
-    expect(names()).toEqual(['nip66', 'cvm', 'rest'])
+    await fireEvent.click(src.querySelectorAll('.srcrow .iconbtn')[2]!) // move nip-66 up
+    expect(names()).toEqual(['rest', 'nip66', 'cvm'])
     expect(src.querySelectorAll('.srcrow .grip')[1]!.textContent).toBe('2')
     const sw = (name: string) =>
       src.querySelector<HTMLElement>(`[role="switch"][aria-label="enable ${name}"]`)!
@@ -180,8 +180,8 @@ describe('PrefsPanel', () => {
     expect(sw('nip-66').getAttribute('aria-checked')).toBe('true')
     expect(visible(src.querySelector('.reset'))).toBe(true)
     await fireEvent.click(src.querySelector('.reset')!)
-    expect(prefs().get('sources.order')).toEqual(['nip66', 'rest', 'cvm'])
-    expect(prefs().get('sources.enabled')).toEqual(['nip66', 'rest', 'cvm'])
+    expect(prefs().get('sources.order')).toEqual(['rest', 'cvm', 'nip66'])
+    expect(prefs().get('sources.enabled')).toEqual(['rest', 'cvm', 'nip66'])
   })
 
   it('monitors: auto clears a custom selection; custom with none chosen goes to the monitors page', async () => {
@@ -232,6 +232,7 @@ describe('PrefsPanel', () => {
 
 describe('PrefsPanel › nip-66 freshness', () => {
   it('steps the multiplier, persists it, notes when nip-66 is not serving, and round-trips export/import', () => {
+    prefs().set('sources.order', ['nip66', 'rest', 'cvm'])
     const { container } = render(PrefsPanel)
     const r = row(container, 'nip66.freshness')
     const out = () => r.querySelector('[data-freshness-value]')!.textContent

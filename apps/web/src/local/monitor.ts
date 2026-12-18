@@ -258,7 +258,14 @@ export class LocalMonitor {
     const update = () => this.configure(prefs().get('local.mode') as Mode)
     prefs().subscribe((values, keys) => {
       // Stop automatic fallback immediately, even if a remote retry is still outstanding.
-      if (values['sources.failover'] === false || values['table.live'] === false) this.useFallback(false)
+      if (
+        values['sources.failover'] === false ||
+        values['table.live'] === false ||
+        keys.some(
+          (key) => key === 'sources.order' || key === 'sources.enabled' || key === 'monitors.selected',
+        )
+      )
+        this.useFallback(false)
       if (keys.includes('local.mode')) update()
     })
     window.addEventListener('storage', (event) => {

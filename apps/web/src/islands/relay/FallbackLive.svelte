@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import LocalAction from '../personal/LocalAction.svelte'
+  import { healthLog } from '../../sources/health-log.ts'
+  import { TEST_OVERRIDES, testRelayOverride } from './test-overrides.ts'
   import { runStateChain } from '../../sources/state-chain.ts'
   import { localMonitor, localResult } from '../../local/monitor.ts'
   import RelayIdent from '../../ui/RelayIdent.svelte'
@@ -15,9 +17,19 @@
   /**
    * /relays/_/ and the 404 page for relay paths not in the snapshot (mockups js/pages/relay-fallback.js). Reads
    * the visitor's location (`?url=wss://…` from the 404 redirect, `?relay=/relays/…`, or the path), canonicalises
-   * it through the relay-path codec (never echoing raw input), then looks the relay up live in the NIP-66 relays.
+   * it through the relay-path codec (never echoing raw input), then looks it up in the visitor's source order.
    */
-  let { live = '', restBase, cadence = '' }: { live?: string; restBase?: string; cadence?: string } = $props()
+  let {
+    live = '',
+    restBase,
+    cvm,
+    cadence = '',
+  }: {
+    live?: string
+    restBase?: string
+    cvm?: { pubkey: string; relays: string[] }
+    cadence?: string
+  } = $props()
   let target = $state<FallbackTarget | null>(null)
   let phase: 'looking' | 'found' | 'none' = $state('looking')
   let vitals = $state<ReturnType<typeof fallbackVitals>>(null)
@@ -52,43 +64,48 @@
           : location.pathname
     target = resolveFallback(path)
     if (!target.ok) return
-    const relays = relaysOf(live)
+    const relays = (TEST_OVERRIDES && testRelayOverride(location.search)) || relaysOf(live)
     const url = target.url
     const p = prefs()
-    if (!p.get('table.live')) {
-      phase = 'none'
-      return
-    }
-    let alive = true
-    void runStateChain({
-      relay: url,
-      restBase,
-      order: p.get('sources.order') as string[],
-      failover: p.get('sources.failover') !== false,
-      enabled: p.get('sources.enabled') as string[],
-      nip66: async () => {
-        if (!relays.length) return []
-        const got = await lookupChecks(getRuntime(), relays, url)
-        const result = fallbackVitals(got.checks, Math.floor(Date.now() / 1000))
-        if (!result) return []
-        nips = got.nips
-        return [
-          {
-            url,
-            state: result.state,
-            lastSeen: result.last,
-            seenBy: result.monitors,
-            rtt: { open: result.open, read: result.read, write: null },
-          },
-        ]
-      },
-    }).then((out) => {
-      if (!alive) return
+    let revision = 0
+    async function refresh() {
+      const id = ++revision
+      if (!p.get('table.live') || $localMonitor.blocked.has(url)) {
+        phase = 'none'
+        return
+      }
+      phase = 'looking'
+      let nipCount: number | null = null
+      const out = await runStateChain({
+        relay: url,
+        restBase,
+        cvm,
+        order: p.get('sources.order') as string[],
+        failover: p.get('sources.failover') !== false,
+        enabled: p.get('sources.enabled') as string[],
+        log: healthLog(),
+        nip66: async () => {
+          if (!relays.length) return []
+          const got = await lookupChecks(getRuntime(), relays, url)
+          const result = fallbackVitals(got.checks, Math.floor(Date.now() / 1000))
+          if (!result) return []
+          nipCount = got.nips
+          return [
+            {
+              url,
+              state: result.state,
+              lastSeen: result.last,
+              seenBy: result.monitors,
+              rtt: { open: result.open, read: result.read, write: null },
+            },
+          ]
+        },
+      })
+      if (id !== revision) return
       const row = out.patches[0]
       if (!row) {
         phase = 'none'
-        if (out.source === 'local' && p.get('sources.failover') && p.get('table.live'))
-          localMonitor.check(url, false)
+        if (out.source === 'local') localMonitor.check(url, false, out.confirmLocal)
         return
       }
       via = out.source === 'nip66' ? 'nip-66' : out.source === 'rest' ? 'api' : out.source
@@ -99,10 +116,22 @@
         monitors: row.seenBy ?? 0,
         last: row.lastSeen ?? 0,
       }
-      nips ??= row.nips?.length ?? null
+      nips = nipCount ?? row.nips?.length ?? null
       phase = 'found'
+    }
+    const off = p.subscribe((_, keys) => {
+      if (
+        keys.some((key) =>
+          ['table.live', 'sources.enabled', 'sources.order', 'sources.failover'].includes(key),
+        )
+      )
+        void refresh()
     })
-    return () => (alive = false)
+    void refresh()
+    return () => {
+      revision++
+      off()
+    }
   })
 </script>
 

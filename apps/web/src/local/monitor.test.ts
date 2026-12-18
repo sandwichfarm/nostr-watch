@@ -429,6 +429,28 @@ describe('permission for direct connections', () => {
     expect(get(m)).toMatchObject({ consent: null, pending: 0, remembered: false })
   })
 
+  it('changing providers cancels pending fallback without discarding an explicit request', () => {
+    browser()
+    const h = harness()
+    const m = h.monitor
+    m.setCatalog(catalog)
+    m.start()
+    m.visit(first)
+    m.check(first, false)
+    expect(get(m).consent).toEqual({ reason: 'fallback', url: first })
+    prefs().set('sources.enabled', ['nip66'])
+    m.allowProbes(true)
+    expect(get(m)).toMatchObject({ consent: null, remembered: false })
+    m.useFallback(true)
+    expect(get(m).consent?.reason).toBe('fallback')
+    prefs().set('sources.order', ['nip66', 'cvm', 'rest'])
+    expect(get(m)).toMatchObject({ consent: null, outage: false, fallback: false })
+    m.check(second)
+    prefs().set('sources.enabled', ['rest'])
+    expect(get(m).consent).toEqual({ reason: 'manual', url: second })
+    expect(h.workers).toHaveLength(0)
+  })
+
   it('does not nag after a decline or run on periodic refresh, and cancels on recovery', () => {
     browser()
     const h = harness()

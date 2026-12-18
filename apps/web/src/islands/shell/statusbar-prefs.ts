@@ -35,8 +35,11 @@ export function installPrefsSegments(bar: HTMLElement, doc: Document = document)
         dot.title = `${LABEL[name] ?? name}: ${dots[name]}`
       }
     }
-    // mockup shell.js › paintSrc: "via <first healthy source>", else the snapshot
-    const first = els.find((d) => d.classList.contains('live'))?.dataset.src
+    // "via <the first healthy source in the visitor's order>", else the snapshot (as the sources page's "serving")
+    const built = els.map((d) => d.dataset.src ?? '')
+    const first = (store.get('sources.order' as PrefKey) as string[]).find(
+      (s) => built.includes(s) && dots[s] === 'live',
+    )
     const nameEl = bar.querySelector<HTMLElement>('.src-seg .src-name')
     if (nameEl)
       nameEl.textContent = local

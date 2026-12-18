@@ -15,6 +15,7 @@ import { parseChecks, relaysOf } from './checks-model'
 import type { KnownNip11 } from './relay-models'
 import { TEST_OVERRIDES, testRelayOverride } from './test-overrides'
 import { isAuditableRelayUrl } from './audit-model'
+import { parseCvm } from '../../sources/browser-config.ts'
 import { adoptLate } from '../../motion/router'
 
 type Mounted = ReturnType<typeof mount>
@@ -106,6 +107,7 @@ export function mountRelayIslands(root: ParentNode = document): number {
         props: {
           live: el.dataset.live ?? '',
           restBase: el.dataset.rest,
+          cvm: parseCvm(el.dataset.cvm),
           cadence: /^\d+ [mhd]$/.test(el.dataset.cadence ?? '') ? el.dataset.cadence : '',
         },
       }),

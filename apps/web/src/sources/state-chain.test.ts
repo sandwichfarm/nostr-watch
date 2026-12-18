@@ -2,12 +2,32 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NostrEvent } from 'applesauce-core/helpers'
 import { nip66Since, runStateChain, stateNote } from './state-chain.ts'
 import type { RequestPool } from './relay-query.ts'
+import * as cvm from './cvm.ts'
 import { createHealthLog } from './health-log.ts'
 
 const patch = { url: 'wss://r.example/', state: 'online' as const }
 
+/** An rstate with `n` relays that enforces the real page limit: above 200 it answers 400. */
+function rstate(n: number) {
+  const urls = Array.from({ length: n }, (_, i) => `wss://r${i}.example`)
+  return {
+    fetch: (async (input: RequestInfo | URL) => {
+      const u = new URL(String(input))
+      if (u.pathname.endsWith('/relays/online')) return Response.json({ relays: urls })
+      if (u.pathname.endsWith('/relays/offline')) return Response.json({ relays: [] })
+      const limit = Number(u.searchParams.get('limit'))
+      const offset = Number(u.searchParams.get('offset'))
+      if (limit > 200) return Response.json({ error: { code: 'VALIDATION_ERROR' } }, { status: 400 })
+      return Response.json({
+        relays: urls.slice(offset, offset + limit).map((relayUrl) => ({ relayUrl })),
+        total: n,
+      })
+    }) as typeof fetch,
+  }
+}
+
 describe('browser current-state chain', () => {
-  it('api 402 and no cvm transport → nip-66 serves, the log and the note say why', async () => {
+  it('api 402 and cvm down → nip-66 serves, the log and the note say why', async () => {
     const log = createHealthLog(null, () => 1000)
     const f = vi.fn(async () => new Response('{}', { status: 402 }))
     const out = await runStateChain({
@@ -16,18 +36,17 @@ describe('browser current-state chain', () => {
       restBase: 'https://api.test/v2',
       nip66: async () => [patch],
       fetch: f as unknown as typeof fetch,
+      callTool: async () => Promise.reject(new Error('relay gone')),
       log,
     })
     expect(out.source).toBe('nip66')
     expect(out.patches).toEqual([patch])
-    expect(out.note).toBe(
-      'current state via nip-66 · api: payment required · cvm: no transport in this build',
-    )
+    expect(out.note).toBe('current state via nip-66 · api: payment required · cvm: relay gone')
     expect(f).toHaveBeenCalledTimes(1)
     const msgs = log.recent(1000).map((e) => `${e.src} ${e.kind}`)
     expect(msgs).toEqual(expect.arrayContaining(['rest bad', 'cvm bad', 'nip66 ok']))
   })
-  it('the default order asks nip-66 first and never contacts the api', async () => {
+  it('nip-66 moved first never contacts the api', async () => {
     const f = vi.fn()
     const out = await runStateChain({
       order: ['nip66', 'rest', 'cvm'],
@@ -43,6 +62,7 @@ describe('browser current-state chain', () => {
     const out = await runStateChain({
       order: ['nip66', 'cvm'],
       enabled: ['nip66', 'cvm'],
+      callTool: async () => Promise.reject(new Error('relay gone')),
       nip66: async () => Promise.reject(new Error('relays unreachable')),
     })
     expect(out.source).toBe('local')
@@ -53,6 +73,7 @@ describe('browser current-state chain', () => {
     const allDown = {
       order: ['cvm', 'nip66'],
       enabled: ['cvm', 'nip66'],
+      callTool: async () => Promise.reject(new Error('relay gone')),
       log,
       nip66: async () => {
         throw new Error('offline')
@@ -73,6 +94,7 @@ describe('browser current-state chain', () => {
       enabled: ['nip66', 'cvm'],
       order: ['cvm', 'nip66'],
       failover: false,
+      callTool: async () => Promise.reject(new Error('relay gone')),
       nip66,
     })
     expect(nip66).not.toHaveBeenCalled()
@@ -94,6 +116,89 @@ describe('browser current-state chain', () => {
     expect(matched.source).toBe('rest')
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/relays/state?relayUrl='), expect.anything())
     expect((await runStateChain({ ...options, relay: 'wss://other.example' })).source).toBe('local')
+  })
+  it('a healthy empty delta covers a prerendered relay only', async () => {
+    const options = {
+      relay: patch.url,
+      enabled: ['nip66'],
+      order: ['nip66'],
+      nip66: async () => [],
+    }
+    expect((await runStateChain({ ...options, hasSnapshot: true })).source).toBe('nip66')
+    expect((await runStateChain(options)).source).toBe('local')
+  })
+
+  it.each([true, false])(
+    'uses a scoped CVM session for one relay and closes it (answered %s)',
+    async (answered) => {
+      const close = vi.fn()
+      const send = vi.fn(async () => {
+        if (!answered) throw new Error('unavailable')
+        return { structuredContent: { relay: { relayUrl: patch.url, lastSeenAt: 1000 } } }
+      })
+      const connect = vi.spyOn(cvm, 'lazyCvmCallTool').mockReturnValue(Object.assign(send, { close }))
+      try {
+        const nip66 = vi.fn(async () => [patch])
+        const config = { pubkey: 'a'.repeat(64), relays: ['wss://server.example'] }
+        const out = await runStateChain({
+          relay: patch.url,
+          order: ['rest', 'cvm', 'nip66'],
+          enabled: ['rest', 'cvm', 'nip66'],
+          restBase: 'https://api.test/v2',
+          cvm: config,
+          nip66,
+          fetch: async () => new Response('', { status: 502 }),
+        })
+        expect(connect).toHaveBeenCalledWith(config.pubkey, config.relays)
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(send).toHaveBeenCalledWith('relays/state', { relayUrl: patch.url }, undefined)
+        expect(close).toHaveBeenCalledTimes(1)
+        expect(out.source).toBe(answered ? 'cvm' : 'nip66')
+        expect(nip66).toHaveBeenCalledTimes(answered ? 0 : 1)
+      } finally {
+        connect.mockRestore()
+      }
+    },
+  )
+
+  it('nip-66 third is not asked while the api answers', async () => {
+    const nip66 = vi.fn(async () => [patch])
+    const callTool = vi.fn()
+    const out = await runStateChain({
+      order: ['rest', 'cvm', 'nip66'],
+      enabled: ['rest', 'cvm', 'nip66'],
+      restBase: 'https://api.test/v2',
+      nip66,
+      callTool,
+      fetch: rstate(450).fetch,
+    })
+    expect(out).toMatchObject({ source: 'rest', skipped: [], note: 'current state via api' })
+    expect(out.patches).toHaveLength(450)
+    expect(nip66).not.toHaveBeenCalled()
+    expect(callTool).not.toHaveBeenCalled()
+  })
+  it('api down → cvm serves, nip-66 is not asked', async () => {
+    const nip66 = vi.fn(async () => [patch])
+    const out = await runStateChain({
+      order: ['rest', 'cvm', 'nip66'],
+      enabled: ['rest', 'cvm', 'nip66'],
+      restBase: 'https://api.test/v2',
+      nip66,
+      fetch: (async () => new Response('', { status: 502 })) as typeof fetch,
+      callTool: async (name) => ({
+        structuredContent: { relays: name === 'relays/online' ? ['wss://r.example'] : [], total: 1 },
+      }),
+    })
+    expect(out).toMatchObject({ source: 'cvm', patches: [patch] })
+    expect(nip66).not.toHaveBeenCalled()
+  })
+  it('a build without cvm leaves the slot out of the chain', async () => {
+    const out = await runStateChain({
+      order: ['cvm', 'nip66'],
+      enabled: ['cvm', 'nip66'],
+      nip66: async () => [patch],
+    })
+    expect(out).toMatchObject({ source: 'nip66', skipped: [] })
   })
   it('formats the note', () => {
     expect(stateNote('rest', [])).toBe('current state via api')
@@ -153,6 +258,27 @@ describe('nip66Since', () => {
     expect(got).toEqual([{ url: '1' }])
     expect(p.asked).toEqual([{ kinds: [30166], since: 500, authors: ['m'] }])
   })
+  it('limits the lookup to the requested relay and rejects unrelated reports', async () => {
+    const variants = ['wss://r.example', patch.url]
+    const p = pool((o) => {
+      for (const url of ['wss://other.example', patch.url])
+        o.next({ type: 'EVENT', event: { ...ev(url), tags: [['d', url]] } })
+      o.complete()
+    })
+    const rows = await nip66Since(
+      p,
+      ['wss://x/'],
+      ['m'],
+      500,
+      (events) => events.map((e) => ({ url: e.id })),
+      () => true,
+      8000,
+      { limit: 1, '#d': variants },
+    )()
+    expect(p.asked).toEqual([{ kinds: [30166], since: 500, authors: ['m'], limit: 1, '#d': variants }])
+    expect(rows).toEqual([{ url: patch.url }])
+  })
+
   it('an error with nothing received fails the slot; a timeout without an answer also fails', async () => {
     const bad = pool((o) => o.error(new Error('closed')))
     await expect(

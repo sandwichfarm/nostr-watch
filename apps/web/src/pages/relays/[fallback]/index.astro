@@ -1,6 +1,6 @@
 ---
 import App from '../../../layouts/App.astro'
-import { config } from '../../../config/index.ts'
+import { browserCvm, config } from '../../../config/index.ts'
 // Astro ignores files under `_` directories, so /relays/_/ is emitted through a one-path dynamic route.
 const cadence = config.site.snapshotCadence.replace(/(\d+)([mhd])$/, '$1 $2')
 export const getStaticPaths = () => [{ params: { fallback: '_' } }]
@@ -17,6 +17,7 @@ export const getStaticPaths = () => [{ params: { fallback: '_' } }]
     <div
       data-fallback-live
       data-live={config.sources.enabled.includes('nip66') ? config.sources.nip66.relays.join(',') : ''}
+      data-cvm={browserCvm}
       data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
       data-cadence={cadence}
     >
@@ -37,7 +38,7 @@ export const getStaticPaths = () => [{ params: { fallback: '_' } }]
       <div class="relay-hero" data-reveal="title">
         <div class="hero-line"><h1 class="px-h1">relay</h1></div>
       </div>
-      <p class="muted">With JavaScript on, this relay is looked up live in the NIP-66 monitors' relays.</p>
+      <p class="muted">With JavaScript on, this page looks up the relay using your configured sources.</p>
     </div>
   </div>
 </App>

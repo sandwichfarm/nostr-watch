@@ -75,6 +75,7 @@
     freqs = new Map(),
     snapshotAt = 0,
     restBase = undefined,
+    cvm = undefined,
     pool = 8,
     total: networkTotal,
   }: {
@@ -88,6 +89,8 @@
     snapshotAt?: number
     /** the API base this build allows, for the current-state chain (sources/state-chain.ts) */
     restBase?: string
+    /** the CVM server this build allows, connected only when the chain reaches it */
+    cvm?: { pubkey: string; relays: string[] }
     pool?: number
     total?: number
   } = $props()
@@ -735,6 +738,7 @@
           (evs) => patchesFrom30166(evs, nowS(), { freqs, multiplier: multiplier() }),
           verifyEvent,
         ),
+        cvm,
         log: healthLog(),
       }).then((out) => {
         if (chainId !== id) return

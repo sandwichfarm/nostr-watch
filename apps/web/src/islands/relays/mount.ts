@@ -9,18 +9,12 @@ import { flushSync, mount, unmount } from 'svelte'
 import RelaysView from './RelaysView.svelte'
 import { toRows } from '../../table/row.ts'
 import { liveAuthors, parseFill, parseFreqs } from '../../sources/monitors.ts'
+import { liveRelaysOf, parseCvm } from '../../sources/browser-config.ts'
 import { prefs } from '../../prefs/store.ts'
 import { TEST_OVERRIDES, testRelayOverride } from '../relay/test-overrides.ts'
 
 type Mounted = ReturnType<typeof mount>
 const live = new Map<Element, Mounted>()
-
-export const liveRelaysOf = (raw: string | undefined): string[] =>
-  (raw ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => /^wss:\/\/[^\s/]+\/?$/i.test(s))
-    .slice(0, 8)
 
 /** a unix time in seconds (2001…2286), else 0 */
 const secondsOf = (raw: string | undefined): number => {
@@ -69,6 +63,7 @@ export async function mountRelaysIslands(
             restBase: /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[a-z0-9/._-]*)?$/i.test(el.dataset.rest ?? '')
               ? el.dataset.rest
               : undefined,
+            cvm: parseCvm(el.dataset.cvm),
             pool: intOf(el.dataset.pool, 8),
             total: intOf(el.dataset.total, relays.length),
           },

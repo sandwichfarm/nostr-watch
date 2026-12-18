@@ -2,11 +2,11 @@
 
 # @nostrwatch
 
-A TypeScript monorepo for monitoring, auditing, and describing Nostr relays. `@nostrwatch` is an [OpenSats](https://opensats.org) grant recipient.
+A TypeScript monorepo for monitoring, auditing, and describing nostr relays. `@nostrwatch` is an [OpenSats](https://opensats.org) grant recipient.
 
 ## Overview
 
-nostr-watch provides the infrastructure for observing the Nostr relay network. It implements [NIP-66](https://github.com/nostr-protocol/nips/blob/master/66.md) (Relay Monitoring System) to crawl relays, check their health, audit their capabilities, and publish structured results back to the Nostr network. The stack includes client-facing dashboards, long-running monitoring agents, and a library ecosystem that other projects can use independently.
+nostr-watch provides the infrastructure for observing nostr relays. It implements [NIP-66](https://github.com/nostr-protocol/nips/blob/master/66.md) (Relay Monitoring System) to crawl relays, check their health, audit their capabilities, and publishes the results. The stack includes client-facing dashboards, long-running monitoring agents, and a library ecosystem that other projects can use independently.
 
 ## Architecture
 

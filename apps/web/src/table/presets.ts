@@ -3,7 +3,11 @@
 import { emptyFilter, sanitizeNode, type FieldLike, type Group } from './query.ts'
 
 export type FilterPreset = { id: string; name: string; filter: Group; pinned: boolean; builtin?: boolean }
-export type ColumnPreset = { id: string; name: string; cols: string[]; builtin?: boolean }
+/** A column set (the table's columns) or, with `view: 'cards'`, a card field set: the views keep separate sets,
+    because a card has fixed identity slots (identicon, host, state) and wants few fields, a table many columns. */
+export type ColumnPreset = { id: string; name: string; cols: string[]; builtin?: boolean; view?: 'cards' }
+export type SetView = 'table' | 'cards'
+const viewOf = (p: { view?: string }): SetView => (p.view === 'cards' ? 'cards' : 'table')
 type Section = { filters: FilterPreset[]; columns: ColumnPreset[] }
 type Doc = Section & { v: 1 }
 /** Stored document: relays presets at the top level (the v1 layout), other tables under `tables[ns]`. */
@@ -77,7 +81,31 @@ export const RELAY_COLUMNS: ColumnPreset[] = [
     cols: ['host', 'state', 'open', 'read', 'cc', 'seen', 'last'],
   },
   { id: 'who', name: 'who runs it', builtin: true, cols: ['host', 'operator', 'software', 'cc', 'access'] },
+  // card field sets (the cards' identity slots, host and state, are always there)
+  {
+    id: 'cards-default',
+    name: 'default',
+    builtin: true,
+    view: 'cards',
+    cols: ['description', 'open', 'software', 'nips', 'cc', 'access', 'uptime'],
+  },
+  {
+    id: 'cards-compact',
+    name: 'compact',
+    builtin: true,
+    view: 'cards',
+    cols: ['open', 'software', 'uptime'],
+  },
+  {
+    id: 'cards-policy',
+    name: 'policy',
+    builtin: true,
+    view: 'cards',
+    cols: ['access', 'pow', 'writes', 'maxSubs', 'maxMessage', 'feeAdmission', 'retention'],
+  },
 ]
+/** The cards view's default fields (the `cards-default` set). */
+export const DEFAULT_CARD_FIELDS = RELAY_COLUMNS.find((p) => p.id === 'cards-default')!.cols
 
 type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const slug = (s: string) =>
@@ -145,6 +173,7 @@ export function sanitizeSection<R>(
               id: slug(String(p.id ?? p.name ?? '')),
               name: name(String(p.name ?? '')),
               cols: [...new Set(cols)],
+              ...(viewOf(p) === 'cards' ? { view: 'cards' as const } : {}),
             },
           ]
         : []
@@ -199,7 +228,9 @@ export function createPresets<R>(
   return {
     filters: (): FilterPreset[] => [...BUILTIN_FILTERS, ...doc.filters],
     pinned: () => [...BUILTIN_FILTERS, ...doc.filters].filter((p) => p.pinned),
-    columnSets: (): ColumnPreset[] => [...BUILTIN_COLUMNS, ...doc.columns],
+    /** the sets for one view: table column sets (the default) or card field sets */
+    columnSets: (view: SetView = 'table'): ColumnPreset[] =>
+      [...BUILTIN_COLUMNS, ...doc.columns].filter((p) => viewOf(p) === view),
     saveFilter(n: string, filter: Group): FilterPreset {
       const f = sanitizeNode(filter, fields)
       const p = {
@@ -235,7 +266,7 @@ export function createPresets<R>(
       if (p) p.pinned = on
       save()
     },
-    saveColumns(n: string, cols: string[]): ColumnPreset | null {
+    saveColumns(n: string, cols: string[], view: SetView = 'table'): ColumnPreset | null {
       const ok = cols.filter((c) => columns.includes(c))
       if (!ok.length) return null
       const p = {
@@ -245,6 +276,7 @@ export function createPresets<R>(
         ),
         name: name(n),
         cols: ok,
+        ...(view === 'cards' ? { view: 'cards' as const } : {}),
       }
       doc.columns.push(p)
       save()

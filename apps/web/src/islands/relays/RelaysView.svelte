@@ -23,7 +23,7 @@
   import { createEngine } from '../../table/engine.ts'
   import { OPS, OP_LABEL, countRules, isGroup, ruleText, type Group, type Rule } from '../../table/query.ts'
   import { decodeState, encodeState, type TableState, type View } from '../../table/url-state.ts'
-  import { createPresets } from '../../table/presets.ts'
+  import { createPresets, DEFAULT_CARD_FIELDS } from '../../table/presets.ts'
   import {
     SHARE_COLORS,
     countBy,
@@ -121,7 +121,31 @@
   let presetName = $state('')
   let colSetName = $state('')
   let presetList = $state(presets.filters())
-  let colSets = $state(presets.columnSets())
+  /** the cards view has its own field set (table/presets.ts › SetView): the picker drives whichever is shown */
+  const cards = $derived(st.view === 'cards')
+  const pickerName = $derived(cards ? 'fields' : 'columns')
+  /** identity slots every card has: not in the cards' field picker */
+  const CARD_FIXED = ['host', 'state']
+  const picked = $derived(
+    cards
+      ? (st.fields ?? DEFAULT_CARD_FIELDS).filter((k) => !CARD_FIXED.includes(k))
+      : (st.cols ?? DEFAULT_COLUMNS),
+  )
+  const pickedCols = $derived(picked.map((k) => columnByKey(k)!).filter(Boolean))
+  /** the card's field area: the picked fields minus the description (it has its own slot) */
+  const cardList = $derived(pickedCols.filter((c) => c.key !== 'description'))
+  /** a field's card value: the registry's format, with units and the table's relative times */
+  function cardValue(c: Column, r: SnapshotRelay): string | null {
+    if (c.key === 'last') return ago(r.lastSeen)
+    if (c.key === 'seen') return `${r.seenBy}/${pool}`
+    const v = c.fmt?.(r) ?? null
+    return v == null ? null : c.unit ? `${v} ${c.unit}` : v
+  }
+  let setsVersion = $state(0)
+  const colSets = $derived.by(() => {
+    void setsVersion
+    return presets.columnSets(cards ? 'cards' : 'table')
+  })
   let scrollEl: HTMLDivElement | undefined = $state()
   let items: { index: number; start: number; end: number; key: string | number | bigint }[] = $state([])
   let total = $state(0)
@@ -213,23 +237,24 @@
     push({ preset: p.id })
     pop = null
   }
+  const setPicked = (next: string[]) => push(cards ? { fields: next } : { cols: next })
   const toggleCol = (k: string) => {
-    const cur = st.cols ?? DEFAULT_COLUMNS
-    push({ cols: cur.includes(k) ? cur.filter((c) => c !== k) : [...cur, k] })
+    const cur = picked
+    setPicked(cur.includes(k) ? cur.filter((c) => c !== k) : [...cur, k])
   }
   const moveCol = (k: string, by: number) => {
-    const cur = [...(st.cols ?? DEFAULT_COLUMNS)]
+    const cur = [...picked]
     const i = cur.indexOf(k)
     const j = i + by
     if (i < 0 || j < 0 || j >= cur.length) return
     cur.splice(i, 1)
     cur.splice(j, 0, k)
-    push({ cols: cur })
+    setPicked(cur)
   }
   const saveCols = () => {
     if (!colSetName.trim()) return
-    presets.saveColumns(colSetName, st.cols ?? DEFAULT_COLUMNS)
-    colSets = presets.columnSets()
+    presets.saveColumns(colSetName, [...picked], cards ? 'cards' : 'table')
+    setsVersion++
     colSetName = ''
   }
   /** Open a popover under its button (js/table.js › placeUnder): fixed, so a scrolling toolbar never clips it. */
@@ -627,10 +652,11 @@
     <div class="anchor">
       <button
         class="btn ghost sm"
-        aria-label="columns"
-        title="columns"
+        aria-label={pickerName}
+        title={cards ? 'fields shown on each card' : 'columns'}
         aria-expanded={pop === 'cols'}
-        onclick={(e) => openPop('cols', e)}><UiIcon name="cols" /><span class="lbl">columns</span></button
+        onclick={(e) => openPop('cols', e)}
+        ><UiIcon name="cols" /><span class="lbl">{pickerName}</span></button
       >
     </div>
     <button
@@ -890,19 +916,20 @@
   <div
     class="popover drop cp-pop"
     role="dialog"
-    aria-label="columns"
+    aria-label={pickerName}
+    data-picker={cards ? 'fields' : 'columns'}
     style:top={`${popAt.top}px`}
     style:left={`${popAt.left}px`}
   >
     <div class="pop-head">
-      <h3 class="px-label">columns</h3>
+      <h3 class="px-label">{cards ? 'card fields' : 'columns'}</h3>
       <span class="spacer"></span>
       <select
         class="in xs"
-        aria-label="column set"
+        aria-label={cards ? 'field set' : 'column set'}
         onchange={(e) => {
           const s = colSets.find((c) => c.id === e.currentTarget.value)
-          if (s) push({ cols: [...s.cols] })
+          if (s) setPicked([...s.cols])
         }}
       >
         <option value="">choose a set…</option>
@@ -931,11 +958,14 @@
     {/snippet}
     <div class="cp-list">
       <div class="cp-group px-label" role="presentation">shown</div>
-      {#each (st.cols ?? DEFAULT_COLUMNS).map((k) => columnByKey(k)!).filter(Boolean) as c (c.key)}
+      {#if cards}<div class="cp-fixed faint">identity is fixed on every card: icon, relay, state</div>{/if}
+      {#each pickedCols as c (c.key)}
         {@render colRow(c, true)}
       {/each}
       {#each COLUMN_GROUPS as g (g.key)}
-        {@const off = g.columns.filter((c) => !(st.cols ?? DEFAULT_COLUMNS).includes(c.key))}
+        {@const off = g.columns.filter(
+          (c) => !picked.includes(c.key) && !(cards && CARD_FIXED.includes(c.key)),
+        )}
         {#if off.length}
           <div class="cp-group px-label" role="presentation" data-group={g.key}>{g.label}</div>
           {#each off as c (c.key)}{@render colRow(c, false)}{/each}
@@ -946,13 +976,15 @@
       <input
         class="in xs"
         placeholder="set name"
-        aria-label="column set name"
+        aria-label={cards ? 'field set name' : 'column set name'}
         maxlength="40"
         bind:value={colSetName}
       />
       <button class="btn primary xs" onclick={saveCols} disabled={!colSetName.trim()}>save set</button>
       <span class="spacer"></span>
-      <button class="btn ghost xs" onclick={() => push({ cols: null })}>reset to default</button>
+      <button class="btn ghost xs" onclick={() => push(cards ? { fields: null } : { cols: null })}
+        >reset to default</button
+      >
     </div>
   </div>
 {/if}
@@ -1117,18 +1149,34 @@
                 class="state {r.state}">{r.state}</span
               >
             </div>
-            <div class="desc">{r.description || r.name || 'no description in NIP-11.'}</div>
-            <div class="meta">
-              <span class="num" data-k="open" data-col="open"
-                >{r.rtt.open ? `${fmtN(r.rtt.open)} ms` : '—'}</span
-              >
-              <span>{r.software.family || 'unknown'}</span>
-              <span>{r.nips.length} nips</span>
-              <span>{(r.cc || '—').toLowerCase()}</span>
-              {#if r.requirements.payment}<span class="warn-text">paid</span>{/if}
-              <span class="spacer"></span>
-              {#if r.uptimeDays}<UptimeStrip days={r.uptimeDays} small />{/if}
-            </div>
+            {#if picked.includes('description')}<div class="desc" data-field="description">
+                {r.description || r.name || 'no description in NIP-11.'}
+              </div>{/if}
+            {#if cardList.length}
+              <dl class={['card-fields', cardList.length <= 3 && 'few']}>
+                {#each cardList as c (c.key)}
+                  {#if c.key === 'uptime'}
+                    <div class="cf wide" data-field="uptime">
+                      <dt>{c.label}</dt>
+                      <dd><UptimeCell pct={r.uptime30d} days={r.uptimeDays} /></dd>
+                    </div>
+                  {:else}
+                    {@const v = cardValue(c, r)}
+                    <div class="cf" data-field={c.key}>
+                      <dt>{c.label}</dt>
+                      <dd
+                        class={[c.num && 'num', v == null && 'faint']}
+                        data-col={c.key}
+                        data-k={c.key}
+                        title={v == null ? c.empty : v}
+                      >
+                        {v ?? '—'}
+                      </dd>
+                    </div>
+                  {/if}
+                {/each}
+              </dl>
+            {/if}
           </a>
         {/each}
       </div>

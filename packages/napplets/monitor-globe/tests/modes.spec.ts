@@ -353,3 +353,35 @@ for (const scheme of ['dark', 'light'] as const) {
     await shot(page, `projection-flat-${scheme}`);
   });
 }
+
+test('the wheel zooms the globe, and the zoom is there after a reload', async ({ page }) => {
+  let n = await start(page);
+  await n.frame.getByTestId('gear').click();
+  const zoom = () => n.frame.locator('[data-param="zoom"]').inputValue();
+  expect(Number(await zoom())).toBe(1);
+  await settle(page);
+  await shot(page, 'zoom-globe-before');
+  const box = (await globe(n).boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + box.height / 2);
+  for (let i = 0; i < 9; i++) await page.mouse.wheel(0, -100);
+  await expect.poll(async () => Number(await zoom())).toBeGreaterThan(1.8);
+  const before = await zoom();
+  await settle(page);
+  n = await start(page);
+  expect(await zoom()).toBe(before);
+  await settle(page);
+  await shot(page, 'zoom-globe-after');
+});
+
+test('indexer relays: the shell\'s list is the start, the user\'s own stays', async ({ page }) => {
+  const list = (n: Opened) => n.frame.locator('[data-indexer]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.indexer));
+  let n = await start(page, { config: { controls: true, indexers: ['wss://shell.example'] } });
+  expect(await list(n)).toEqual(['wss://shell.example']);
+  await shot(page, 'indexers-config');
+  await n.frame.getByTestId('indexer-input').fill('wss://mine.example');
+  await n.frame.getByTestId('indexer-add').click();
+  await settle(page);
+  n = await start(page, { config: { controls: true, indexers: ['wss://other.example'] } });
+  expect(await list(n)).toEqual(['wss://shell.example', 'wss://mine.example']);
+  await shot(page, 'indexers-user');
+});

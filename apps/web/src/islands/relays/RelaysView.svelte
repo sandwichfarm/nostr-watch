@@ -61,6 +61,7 @@
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
   import { nip66Since, runStateChain } from '../../sources/state-chain.ts'
+  import { lazyCvmCallTool } from '../../sources/cvm.ts'
   import { patchesFrom30166 } from '../../sources/nip66.ts'
   import { healthLog } from '../../sources/health-log.ts'
   import { verifyEvent } from 'applesauce-core/helpers/event'
@@ -72,6 +73,7 @@
     freqs = new Map(),
     snapshotAt = 0,
     restBase = undefined,
+    cvm = undefined,
     pool = 8,
     total: networkTotal,
   }: {
@@ -85,6 +87,8 @@
     snapshotAt?: number
     /** the API base this build allows, for the current-state chain (sources/state-chain.ts) */
     restBase?: string
+    /** the CVM server this build allows, connected only when the chain reaches it */
+    cvm?: { pubkey: string; relays: string[] }
     pool?: number
     total?: number
   } = $props()
@@ -689,10 +693,13 @@
     // current state: the visitor's source order, each failure falling through (sources/state-chain.ts). NIP-66
     // answers with the reports since the snapshot; the API and CVM with the whole list, judged server-side.
     let chainOff = false
+    let chainRun = 0
     const runChain = () => {
       const p = prefs()
       if (p.get('table.live') === false || !liveRelays.length) return
       const authors = liveAuthors(p.get('monitors.selected'), defaultMonitors)
+      const callTool = cvm && lazyCvmCallTool(cvm.pubkey, cvm.relays)
+      const run = ++chainRun
       void runStateChain({
         order: p.get('sources.order') as string[],
         enabled: p.get('sources.enabled') as string[],
@@ -705,9 +712,11 @@
           (evs) => patchesFrom30166(evs, nowS(), { freqs, multiplier: multiplier() }),
           verifyEvent,
         ),
+        callTool,
         log: healthLog(),
       }).then((out) => {
-        if (chainOff) return
+        callTool?.close()
+        if (chainOff || run !== chainRun) return // the page left, or the visitor changed the order meanwhile
         stateSource = out.source
         sourceNote = out.skipped.length ? out.note : ''
         if (!out.patches.length) return

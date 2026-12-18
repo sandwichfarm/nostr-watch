@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { liveRelaysOf, mountRelaysIslands } from './mount.ts'
+import { liveRelaysOf, mountRelaysIslands, parseCvm } from './mount.ts'
 
 const row = {
   url: 'wss://a.example/',
@@ -15,6 +15,13 @@ describe('relays mount', () => {
   it('parses live relay lists', () => {
     expect(liveRelaysOf('wss://a.b, ws://c.d,wss://e.f/x,wss://g.h/')).toEqual(['wss://a.b', 'wss://g.h/'])
     expect(liveRelaysOf(undefined)).toEqual([])
+  })
+  it('parses the cvm server, refusing a malformed one', () => {
+    const pk = 'a'.repeat(64)
+    expect(parseCvm(`${pk},wss://a.b,wss://c.d`)).toEqual({ pubkey: pk, relays: ['wss://a.b', 'wss://c.d'] })
+    expect(parseCvm(`${pk},http://a.b`)).toBeUndefined()
+    expect(parseCvm('nope,wss://a.b')).toBeUndefined()
+    expect(parseCvm(undefined)).toBeUndefined()
   })
   it('mounts once from the data twin and skips bad sources', async () => {
     document.body.innerHTML =

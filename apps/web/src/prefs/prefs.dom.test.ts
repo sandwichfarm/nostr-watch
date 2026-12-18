@@ -44,7 +44,7 @@ describe('registry', () => {
     expect(coerce(n, 0)).toBe(1)
     expect(coerce(n, 'nan')).toBeUndefined()
     const order = defOf('sources.order')!
-    expect(coerce(order, 'cvm,bogus,cvm')).toEqual(['cvm', 'nip66', 'rest'])
+    expect(coerce(order, 'cvm,bogus,cvm')).toEqual(['cvm', 'rest', 'nip66'])
     expect(coerce(order, 5)).toBeUndefined()
     const sel = defOf('monitors.selected')!
     expect(coerce(sel, ['a', '', 'a', 7, 'x'.repeat(200), 'b'])).toEqual(['a', 'b'])

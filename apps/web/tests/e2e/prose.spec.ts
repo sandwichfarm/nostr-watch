@@ -49,11 +49,12 @@ test('sources: states follow the prefs, the tool list opens, the drawer changes 
 }) => {
   await page.goto('/sources/')
   const card = (s: string) => page.locator(`.src-card[data-src="${s}"]`)
-  await expect(card('nip66').locator('.badge.live')).toHaveText('serving')
+  await expect(card('rest').locator('.badge.live')).toHaveText('serving')
   await card('cvm').getByRole('button', { name: 'tool list' }).click()
   await expect(page.locator('#cvm-tools')).toBeVisible()
   await expect(page.locator('#cvm-tools code')).toHaveText([
-    'relays/list/detailed',
+    'relays/online',
+    'relays/offline',
     'relays/state',
     'monitors/list',
   ])
@@ -64,11 +65,11 @@ test('sources: states follow the prefs, the tool list opens, the drawer changes 
   const drawer = page.getByRole('dialog', { name: 'preferences' })
   await expect(drawer).toBeVisible()
   await expect(drawer.locator('.pref-group').first()).toHaveAttribute('data-group', 'data')
-  await drawer.getByRole('switch', { name: 'enable nip-66' }).click()
-  await expect(card('nip66')).toHaveClass(/\boff\b/)
-  await expect(card('nip66').locator('[data-src-state]')).toHaveText('disabled')
-  await expect(card('rest').locator('.badge.live')).toHaveText('serving')
-  await expect(page.locator('[data-order]')).toHaveText('nip-66 › api › cvm')
+  await drawer.getByRole('switch', { name: 'enable api' }).click()
+  await expect(card('rest')).toHaveClass(/\boff\b/)
+  await expect(card('rest').locator('[data-src-state]')).toHaveText('disabled')
+  await expect(card('cvm').locator('.badge.live')).toHaveText('serving')
+  await expect(page.locator('[data-order]')).toHaveText('api › cvm › nip-66')
   await expect(page.locator('tr[data-cap="relays.list"] td[data-cell]').first()).toHaveText('off')
   await drawer.getByRole('button', { name: 'close' }).click()
   await expect(drawer).toHaveCount(0)

@@ -4,7 +4,7 @@ import { getSnapshot } from '../../data/snapshot.ts'
 import { createRuntime } from '../../runtime/store.ts'
 import { liveAuthors } from '../../sources/monitors.ts'
 import { NOSTR_WATCH_MONITORS } from '../../config/defaults.ts'
-import type { NostrEvent } from 'applesauce-core/helpers'
+import { finalizeEvent, generateSecretKey, getPublicKey, type NostrEvent } from 'applesauce-core/helpers'
 
 const r = getSnapshot().relays[0]!
 
@@ -25,21 +25,94 @@ describe('live merge', () => {
     ).toEqual(['nips', 'seenBy', 'software'])
     expect(byKey([r]).size).toBe(1)
   })
-  it('feeds pool events through the store and emits patches', () => {
-    const rt = createRuntime(null)
+  /** a pool whose subscription is driven by the test: `emit` sends a message, `asked` holds the filters */
+  function fakePool(rt: ReturnType<typeof createRuntime>) {
+    const asked: unknown[] = []
+    let next: ((m: unknown) => void) | undefined
     let stopped = 0
-    const fake = { pipe: () => ({ subscribe: () => ({ unsubscribe: () => void stopped++ }) }) }
-    ;(rt.pool as unknown as { subscription: () => unknown }).subscription = () => fake
-    const got: unknown[] = []
+    ;(rt.pool as unknown as { subscription: (r: string[], f: unknown) => unknown }).subscription = (_, f) => {
+      asked.push(f)
+      return {
+        subscribe: (o: { next: (m: unknown) => void }) => {
+          next = o.next
+          return { unsubscribe: () => void stopped++ }
+        },
+      }
+    }
+    return { asked, emit: (m: unknown) => next?.(m), stopped: () => stopped }
+  }
+  const sk = generateSecretKey()
+  const other = generateSecretKey()
+  const report = (d: string, at = 1001, key = sk): NostrEvent =>
+    finalizeEvent(
+      {
+        kind: 30166,
+        created_at: at,
+        tags: [
+          ['d', d],
+          ['rtt-open', '100'],
+        ],
+        content: '',
+      },
+      key,
+    )
+  const tick = () => new Promise((r) => setTimeout(r, 20))
+
+  it('turns live reports into patches, batched, and stops cleanly', async () => {
+    const rt = createRuntime(null)
+    const pool = fakePool(rt)
+    const got: string[][] = []
     const stop = startLive(
       rt,
       ['wss://x.test'],
-      (p) => got.push(...p),
+      (p) => got.push(p.map((x) => x.url)),
       () => 1000,
+      [],
+      undefined,
+      5,
     )
+    expect(pool.asked).toEqual([{ kinds: [30166], since: 1000 }])
+    pool.emit('EOSE')
+    const a = report('wss://a.test/')
+    pool.emit(a)
+    pool.emit(a) // the same report from a second relay
+    pool.emit(report('wss://b.test/'))
+    // a plain copy (no cached verification) with a bad signature
+    pool.emit({ ...JSON.parse(JSON.stringify(report('wss://forged.test/'))), sig: '0'.repeat(128) })
+    await tick()
+    expect(got).toEqual([['wss://a.test/', 'wss://b.test/']])
+    // kept in the shared store too
+    expect(rt.eventStore.getEvent(a.id)).toBeTruthy()
     stop()
-    expect(stopped).toBe(1)
-    expect(got).toEqual([])
+    expect(pool.stopped()).toBe(1)
+  })
+
+  // the bug: patches came from the store's timeline, a storage worker round trip; when it timed out (the snapshot
+  // backfill keeps the worker busy) the timeline errored and no live report ever reached the rows again
+  it('keeps delivering when the store is slow or failing', async () => {
+    const rt = createRuntime(null)
+    const pool = fakePool(rt)
+    const store = rt.eventStore as unknown as { add: () => unknown; timeline: () => unknown }
+    store.add = () => Promise.reject(new Error('rpc timeout: add'))
+    store.timeline = () => {
+      throw new Error('rpc timeout: getTimeline')
+    }
+    const got: string[] = []
+    const stop = startLive(
+      rt,
+      ['wss://x.test'],
+      (p) => got.push(...p.map((x) => x.url)),
+      () => 1000,
+      [],
+      undefined,
+      5,
+    )
+    pool.emit(report('wss://a.test/'))
+    await tick()
+    pool.emit(report('wss://b.test/', 1500))
+    await tick()
+    stop()
+    expect(got).toEqual(['wss://a.test/', 'wss://b.test/'])
   })
 
   // the /monitors/ "use" choice (preference monitors.selected) decides whose reports the live layer reads
@@ -50,43 +123,27 @@ describe('live merge', () => {
     expect(liveAuthors(undefined, [])).toEqual([])
 
     const rt = createRuntime(null)
-    ;(rt.eventStore as unknown as { verifyEvent: () => boolean }).verifyEvent = () => true
-    const asked: unknown[] = []
-    const fake = { pipe: () => ({ subscribe: () => ({ unsubscribe: () => {} }) }) }
-    ;(rt.pool as unknown as { subscription: (r: string[], f: unknown) => unknown }).subscription = (_, f) => (
-      asked.push(f),
-      fake
-    )
+    const pool = fakePool(rt)
+    const mine = getPublicKey(sk)
     const got: string[] = []
     const stop = startLive(
       rt,
       ['wss://x.test'],
       (p) => got.push(...p.map((x) => x.url)),
       () => 1000,
-      liveAuthors([a], NOSTR_WATCH_MONITORS),
+      [mine],
+      undefined,
+      5,
     )
-    expect(asked).toEqual([{ kinds: [30166], since: 1000, authors: [a] }])
-    const report = (pubkey: string, d: string, i: number): NostrEvent => ({
-      id: String(i).repeat(64).slice(0, 64),
-      pubkey,
-      created_at: 1001,
-      kind: 30166,
-      tags: [
-        ['d', d],
-        ['rtt-open', '100'],
-      ],
-      content: '',
-      sig: '0'.repeat(128),
-    })
-    rt.eventStore.add(report(b, 'wss://other.test/', 1))
-    rt.eventStore.add(report(a, 'wss://mine.test/', 2))
-    await new Promise((r) => setTimeout(r, 50))
+    expect(pool.asked).toEqual([{ kinds: [30166], since: 1000, authors: [mine] }])
+    pool.emit(report('wss://other.test/', 1001, other))
+    pool.emit(report('wss://mine.test/'))
+    await tick()
     stop()
-    expect(got).toContain('wss://mine.test/')
-    expect(got).not.toContain('wss://other.test/')
+    expect(got).toEqual(['wss://mine.test/'])
 
     // no choice and no defaults: every monitor
-    asked.length = 0
+    pool.asked.length = 0
     startLive(
       rt,
       ['wss://x.test'],
@@ -94,6 +151,6 @@ describe('live merge', () => {
       () => 1000,
       liveAuthors([], []),
     )()
-    expect(asked).toEqual([{ kinds: [30166], since: 1000 }])
+    expect(pool.asked).toEqual([{ kinds: [30166], since: 1000 }])
   })
 })

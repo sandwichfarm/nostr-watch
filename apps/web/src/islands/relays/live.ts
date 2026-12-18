@@ -1,7 +1,6 @@
 // Live layer for the relays views: NIP-66 30166 events from the shared runtime, merged over snapshot rows.
 // Events stay in the applesauce EventStore; only derived plain rows reach Svelte state.
-import { onlyEvents } from 'applesauce-relay/operators'
-import { mapEventsToStore } from 'applesauce-core'
+import { verifyEvent, type NostrEvent } from 'applesauce-core/helpers'
 import type { Runtime } from '../../runtime/store.ts'
 import { KIND_DISCOVERY, patchesFrom30166 } from '../../sources/nip66.ts'
 import { relayKey, type RelayPatch } from '../../sources/contract.ts'
@@ -44,9 +43,13 @@ export function mergePatch(
 export const byKey = (rows: SnapshotRelay[]) => new Map(rows.map((r) => [relayKey(r.url), r]))
 
 /**
- * Subscribe the shared pool to new 30166 reports and feed them through the shared store.
- * `onPatches` receives patches derived from the store timeline (never raw events in component state).
+ * Subscribe the shared pool to new 30166 reports. Each verified report is stored in the shared store (best effort)
+ * and, batched over `batchMs`, turned into patches for `onPatches` (never raw events in component state).
  * `authors` are the monitors to read (sources/monitors.ts › liveAuthors); empty reads every monitor.
+ *
+ * The patches come from the subscription itself, not from a store timeline: with the OPFS store every timeline
+ * read is a round trip to the storage worker, which the snapshot backfill keeps busy, and a timed-out read ended
+ * the timeline for good, so no live report reached the rows.
  */
 export function startLive(
   rt: Runtime,
@@ -55,21 +58,40 @@ export function startLive(
   now: () => number = () => Math.floor(Date.now() / 1000),
   authors: readonly string[] = [],
   judge?: () => Judge,
+  batchMs = 100,
 ): () => void {
   const subs: { unsubscribe(): void }[] = []
   const since = now()
   const filter = { kinds: [KIND_DISCOVERY], since, ...(authors.length ? { authors: [...authors] } : {}) }
+  const only = authors.length ? new Set(authors) : null
+  const seen = new Set<string>()
+  let batch: NostrEvent[] = []
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    timer = undefined
+    const events = batch
+    batch = []
+    if (events.length) onPatches(patchesFrom30166(events, now(), judge?.()))
+  }
   subs.push({ unsubscribe: watchNip66(rt.pool, relays) }) // source health for /sources/ and the status bar
   subs.push(
-    rt.pool
-      .subscription(relays, filter)
-      .pipe(onlyEvents(), mapEventsToStore(rt.eventStore))
-      .subscribe({ error: () => {} }),
-  )
-  subs.push(
-    rt.eventStore.timeline(filter).subscribe((events) => {
-      if (events.length) onPatches(patchesFrom30166(events, now(), judge?.()))
+    rt.pool.subscription(relays, filter).subscribe({
+      next: (e: NostrEvent | string) => {
+        // the stream also carries "EOSE"; the relays filter by author, a stray report is dropped here as well
+        if (typeof e !== 'object' || e.kind !== KIND_DISCOVERY || seen.has(e.id)) return
+        if ((only && !only.has(e.pubkey)) || !verifyEvent(e)) return
+        seen.add(e.id)
+        void Promise.resolve()
+          .then(() => rt.eventStore.add(e))
+          .catch(() => {})
+        batch.push(e)
+        timer ??= setTimeout(flush, batchMs)
+      },
+      error: () => {},
     }),
   )
-  return () => subs.forEach((s) => s.unsubscribe())
+  return () => {
+    subs.forEach((s) => s.unsubscribe())
+    clearTimeout(timer)
+  }
 }

@@ -2,7 +2,10 @@
 // into six fixed `.ev` rows; this module, loaded at idle, subscribes the shared pool to new NIP-66 30166 reports
 // from the live monitors and writes each verified report into the top row, moving the others down. The rows are
 // reused (text and attributes rewritten), so nothing is inserted or removed and nothing below the strip moves.
-// `pause` stops new reports from entering, as in the mockup; `resume` lets them in again.
+// Reports enter at most one per PACE_MS, the mockup's live tick: a monitor publishes its reports in bursts, and a
+// burst written straight through would churn the rows faster than they can be read. Only the newest pending reports
+// are kept (as many as there are rows). `pause` stops new reports from entering, as in the mockup, and drops the
+// pending ones; `resume` lets them in again.
 import type { NostrEvent } from 'applesauce-core/helpers'
 import { verifyEvent } from 'applesauce-core/helpers/event'
 import { getRuntime, type Runtime } from '../runtime/store.ts'
@@ -16,6 +19,8 @@ import { prefs } from '../prefs/index.ts'
 import { TEST_OVERRIDES, testRelayOverride } from '../islands/relay/test-overrides.ts'
 
 const HEX = /^[0-9a-f]{64}$/
+/** One new row per tick at most (mockups js/shell.js › startLive: 1700 ms). */
+export const PACE_MS = 1700
 
 /** `data-names`: a JSON object of monitor pubkey → name; anything malformed is dropped. */
 export function parseNames(raw: string | undefined): Map<string, string> {
@@ -96,15 +101,20 @@ export function wireStrip(
   host: HTMLElement,
   rt: () => Runtime = getRuntime,
   now: () => number = () => Math.floor(Date.now() / 1000),
+  paceMs = PACE_MS,
 ): () => void {
   if (host.dataset.wired) return () => {}
   host.dataset.wired = 'on'
   const rows = [...host.querySelectorAll<HTMLElement>('.livefeed > .ev')]
   const entries = rows.map(readRow)
   let paused = false
+  const queue: FeedEntry[] = []
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let last = -Infinity
   const btn = host.querySelector<HTMLButtonElement>('[data-live-pause]')
   const onPause = () => {
     paused = !paused
+    if (paused) queue.length = 0
     btn?.setAttribute('aria-pressed', String(paused))
     if (btn) btn.textContent = paused ? 'resume' : 'pause'
   }
@@ -123,6 +133,36 @@ export function wireStrip(
     enabled: () => p.get('motion.flash') !== 'off',
   })
   const seen = new Set<string>()
+  const show = (entry: FeedEntry) => {
+    entries.unshift(entry)
+    entries.length = rows.length
+    rows.forEach((r, i) => {
+      const en = entries[i]
+      if (en) {
+        paintRow(r, en)
+        r.dataset.url = en.url
+        r.dataset.at = String(en.at)
+      }
+    })
+    document.documentElement.dataset.liveAt = String(entry.at)
+    flasher.flash(rows[0]!)
+    last = Date.now()
+  }
+  const pump = () => {
+    timer = undefined
+    const next = queue.shift()
+    if (!next) return
+    show(next)
+    if (queue.length) timer = setTimeout(pump, paceMs)
+  }
+  const enqueue = (entry: FeedEntry) => {
+    queue.push(entry)
+    if (queue.length > rows.length) queue.splice(0, queue.length - rows.length)
+    if (timer !== undefined) return
+    const wait = last + paceMs - Date.now()
+    if (wait <= 0) pump()
+    else timer = setTimeout(pump, wait)
+  }
   const runtime = rt()
   const sub = runtime.pool
     .subscription(relays, {
@@ -132,31 +172,22 @@ export function wireStrip(
     })
     .subscribe({
       next: (e: NostrEvent) => {
-        if (paused || seen.has(e.id) || !verifyEvent(e)) return
+        // the relays filter by author too; a report from a monitor the visitor didn't choose is dropped here as well
+        if (paused || seen.has(e.id) || (authors.length && !authors.includes(e.pubkey))) return
+        if (!verifyEvent(e)) return
         seen.add(e.id)
         void Promise.resolve()
           .then(() => runtime.eventStore.add(e))
           .catch(() => {})
         const entry = entryOf(e, names, now())
-        if (!entry) return
-        entries.unshift(entry)
-        entries.length = rows.length
-        rows.forEach((r, i) => {
-          const en = entries[i]
-          if (en) {
-            paintRow(r, en)
-            r.dataset.url = en.url
-            r.dataset.at = String(en.at)
-          }
-        })
-        document.documentElement.dataset.liveAt = String(entry.at)
-        flasher.flash(rows[0]!)
+        if (entry) enqueue(entry)
       },
       error: () => {},
     })
   host.dataset.liveReady = 'on'
   return () => {
     sub.unsubscribe()
+    clearTimeout(timer)
     stopBtn()
     delete host.dataset.wired
     delete host.dataset.liveReady

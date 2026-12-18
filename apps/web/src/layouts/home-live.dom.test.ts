@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { finalizeEvent, generateSecretKey, getPublicKey, type NostrEvent } from 'applesauce-core/helpers'
 import { entryOf, installHomeLive, paintRow, parseNames, relaysOf, wireStrip } from './home-live.ts'
 import type { Runtime } from '../runtime/store.ts'
@@ -23,8 +23,8 @@ const report = (relay: string, open: number, at: number, kind = 30166): NostrEve
 const row = (url: string, at: number, host: string, open: string, seen: string) =>
   `<div class="ev" data-url="${url}" data-at="${at}"><span class="muted num">x</span><a class="ellipsis rc host" href="#">${host}</a><span class="state online">online</span><span class="num">${open}</span><span class="muted ellipsis hide-sm">${seen}</span></div>`
 
-function page(live = 'wss://nip66.example/') {
-  document.body.innerHTML = `<section data-home-live data-live="${live}" data-names='{"${me}":"amsterdam"}'>
+function page(live = 'wss://nip66.example/', monitors = '') {
+  document.body.innerHTML = `<section data-home-live data-live="${live}" data-monitors="${monitors}" data-names='{"${me}":"amsterdam"}'>
     <button type="button" aria-pressed="false" data-live-pause>pause</button>
     <div class="livefeed">${row('wss://a.example/', 30, 'a.example', '100 ms', 'seen by x, y')}${row('wss://b.example/', 20, 'b.example', '—', '')}${row('wss://c.example/', 10, 'c.example', '3 ms', '')}</div>
   </section>`
@@ -127,7 +127,8 @@ describe('home live strip', () => {
       el,
       () => rt,
       () => 5000,
-    )
+      0,
+    ) // no pacing here
     expect(el.dataset.liveReady).toBe('on')
     expect(seen.relays).toEqual(['wss://nip66.example/'])
     expect(seen.filter).toMatchObject({ kinds: [30166], since: 5000 })
@@ -174,6 +175,56 @@ describe('home live strip', () => {
     expect(el.dataset.liveReady).toBeUndefined()
     btn.click()
     expect(btn.textContent).toBe('pause') // the listener is gone
+  })
+
+  it('lets one report in per tick, keeps only the newest pending ones, and drops them on pause', () => {
+    vi.useFakeTimers()
+    try {
+      const el = page('wss://nip66.example/', 'a'.repeat(64))
+      const { rt, seen } = fakeRuntime()
+      // only the chosen monitors' reports are read: this key isn't one of them
+      wireStrip(
+        el,
+        () => rt,
+        () => 5000,
+        1000,
+      )
+      seen.next!(report('wss://other-monitor.example/', 1, 5001))
+      expect(hosts()[0]).toBe('a.example')
+      document.body.innerHTML = ''
+      const el2 = page('wss://nip66.example/', me)
+      const f = fakeRuntime()
+      const stop = wireStrip(
+        el2,
+        () => f.rt,
+        () => 5000,
+        1000,
+      )
+      f.seen.next!(report('wss://r1.example/', 1, 5001))
+      expect(hosts()[0]).toBe('r1.example') // the first enters at once
+      for (const [i, h] of ['r2', 'r3', 'r4', 'r5'].entries())
+        f.seen.next!(report(`wss://${h}.example/`, 1, 5002 + i))
+      expect(hosts()[0]).toBe('r1.example')
+      vi.advanceTimersByTime(1000)
+      // three rows: only the three newest pending reports are kept (r3, r4, r5), one per tick
+      expect(hosts()[0]).toBe('r3.example')
+      vi.advanceTimersByTime(1000)
+      expect(hosts()[0]).toBe('r4.example')
+      // pause drops what is pending
+      el2.querySelector<HTMLButtonElement>('[data-live-pause]')!.click()
+      vi.advanceTimersByTime(5000)
+      expect(hosts()).toEqual(['r4.example', 'r3.example', 'r1.example'])
+      el2.querySelector<HTMLButtonElement>('[data-live-pause]')!.click()
+      f.seen.next!(report('wss://r6.example/', 1, 5010))
+      expect(hosts()[0]).toBe('r6.example') // the last row entered over a tick ago: at once
+      f.seen.next!(report('wss://r7.example/', 1, 5011))
+      expect(hosts()[0]).toBe('r6.example') // within the tick: it waits
+      vi.advanceTimersByTime(1000)
+      expect(hosts()[0]).toBe('r7.example')
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('wires only the pause button when live data is off', () => {

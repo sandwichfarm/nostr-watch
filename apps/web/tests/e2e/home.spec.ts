@@ -15,6 +15,15 @@ const now = () => Math.floor(Date.now() / 1000)
 test('the live strip shows the snapshot’s newest reports, takes each new report on top, and pauses', async ({
   page,
 }) => {
+  // the strip reads the chosen monitors only: learn the mock monitor's key from a back-dated report (never replayed to
+  // the live subscription, which starts now) and choose it, as the /monitors/ use column does
+  const monitor = relay.push30166('wss://probe.example/', { open: 1, read: 1, write: 1 }, now() - 3600).pubkey
+  await page.addInitScript((pk) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'monitors.selected': [pk] }))
+      sessionStorage.setItem('seeded', '1')
+    }
+  }, monitor)
   await page.goto(`/?nw-test-relay=${encodeURIComponent(relay.url)}`)
   const strip = page.locator('[data-home-live]')
   const rows = strip.locator('.livefeed > .ev')
@@ -22,7 +31,15 @@ test('the live strip shows the snapshot’s newest reports, takes each new repor
   await expect(rows).toHaveCount(6)
   await expect(rows.first().locator('a.host')).toHaveAttribute('href', /^\/relays\/wss?\//)
   await expect(rows.first()).toContainText(/^\d\d:\d\d:\d\d/)
-  const box = await strip.boundingBox()
+  // layout boxes (offsets, which the enter animation's transforms don't touch): the strip and the row below it
+  const layout = () =>
+    page.evaluate(() =>
+      ['[data-home-live]', '.grid-2.pair'].map((sel) => {
+        const el = document.querySelector<HTMLElement>(sel)!
+        return [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]
+      }),
+    )
+  const box = await layout()
 
   await expect(strip).toHaveAttribute('data-live-ready', 'on')
   await relay.subscribed(30166)
@@ -34,7 +51,7 @@ test('the live strip shows the snapshot’s newest reports, takes each new repor
   await expect(rows.first().locator('.state')).toHaveText('online')
   await expect(rows).toHaveCount(6)
   // rows are rewritten in place: the strip doesn't grow or move
-  expect(await strip.boundingBox()).toEqual(box)
+  expect(await layout()).toEqual(box)
 
   const pause = strip.getByRole('button', { name: 'pause' })
   await pause.click()

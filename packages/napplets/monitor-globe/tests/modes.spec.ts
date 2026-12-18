@@ -68,26 +68,46 @@ test('everything the user does is there after a reload', async ({ page }) => {
   await shot(page, 'persist-after');
 });
 
-test('where the globe was dragged to is there after a reload', async ({ page }) => {
-  let n = await start(page);
-  await n.frame.getByTestId('pause').click();
+/** The middle of the canvas, in the page. */
+async function middle(n: Opened): Promise<[number, number]> {
   const box = (await globe(n).boundingBox())!;
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  const picture = () => globe(n).evaluate((c: HTMLCanvasElement) => c.toDataURL());
-  await page.waitForTimeout(4000); // what is in flight lands and fades from the arcs
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
+test('where the globe was dragged to is there after a reload', async ({ page }) => {
+  // flat and zoomed in, a drag moves the map with the pointer: the centred monitor's beacon goes as far
+  const config = { projection: 'flat', zoom: 4, rotation: 0, paused: true };
+  let n = await start(page, { config });
+  const tip = n.frame.getByTestId('tip');
+  const [x, y] = await middle(n);
   await page.mouse.move(x, y);
+  await expect(tip).toBeVisible();
+  const name = await tip.textContent();
   await page.mouse.down();
-  await page.mouse.move(x - 160, y + 40, { steps: 5 });
+  await page.mouse.move(x - 160, y - 60, { steps: 5 });
   await page.mouse.up();
   await settle(page);
-  const view = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes('monitor-globe:view')).map(([, v]) => v));
-  const before = await view();
-  expect(before).toHaveLength(1);
-  expect((await picture()).length).toBeGreaterThan(1000);
-  n = await start(page);
-  await settle(page);
-  expect(await view()).toEqual(before);
+  n = await start(page, { config });
+  await page.mouse.move(x, y);
+  await expect(n.frame.getByTestId('tip')).toBeHidden();
+  await page.mouse.move(x - 160, y - 60);
+  await expect(n.frame.getByTestId('tip')).toHaveText(name!);
 });
+
+for (const projection of ['globe', 'flat']) {
+  test(`a beacon on the ${projection} is hovered and clicked`, async ({ page }) => {
+    const [a, b] = await beacons(await start(page));
+    const n = await start(page, { config: { mode: 'many', monitors: `${a},${b}`, projection, zoom: 4, rotation: 0, paused: true } });
+    expect(await shownIn(n)).toEqual([a, b]);
+    const [x, y] = await middle(n);
+    await page.mouse.move(x, y);
+    await expect(n.frame.getByTestId('tip')).toBeVisible();
+    await page.mouse.click(x, y); // the first is at the centre: a click takes it away, another brings it back
+    await expect(chip(n)).toHaveAttribute('data-monitors', b);
+    await page.mouse.click(x, y);
+    await expect(chip(n)).toHaveAttribute('data-monitors', `${b},${a}`);
+  });
+}
 
 test.describe('NAP-CONFIG', () => {
   test('starts the napplet: relays-list hide, mode, projection, zoom', async ({ page }) => {
@@ -284,22 +304,22 @@ test.describe('the globe unrolls', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const n = await start(page, { config: { 'relays-list': 'hide', rotation: 0 } });
     await page.waitForTimeout(2500);
-    await n.frame.getByTestId('projections').getByText('flat').click();
-    const seen: number[] = [];
-    for (let i = 0; i < 60; i++) {
-      const f = Number(await globe(n).getAttribute('data-flatness'));
-      const step = [0.15, 0.5, 0.85].findIndex((at) => Math.abs(f - at) < 0.13);
-      if (step >= 0 && !seen.includes(step)) {
-        seen.push(step);
-        await shot(page, `unroll-${step + 1}`);
+    const seen = new Set<number>();
+    // there and back until every stage was caught: a screenshot can take longer than a stage lasts
+    for (let round = 0; round < 6 && (round < 2 || seen.size < 3); round++) {
+      const to = round % 2 ? '0' : '1';
+      await n.frame.getByTestId('projections').getByText(to === '1' ? 'flat' : '3D').click();
+      for (;;) {
+        const at = (await globe(n).getAttribute('data-flatness'))!;
+        const stage = [0.15, 0.5, 0.85].findIndex((s) => Math.abs(Number(at) - s) < 0.13);
+        if (stage >= 0 && !seen.has(stage)) {
+          seen.add(stage);
+          await shot(page, `unroll-${stage + 1}`);
+        }
+        if (at === to) break;
       }
-      if (f === 1) break;
-      await page.waitForTimeout(15);
     }
-    await expect(globe(n)).toHaveAttribute('data-flatness', '1');
-    expect(seen.length).toBeGreaterThan(0);
-    await n.frame.getByTestId('projections').getByText('3D').click();
-    await expect(globe(n)).toHaveAttribute('data-flatness', '0');
+    expect([...seen].sort()).toEqual([0, 1, 2]);
   });
 });
 

@@ -498,7 +498,8 @@ function obey({ monitor, monitors: wanted, settings, ignored }: Command): void {
   const here = asked.filter((p) => geoAll.has(p));
   const problems = asked.filter((p) => !geoAll.has(p)).map((p) => (monitors.some((m) => m.pubkey === p) ? `monitor ${displayName(p)} publishes no location, so it has no beacon` : `no announcement from monitor ${displayName(p)}`));
   if (ignored.length) problems.push(`not understood: ${ignored.join(', ')}`);
-  const next = { ...settings };
+  // only what it changes: a setting left as it was is not the user's yet
+  const next = Object.fromEntries(Object.entries(settings).filter(([key, value]) => now[key as keyof Settings] !== value));
   if (asked.length && !here.length) {
     // the mode and layer were to show monitors that can't be shown
     delete next.mode;

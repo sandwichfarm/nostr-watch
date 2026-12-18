@@ -25,7 +25,7 @@
 .mg.no-texture::after { content: none !important; }
 .mg-hint { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .mg .tb .grow { flex: 1 1 0; }
-.mg .btn[aria-pressed='true'][data-testid='list-toggle'] { color: var(--primary); }
+.mg .btn[aria-pressed='true'][data-testid='list-toggle'] { color: var(--primary-text); }
 
 /* the monitor shown, and the picker it opens */
 .mg-chosen { position: relative; background: none; cursor: pointer; flex: 0 1 auto; max-width: 260px; font: inherit; }

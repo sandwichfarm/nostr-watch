@@ -6,6 +6,7 @@
   import { applyPrefsToRoot, defaults, prefs, SOURCES, type PrefKey } from '../../prefs/index.ts'
   import { DEFAULT_SKIN, SKINS, ensureSkinCss } from '../../styles/skins.ts'
   import { readSlot, writeSlot, isNapplet, type NappletName } from '../../napplets/policy.ts'
+  import { SPEEDS, SPEED_MS, factorLabel, speedFactor } from '../../motion/speed.ts'
   import {
     NAPPLET_ROW,
     SOURCE_ROW,
@@ -29,6 +30,21 @@
       ? (values['nip66.freshness'] as number)
       : (DEF['nip66.freshness'] as number)
   const bumpFreshness = (dir: -1 | 1) => set('nip66.freshness', stepValue(freshness(), dir, 1, 2, 0.05))
+  const speedMs = () =>
+    typeof values['motion.speedMs'] === 'number'
+      ? (values['motion.speedMs'] as number)
+      : (DEF['motion.speedMs'] as number)
+  // the custom value as typed: saved only when it is a whole number of ms within the bounds
+  let msText = $state<string | null>(null)
+  const msInvalid = $derived(msText !== null && !validMs(msText))
+  function validMs(t: string) {
+    const n = Number(t)
+    return t.trim() !== '' && Number.isInteger(n) && n >= SPEED_MS.min && n <= SPEED_MS.max
+  }
+  const typeMs = (t: string) => {
+    msText = t
+    if (validMs(t)) set('motion.speedMs', Number(t))
+  }
   const HOME_SLOT = 'home'
   const ls = () => {
     try {
@@ -72,6 +88,8 @@
         differs(values['sources.enabled'], DEF['sources.enabled'])
       )
     if (r.kind === 'stepper') return differs(freshness(), DEF[r.key])
+    if (r.kind === 'speed')
+      return differs(values[r.key], DEF[r.key]) || differs(values['motion.speedMs'], DEF['motion.speedMs'])
     return differs(values[r.key], DEF[r.key])
   }
   const choose = (name: string) => {
@@ -82,6 +100,10 @@
   const reset = (r: PanelRow) => {
     if (r.key === NAPPLET_ROW) return choose('monitor-map')
     if (r.kind === 'sources') store.reset('sources.enabled' as PrefKey)
+    if (r.kind === 'speed') {
+      store.reset('motion.speedMs' as PrefKey)
+      msText = null
+    }
     store.reset(r.key as PrefKey)
     applyPrefsToRoot(store)
   }
@@ -203,6 +225,49 @@
                 >
               </div>
               {#if note}<div class="muted sub" data-freshness-note>{note}</div>{/if}
+            {:else if r.kind === 'speed'}
+              {@const custom = values[r.key] === 'custom'}
+              <div class="speed-ctl">
+                <div class="seg-ctl" role="group" aria-labelledby={lbl}>
+                  {#each r.options ?? [] as [v, label] (v)}
+                    <button
+                      type="button"
+                      aria-pressed={values[r.key] === v}
+                      title={v in SPEEDS
+                        ? `${SPEEDS[v as keyof typeof SPEEDS]}× the normal duration`
+                        : 'a duration in ms'}
+                      onclick={() => set(r.key, v)}>{label}</button
+                    >
+                  {/each}
+                </div>
+                {#if custom}
+                  <label class="ms-field" class:bad={msInvalid}
+                    ><input
+                      type="number"
+                      inputmode="numeric"
+                      min={SPEED_MS.min}
+                      max={SPEED_MS.max}
+                      step="1"
+                      value={msText ?? String(speedMs())}
+                      aria-label="custom speed: one block's arrival in ms"
+                      aria-invalid={msInvalid}
+                      aria-describedby={`${lbl}-ms`}
+                      oninput={(e) => typeMs(e.currentTarget.value)}
+                      onblur={() => (msText = null)}
+                    /><span aria-hidden="true">ms</span></label
+                  >
+                  <output class="num" data-speed-factor aria-live="polite"
+                    >= {factorLabel(speedFactor('custom', speedMs()))}</output
+                  >
+                {/if}
+              </div>
+              {#if custom}
+                <div class="muted sub" id={`${lbl}-ms`} class:warn={msInvalid}>
+                  {msInvalid
+                    ? `a whole number from ${SPEED_MS.min} to ${SPEED_MS.max} ms; still using ${speedMs()} ms`
+                    : `custom: ${SPEED_MS.min}–${SPEED_MS.max} ms, 500 is normal`}
+                </div>
+              {/if}
             {:else}
               <div
                 class="seg-ctl"
@@ -244,6 +309,53 @@
     color: var(--text);
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
+  }
+  /* the speed presets, then the custom value in ms and its multiplier (the mockups' search-field box) */
+  .speed-ctl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .ms-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: var(--control-h);
+    box-sizing: border-box;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .ms-field:focus-within {
+    outline: 2px solid var(--live);
+    outline-offset: -2px;
+  }
+  .ms-field.bad {
+    border-color: var(--bad);
+  }
+  .ms-field input {
+    all: unset;
+    width: 5ch;
+    text-align: right;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+    appearance: textfield;
+  }
+  .ms-field input::-webkit-inner-spin-button,
+  .ms-field input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  .speed-ctl output {
+    font-size: 12px;
+    color: var(--fg);
+  }
+  .sub.warn {
+    color: var(--warn-text);
   }
   .seg-ctl.inactive output {
     color: var(--muted);

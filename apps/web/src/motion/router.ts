@@ -27,6 +27,7 @@ import type { Gsap } from './gsap'
 import { EASE, TIME, type Dir } from './tokens'
 import { lateralEnter, lateralExit, lateralParts, lateralSign } from './lateral'
 import { keepRootAttrs } from './carry'
+import { scaled } from './speed'
 
 type Timeline = ReturnType<Gsap['timeline']>
 type Child = {
@@ -52,6 +53,8 @@ export type RouterDeps = {
   doc?: Document
   mode: () => Mode
   concept?: () => Concept
+  /** the speed preference's duration multiplier (speed.ts › speedFactor), read at each navigation */
+  speed?: () => number
   loadG: () => Promise<Gsap>
   geo?: Geometry
   now?: () => number
@@ -161,6 +164,12 @@ export function installChoreoRouter(deps: RouterDeps) {
   const later = deps.later ?? ((fn, ms) => setTimeout(fn, ms))
   const sel = deps.mainSelector ?? 'main'
   const concept = deps.concept ?? (() => 'cascade' as Concept)
+  const speed = () => {
+    const f = deps.speed?.() ?? 1
+    return f > 0 && Number.isFinite(f) ? f : 1
+  }
+  /** the ghost's and the hold's hard cap, in ms: longer when the speed setting stretches the timelines */
+  const capMs = () => scaled(TIME.ghostMax, Math.max(1, speed())) * 1000
   type Ghost = {
     el: HTMLElement
     tl: Timeline | null
@@ -221,7 +230,7 @@ export function installChoreoRouter(deps: RouterDeps) {
       },
     }
     held = h
-    later(h.release, TIME.ghostMax * 1000) // whatever happens, never leave the page hidden
+    later(h.release, capMs()) // whatever happens, never leave the page hidden
   }
 
   const onPrep = (ev: Event) => {
@@ -248,7 +257,7 @@ export function installChoreoRouter(deps: RouterDeps) {
         freeze(old, r, geo.viewport().h)
         if (m === 'full' && slide) {
           // the shared head stays on screen until the swap, so the tab strip never blinks
-          const tl = lateralExit(G, old, slide)
+          const tl = lateralExit(G, old, slide, speed())
           const g: Ghost = { el: old, tl, startedAt: now() }
           ghost = g
           tl.eventCallback('onComplete', () => {
@@ -260,7 +269,7 @@ export function installChoreoRouter(deps: RouterDeps) {
         } else if (m === 'full') {
           const c = concept()
           band = c === 'scan' ? ensureBand(doc) : null
-          const tl = exitTimeline(G, old, { dir, concept: c, geo, origin, band })
+          const tl = exitTimeline(G, old, { dir, concept: c, geo, origin, band, speed: speed() })
           ghost = { el: old, tl, startedAt: now() }
           // a mirrored exit plays the enter backwards; scan and deal have their own exits, played forward
           const mirror = isMirror(tl)
@@ -279,7 +288,7 @@ export function installChoreoRouter(deps: RouterDeps) {
             onComplete: () => ghost?.el === old && dropGhost(G),
           })
         }
-        later(() => ghost?.el === old && dropGhost(G), TIME.ghostMax * 1000)
+        later(() => ghost?.el === old && dropGhost(G), capMs())
       }
       await orig()
     }
@@ -350,10 +359,11 @@ export function installChoreoRouter(deps: RouterDeps) {
       return
     }
     const c = concept()
+    const sp = speed()
     const build = () =>
       slide
-        ? lateralEnter(G, main, slide)
-        : enterTimeline(G, main, { dir, concept: c, geo, origin: navigated ? origin : null })
+        ? lateralEnter(G, main, slide, sp)
+        : enterTimeline(G, main, { dir, concept: c, geo, origin: navigated ? origin : null, speed: sp })
     unhold() // same task as the build below, which applies the hidden state: nothing paints in between
     const tl = build()
     track(tl)

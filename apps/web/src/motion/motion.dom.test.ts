@@ -844,3 +844,72 @@ describe('page transitions', () => {
     expect(band.hasAttribute('data-persist')).toBe(true)
   })
 })
+
+describe('animation speed (qol #15)', () => {
+  const nav = (type: string, extra: Record<string, unknown> = {}) => Object.assign(new Event(type), extra)
+  const run = async (mode: 'full' | 'reduced', speed: number) => {
+    page()
+    const G = fakeG()
+    const waits: number[] = []
+    const r = installChoreoRouter({
+      mode: () => mode,
+      speed: () => speed,
+      loadG: async () => G,
+      geo: geo(),
+      now: () => 0,
+      later: (_fn, ms) => waits.push(ms),
+    })
+    const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const exit = G.made.at(-1)
+    const swap = nav('astro:before-swap', {
+      swap: () => {
+        document.body.innerHTML = '<main><h1>Next</h1><p>new</p><p>more</p></main>'
+      },
+    })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
+    document.dispatchEvent(nav('astro:page-load'))
+    await vi.waitFor(() => expect(mode === 'full' ? G.delayedCall : G.fromTo).toHaveBeenCalled())
+    r.uninstall()
+    return { G, exit, enter: G.made.at(-1), waits }
+  }
+  it('scales the exit and the enter as one time scale, and stretches the hard caps', async () => {
+    const slow = await run('full', 2)
+    expect(slow.exit!.timeScale()).toBeCloseTo(TIME.exitScale / 2)
+    expect(slow.enter!.timeScale()).toBeCloseTo(0.5)
+    expect(slow.waits).toContain(TIME.ghostMax * 2000)
+    // the enter still starts at its share of the (now longer) exit, in real seconds
+    expect(slow.G.delayedCall.mock.calls.at(-1)![0]).toBeCloseTo((1 / (TIME.exitScale / 2)) * 0.5)
+    const fast = await run('full', 0.5)
+    expect(fast.exit!.timeScale()).toBeCloseTo(TIME.exitScale * 2)
+    expect(fast.enter!.timeScale()).toBeCloseTo(2)
+    // never shorter than the normal cap: a fast setting must not cut a slow page short
+    expect(fast.waits).toContain(TIME.ghostMax * 1000)
+    const normal = await run('full', 1)
+    expect(normal.exit!.timeScale()).toBeCloseTo(TIME.exitScale)
+    expect(normal.enter!.timeScale()).toBe(1)
+  })
+  it('reduced motion wins: its short fade is not scaled', async () => {
+    const r = await run('reduced', 2)
+    expect(r.G.fromTo).toHaveBeenCalledWith(
+      expect.anything(),
+      { opacity: 0 },
+      expect.objectContaining({ duration: TIME.reducedFade }),
+    )
+    expect(r.G.made).toEqual([])
+  })
+  it('a bad multiplier is normal speed; the lateral slide scales too', async () => {
+    const bad = await run('full', Number.NaN)
+    expect(bad.enter!.timeScale()).toBe(1)
+    const G = fakeG()
+    const main = document.createElement('main')
+    main.innerHTML = '<nav class="tabs"><a>a</a></nav><section>body</section>'
+    expect((lateralEnter(G, main, 1, 1.5) as unknown as FakeTl).timeScale()).toBeCloseTo(1 / 1.5)
+    expect((lateralExit(G, main, 1, 0.5) as unknown as FakeTl).timeScale()).toBe(2)
+    expect((enterTimeline(G, main, { geo: geo(), speed: 2 }) as unknown as FakeTl).timeScale()).toBe(0.5)
+    const sc = exitTimeline(G, main, { geo: geo(), concept: 'scan', speed: 2 }) as unknown as FakeTl
+    expect(sc.timeScale()).toBe(0.5)
+  })
+})

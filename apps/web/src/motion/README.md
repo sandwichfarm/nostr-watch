@@ -42,6 +42,20 @@ How it works:
 - Reduced motion is a 140 ms fade; off is instant.
 - Keep `<ClientRouter />` with `transition:animate="none"` on `<main>`.
 
+## Speed (qol #15)
+
+`speed.ts`: the preference `motion.speed` (fastest 0.5×, faster 0.75×, normal 1×, slower 1.5×, slowest 2×, or
+custom: `motion.speedMs`, one block's arrival in ms, 500 = 1×, bounded 1–1500) is one duration multiplier.
+`installChoreoRouter({ speed })` reads it at each navigation, so a change applies without a reload.
+
+- Every timeline the router builds (enter, exit, lateral, a late island's sub-timeline through its parent) gets
+  the inverse as its GSAP time scale, so durations, staggers and overlaps scale together. A mirrored exit plays
+  at `TIME.exitScale × rate`; `exitSeconds` stays in real seconds.
+- The ghost's and the hold's hard caps (`TIME.ghostMax`) stretch with a slower setting, never shrink.
+- Not scaled: the reduced-motion fade, the interrupt fade and the live row flash (1 s, its own setting).
+  Reduced motion and "none" win.
+- The 1500 ms cap (not 3000): see the comment on `SPEED_MS`.
+
 ## Live flash (#13)
 
 ```ts

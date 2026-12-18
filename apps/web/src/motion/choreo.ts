@@ -4,6 +4,7 @@
 // construction (audit() lists any orphan). Exits are the enter built on the old page, played in reverse at 1.8×.
 import type { Gsap } from './gsap'
 import { CLEAR, EASE, ORDER, PRIM, ROLES, TIME, type Dir, type Role, type Vars } from './tokens'
+import { rateOf } from './speed'
 
 type Timeline = ReturnType<Gsap['timeline']>
 export type Geometry = {
@@ -336,6 +337,8 @@ type Opts = {
   keep?: Element | null
   origin?: Pt | null
   band?: Element | null
+  /** the speed preference's duration multiplier (speed.ts): the timeline's time scale is its inverse */
+  speed?: number
 }
 
 function visibleUnits(root: Element, geo: Geometry, keep?: Element | null) {
@@ -349,12 +352,13 @@ function visibleUnits(root: Element, geo: Geometry, keep?: Element | null) {
 export function enterTimeline(
   G: Gsap,
   root: Element,
-  { dir = 'lateral', concept = 'cascade', geo = domGeometry, origin }: Opts = {},
+  { dir = 'lateral', concept = 'cascade', geo = domGeometry, origin, speed = 1 }: Opts = {},
 ): Timeline {
   const tl = G.timeline({ paused: true })
   const def = CONCEPTS[concept] ?? CONCEPTS.cascade
   def.enter?.(tl, groupsOf(visibleUnits(root, geo), geo), { dir, origin, geo })
   if (def.enter) extras(tl, root, Math.min(0.3, tl.duration() * 0.5), geo)
+  if (speed !== 1) tl.timeScale(rateOf(speed))
   return tl
 }
 
@@ -409,17 +413,18 @@ export function extras(tl: Timeline, root: Element, at: number, geo: Geometry = 
 export function exitTimeline(
   G: Gsap,
   root: Element,
-  { dir = 'lateral', concept = 'cascade', geo = domGeometry, keep, origin, band }: Opts = {},
+  { dir = 'lateral', concept = 'cascade', geo = domGeometry, keep, origin, band, speed = 1 }: Opts = {},
 ): Timeline {
   const tl = G.timeline({ paused: true })
   const def = CONCEPTS[concept] ?? CONCEPTS.cascade
   const list = visibleUnits(root, geo, keep)
   if (def.exit) {
     def.exit(tl, list, { dir, origin, geo, band })
+    if (speed !== 1) tl.timeScale(rateOf(speed))
     return tl
   }
   def.enter?.(tl, groupsOf(list, geo), { dir, origin, geo })
-  tl.progress(1).timeScale(TIME.exitScale)
+  tl.progress(1).timeScale(TIME.exitScale * rateOf(speed))
   tl.data = 'mirror'
   return tl
 }

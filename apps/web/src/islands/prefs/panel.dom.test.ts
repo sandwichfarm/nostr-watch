@@ -253,4 +253,62 @@ describe('PrefsPanel › nip-66 freshness', () => {
     expect(prefs().importJson(json).applied).toContain('nip66.freshness')
     expect(prefs().get('nip66.freshness')).toBe(1)
   })
+
+  it('animation speed: five presets and a validated custom value in ms with its multiplier (qol #15)', async () => {
+    const { container } = render(PrefsPanel)
+    const r = row(container, 'motion.speed')
+    expect(r.querySelector('.lbl')!.textContent).toBe('animation speed')
+    const btns = [...r.querySelectorAll<HTMLButtonElement>('.seg-ctl button')]
+    expect(btns.map((b) => b.textContent)).toEqual([
+      'fastest',
+      'faster',
+      'normal',
+      'slower',
+      'slowest',
+      'custom',
+    ])
+    expect(btns.map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'true',
+      'false',
+      'false',
+      'false',
+    ])
+    expect(btns[0]!.title).toBe('0.5× the normal duration')
+    expect(r.querySelector('input')).toBeNull()
+    await fireEvent.click(btns[4]!)
+    expect(stored()['motion.speed']).toBe('slowest')
+    expect(visible(r.querySelector('.reset'))).toBe(true)
+
+    await fireEvent.click(btns[5]!)
+    const input = r.querySelector<HTMLInputElement>('input[type="number"]')!
+    const factor = () => r.querySelector('[data-speed-factor]')!.textContent
+    expect(input.value).toBe('500')
+    expect(factor()).toBe('= 1×')
+    await fireEvent.input(input, { target: { value: '800' } })
+    expect(stored()['motion.speedMs']).toBe(800)
+    expect(factor()).toBe('= 1.6×')
+    // out of bounds or not whole: shown as invalid, never saved
+    for (const bad of ['0', '1501', '12.5', '']) {
+      await fireEvent.input(input, { target: { value: bad } })
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(stored()['motion.speedMs']).toBe(800)
+    }
+    expect(r.querySelector('.sub.warn')!.textContent).toMatch(/1 to 1500 ms; still using 800 ms/)
+    await fireEvent.input(input, { target: { value: '1' } })
+    expect(factor()).toBe('= 0.002×')
+    expect(input.getAttribute('aria-invalid')).toBe('false')
+
+    const json = prefs().exportJson()
+    await fireEvent.click(r.querySelector<HTMLButtonElement>('.reset')!)
+    expect(prefs().get('motion.speed')).toBe('normal')
+    expect(prefs().get('motion.speedMs')).toBe(500)
+    expect(r.querySelector('input')).toBeNull()
+    expect(prefs().importJson(json).applied).toEqual(
+      expect.arrayContaining(['motion.speed', 'motion.speedMs']),
+    )
+    expect(prefs().get('motion.speed')).toBe('custom')
+    expect(prefs().get('motion.speedMs')).toBe(1)
+  })
 })

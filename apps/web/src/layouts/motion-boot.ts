@@ -2,11 +2,16 @@
 // navigation). Kept out of the initial module graph: it pulls the prefs store and the choreo timelines.
 import { audit, installChoreoRouter, loadGsap, type Concept, type Mode } from '../motion/index.ts'
 import { prefs } from '../prefs/index.ts'
+import { speedFactor } from '../motion/speed.ts'
+
+/** the speed preference as a duration multiplier, read at each navigation (a change applies without a reload) */
+const speedNow = () => speedFactor(prefs().get('motion.speed'), prefs().get('motion.speedMs'))
 
 export function installMotion() {
   const r = installChoreoRouter({
     mode: () => document.documentElement.dataset.motion as Mode,
     concept: () => prefs().get('motion.transitions') as Concept,
+    speed: speedNow,
     loadG: () => loadGsap(),
     listen: false,
   })
@@ -18,6 +23,7 @@ export function installMotion() {
       current: r.current,
       exiting: r.exiting,
       concept: () => prefs().get('motion.transitions'),
+      speed: speedNow,
       audit: (root: Element) => audit(root, r.current()!),
     }
   return r.handlers

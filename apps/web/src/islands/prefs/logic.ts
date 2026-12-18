@@ -1,7 +1,7 @@
 // Pure helpers behind the preferences UI and the status-bar source popover (one shared prefs store).
 
 /** A row of the preferences panel (mockups js/prefs.js › REGISTRY), backed by a registry key or the home slot. */
-export type RowKind = 'seg' | 'skin' | 'toggle' | 'sources' | 'monitors' | 'napplet' | 'stepper'
+export type RowKind = 'seg' | 'skin' | 'toggle' | 'sources' | 'monitors' | 'napplet' | 'stepper' | 'speed'
 export type PanelRow = {
   key: string
   label: string
@@ -19,9 +19,15 @@ export const NAPPLET_ROW = 'home.napplet'
 /**
  * Registry keys with no row of their own (the mockup has none for them): `sources.enabled` is the switch on each
  * source row; `monitors.minActive` is the monitors page's floor for automatic selection; `privacy.remoteImages` is
- * kept for imports, but the app loads no remote image anywhere (relay markers are drawn identicons).
+ * kept for imports, but the app loads no remote image anywhere (relay markers are drawn identicons);
+ * `motion.speedMs` is the speed row's custom value.
  */
-export const NO_ROW = ['sources.enabled', 'monitors.minActive', 'privacy.remoteImages'] as const
+export const NO_ROW = [
+  'sources.enabled',
+  'monitors.minActive',
+  'privacy.remoteImages',
+  'motion.speedMs',
+] as const
 
 export const PANEL: readonly PanelGroup[] = [
   {
@@ -160,6 +166,21 @@ export const PANEL: readonly PanelGroup[] = [
           ['deal', 'deal'],
           ['blocks', 'blocks'],
           ['none', 'none'],
+        ],
+      },
+      {
+        key: 'motion.speed',
+        label: 'animation speed',
+        desc: 'how fast page transitions and reveals play, fastest (0.5×) to slowest (2×). custom: how long one block takes to arrive, in ms (500 is normal). the update flash keeps its own 1 s.',
+        kind: 'speed',
+        wide: true,
+        options: [
+          ['fastest', 'fastest'],
+          ['faster', 'faster'],
+          ['normal', 'normal'],
+          ['slower', 'slower'],
+          ['slowest', 'slowest'],
+          ['custom', 'custom'],
         ],
       },
       {

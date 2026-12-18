@@ -11,6 +11,7 @@ import {
 } from './schema.ts'
 import { MULTIPLIER, ageOf, parseFrequency, relayLiveness, verdict } from '../domain/freshness.ts'
 import { deriveHistory } from './history.ts'
+import { relayInfo } from './relay-info.ts'
 
 const HEX64 = /^[0-9a-f]{64}$/
 const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz'
@@ -238,10 +239,12 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     reportedAt.set(key, new Map(es.map((e) => [e.pubkey, e.created_at])))
     const url = /^wss?:\/\/[^/?]+$/.test(key) ? `${key}/` : key
     let info: Record<string, unknown> = {}
+    let hasInfo = false
     try {
       const parsed: unknown = latest.content ? JSON.parse(latest.content) : {}
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
         info = parsed as Record<string, unknown>
+      hasInfo = Object.keys(info).length > 0
     } catch {
       /* malformed NIP-11 content is ignored */
     }
@@ -314,6 +317,7 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       seenBy: current.length,
       lastSeen: latest.created_at,
       state,
+      info: relayInfo(info, hasInfo, g),
     })
   }
 

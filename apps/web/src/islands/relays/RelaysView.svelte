@@ -11,7 +11,15 @@
     observeElementRect,
   } from '@tanstack/virtual-core'
   import type { RelayRow as SnapshotRelay } from '../../table/row.ts'
-  import { relayFields, COLUMNS, DEFAULT_COLUMNS, MOBILE_COLUMNS, columnByKey } from '../../table/fields.ts'
+  import {
+    relayFields,
+    COLUMNS,
+    COLUMN_GROUPS,
+    DEFAULT_COLUMNS,
+    MOBILE_COLUMNS,
+    columnByKey,
+    type Column,
+  } from '../../table/fields.ts'
   import { createEngine } from '../../table/engine.ts'
   import { OPS, OP_LABEL, countRules, isGroup, ruleText, type Group, type Rule } from '../../table/query.ts'
   import { decodeState, encodeState, type TableState, type View } from '../../table/url-state.ts'
@@ -901,28 +909,37 @@
         {#each colSets as s (s.id)}<option value={s.id}>{s.name}{s.builtin ? '' : ' ·'}</option>{/each}
       </select>
     </div>
+    {#snippet colRow(c: Column, on: boolean)}
+      <div class={['cp-row', !on && 'off']} data-col-key={c.key}>
+        <span class="grip" aria-hidden="true"></span>
+        <label class="row grow" title={c.title}
+          ><input
+            type="checkbox"
+            checked={on}
+            disabled={c.key === 'host'}
+            onchange={() => toggleCol(c.key)}
+          />{c.label}{#if c.unit}<span class="faint">{` ${c.unit}`}</span>{/if}</label
+        >
+        {#if on && c.key !== 'host'}
+          <div class="seg-ctl xs" role="group" aria-label={`${c.label} order`}>
+            <button aria-label="move left" title="move earlier" onclick={() => moveCol(c.key, -1)}>↑</button>
+            <button aria-label="move right" title="move later" onclick={() => moveCol(c.key, 1)}>↓</button>
+          </div>
+        {:else}<span></span>{/if}
+        <span></span>
+      </div>
+    {/snippet}
     <div class="cp-list">
-      {#each [...(st.cols ?? DEFAULT_COLUMNS).map((k) => columnByKey(k)!), ...COLUMNS.filter((c) => !(st.cols ?? DEFAULT_COLUMNS).includes(c.key))].filter(Boolean) as c (c.key)}
-        {@const on = (st.cols ?? DEFAULT_COLUMNS).includes(c.key)}
-        <div class={['cp-row', !on && 'off']}>
-          <span class="grip" aria-hidden="true"></span>
-          <label class="row grow"
-            ><input
-              type="checkbox"
-              checked={on}
-              disabled={c.key === 'host'}
-              onchange={() => toggleCol(c.key)}
-            />{c.label}{#if c.unit}<span class="faint">{` ${c.unit}`}</span>{/if}</label
-          >
-          {#if on && c.key !== 'host'}
-            <div class="seg-ctl xs" role="group" aria-label={`${c.label} order`}>
-              <button aria-label="move left" title="move earlier" onclick={() => moveCol(c.key, -1)}>↑</button
-              >
-              <button aria-label="move right" title="move later" onclick={() => moveCol(c.key, 1)}>↓</button>
-            </div>
-          {:else}<span></span>{/if}
-          <span></span>
-        </div>
+      <div class="cp-group px-label" role="presentation">shown</div>
+      {#each (st.cols ?? DEFAULT_COLUMNS).map((k) => columnByKey(k)!).filter(Boolean) as c (c.key)}
+        {@render colRow(c, true)}
+      {/each}
+      {#each COLUMN_GROUPS as g (g.key)}
+        {@const off = g.columns.filter((c) => !(st.cols ?? DEFAULT_COLUMNS).includes(c.key))}
+        {#if off.length}
+          <div class="cp-group px-label" role="presentation" data-group={g.key}>{g.label}</div>
+          {#each off as c (c.key)}{@render colRow(c, false)}{/each}
+        {/if}
       {/each}
     </div>
     <div class="pop-foot">
@@ -1056,6 +1073,8 @@
                       {:else if c.key === 'uptime'}<UptimeCell pct={r.uptime30d} days={r.uptimeDays} />
                       {:else if c.key === 'seen'}{r.seenBy}/{pool}
                       {:else if c.key === 'last'}{ago(r.lastSeen)}
+                      {:else if c.fmt?.(r) != null}{c.fmt(r)}{#if c.unit && c.unit !== 'ms'}{c.unit}{/if}
+                      {:else}<span class="faint" title={c.empty}>—</span>
                       {/if}
                     </td>
                   {/each}

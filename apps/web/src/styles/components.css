@@ -315,7 +315,9 @@ select.in { padding-right: 4px; }
 .pm-n { font-size: 11.5px; text-align: right; }
 .cp-pop { width: min(440px, calc(100vw - 16px)); max-width: none; }
 .cp-pop .pop-head select { max-width: 180px; }
-.cp-list { display: grid; gap: 1px; }
+.cp-list { display: grid; gap: 1px; max-height: min(60vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
+.cp-group { padding: 8px 4px 2px; color: var(--faint); }
+.cp-group:first-child { padding-top: 0; }
 .cp-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 3px 4px; border-radius: var(--radius-s); border-top: 2px solid transparent; }
 .cp-row[draggable='true'] { cursor: grab; }
 .cp-row.dragging { opacity: .4; }

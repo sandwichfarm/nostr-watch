@@ -139,6 +139,27 @@ describe('RelaysView', () => {
     ui.unmount()
     history.replaceState(null, '', '/')
   })
+  it('the map is filtered by the visitor, not by a relay that is offline under the default preset', async () => {
+    const geoRows = rows.map((r) => ({ ...r, geo: [10, 20] as [number, number] }))
+    history.replaceState(null, '', '/relays/?view=map')
+    const ui = render(RelaysView, { relays: geoRows })
+    const look = () =>
+      new URL(
+        ui.container.querySelector('[data-napplet-slot="relays-map"] iframe')!.getAttribute('src')!,
+        location.href,
+      ).searchParams.get('look')
+    await tick()
+    expect(look()).toBe('panel')
+    const search = ui.getByLabelText('search relays')
+    await fireEvent.input(search, { target: { value: 'r1' } })
+    await tick()
+    expect(look()).toBe('reach')
+    await fireEvent.input(search, { target: { value: '' } })
+    await tick()
+    expect(look()).toBe('panel')
+    ui.unmount()
+    history.replaceState(null, '', '/')
+  })
 })
 
 describe('RelaysView › NIP-66 freshness', () => {

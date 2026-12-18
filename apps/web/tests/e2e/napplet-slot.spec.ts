@@ -1,4 +1,15 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test'
+import { startMockRelay, type MockRelay } from './helpers/mock-relay'
+
+// The relays map redraws when live reports change its rows, so its specs read a silent loopback relay, not the network.
+let relay: MockRelay
+test.beforeAll(async () => {
+  relay = await startMockRelay()
+})
+test.afterAll(async () => {
+  await relay.close()
+})
+const mapUrl = (query: string) => `/relays/?${query}&nw-test-relay=${encodeURIComponent(relay.url)}`
 
 /** Console errors from any frame of the page that report a Content Security Policy violation. */
 function cspViolations(page: Page): string[] {
@@ -138,7 +149,7 @@ test('relays map view: the flat monitor-globe relays layer in the mockup panel, 
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const csp = cspViolations(page)
-  await page.goto('/relays/?view=map')
+  await page.goto(mapUrl('view=map'))
   const panel = page.locator('.scrollpane.pad > .map[data-map-panel]')
   await expect(panel.locator('.legend .state.online')).toBeVisible()
   await expect(page.locator('.scrollpane.pad > p.muted.note')).toContainText(/\d+ relays with a geohash/)
@@ -156,7 +167,7 @@ test('relays map view: the flat monitor-globe relays layer in the mockup panel, 
   await expect(napplet.locator('#app')).toHaveAttribute('data-layer', 'relays')
   await expect(napplet.getByTestId('projections')).toBeVisible()
   // an old ?view=globe link opens the one map view
-  await page.goto('/relays/?view=globe')
+  await page.goto(mapUrl('view=globe'))
   await expect(page.locator('[data-napplet-slot="relays-map"] iframe')).toBeVisible()
   expect(errors).toEqual([])
   expect(csp).toEqual([])
@@ -166,7 +177,7 @@ test('relays map follows the table filter: the filtered rows as monitor-globe re
   page,
 }) => {
   const csp = cspViolations(page)
-  await page.goto('/relays/?view=map&q=nos')
+  await page.goto(mapUrl('view=map&q=nos'))
   const iframe = page.locator('[data-napplet-slot="relays-map"] iframe')
   await expect(iframe).toHaveAttribute('src', /[?&]look=reach/)
   await expect(iframe).toHaveAttribute('src', /#places=/)
@@ -181,7 +192,7 @@ test('relays map follows the table filter: the filtered rows as monitor-globe re
   await expect(shell).not.toHaveAttribute('data-before', 'yes')
   await expect(napplet.locator('#app')).toHaveAttribute('data-layer', 'reach', { timeout: 15_000 })
   // no filter: back to every placed relay
-  await page.goto('/relays/?view=map')
+  await page.goto(mapUrl('view=map'))
   await expect(iframe).toHaveAttribute('src', /[?&]look=panel/)
   expect(csp).toEqual([])
 })

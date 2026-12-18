@@ -195,9 +195,11 @@
     return frozen.map((k) => m.get(k)).filter((r): r is SnapshotRelay => !!r)
   })
   // the map follows the table: unfiltered, every placed relay (the relays layer); filtered, just the rows shown
-  // (monitor-globe's reach layer with these places, NAP-CONFIG)
+  // (monitor-globe's reach layer with these places, NAP-CONFIG). The default preset is no filter of the visitor's:
+  // a live report that takes a relay offline must not swap the layer, and the napplet's selector, under them.
   const mapPlaces = $derived.by(() => {
     void version
+    if (!st.q.trim() && st.preset === 'online' && presetClean) return ''
     if (shown.length >= engine.rows().length) return ''
     return shown
       .map((r) => placeOf(r.geo, r.url, r.state))

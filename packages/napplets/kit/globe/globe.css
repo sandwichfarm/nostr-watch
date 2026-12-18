@@ -3,6 +3,7 @@
 .overlay { position: absolute; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
 .params { display: grid; gap: 4px; font-size: 11px; }
 .param { display: grid; grid-template-columns: 84px minmax(60px, 1fr) 44px; gap: 6px; align-items: center; }
+.param[hidden] { display: none; }
 .param.check { grid-template-columns: auto 1fr; }
 .param input[type='range'] { width: 100%; accent-color: var(--primary); height: 14px; }
 .param input[type='checkbox'] { accent-color: var(--primary); margin: 0; }

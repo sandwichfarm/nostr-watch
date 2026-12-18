@@ -7,10 +7,12 @@ nostr.watch as [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) napple
 | `outbox` | Reading kinds 10166, 30166 and 1066, with the nostr.watch NIP-66 relays passed as hints. No napplet opens a relay itself. |
 | `storage` | Remembering sort order, filters, a globe's monitors and controls, the indexer relays, and cached profiles. |
 | `intent` | Links between napplets (`napplet:<archetype>/open?…`), with a handler hint pointing at the nostr.watch napplet. |
-| `config` | Globe controls, and the indexer relays for monitor profiles, that the shell's settings can set. |
+| `config` | Globe controls, and the indexer relays for monitor profiles, that the shell's settings can set. The first push is what a napplet starts with and never undoes what the user set; a change while it runs does, and is remembered. |
 | `relay` | Only for monitor profiles (kind 0), asked of each indexer relay the user picked with `options.relay` (default purplepag.es, relay.primal.net, relay.damus.io). Optional: without it a monitor shows its short npub and an identicon. Never used for NIP-66 data. |
 | `resource` | Monitor profile photos, as bytes. Optional: without it, the identicon. |
 | `theme` | The shell's colours over the whole surface. Without it, the house phosphor palette is used. |
+
+`monitor-map` is deprecated: [`monitor-globe`](monitor-globe/README.md) has its flat projection and its settings.
 
 See [IDEATION.md](IDEATION.md) for the suite and [mockups/](mockups/) for the approved mockups.
 

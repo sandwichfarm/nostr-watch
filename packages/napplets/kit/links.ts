@@ -290,6 +290,15 @@ export function link(
   return button;
 }
 
+/** A payload value as a query would carry it: text, a number or boolean, or a list of them joined with commas. Anything else is null. */
+export function textOf(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) return String(value);
+  if (!Array.isArray(value)) return null;
+  const items = value.map((item) => (Array.isArray(item) ? null : textOf(item)));
+  return items.includes(null) ? null : items.join(',');
+}
+
 export interface Opened {
   /** Advertised params that arrived, as text. */
   params: Record<string, string>;
@@ -298,7 +307,7 @@ export interface Opened {
 
 /**
  * Hear `napplet:<archetype>/open` for this napplet. The payload is checked
- * against the advertised params: unknown names are dropped, values must be
+ * against the advertised params: unknown names are dropped, values become
  * text of at most `maxLength` characters (NAP-INTENT: the target validates).
  */
 export function onOpen(name: NappletName, handler: (opened: Opened) => void, maxLength = 4096): () => void {
@@ -310,8 +319,8 @@ export function onOpen(name: NappletName, handler: (opened: Opened) => void, max
     const payload = delivery.payload && typeof delivery.payload === 'object' ? (delivery.payload as Record<string, unknown>) : {};
     const params: Record<string, string> = {};
     for (const key of advertised) {
-      const value = payload[key];
-      if (typeof value === 'string' && value.length <= maxLength) params[key] = value.trim();
+      const value = textOf(payload[key]);
+      if (value !== null && value.length <= maxLength) params[key] = value.trim();
     }
     handler({ params, sender: delivery.sender });
   });

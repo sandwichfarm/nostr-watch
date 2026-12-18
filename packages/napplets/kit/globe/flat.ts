@@ -1,14 +1,16 @@
 // The same globe on a 2D canvas (orthographic projection), for a shell or
-// browser without WebGL. Same API, same look, less depth.
+// browser without WebGL. Same API, same look, less depth. It unrolls into the
+// flat map by the same equations (kit/globe/unroll.ts).
 
 import { WORLD_LINES, type LonLat } from '../geo.ts';
 import { colours, onColours } from '../theme.ts';
-import { age, arcPoints, DEFAULT_GLOBE, pulseAt, reducedMotion, surfacePath, toVector, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
+import { age, arcPoints, DEFAULT_GLOBE, nearest, pulseAt, reducedMotion, surfacePath, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
+import { placeOf, smoothstep, toPlace, turn, unroll, type Vec3 } from './unroll.ts';
+import { ViewControl } from './view.ts';
 
 export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobeParams> = {}): Globe {
   let params: GlobeParams = { ...DEFAULT_GLOBE, ...initial };
   const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab';
   canvas.dataset.testid = 'globe';
   canvas.dataset.renderer = '2d';
   container.append(canvas);
@@ -16,18 +18,14 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
   const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   let W = 0;
   let H = 0;
-  let zoom = 1;
-  let rot = 0; // degrees of longitude
-  let tilt = 22; // degrees: positive shows the north
-  let paused = false;
-  let held = false;
   let fading: GlobePoint[] = [];
   let fixed: GlobePoint[] = [];
   let beacons: Beacon[] = [];
-  const flights: (Projectile & { arc?: [number, number, number][] })[] = [];
-  let network: [number, number, number][][] = [];
+  const flights: (Projectile & { arc?: Vec3[] })[] = [];
+  let network: Vec3[][] = [];
   let landed: Ring[] = [];
   let pickHandler: ((id: string | null) => void) | null = null;
+  let hoverHandler: ((id: string | null, x: number, y: number) => void) | null = null;
   let palette = colours();
   const stopTheme = onColours((next) => (palette = next));
   const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -42,24 +40,49 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
   observer.observe(container);
   resize();
 
-  const radius = () => Math.min(W, H) * 0.42 * zoom;
-  /** [x, y, z]: z > 0 faces the viewer. */
-  function project(v: [number, number, number], lift = 1): [number, number, number] {
-    const r = radius() * lift;
-    const a = (rot * Math.PI) / 180;
-    const t = (tilt * Math.PI) / 180;
-    const x1 = v[0] * Math.cos(a) + v[2] * Math.sin(a);
-    const z1 = -v[0] * Math.sin(a) + v[2] * Math.cos(a);
-    const y2 = v[1] * Math.cos(t) - z1 * Math.sin(t);
-    const z2 = v[1] * Math.sin(t) + z1 * Math.cos(t);
-    return [W / 2 + x1 * r, H / 2 - y2 * r, z2];
-  }
-  const ll = (at: LonLat, lift = 1) => project(toVector(at), lift);
+  const globeRadius = () => Math.min(W, H) * 0.42 * view.zoom;
+  /** Pixels per radian on the flat map; at zoom 1 the whole world fits. */
+  const mapRadius = () => (Math.min(W / (2 * Math.PI), H / Math.PI) / 1.06) * view.zoom;
+  const radius = () => globeRadius() * (1 - view.flatness) + mapRadius() * view.flatness;
+  const view: ViewControl = new ViewControl(
+    canvas,
+    {
+      perPixel: () => 1 / Math.max(1, radius()),
+      panLimit: () => view.limit((Math.max(0, (Math.PI / 2) * 1.06 - H / 2 / Math.max(1, mapRadius())) * 180) / Math.PI),
+      tap: (x, y) => pickHandler?.(pickAt(x, y)),
+      hover(at) {
+        const id = at && hoverHandler ? pickAt(at.x, at.y) : null;
+        hoverHandler?.(id, at?.x ?? 0, at?.y ?? 0);
+        return id !== null;
+      },
+    },
+    params,
+  );
 
-  function polyline(points: [number, number, number][]): void {
+  /** [x, y, z] of a point already unrolled; `facing` (z) > 0 faces the viewer. */
+  function screen(lon: number, lat: number, r: number): Vec3 {
+    const { at, normal } = unroll(lon, lat, r, view.flatness);
+    const f = view.flatness;
+    const seen = (view.seen() * Math.PI) / 180;
+    const t = seen * (1 - f);
+    const [cos, sin] = [Math.cos(t), Math.sin(t)];
+    const scale = radius();
+    return [W / 2 + at[0] * scale, H / 2 - (at[1] * cos - at[2] * sin - seen * f) * scale, normal[1] * sin + normal[2] * cos];
+  }
+  const fromCentre = (lon: number) => turn(lon - (view.lon * Math.PI) / 180);
+  const project = ([lon, lat, r]: Vec3): Vec3 => screen(fromCentre(lon), lat, r);
+  const ll = (at: LonLat): Vec3 => project(placeOf(at));
+
+  /** A line of [lon, lat, radius], left out where it is behind the globe or crosses the map's seam. */
+  function polyline(points: readonly Vec3[]): void {
     let pen = false;
+    let before = 0;
     ctx.beginPath();
-    for (const [x, y, z] of points) {
+    for (const [lon, lat, r] of points) {
+      const l = fromCentre(lon);
+      const [x, y, z] = screen(l, lat, r);
+      if (Math.abs(l - before) > Math.PI) pen = false;
+      before = l;
       if (z > -0.02) {
         if (pen) ctx.lineTo(x, y);
         else ctx.moveTo(x, y);
@@ -68,46 +91,37 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     }
     ctx.stroke();
   }
-  const graticule: LonLat[][] = [];
-  for (let lon = -180; lon < 180; lon += 15) graticule.push(Array.from({ length: 37 }, (_, i) => [lon, -90 + i * 5] as LonLat));
-  for (let lat = -75; lat <= 75; lat += 15) graticule.push(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat] as LonLat));
+  const graticule: Vec3[][] = [];
+  for (let lon = -180; lon < 180; lon += 15) graticule.push(Array.from({ length: 37 }, (_, i) => placeOf([lon, -90 + i * 5])));
+  for (let lat = -90; lat <= 90; lat += 15) graticule.push(Array.from({ length: 73 }, (_, i) => placeOf([-180 + i * 5, lat])));
+  const borders = WORLD_LINES.map((line) => line.map((at) => placeOf(at)));
 
-  let drag: { x: number; y: number; rot: number; tilt: number; moved: boolean } | null = null;
-  canvas.addEventListener('pointerdown', (e) => {
-    drag = { x: e.clientX, y: e.clientY, rot, tilt, moved: false };
-    canvas.setPointerCapture(e.pointerId);
-    held = true;
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true;
-    rot = drag.rot - (e.clientX - drag.x) * 0.35;
-    tilt = Math.max(-70, Math.min(70, drag.tilt + (e.clientY - drag.y) * 0.35));
-  });
-  canvas.addEventListener('pointerup', (e) => {
-    const moved = drag?.moved;
-    drag = null;
-    held = false;
-    if (moved) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    let best: { id: string; d: number } | null = null;
-    for (const b of beacons) {
-      const [bx, by, bz] = ll(b.at);
-      const d = Math.hypot(bx - x, by - y);
-      if (bz > 0 && d < 14 && (!best || d < best.d)) best = { id: b.id, d };
+  /** The surface's outline: the globe's limb, or the sheet's edge as far round as it faces the viewer. */
+  function outline(): void {
+    const f = view.flatness;
+    ctx.beginPath();
+    if (f === 0) {
+      ctx.arc(W / 2, H / 2, radius(), 0, Math.PI * 2);
+      return;
     }
-    pickHandler?.(best?.id ?? null);
-  });
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      zoom = Math.max(0.6, Math.min(2.5, zoom * (1 - Math.sign(e.deltaY) * 0.08)));
-    },
-    { passive: false },
-  );
+    const side = Math.min(Math.PI, Math.PI / 2 / Math.max(1e-3, 1 - f));
+    const steps = 24;
+    const edge: Vec3[] = [];
+    for (let i = 0; i <= steps; i++) edge.push(screen(side, -Math.PI / 2 + (Math.PI * i) / steps, 1));
+    for (let i = 0; i <= steps; i++) edge.push(screen(side - (2 * side * i) / steps, Math.PI / 2, 1));
+    for (let i = 0; i <= steps; i++) edge.push(screen(-side, Math.PI / 2 - (Math.PI * i) / steps, 1));
+    for (let i = 0; i <= steps; i++) edge.push(screen(-side + (2 * side * i) / steps, -Math.PI / 2, 1));
+    edge.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+  }
+
+  function pickAt(clientX: number, clientY: number): string | null {
+    const rect = canvas.getBoundingClientRect();
+    return nearest(clientX - rect.left, clientY - rect.top, beacons, [...fixed, ...fading], (at) => {
+      const [x, y, z] = ll(at);
+      return { x, y, front: z > 0 };
+    });
+  }
 
   let last = performance.now();
   let frame = 0;
@@ -116,7 +130,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     frame = requestAnimationFrame(tick);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (!paused && !held && !still) rot -= params.rotation * dt;
+    view.step(now, dt, params.rotation);
     // theme colours may be 3-digit hex; the alpha suffixes below need 6 digits
     const pri = palette.primary.length === 4 ? `#${[...palette.primary.slice(1)].map((ch) => ch + ch).join('')}` : palette.primary;
     const acc = css('--accent', '#3ee8ff');
@@ -125,38 +139,46 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const R = radius();
-    const g = ctx.createRadialGradient(W / 2, H / 2, R * 0.8, W / 2, H / 2, R * 1.25);
-    g.addColorStop(0, 'transparent');
-    ctx.globalAlpha = params.glow;
-    g.addColorStop(0.6, `${pri}33`);
-    g.addColorStop(1, 'transparent');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(W / 2, H / 2, R * 1.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
+    const globe = 1 - smoothstep(0, 0.04, view.flatness);
+    if (globe > 0) {
+      const g = ctx.createRadialGradient(W / 2, H / 2, R * 0.8, W / 2, H / 2, R * 1.25);
+      g.addColorStop(0, 'transparent');
+      ctx.globalAlpha = params.glow * globe;
+      g.addColorStop(0.6, `${pri}33`);
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, R * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // the same halo around the map, as a shadow of the sheet
+    const sheet = params.glow * smoothstep(0.8, 1, view.flatness);
+    outline();
     ctx.fillStyle = palette.background;
-    ctx.beginPath();
-    ctx.arc(W / 2, H / 2, R, 0, Math.PI * 2);
+    ctx.shadowColor = sheet > 0 ? `${pri}${Math.round(sheet * 0x88).toString(16).padStart(2, '0')}` : 'transparent';
+    ctx.shadowBlur = sheet > 0 ? R * 0.4 * dpr : 0;
     ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
     ctx.strokeStyle = `${pri}66`;
     ctx.lineWidth = 1;
     ctx.stroke();
     if (params.mesh) {
       ctx.strokeStyle = `${pri}26`;
       ctx.lineWidth = 0.6;
-      for (const line of graticule) polyline(line.map((p) => ll(p)));
+      for (const line of graticule) polyline(line);
     }
     if (params.borders) {
       ctx.strokeStyle = `${pri}b0`;
       ctx.lineWidth = 0.7;
-      for (const line of WORLD_LINES) polyline(line.map((p) => ll(p)));
+      for (const line of borders) polyline(line);
     }
     if (params.animation === 'fibre') {
       ctx.strokeStyle = acc;
       ctx.globalAlpha = 0.5;
       ctx.lineWidth = 0.9;
-      for (const line of network) polyline(line.map((v) => project(v, 1)));
+      for (const line of network) polyline(line);
       ctx.globalAlpha = 1;
     }
     const life = params.cooldown * 1000;
@@ -165,7 +187,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
       const [x, y, z] = ll(p.at);
       if (z <= 0) continue;
       ctx.fillStyle = pick(p.color);
-      ctx.globalAlpha = 0.9;
+      ctx.globalAlpha = p.alpha ?? 0.9;
       ctx.beginPath();
       ctx.arc(x, y, (p.size ?? params.pointSize) * 0.8, 0, Math.PI * 2);
       ctx.fill();
@@ -184,7 +206,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     for (const b of beacons) {
       const [x, y, z] = ll(b.at);
       if (z <= 0) continue;
-      ctx.fillStyle = ctx.strokeStyle = b.selected ? warn : acc;
+      ctx.fillStyle = ctx.strokeStyle = b.color ?? (b.selected ? warn : acc);
       ctx.beginPath();
       ctx.arc(x, y, b.selected ? 5 : 3, 0, Math.PI * 2);
       ctx.fill();
@@ -203,8 +225,8 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
         fade = t < 1 ? 1 : Math.max(0, 1 - (now - f.fired - f.duration) / 1500);
         ctx.globalAlpha = 0.9 * fade;
         ctx.lineWidth = 1.4;
-        polyline(f.path.points.slice(0, Math.max(2, pulse.lit)).map((v) => project(v, 1)));
-        const [hx, hy, hz] = project(pulse.head, 1);
+        polyline(f.path.points.slice(0, Math.max(2, pulse.lit)).map(toPlace));
+        const [hx, hy, hz] = project(toPlace(pulse.head));
         if (t < 1 && hz > 0) {
           ctx.globalAlpha = 1;
           ctx.beginPath();
@@ -212,18 +234,18 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
           ctx.fill();
         }
       } else {
-        const path = (f.arc ??= arcPoints(f.from, f.to));
+        const path = (f.arc ??= arcPoints(f.from, f.to, 96).map(toPlace));
         const shown = path.slice(0, Math.max(2, Math.ceil(t * path.length)));
         fade = t < 1 ? 1 : Math.max(0, 1 - (now - f.fired - f.duration) / 2500);
         ctx.globalAlpha = 0.85 * fade;
         ctx.lineWidth = 1.2;
-        polyline(shown.map((v) => project(v as [number, number, number], 1)));
+        polyline(shown);
       }
       ctx.globalAlpha = 1;
       if ((f.path ? t >= 0.5 : t >= 1) && !f.landed) {
         f.landed = true;
         landed.push({ at: f.to, color: f.color, born: now });
-        fading.push({ id: `land-${now}`, at: f.to, color: f.color, born: now });
+        fading.push({ id: f.id ?? '', at: f.to, color: f.color, born: now });
         f.onLand?.();
       }
       if (fade <= 0) flights.splice(i, 1);
@@ -247,6 +269,7 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     kind: '2d',
     setParams(next) {
       params = { ...params, ...next };
+      view.apply(next);
     },
     flash(point) {
       fading.push({ ...point, born: point.born ?? performance.now() });
@@ -260,20 +283,30 @@ export function createFlatGlobe(container: HTMLElement, initial: Partial<GlobePa
     },
     fire(from, to, color, onLand, options = {}) {
       const path = options.path ? surfacePath(options.path, 0.01, 1) : undefined;
-      flights.push({ from, to, color, fired: performance.now(), duration: still ? 1 : Math.max(1, options.duration ?? params.flight * 1000), onLand, path });
+      flights.push({ from, to, color, fired: performance.now(), duration: still ? 1 : Math.max(1, options.duration ?? params.flight * 1000), onLand, path, id: options.id });
     },
     setNetwork(lines) {
-      network = lines.map((line) => surfacePath(line, 0.02, 1).points);
+      network = lines.map((line) => surfacePath(line, 0.02, 1).points.map(toPlace));
     },
     onPick(handler) {
       pickHandler = handler;
     },
-    focus([lon, lat]) {
-      rot = -lon;
-      tilt = Math.max(-70, Math.min(70, lat));
+    onHover(handler) {
+      hoverHandler = handler;
+    },
+    focus([lon, lat], smooth = false) {
+      view.focus(lon, lat, smooth);
+    },
+    view: () => view.view(),
+    setView(next) {
+      if (next.zoom !== undefined) view.apply({ zoom: next.zoom });
+      view.focus(next.lon ?? view.lon, next.lat ?? view.lat, false);
+    },
+    onView(handler) {
+      view.onChange(handler);
     },
     setPaused(next) {
-      paused = next;
+      view.paused = next;
     },
     dispose() {
       cancelAnimationFrame(frame);

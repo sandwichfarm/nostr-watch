@@ -12,6 +12,15 @@ export const NOSTR_WATCH_MONITORS = [
   '9ba046db56b8e6682c48af8d6425ffe80430a3cd0854d95381af27c5d27ca0f7', // sydney
 ]
 
+/**
+ * Fisherman: a multi-network monitor. Its kind 0 is named "Fisherman" and its 10166 announces frequency 86400 with
+ * networks clearnet, tor, i2p and fips; it reports the tor, i2p and fips relays the fleet can't reach.
+ */
+export const FISHERMAN = '58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7'
+
+/** The default monitor set: the build snapshot reads their reports, and a fresh visitor's live view starts with them. */
+export const DEFAULT_MONITORS = [...NOSTR_WATCH_MONITORS, FISHERMAN]
+
 export const DEFAULTS: NwConfig = {
   site: { url: 'https://nostr.watch', name: 'nostr.watch', snapshotCadence: '6h' },
   sources: {
@@ -37,7 +46,7 @@ export const DEFAULTS: NwConfig = {
       indexers: ['wss://purplepag.es', 'wss://user.kindpag.es', 'wss://relay.primal.net'],
     },
   },
-  monitors: { defaults: NOSTR_WATCH_MONITORS, minActive: 3, discover: true, fallback: 'rank' },
+  monitors: { defaults: DEFAULT_MONITORS, minActive: 3, discover: true, fallback: 'rank' },
   operators: { featured: [] },
   liveness: { deadThreshold: '30d' },
   nip66: { freshnessMultiplier: FRESHNESS_MULTIPLIER.default },

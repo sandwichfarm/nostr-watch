@@ -19360,7 +19360,8 @@
    "geo": null,
    "announced": 1789401498,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "086cdebca2a38e8aeb919d0a8630e53a4bafdb5d6350ed659748d3aa1678eb42",
@@ -19378,7 +19379,8 @@
    "geo": null,
    "announced": 1786555727,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "0b01aa38c2cc9abfbe4a10d54b182793479fb80da14a91d13be38ea555b22bfd",
@@ -19399,7 +19401,8 @@
    ],
    "announced": 1770274309,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "0bcd864d30d766d47b7cef7f096deacf2c8088db488cacc3486ad15c39da658a",
@@ -19417,7 +19420,8 @@
    "geo": null,
    "announced": 1792166441,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "0bffd9b5522abc0dddf9ddf874caef3926d1f36b2380ca053802dce31a5dafa7",
@@ -19440,7 +19444,8 @@
    ],
    "announced": 1795019503,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "151c17c9d234320cf0f189af7b761f63419fd6c38c6041587a008b7682e4640f",
@@ -19465,7 +19470,8 @@
    ],
    "announced": 1710942638,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "2d92344d84df2d3758b4ee3132a23af712589b1d753c1fbb1603d1003d6eaa07",
@@ -19486,7 +19492,8 @@
    ],
    "announced": 1762768002,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "38ffac63bdb6248759d4a0f00f05a6504e1307baa6cbfc540276ebd2eb173b43",
@@ -19504,7 +19511,8 @@
    "geo": null,
    "announced": 1792176850,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "3e3cf4f932be5f84f3d2ba04b79ae10ffbaf5155a04c6de8497bedab610232b7",
@@ -19525,7 +19533,8 @@
    "geo": null,
    "announced": 1797503625,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "45df0580711f37c547270480d7aed2c7fc03ba5a4f8fef5a8787db0b19343de0",
@@ -19542,7 +19551,8 @@
    "geo": null,
    "announced": 1786076965,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "50ca89805b271741fa2e92a74f5b844d8da8882686817d33b6b16eb97a5fce41",
@@ -19563,7 +19573,8 @@
    ],
    "announced": 1772275978,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "52f69cd506060d23d22f05937aea065799a52da06e22b4ffbd228b5d4e9b43ec",
@@ -19581,7 +19592,8 @@
    "geo": null,
    "announced": 1795274392,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
@@ -19602,7 +19614,8 @@
    "geo": null,
    "announced": 1797496509,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "599f67a3c5ec783423633161a26bea9cf03fab3bfd834532d52b2099568ef724",
@@ -19622,7 +19635,8 @@
    ],
    "announced": 1772243855,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "599f67fc4805615d3fcf80b57a61fad01370bbeaafc37fe3abfabf98d33935ae",
@@ -19642,7 +19656,8 @@
    ],
    "announced": 1740675425,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "5c0b10190044b0a959edd06ebed7b52b19b95a9ac5451ccfdc9ec581c3f87e4b",
@@ -19660,7 +19675,8 @@
    "geo": null,
    "announced": 1792213129,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "63019a1fc7c441c523b6be977c43ecebab474f7d541b77d0e45232f1c2279fbc",
@@ -19678,7 +19694,8 @@
    "geo": null,
    "announced": 1772395866,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "6d9717bc8758ddf99bc1b0e325d60bf5c41418dc122d81de6cd1a35138e51fe3",
@@ -19695,7 +19712,8 @@
    "geo": null,
    "announced": 1790828094,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "6e1a40cf272d94dac84e5d977635dc65cc853034458e4566d9c46fc2573b0554",
@@ -19716,7 +19734,8 @@
    "geo": null,
    "announced": 1797445964,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
@@ -19733,7 +19752,8 @@
    "geo": null,
    "announced": 1795881490,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "7cdc8613cd2ad16f816a99d045ad54af2ff23f164ab1e95f232daa716180604c",
@@ -19751,7 +19771,8 @@
    "geo": null,
    "announced": 1792104412,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "813fda1ed75e838f056a5960cffc1efeaf47e037d149bee00b2bb16769ef59f9",
@@ -19769,7 +19790,8 @@
    "geo": null,
    "announced": 1787758285,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "8bdd1affd985394a23736d8a0af459accaa386038655bae624aa15180d4b1543",
@@ -19788,7 +19810,8 @@
    "geo": null,
    "announced": 1793160469,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "93ae72855597185b1bae599b4a5cee49c32cef30d9b62f0b0cb3e6c78cb68e4b",
@@ -19806,7 +19829,8 @@
    "geo": null,
    "announced": 1794615868,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "9e81fadfe8c07351d806b47bc6c0d0dfb189343656e400e207a2be9b37411e79",
@@ -19827,7 +19851,8 @@
    ],
    "announced": 1762769554,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "a4257d790e4c7b4fa05c5f15d486962b9027ce12ae8ba02e095670bb775f80a8",
@@ -19846,7 +19871,8 @@
    "geo": null,
    "announced": 1797480849,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "a53e1e5efc3f275f16e9e184b442d074d3a49ca6d89cfe7194f451c08a57cd88",
@@ -19864,7 +19890,8 @@
    "geo": null,
    "announced": 1787729220,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "aafeeb2657fd68f64843d59960f0991bae74011b0bcef48bd68b36f75c2d7928",
@@ -19882,7 +19909,8 @@
    "geo": null,
    "announced": 1797503431,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "abcde937081142db0d50d29bf92792d4ee9b3d79a83c483453171a6004711832",
@@ -19904,7 +19932,8 @@
    "geo": null,
    "announced": 1721459327,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "b038084bd61db6563a5da36b4dc747794d0d8b68341ce7ec67e9fdf81393d775",
@@ -19922,7 +19951,8 @@
    "geo": null,
    "announced": 1795976224,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "b2c949c0fb79eaa2837d38e3ef4fe7d57fede6cfc3c00f2cf75c8ccbdad2c8a1",
@@ -19942,7 +19972,8 @@
    ],
    "announced": 1797033779,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "b81c7bb901b60dc51a1f0d6d294835ec92a8bf4c365b8772aded0eaedfa088fd",
@@ -19963,7 +19994,8 @@
    "geo": null,
    "announced": 1769369893,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "cb9b5ea05872c772f542901eb25a8b744a69659eeebc4feaa8634ee31a0f8ce0",
@@ -19983,7 +20015,8 @@
    ],
    "announced": 1797261468,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "d8524a3134781e302283dab267330abea87323b9828c3c19587ba5aa70629b89",
@@ -19999,7 +20032,8 @@
    "geo": null,
    "announced": 1793794462,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "db57acaa893ea49b059b2e72e36f3c219ff10e5a14f135af18d52d7a2a43a2cb",
@@ -20017,7 +20051,8 @@
    "geo": null,
    "announced": 1794700842,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "de61a370a506bcb95f5395aa2538d71fc1981613219ffbc93dd7452d17113ea8",
@@ -20037,7 +20072,8 @@
    ],
    "announced": 1759639403,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "e4a5fab234b564db7220a524a942c02acfb455165ddadf32880153a64c5f212b",
@@ -20055,7 +20091,8 @@
    "geo": null,
    "announced": 1790614178,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "f23df4dc9d0f3807e163e92325dd8cea6f1e1be85aa63e58be6a224e342231e7",
@@ -20076,7 +20113,8 @@
    "geo": null,
    "announced": 1797208460,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "fef7242bf1129ab75b67a3513d77ea74b40a45b036c63387d1580b17da197df8",
@@ -20094,7 +20132,8 @@
    "geo": null,
    "announced": 1791129965,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   }
  ],
  "operators": [

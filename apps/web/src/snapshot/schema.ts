@@ -80,6 +80,9 @@ export const monitorSchema = z
     announced: z.number().int(),
     relaysSeen: z.number().int().nonnegative(),
     lastReport: z.number().int().nullable(),
+    /** a monitor outside the build's set: how many relays it currently reports (counted at build from its own
+        reports), null when unknown. Absent for the build's monitors (relaysSeen) and in older snapshots. */
+    relaysReported: z.number().int().nonnegative().nullable().optional(),
   })
   .strict()
 

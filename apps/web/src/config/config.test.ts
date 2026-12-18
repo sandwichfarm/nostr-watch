@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyEnv, coerce, ConfigError, deepMerge, loadConfig, resolveConfig } from './load.ts'
-import { DEFAULTS } from './defaults.ts'
+import { DEFAULTS, FISHERMAN } from './defaults.ts'
 import { defineConfig } from './schema.ts'
 import { config } from './index.ts'
 
@@ -12,7 +12,8 @@ describe('config defaults', () => {
     expect(c.nip66.freshnessMultiplier).toBe(1.1)
     expect(c.ui.skin).toBe('refined-graphite')
     expect(c.ui.font).toBe('geist')
-    expect(c.monitors.defaults).toHaveLength(8)
+    expect(c.monitors.defaults).toHaveLength(9)
+    expect(c.monitors.defaults).toContain(FISHERMAN)
   })
 
   it('is deeply frozen', () => {

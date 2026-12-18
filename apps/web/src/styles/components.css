@@ -269,7 +269,9 @@ select.in { padding-right: 4px; }
 /* relay colour: the marker and a 2 px accent at the row's left edge (note #3) */
 .dt tbody tr[style] td.chk::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: hsl(var(--rc-h) var(--rc-s) var(--rc-l) / .55); }
 :root:not([data-relay-colors]) .dt tbody tr td.chk::before { display: none; }
-.uptime-cell { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; vertical-align: middle; }
+.uptime-cell { display: inline-grid; grid-template-columns: 60px 6ch; align-items: center; gap: 6px; white-space: nowrap; vertical-align: middle; }
+.uptime-cell .uptime-pct { text-align: right; font-variant-numeric: tabular-nums; }
+.uptime-cell .uptime-slot { display: block; width: 60px; height: 12px; }
 :root:not([data-relay-colors]) .rc { color: inherit; }
 .series-row .swatch { width: 8px; height: 8px; flex: none; display: inline-block; }
 .series { display: grid; gap: 4px; }

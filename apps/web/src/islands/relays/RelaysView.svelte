@@ -39,6 +39,7 @@
   import RelayIdent from '../../ui/RelayIdent.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
+  import UptimeCell from '../../ui/UptimeCell.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
   import { byKey, mergePatch, startLive } from './live.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
@@ -1052,14 +1053,7 @@
                           >{:else if r.requirements.auth}<span class="badge">auth</span>{:else}<span
                             class="faint">open</span
                           >{/if}
-                      {:else if c.key === 'uptime'}{#if r.uptime30d != null}<span class="uptime-cell"
-                            >{#if r.uptimeDays}<UptimeStrip days={r.uptimeDays} small />{/if}<span
-                              >{r.uptime30d.toFixed(1)}%</span
-                            ></span
-                          >{:else}<span
-                            class="faint"
-                            title="no monitor publishes history (nip-66 kind 1066) for this relay">—</span
-                          >{/if}
+                      {:else if c.key === 'uptime'}<UptimeCell pct={r.uptime30d} days={r.uptimeDays} />
                       {:else if c.key === 'seen'}{r.seenBy}/{pool}
                       {:else if c.key === 'last'}{ago(r.lastSeen)}
                       {/if}

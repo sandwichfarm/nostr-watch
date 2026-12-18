@@ -1,5 +1,5 @@
 ---
-import UptimeStrip from '../ui/UptimeStrip.svelte'
+import UptimeCell from '../ui/UptimeCell.svelte'
 // The compact relay table (mockups js/table.js › relayTable({ compact: true })): the `online` preset, sorted by
 // open ascending, at most `limit` rows, in the mockup's table.dt. Server-rendered, so it is complete without
 // JavaScript; relay-dt.ts adds header sorting, row selection and row navigation (the page's own bundled script
@@ -118,16 +118,7 @@ const sortKey = 'open'
                 {(r.cc ?? '—').toLowerCase()}
               </td>
               <td class="num" data-col="uptime" data-v={r.uptime30d ?? -1}>
-                {r.uptime30d != null ? (
-                  <span class="uptime-cell">
-                    {r.uptimeDays && <UptimeStrip days={r.uptimeDays} small />}
-                    <span>{r.uptime30d.toFixed(1)}%</span>
-                  </span>
-                ) : (
-                  <span class="faint" title="no monitor publishes history (nip-66 kind 1066) for this relay">
-                    —
-                  </span>
-                )}
+                <UptimeCell pct={r.uptime30d} days={r.uptimeDays} />
               </td>
               <td class="num" data-col="seen" data-v={r.seenBy}>
                 {r.seenBy}/{pool}

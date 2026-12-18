@@ -64,7 +64,7 @@ export function entryOf(e: NostrEvent, names: ReadonlyMap<string, string>, now: 
   }
 }
 
-/** Write an entry into a strip row's five cells (time, relay, state, open, seen by). */
+/** Keep the relay link and list action in sync when reusing a live row. */
 export function paintRow(row: HTMLElement, e: FeedEntry): void {
   const [time, link, state, open, seen, add] = [...row.children] as HTMLElement[]
   if (!time || !link || !state || !open || !seen) return

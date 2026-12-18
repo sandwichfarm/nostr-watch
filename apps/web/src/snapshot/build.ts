@@ -87,9 +87,12 @@ export async function buildSnapshot(o: BuildSnapshotOptions): Promise<BuildSnaps
   if (o.mode === 'fixture') {
     const fx = readSnapshotFile(o.paths.fixture)
     const snapshot = parseSnapshot({ ...fx, meta: { ...fx.meta, source: 'fixture', mode: 'fixture' } })
-    write(o.paths.out, snapshot)
+    // nothing is written: the test profile reads the fixture directly (data/snapshot.ts), so a live snapshot in the
+    // cache is never overwritten by a test build and a fixture can never be left behind for a production build
     attempts.push({ source: 'fixture', ok: true })
-    log(`snapshot: test profile, using the committed fixture (${snapshot.relays.length} relays)`)
+    log(
+      `snapshot: test profile, using the committed fixture (${snapshot.relays.length} relays); cache untouched`,
+    )
     return { snapshot, source: 'fixture', attempts }
   }
 

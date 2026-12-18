@@ -130,3 +130,40 @@ describe('RelaysView', () => {
     history.replaceState(null, '', '/')
   })
 })
+
+describe('RelaysView › NIP-66 freshness', () => {
+  it('an old build mounts with the snapshot states intact, and the multiplier re-judges quietly', async () => {
+    const { getSnapshot } = await import('../../data/snapshot.ts')
+    const { agentPages } = await import('../../agents/pages.ts')
+    const { prefs } = await import('../../prefs/store.ts')
+    const { rejudge } = await import('../../table/row.ts')
+    const snap = getSnapshot()
+    const twin = agentPages(snap, 0).find((p) => p.path === '/relays/')!.json!() as unknown
+    const raw = typeof twin === 'string' ? JSON.parse(twin) : twin
+    const fx = toRows((raw as { data: unknown }).data)
+    expect(fx.some((r) => r.reports?.length)).toBe(true)
+    // the build and the browser agree: at the snapshot's time and the build multiplier nothing changes
+    expect(rejudge(fx, snap.meta.freshnessMultiplier ?? 1.1, snap.meta.snapshotAt)).toBe(fx)
+    const freqs = new Map(snap.monitors.map((m) => [m.pubkey.slice(0, 8), m.frequency ?? 0]))
+    const online = fx.filter((r) => r.state === 'online').length
+    document.body.insertAdjacentHTML('beforeend', '<b data-shown-n></b>')
+    const count = () => Number(document.querySelector('[data-shown-n]')!.textContent)
+    // the fixture is months old: judged at the wall clock every row would turn offline and the table would empty
+    const ui = render(RelaysView, { relays: fx, freqs, snapshotAt: snap.meta.snapshotAt })
+    await tick()
+    expect(count()).toBe(online)
+    // a stricter multiplier, still judged at the snapshot's time, can only keep or lose rows, quietly
+    prefs().set('nip66.freshness', 1)
+    await tick()
+    expect(count()).toBeLessThanOrEqual(online)
+    expect(ui.container.querySelector('.flash')).toBeNull()
+    prefs().set('nip66.freshness', 2)
+    await tick()
+    expect(count()).toBeGreaterThanOrEqual(online)
+    prefs().reset('nip66.freshness')
+    await tick()
+    expect(count()).toBe(online)
+    ui.unmount()
+    document.querySelector('[data-shown-n]')?.remove()
+  })
+})

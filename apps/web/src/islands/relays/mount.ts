@@ -21,6 +21,11 @@ export const liveRelaysOf = (raw: string | undefined): string[] =>
     .filter((s) => /^wss:\/\/[^\s/]+\/?$/i.test(s))
     .slice(0, 8)
 
+/** a unix time in seconds (2001…2286), else 0 */
+const secondsOf = (raw: string | undefined): number => {
+  const n = Number(raw)
+  return Number.isInteger(n) && n > 1e9 && n < 1e10 ? n : 0
+}
 const intOf = (raw: string | undefined, fallback: number): number => {
   const n = Number(raw)
   return Number.isInteger(n) && n > 0 && n < 1e7 ? n : fallback
@@ -56,6 +61,7 @@ export async function mountRelaysIslands(
               prefs().get('monitors.minActive'),
             ),
             freqs: parseFreqs(el.dataset.monitorFreqs),
+            snapshotAt: secondsOf(el.dataset.snapshotAt),
             pool: intOf(el.dataset.pool, 8),
             total: intOf(el.dataset.total, relays.length),
           },

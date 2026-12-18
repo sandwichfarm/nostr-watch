@@ -43,6 +43,24 @@ describe('browser NIP-66 freshness (re-judged with the visitor multiplier)', () 
     expect(rejudge(lenient, 1.5, NOW)).toBe(lenient)
   })
 
+  it('judges snapshot-only rows at the snapshot time, so an old build does not age every row out', () => {
+    const snapAt = NOW
+    const r = row([[3600, snapAt - 60, A]], { state: 'online', seenBy: 1 })
+    const rows = [r]
+    const days = NOW + 3 * 86400
+    expect(rejudge(rows, 1.1, () => snapAt)).toBe(rows)
+    expect(rejudge(rows, 1.1, days)[0]).toMatchObject({ state: 'offline' })
+  })
+
+  it('limits the reports to the chosen monitors', () => {
+    const r = row([
+      [3600, NOW - 60, A],
+      [3600, NOW - 9000, B],
+    ])
+    expect(rejudge([r], 1.1, NOW, new Set([B]))[0]).toMatchObject({ state: 'offline', seenBy: 0 })
+    expect(rejudge([r], 1.1, NOW, new Set([A]))[0]).toBe(r)
+  })
+
   it('mixed frequencies: one current monitor keeps the relay online', () => {
     const r = row([
       [3600, NOW - 10_000, A],

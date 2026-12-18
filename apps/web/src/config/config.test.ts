@@ -102,6 +102,8 @@ describe('snapshot mode and NIP-66 freshness', () => {
     expect(resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '2' }).nip66.freshnessMultiplier).toBe(2)
     expect(() => resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '0.9' })).toThrow(/freshnessMultiplier/)
     expect(() => resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '2.5' })).toThrow(/freshnessMultiplier/)
+    expect(resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '1.15' }).nip66.freshnessMultiplier).toBe(1.15)
+    expect(() => resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: '1.12' })).toThrow(/multiple of 0.05/)
     expect(() => resolveConfig({}, { NW_NIP66__FRESHNESS_MULTIPLIER: 'x' })).toThrow(/expected a number/)
   })
 })

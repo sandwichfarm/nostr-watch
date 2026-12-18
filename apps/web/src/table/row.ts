@@ -117,15 +117,23 @@ export const toRows = (raw: unknown): RelayRow[] =>
   })
 
 /**
- * Re-judge NIP-66 rows at `now` with `multiplier` (the visitor's freshness setting, domain/freshness.ts). Rows without
- * reports (an API snapshot: freshness is applied server-side) keep their state. Returns the same array when nothing
- * changed, so callers can skip a repaint.
+ * Re-judge NIP-66 rows with `multiplier` (the visitor's freshness setting, domain/freshness.ts) at `at(row)`: the
+ * snapshot's time for rows only the snapshot has seen (judging them at the wall clock would age every row out as
+ * the build gets older), now for rows the live layer has refreshed. `only` (monitor key prefixes) limits the
+ * reports to the visitor's chosen monitors. Rows without reports (an API snapshot: freshness is applied
+ * server-side) keep their state. Returns the same array when nothing changed, so callers can skip a repaint.
  */
-export function rejudge(rows: RelayRow[], multiplier: number, now: number): RelayRow[] {
+export function rejudge(
+  rows: RelayRow[],
+  multiplier: number,
+  at: number | ((r: RelayRow) => number),
+  only?: ReadonlySet<string> | null,
+): RelayRow[] {
   let changed = false
   const out = rows.map((r) => {
     if (!r.reports?.length) return r
-    const { state, seenBy } = judgeReports(r.reports, multiplier, now)
+    const reports = only?.size ? r.reports.filter((x) => only.has(x[2])) : r.reports
+    const { state, seenBy } = judgeReports(reports, multiplier, typeof at === 'number' ? at : at(r))
     if (state === r.state && seenBy === r.seenBy) return r
     changed = true
     return { ...r, state, seenBy }

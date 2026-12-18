@@ -49,6 +49,7 @@
     liveRelays = [],
     defaultMonitors = [],
     freqs = new Map(),
+    snapshotAt = 0,
     pool = 8,
     total: networkTotal,
   }: {
@@ -58,6 +59,8 @@
     defaultMonitors?: string[]
     /** announced monitors' frequencies by key prefix (sources/monitors.ts › parseFreqs), for NIP-66 freshness */
     freqs?: ReadonlyMap<string, number>
+    /** when the snapshot was taken (s): the clock rows only the snapshot has seen are judged at */
+    snapshotAt?: number
     pool?: number
     total?: number
   } = $props()
@@ -115,7 +118,9 @@
   let scheme: 'dark' | 'light' = $state('dark')
   /** preferences › relay colours: the chart series take the relay's own colour, or one neutral colour */
   let relayColors = $state(true)
-  let applyPatches: (p: RelayPatch[]) => void = () => {}
+  let applyPatches: (p: RelayPatch[], quiet?: boolean) => void = () => {}
+  /** rows the live layer has refreshed since mount: judged at the wall clock, the rest at the snapshot's time */
+  const liveKeys = new Set<string>()
 
   const cols = $derived(
     (mobile ? MOBILE_COLUMNS : (st.cols ?? DEFAULT_COLUMNS)).map((k) => columnByKey(k)!).filter(Boolean),
@@ -385,7 +390,7 @@
     // screen readers hear the live changes at the visitor's level (preferences › live announcements)
     const announcer = appAnnouncer((k) => prefs().get(k))
     region(document)
-    applyPatches = (patches) => {
+    applyPatches = (patches, quiet = false) => {
       const rows = engine.rows()
       const idx = byKey(rows)
       const changes: { key: string; changed: string[] }[] = []
@@ -394,14 +399,21 @@
         const k = relayKey(p.url)
         const cur = idx.get(k)
         if (!cur) continue
+        if (p.reports?.length) liveKeys.add(k)
         const { row, changed } = mergePatch(cur, p, { multiplier: multiplier(), now: nowS() })
         if (!changed.length) continue
         idx.set(k, row)
         changes.push({ key: k, changed })
         heard.push({ host: row.host, state: row.state, was: cur.state, open: row.rtt.open })
       }
-      announcer.report(heard)
+      if (!quiet) announcer.report(heard)
       if (!changes.length) return
+      if (quiet) {
+        // a re-judgement (the visitor's multiplier or monitor choice): repaint in place, no flash or announcement
+        engine.setRows([...idx.values()])
+        version++
+        return
+      }
       frozen ??= shown.map((r) => relayKey(r.url)) // hold positions while flashing
       engine.setRows([...idx.values()])
       version++
@@ -444,25 +456,29 @@
         )
     }
     goLive()
-    // NIP-66 freshness is judged in the browser: the visitor's multiplier, and the clock moving on, re-judge every
-    // row that carries per-monitor reports (API rows were judged server-side and are left alone)
+    // NIP-66 freshness is judged in the browser with the visitor's multiplier and monitor choice. Rows only the
+    // snapshot has seen are judged at the snapshot's time; rows the live layer refreshed, at now. API rows (no
+    // per-monitor reports) were judged server-side and are left alone. Quiet: no flash, no announcement.
     const reJudge = () => {
       const rows = engine.rows()
-      const next = rejudge(rows, multiplier(), nowS())
+      const chosen = (prefs().get('monitors.selected') as string[]) ?? []
+      const only = chosen.length ? new Set(chosen.map((pk) => pk.slice(0, 8))) : null
+      const wall = nowS()
+      const at = (r: SnapshotRelay) => (liveKeys.has(relayKey(r.url)) ? wall : snapshotAt || wall)
+      const next = rejudge(rows, multiplier(), at, only)
       if (next === rows) return
       applyPatches(
         next.flatMap((r, i) => (r === rows[i] ? [] : [{ url: r.url, state: r.state, seenBy: r.seenBy }])),
+        true,
       )
     }
     reJudge()
-    const tick = setInterval(reJudge, 60_000)
     const offSelection = prefs().subscribe((_, changed) => {
       if (changed.includes('monitors.selected')) goLive()
-      if (changed.includes('nip66.freshness')) reJudge()
+      if (changed.includes('nip66.freshness') || changed.includes('monitors.selected')) reJudge()
     })
     return () => {
       cleanup()
-      clearInterval(tick)
       offSelection()
       stopLive()
       so.disconnect()

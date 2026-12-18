@@ -52,7 +52,12 @@ export const configSchema = z
         freshnessMultiplier: z
           .number()
           .min(FRESHNESS_MULTIPLIER.min, `must be ≥ ${FRESHNESS_MULTIPLIER.min}`)
-          .max(FRESHNESS_MULTIPLIER.max, `must be ≤ ${FRESHNESS_MULTIPLIER.max}`),
+          .max(FRESHNESS_MULTIPLIER.max, `must be ≤ ${FRESHNESS_MULTIPLIER.max}`)
+          // the same 0.05 grid the preference steps on, so the build default is a value the visitor can pick
+          .refine(
+            (v) => Math.abs(v / FRESHNESS_MULTIPLIER.step - Math.round(v / FRESHNESS_MULTIPLIER.step)) < 1e-9,
+            `must be a multiple of ${FRESHNESS_MULTIPLIER.step}`,
+          ),
       })
       .strict(),
     snapshot: z

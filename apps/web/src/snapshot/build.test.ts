@@ -90,7 +90,8 @@ describe('buildSnapshot modes', () => {
     expect(r.source).toBe('fixture')
     expect(r.snapshot.meta).toMatchObject({ source: 'fixture', mode: 'fixture' })
     expect(opts.fetchNip66).not.toHaveBeenCalled()
-    expect(existsSync(paths.out)).toBe(true)
+    // the cache is left alone: a live snapshot survives a test build, and no fixture is left for production
+    expect(existsSync(paths.out)).toBe(false)
     expect(existsSync(paths.lastGood)).toBe(false)
   })
 
@@ -229,6 +230,14 @@ describe('data/snapshot', () => {
     const { root } = setup()
     resetSnapshotCache()
     expect(getSnapshot(root, { NW_PROFILE: 'test' }).meta.source).toBe('fixture')
+    resetSnapshotCache()
+  })
+  it('a fixture left in the cache is refused outside the test profile', () => {
+    const { root } = setup()
+    mkdirSync(join(root, '.cache'))
+    copyFileSync(join(root, 'fixtures/snapshot.fixture.json'), join(root, '.cache/snapshot.json'))
+    resetSnapshotCache()
+    expect(() => getSnapshot(root, {})).toThrow(/holds the test fixture/)
     resetSnapshotCache()
   })
   it('a corrupt cache fails loudly instead of falling back', () => {

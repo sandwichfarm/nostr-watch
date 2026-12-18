@@ -23,7 +23,12 @@ export function getSnapshot(
     throw new Error(
       `no build snapshot at ${live}: run \`pnpm snapshot\` (pnpm build runs it first), or build with NW_PROFILE=test for the test fixture`,
     )
-  return (cached = readSnapshotFile(live))
+  const snap = readSnapshotFile(live)
+  if (snap.meta.mode === 'fixture' || snap.meta.source === 'fixture')
+    throw new Error(
+      `${live} holds the test fixture: a production build never ships it. Run \`pnpm snapshot\` for a live one.`,
+    )
+  return (cached = snap)
 }
 
 /** Test hook. */

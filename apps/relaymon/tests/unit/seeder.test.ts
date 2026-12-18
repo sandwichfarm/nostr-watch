@@ -142,10 +142,10 @@ seederTest("RelaySeeder - seedFromConfig returns relays from config", async () =
   const relays = seeder.getRelays();
   assert(relays.length > 0, "Should have relays after seeding from config");
 
-  // Check if config relays are present (after sanitization)
+  // Every config relay is present (compared as parsed URLs: sanitization may add a trailing slash)
+  const seeded = new Set(relays.map((r) => new URL(r).href));
   for (const relay of configRelays) {
-    const found = relays.some(r => r.includes("relay") && r.includes("example.com"));
-    assert(found || relays.length > 0, "Config relays should be processed");
+    assert(seeded.has(new URL(relay).href), `Config relay ${relay} should be seeded`);
   }
 });
 

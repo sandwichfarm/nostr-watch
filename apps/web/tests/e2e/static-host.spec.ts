@@ -3,7 +3,10 @@ import { expect, test } from '@playwright/test'
 // Served by scripts/static-server.mjs (plain files, no Astro): proves dist/ works on any static host.
 test.describe('plain static host', () => {
   test('home renders without JavaScript', async ({ browser }) => {
-    const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: `http://127.0.0.1:${process.env.E2E_STATIC_PORT ?? 4322}` })
+    const ctx = await browser.newContext({
+      javaScriptEnabled: false,
+      baseURL: `http://127.0.0.1:${process.env.E2E_STATIC_PORT ?? 4322}`,
+    })
     const page = await ctx.newPage()
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('nostr.watch · relay network status')
@@ -18,7 +21,10 @@ test.describe('plain static host', () => {
 
 test.describe('pages without JavaScript', () => {
   test('relays table, relay tabs and sections are readable', async ({ browser }) => {
-    const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: `http://127.0.0.1:${process.env.E2E_STATIC_PORT ?? 4322}` })
+    const ctx = await browser.newContext({
+      javaScriptEnabled: false,
+      baseURL: `http://127.0.0.1:${process.env.E2E_STATIC_PORT ?? 4322}`,
+    })
     const page = await ctx.newPage()
     await page.goto('/relays/')
     const rows = page.locator('tr[data-relay]')

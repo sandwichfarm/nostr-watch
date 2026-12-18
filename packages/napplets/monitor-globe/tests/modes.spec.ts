@@ -87,11 +87,13 @@ test('where the globe was dragged to is there after a reload', async ({ page }) 
   await page.mouse.move(x - 160, y - 60, { steps: 5 });
   await page.mouse.up();
   await settle(page);
+  await shot(page, 'view-dragged');
   n = await start(page, { config });
   await page.mouse.move(x, y);
   await expect(n.frame.getByTestId('tip')).toBeHidden();
   await page.mouse.move(x - 160, y - 60);
   await expect(n.frame.getByTestId('tip')).toHaveText(name!);
+  await shot(page, 'view-restored');
 });
 
 for (const projection of ['globe', 'flat']) {
@@ -238,6 +240,8 @@ test.describe('intents', () => {
     // one monitor joins those shown
     await n.deliver(OPEN, { monitor: b });
     await expect(chip(n)).toHaveAttribute('data-monitors', `${a},${c},${b}`);
+    await settle(page);
+    await shot(page, 'intent-monitor-joins');
   });
 
   test('what it can\'t do changes nothing and is said; the rest applies', async ({ page }) => {
@@ -283,6 +287,8 @@ test.describe('intents', () => {
     await n.deliver(OPEN, { relay, projection: 'flat' });
     await expect(root(n)).toHaveAttribute('data-layer', 'relay');
     await expect(n.frame.getByTestId('stage')).toHaveAttribute('data-relays', '1');
+    await settle(page);
+    await shot(page, 'intent-relay');
     // asking for a monitor goes back to reports
     const monitor = (await chip(n).getAttribute('data-monitor'))!;
     await n.deliver(OPEN, { monitor });
@@ -305,7 +311,7 @@ test.describe('monitor-map\'s layers', () => {
         if (layer === 'monitors') expect([relays, monitors]).toEqual([0, 20]);
         if (layer === 'reach') expect([relays, monitors]).toEqual([3, 0]);
         await settle(page);
-        if (layer !== 'monitors') await shot(page, `layer-${layer}-${projection}`);
+        await shot(page, `layer-${layer}-${projection}`);
       });
     }
   }

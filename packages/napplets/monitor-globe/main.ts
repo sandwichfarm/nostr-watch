@@ -396,6 +396,7 @@ function schedule(): void {
 }
 
 // ---- the other layers
+const counted = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 let run = 0;
 async function showLayer(start = false): Promise<void> {
   const mine = ++run;
@@ -431,7 +432,7 @@ async function showLayer(start = false): Promise<void> {
   const { relays, monitors: near, empty } = plotted;
   stage.dataset.relays = String(relays.length);
   stage.dataset.monitors = String(near.size);
-  hint.textContent = [relays.length || ask.layer !== 'monitors' ? `${relays.length} relays` : '', `${near.size} monitors`].filter(Boolean).join(' · ');
+  hint.textContent = [relays.length || ask.layer !== 'monitors' ? counted(relays.length, 'relay') : '', counted(near.size, 'monitor')].filter(Boolean).join(' · ');
   hint.title = hint.textContent;
   if (nothingPlotted()) app.status(empty);
   else if (!start) app.status('');

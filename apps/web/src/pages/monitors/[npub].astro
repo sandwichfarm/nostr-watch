@@ -8,6 +8,7 @@ import RelayDt from '../../layouts/RelayDt.astro'
 import Glyph from '../../ui/Glyph.astro'
 import Icon from '../../ui/Icon.astro'
 import { getSnapshot } from '../../data/snapshot.ts'
+import { config } from '../../config/index.ts'
 import { monitorPath, npub } from '../../seo/routes.ts'
 import { sectionGrid } from '../../ui/glyphs.ts'
 import { ago, text } from '../../domain/format.ts'
@@ -32,7 +33,7 @@ const snap = getSnapshot()
 const now = snap.meta.snapshotAt
 const key = npub(m.pubkey)
 const name = text(m.name ?? shortKey(key), 80)
-const st = monitorState(m, now)
+const st = monitorState(m, now, config.nip66.freshnessMultiplier)
 const stats = monitorStats(snap.relays, m.pubkey)
 const nw = snap.monitors.filter((x) => x.nostrwatch)
 const pool = (nw.length ? nw : snap.monitors).length

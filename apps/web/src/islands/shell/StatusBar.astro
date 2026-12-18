@@ -1,6 +1,8 @@
 ---
 import { getSnapshot } from '../../data/snapshot.ts'
 import { config } from '../../config/index.ts'
+import { isActiveMonitor } from '../../domain/monitor-view.ts'
+import { monitorFill } from '../../sources/monitors.ts'
 interface Props {
   path: string
   /** rows shown / total (mockups shell.js › setStatusCount); an island keeps `[data-shown-n]` current */
@@ -21,12 +23,16 @@ const provTitle = Object.entries(snap.meta.provenance ?? {})
   )
   .join('\n')
 const LABEL: Record<string, string> = { rest: 'api', cvm: 'cvm', nip66: 'nip-66' }
-// monitors in use (mockups shell.js › monSeg): the nostr.watch monitors, on schedule / total (overdue after 2× frequency)
-const nw = snap.monitors.filter((m) => m.nostrwatch)
-const pool = nw.length ? nw : snap.monitors
-const onSchedule = pool.filter(
-  (m) => m.lastReport != null && snap.meta.snapshotAt - m.lastReport <= 2 * m.frequency,
-).length
+// monitors in use (mockups shell.js › monSeg): on schedule / in use. At build, the configured default set; in the
+// browser, shell/monitors-in-use.ts repaints it from the visitor's choice (preference `monitors.selected`). On schedule
+// is the one activity rule (domain/monitor-view.ts › isActiveMonitor: frequency × the freshness multiplier).
+const mult = config.nip66.freshnessMultiplier
+const at0 = snap.meta.snapshotAt
+const defaults = new Set(config.monitors.defaults)
+const inSet = snap.monitors.filter((m) => defaults.has(m.pubkey))
+const pool = inSet.length ? inSet : snap.monitors
+const onSchedule = pool.filter((m) => isActiveMonitor(m, at0, mult)).length
+const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).map((m) => m.pubkey.slice(0, 8))
 ---
 
 <footer class="statusbar" transition:persist="statusbar" data-persist aria-label="data status">
@@ -54,8 +60,16 @@ const onSchedule = pool.filter(
       </span>
     )
   }
-  <span class="seg hide-sm" title="monitors in use"
-    ><i class:list={['dot', onSchedule === pool.length ? 'live' : 'half']}></i>{onSchedule}/{pool.length} mon</span
+  <span
+    class="seg hide-sm"
+    title={`monitors in use: ${pool.length}, ${onSchedule} on schedule`}
+    data-mon-seg
+    data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, at0, 20, mult)}
+    data-mon-active={activeKeys.join(',')}
+    ><i class:list={['dot', onSchedule === pool.length ? 'live' : 'half']}></i><span data-mon-n
+      >{onSchedule}/{pool.length}</span
+    > mon</span
   >
   <span class="seg" title="data age"
     ><span class="fresh" data-live-age

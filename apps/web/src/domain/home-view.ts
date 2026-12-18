@@ -126,3 +126,82 @@ export function scheduleCounts(snap: Pick<Snapshot, 'monitors'>, at: number) {
   }
   return out
 }
+
+// ---- history (snapshot/history.ts: derived per monitor cadence from NIP-66 1066/1166 events) ----
+
+interface SeriesRelay {
+  url: string
+  host: string
+  state: RelayState
+  rttSeries?: readonly { monitor: string; start: number; step: number; points: readonly (number | null)[] }[]
+  rttDelta24h?: number | null
+}
+interface HistoryNote {
+  source: string
+  note: string | null
+  monitors: number
+}
+export type Mover = { url: string; host: string; delta: number; spark: number[] }
+
+/**
+ * Top movers (mockups home.js › movers): online relays with a 24 h open-RTT series, by the largest relative change
+ * (first to last point of their best series: snapshot/history.ts › rttDelta24h). Points a monitor missed are
+ * skipped in the spark; a series needs two points.
+ */
+export function topMovers(relays: readonly SeriesRelay[], n = 16): Mover[] {
+  const out: Mover[] = []
+  for (const r of relays) {
+    if (r.state !== 'online' || r.rttDelta24h == null || !Number.isFinite(r.rttDelta24h)) continue
+    const best = [...(r.rttSeries ?? [])].sort(
+      (a, b) => b.points.filter((p) => p != null).length - a.points.filter((p) => p != null).length,
+    )[0]
+    const spark = (best?.points ?? []).filter((p): p is number => p != null)
+    if (spark.length < 2) continue
+    out.push({ url: r.url, host: r.host, delta: r.rttDelta24h, spark })
+  }
+  return out.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || (a.url < b.url ? -1 : 1)).slice(0, n)
+}
+
+/** "rtt +12%" / "rtt −40%" and the tone: faster (negative) is good. */
+export const moverText = (d: number) => ({
+  text: `rtt ${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(Math.round(d * 100))}%`,
+  tone: d < 0 ? ('ok' as const) : ('bad' as const),
+})
+
+/** Who the history came from, for a panel's note: "from 1 monitor's nip-66 history" or why there is none. */
+export function historyNote(p: HistoryNote | undefined | null): string {
+  if (!p || p.source === 'none' || p.monitors === 0)
+    return p?.note
+      ? `no history: ${p.note}`
+      : 'no monitor publishes history (nip-66 kind 1066) for these relays yet'
+  const who = `${p.monitors} monitor${p.monitors === 1 ? '' : 's'}`
+  const via =
+    p.source === 'rstate-events'
+      ? 'rstate aggregate events'
+      : p.source === 'last-good'
+        ? 'the last good snapshot'
+        : 'nip-66 history'
+  return `from ${who}' ${via}${p.note ? ` · ${p.note}` : ''}`.replace("1 monitor' ", "1 monitor's ")
+}
+
+export type Trend = {
+  spark: number[]
+  delta: { text: string; tone: 'ok' | 'bad' | 'muted'; title: string } | null
+}
+
+/**
+ * A vitals tile's 24 h spark and change (mockups home.js › tile) from the network trends (snapshot/history.ts):
+ * the change is last minus first slot; `up` says whether a rise is good. Null slots are skipped; fewer than two
+ * points is no trend.
+ */
+export function trendOf(
+  points: readonly (number | null)[] | undefined,
+  up: 'good' | 'bad',
+  title: string,
+): Trend | null {
+  const xs = (points ?? []).filter((p): p is number => p != null && Number.isFinite(p))
+  if (xs.length < 2) return null
+  const d = Math.round(xs[xs.length - 1]! - xs[0]!)
+  const tone = d === 0 ? 'muted' : d > 0 === (up === 'good') ? 'ok' : 'bad'
+  return { spark: xs, delta: { text: d === 0 ? '±0' : `${d > 0 ? '+' : '−'}${Math.abs(d)}`, tone, title } }
+}

@@ -14,6 +14,8 @@ export type CheckRow = {
   read: number | null
   write: number | null
   at: number
+  /** this monitor's 24 h open-rtt points on its own cadence (NIP-66 history), when it publishes history */
+  spark?: number[]
 }
 export type CheckKey = 'monitor' | 'open' | 'read' | 'write' | 'at'
 export const CHECK_KEYS: readonly CheckKey[] = ['monitor', 'open', 'read', 'write', 'at']

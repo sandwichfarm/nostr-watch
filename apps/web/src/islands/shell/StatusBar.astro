@@ -10,6 +10,16 @@ const { path, shown } = Astro.props
 const snap = getSnapshot()
 const twin = path.endsWith('/') ? path : `${path}/`
 const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ').slice(0, 16)
+// how the build snapshot was made (snapshot/build.ts › meta.mode, meta.source) and where each capability came from
+const MODE: Record<string, string> = { api: 'api', nip66: 'nip-66', fixture: 'test fixture' }
+const mode = MODE[snap.meta.mode ?? ''] ?? snap.meta.source
+const via = snap.meta.source === 'last-good' ? `last good snapshot via ${mode}` : `snapshot via ${mode}`
+const provTitle = Object.entries(snap.meta.provenance ?? {})
+  .map(
+    ([k, p]) =>
+      `${k}: ${p.source === 'none' ? 'none' : (MODE[p.source] ?? p.source)}${p.monitors ? ` (${p.monitors} monitor${p.monitors === 1 ? '' : 's'})` : ''}${p.note ? ` · ${p.note}` : ''}`,
+  )
+  .join('\n')
 const LABEL: Record<string, string> = { rest: 'api', cvm: 'cvm', nip66: 'nip-66' }
 // monitors in use (mockups shell.js › monSeg): the nostr.watch monitors, on schedule / total (overdue after 2× frequency)
 const nw = snap.monitors.filter((m) => m.nostrwatch)
@@ -32,7 +42,7 @@ const onSchedule = pool.filter(
         <i class:list={['dot', s === 'nip66' ? 'live' : 'off']} data-src={s} title={LABEL[s] ?? s} />
       ))
     }
-    <span class="src-name">snapshot</span>
+    <span class="src-name" data-snapshot-via={via} title={provTitle}>{via}</span>
   </button>
   {
     shown && (

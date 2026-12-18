@@ -3,6 +3,7 @@
   // Renders the same table as the static page (no layout shift on mount). Changed rows flash like the old
   // site (motion/flash.ts) and hold their position while flashing; the sort applies once the flash ends.
   import { onMount, tick } from 'svelte'
+  import Sparkline from '../../ui/Sparkline.svelte'
   import { createFlasher, FLASH_MS, type FlashMode } from '../../motion/flash.ts'
   import { prefs } from '../../prefs/store.ts'
   import { getRuntime } from '../../runtime/store.ts'
@@ -159,7 +160,16 @@
         <td>—</td>
         <td>—</td>
         <td class="muted" data-col="at" title={clock(o.at)}>{ago(o.at * 1000, now, timeMode())}</td>
-        <td><span class="faint" title="no rtt history in this snapshot">—</span></td>
+        <td
+          >{#if o.spark && o.spark.length > 1}<Sparkline
+              values={o.spark}
+              width={80}
+              height={16}
+              label={`open rtt over 24 h, ${o.spark.length} checks`}
+            />{:else}<span class="faint" title="this monitor publishes no rtt history (nip-66 kind 1066)"
+              >—</span
+            >{/if}</td
+        >
       </tr>
       <tr class="raw-row" hidden={open !== o.monitor}>
         <td colspan="9">

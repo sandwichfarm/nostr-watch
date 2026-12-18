@@ -31,7 +31,14 @@ const panels = [rtt('open', 'connect'), rtt('read', 'first EOSE')]
 const write = rtt('write', 'OK')
 // newest report first, as the mockup lists them; a header click re-sorts
 const rows = r.observations
-  .map((o) => ({ ...o, name: monitorName(byPk.get(o.monitor), o.monitor), href: monitorPath(o.monitor) }))
+  .map((o) => ({
+    ...o,
+    name: monitorName(byPk.get(o.monitor), o.monitor),
+    href: monitorPath(o.monitor),
+    spark: (r.rttSeries ?? [])
+      .find((x) => x.monitor === o.monitor)
+      ?.points.filter((p): p is number => p != null),
+  }))
   .sort((a, b) => b.at - a.at || (a.monitor < b.monitor ? -1 : 1))
 const info = relayPath(r.url, 'info')!
 const geo = relayPath(r.url, 'geo')!

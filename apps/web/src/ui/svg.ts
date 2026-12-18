@@ -41,3 +41,15 @@ export function sparkGeom(
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')
   return { d, end: pts[pts.length - 1]! }
 }
+
+/** mockups charts.js › lineChart: the trace and its area under it, scaled to min..max with 5 px of headroom. */
+export function lineGeom(series: number[], w: number, h: number): { line: string; area: string } | null {
+  if (series.length < 2) return null
+  const min = Math.min(...series)
+  const span = Math.max(...series) - min || 1
+  const pts = series.map(
+    (v, i) => [(i / (series.length - 1)) * w, h - ((v - min) / span) * (h - 10) - 5] as const,
+  )
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')
+  return { line, area: `${line} L${w} ${h} L0 ${h} Z` }
+}

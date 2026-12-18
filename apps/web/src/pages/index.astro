@@ -5,6 +5,7 @@ import { monitorFill } from '../sources/monitors.ts'
 // NIP-66 reports at idle (layouts/home-live.ts) and the napplet mounts when visible (napplets/mount.ts).
 import App from '../layouts/App.astro'
 import VitalsStrip from '../ui/VitalsStrip.svelte'
+import Sparkline from '../ui/Sparkline.svelte'
 import Glyph from '../ui/Glyph.astro'
 import { sectionGrid, type Section } from '../ui/glyphs.ts'
 import { getSnapshot } from '../data/snapshot.ts'
@@ -17,6 +18,10 @@ import { fmtN } from '../domain/monitor-view.ts'
 import {
   clock,
   homeCounts,
+  historyNote,
+  moverText,
+  topMovers,
+  trendOf,
   monitorNames,
   offlineRelays,
   recentReports,
@@ -37,9 +42,16 @@ const tint = (url: string) => {
   return `--rc-h: ${t.h}; --rc-j: ${t.j.toFixed(3)}`
 }
 const hrefOf = (url: string) => relayPath(url) ?? `/relays/_/?url=${encodeURIComponent(url)}`
-// the snapshot keeps each relay's newest reports only: no earlier value for a delta, no series for a spark
-const NO_DELTA = { text: '—', tone: 'muted' as const, title: 'no earlier snapshot to compare' }
-const NO_SPARK = 'no history in this snapshot'
+// history and trends are derived from NIP-66 history events per monitor cadence (snapshot/history.ts); where there
+// is none the tile keeps its place with a titled "—"
+const prov = snap.meta.provenance ?? {}
+const trendsFrom = historyNote(n.trends ? prov.trends : null)
+const moversFrom = historyNote(prov.history)
+const NO_DELTA = { text: '—', tone: 'muted' as const, title: `no 24 h series: ${trendsFrom}` }
+const NO_SPARK = `no 24 h series: ${trendsFrom}`
+const onlineTrend = trendOf(n.trends?.online, 'good', `24 h change in relays online, ${trendsFrom}`)
+const openTrend = trendOf(n.trends?.medianOpen, 'bad', `24 h change in median open rtt (ms), ${trendsFrom}`)
+const movers = topMovers(snap.relays, 16)
 const ENTRIES: [Section, string, string, string][] = [
   ['relays', 'find a relay', '/relays/', `${fmtN(n.relays)} observed`],
   ['monitors', 'monitors', '/monitors/', `${n.monitors} announced`],
@@ -57,10 +69,21 @@ const ENTRIES: [Section, string, string, string][] = [
   <h1 class="sr-only">nostr.watch · relay network status</h1>
   <VitalsStrip
     items={[
-      { label: 'online', value: fmtN(n.online), delta: NO_DELTA, noSpark: NO_SPARK, live: true },
+      {
+        label: 'online',
+        value: fmtN(n.online),
+        delta: onlineTrend?.delta ?? NO_DELTA,
+        ...(onlineTrend ? { spark: onlineTrend.spark } : { noSpark: NO_SPARK }),
+        live: true,
+      },
       { label: 'stale', value: fmtN(n.stale), delta: NO_DELTA, noSpark: NO_SPARK },
       { label: 'offline', value: fmtN(n.offline), delta: NO_DELTA, noSpark: NO_SPARK },
-      { label: 'median open', value: fmtN(n.medianOpen), unit: 'ms', noSpark: NO_SPARK },
+      {
+        label: 'median open',
+        value: fmtN(n.medianOpen),
+        unit: 'ms',
+        ...(openTrend ? { spark: openTrend.spark } : { noSpark: NO_SPARK }),
+      },
       { label: 'countries', value: fmtN(counts.countries) },
       { label: 'monitors', value: fmtN(counts.nostrwatch), unit: `of ${counts.announced} announced` },
     ]}
@@ -102,13 +125,31 @@ const ENTRIES: [Section, string, string, string][] = [
     <div class="panel fill">
       <div class="panel-head">
         <h2 class="px-label">top movers · 24h</h2>
-        <span class="end">open rtt</span>
+        <span class="end" title={moversFrom} data-provenance={prov.history?.source ?? 'none'}>open rtt</span>
       </div>
       <div class="movers">
-        <div class="mover none">
-          <span class="faint">—</span>
-          <span class="muted ellipsis grow">no 24h rtt history in this snapshot</span>
-        </div>
+        {
+          movers.length ? (
+            movers.map((m) => {
+              const t = moverText(m.delta)
+              return (
+                <a class="mover" href={hrefOf(m.url)}>
+                  <span class={t.tone === 'ok' ? 'ok-text' : 'bad-text'}>{m.delta < 0 ? '↑' : '↓'}</span>
+                  <span class="ellipsis grow rc" style={tint(m.url)}>
+                    {text(m.host, 200)}
+                  </span>
+                  <Sparkline values={m.spark} width={80} height={16} />
+                  <span class={`num mv-num ${t.tone === 'ok' ? 'ok-text' : 'bad-text'}`}>{t.text}</span>
+                </a>
+              )
+            })
+          ) : (
+            <div class="mover none">
+              <span class="faint">—</span>
+              <span class="muted ellipsis grow">{moversFrom}</span>
+            </div>
+          )
+        }
         {
           offline.map((r) => (
             <a class="mover" href={hrefOf(r.url)}>

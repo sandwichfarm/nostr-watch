@@ -28,8 +28,9 @@ export function installPrefsSegments(bar: HTMLElement, doc: Document = document)
     }
     // mockup shell.js › paintSrc: "via <first healthy source>", else the snapshot
     const first = els.find((d) => d.classList.contains('live'))?.dataset.src
-    const nameEl = bar.querySelector('.src-seg .src-name')
-    if (nameEl) nameEl.textContent = first ? `via ${LABEL[first] ?? first}` : 'snapshot'
+    const nameEl = bar.querySelector<HTMLElement>('.src-seg .src-name')
+    if (nameEl)
+      nameEl.textContent = first ? `via ${LABEL[first] ?? first}` : (nameEl.dataset.snapshotVia ?? 'snapshot')
   }
   paintDots()
   offs.push(store.subscribe(paintDots))

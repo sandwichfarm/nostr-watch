@@ -1004,7 +1004,10 @@
                             >{#if r.uptimeDays}<UptimeStrip days={r.uptimeDays} small />{/if}<span
                               >{r.uptime30d.toFixed(1)}%</span
                             ></span
-                          >{:else}<span class="faint" title="no uptime history in this snapshot">—</span>{/if}
+                          >{:else}<span
+                            class="faint"
+                            title="no monitor publishes history (nip-66 kind 1066) for this relay">—</span
+                          >{/if}
                       {:else if c.key === 'seen'}{r.seenBy}/{pool}
                       {:else if c.key === 'last'}{ago(r.lastSeen)}
                       {/if}

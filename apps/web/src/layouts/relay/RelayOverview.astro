@@ -1,13 +1,16 @@
 ---
 // relay · overview (mockups js/pages/relay.js): vitals with micro-viz, per-monitor open rtt beside uptime, the
-// check and NIP-11 summaries that lead to the sub-pages, then peers. The snapshot has no rtt history and no
-// uptime history: those viz render the mockup's empty state ("—", unlit cells, an empty chart), never values.
+// check and NIP-11 summaries that lead to the sub-pages, then peers. Uptime and the rtt chart come from NIP-66 history
+// (snapshot/history.ts, per monitor cadence); without it those viz keep the mockup's empty state ("—", unlit cells,
+// an empty chart) and say where history would come from, never invented values.
 import Sparkline from '../../ui/Sparkline.svelte'
 import UptimeStrip from '../../ui/UptimeStrip.svelte'
 import { relayTint } from '../../domain/pastel.ts'
 import { relayPath } from '../../domain/relay-path.ts'
 import { ago, text } from '../../domain/format.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
+import { historyNote } from '../../domain/home-view.ts'
+import { lineGeom } from '../../ui/svg.ts'
 import { operatorPath, softwarePath } from '../../seo/routes.ts'
 import { NIP_CELLS, checkSummary, fmtN, monRows, nipHref, peersOf, type Peer } from '../relay-view.ts'
 import type { SnapshotRelay } from '../../snapshot/schema.ts'
@@ -33,7 +36,20 @@ const sums = checkSummary(r)
 const peers = peersOf(r, snap)
 const checks = relayPath(r.url, 'checks')!
 const info = relayPath(r.url, 'info')!
-const days: null[] = Array.from({ length: 30 }, () => null)
+const days: (number | null)[] =
+  r.uptimeDays?.length === 30 ? r.uptimeDays : Array.from({ length: 30 }, () => null)
+const up = r.uptime30d ?? null
+const outageDays = days.filter((d) => d != null && d < 1).length
+const histFrom = historyNote(snap.meta.provenance?.history)
+// the relay's best open-rtt series (the monitor with the most points), on that monitor's own cadence
+const series = [...(r.rttSeries ?? [])].sort(
+  (a, b) => b.points.filter((p) => p != null).length - a.points.filter((p) => p != null).length,
+)[0]
+const rttPts = (series?.points ?? []).filter((p): p is number => p != null)
+const chart = lineGeom(rttPts, 600, 72)
+const seriesBy = series
+  ? (snap.monitors.find((m) => m.pubkey === series.monitor)?.name ?? series.monitor.slice(0, 8))
+  : null
 const tone = { ok: 'ok-text', warn: 'warn-text', muted: 'muted' } as const
 const iso = (t: number) => new Date(t * 1000).toISOString()
 const cols: { label: string; list: Peer[]; more: string | null }[] = [
@@ -74,7 +90,11 @@ const cols: { label: string; list: Peer[]; more: string | null }[] = [
   <div class="tile">
     <dl>
       <dt class="px-label">uptime 30d</dt>
-      <dd><span class="px-kpi">—</span><span class="unit">%</span></dd>
+      <dd>
+        <span class="px-kpi" title={up == null ? histFrom : undefined}
+          >{up == null ? '—' : up.toFixed(1)}</span
+        ><span class="unit">%</span>
+      </dd>
     </dl>
     <UptimeStrip days={days} small />
   </div>
@@ -140,7 +160,7 @@ const cols: { label: string; list: Peer[]; more: string | null }[] = [
                 type="button"
                 aria-pressed={w === '30d' ? 'true' : 'false'}
                 disabled
-                title="no uptime history in this snapshot"
+                title={up == null ? histFrom : 'the snapshot keeps 30 daily cells'}
               >
                 {w}
               </button>
@@ -151,23 +171,49 @@ const cols: { label: string; list: Peer[]; more: string | null }[] = [
     </div>
     <UptimeStrip days={days} />
     <div class="row muted strip-axis">
-      <span>30 days ago</span><span>no uptime history in this snapshot</span><span>today</span>
+      <span>30 days ago</span><span title={histFrom}
+        >{
+          up == null
+            ? histFrom
+            : `${up.toFixed(1)}% · ${outageDays} day${outageDays === 1 ? '' : 's'} with an outage`
+        }</span
+      ><span>today</span>
     </div>
     <div class="panel-sub">
-      <span class="px-label">open rtt · last 48 checks</span><span
+      <span class="px-label">open rtt · {chart ? `last ${rttPts.length} checks` : 'last 24 h'}</span><span
         class="badge"
-        title="the snapshot keeps each monitor's latest check only">not in this snapshot</span
+        title={histFrom}>{chart ? `by ${text(seriesBy ?? '', 40)}` : 'no history'}</span
       >
     </div>
-    <svg
-      class="chart blank"
-      viewBox="0 0 600 72"
-      preserveAspectRatio="none"
-      role="img"
-      aria-label="no rtt history in this snapshot"
-    >
-      {[0.25, 0.5, 0.75].map((t) => <line class="grid" x1="0" x2="600" y1={t * 72} y2={t * 72} />)}
-    </svg>
+    {
+      chart ? (
+        <svg
+          class="chart"
+          viewBox="0 0 600 72"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={`open rtt over the last ${rttPts.length} checks, ${fmtN(Math.min(...rttPts))} to ${fmtN(Math.max(...rttPts))} ms`}
+        >
+          {[0.25, 0.5, 0.75].map((t) => (
+            <line class="grid" x1="0" x2="600" y1={t * 72} y2={t * 72} />
+          ))}
+          <path class="area" d={chart.area} />
+          <path class="line trace" d={chart.line} vector-effect="non-scaling-stroke" />
+        </svg>
+      ) : (
+        <svg
+          class="chart blank"
+          viewBox="0 0 600 72"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={histFrom}
+        >
+          {[0.25, 0.5, 0.75].map((t) => (
+            <line class="grid" x1="0" x2="600" y1={t * 72} y2={t * 72} />
+          ))}
+        </svg>
+      )
+    }
   </section>
 </div>
 

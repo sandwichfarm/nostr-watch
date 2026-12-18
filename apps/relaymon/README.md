@@ -267,6 +267,13 @@ five-destination topology, proxy route matrix, startup/shutdown and aggregate
 cgroup memory have been qualified. Child heap limits alone do not establish RSS
 or fit within the existing service allocation.
 
+### Inline relay images
+
+Relaymon keeps the original NIP-11 document locally. It omits `data:` URLs in
+`icon` and `banner` from kind 30166 reports and both sides of kind 1066
+comparisons. This keeps embedded images from exceeding relay event limits,
+including when an old image disappears. Ordinary image URLs still publish.
+
 ## Known Limitations
 
 - **Relay URL filtering with pipe character:** `daemon.ts` (lines 234–239) logs relay URLs containing the `|` character but does not properly clean or reject them. This is a hotfix-level workaround for a structural URL validation gap at ingestion. As a workaround, remove malformed relay entries from the database directly via the SQLite CLI. See [CONCERNS.md — Relay URL Filtering with Pipe Character](../../.planning/codebase/CONCERNS.md#known-bugs).

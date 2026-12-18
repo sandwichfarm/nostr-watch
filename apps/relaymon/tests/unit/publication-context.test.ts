@@ -3,6 +3,8 @@ import { deepStrictEqual, ok, rejects, strictEqual, throws } from "node:assert";
 import { Publisher } from "../../../../internal/publisher/src/Publisher.ts";
 import {
   db,
+  getLastDeltaState,
+  getRelayInfo,
   initializeDB,
   isDeletionPublished,
   storeRelayInfo,
@@ -502,5 +504,110 @@ Deno.test("worker normal and TRA publishers share the injected boundary and stop
     await worker.closePublishers();
     Deno.env.delete("RELAYMON_NSEC");
     setConfig(mockConfig as Config);
+  }
+});
+
+Deno.test("worker excludes inline media from signed reports and both sides of delta comparison", async () => {
+  const { getPublicKey, verifyEvent } = await import("nostr-tools");
+  const { hexToBytes } = await import("@noble/hashes/utils");
+  reset();
+  Deno.env.set("RELAYMON_NSEC", key);
+  const c = config();
+  c.relaymon.delta = {
+    enabled: true,
+    periods: { enabled: true, definitions: ["1d"] },
+  };
+  const encoder = new TextEncoder();
+  const fake = context((event) => {
+    const frame = JSON.stringify(["EVENT", event]);
+    ok(verifyEvent(JSON.parse(frame)[1]), "the receiver verifies the signed wire event");
+    if (encoder.encode(frame).byteLength > 65_536) {
+      return Promise.reject(new Error("event too large"));
+    }
+    return Promise.resolve("ACK");
+  });
+  const jobs: Array<() => Promise<void>> = [];
+  const queue = {
+    addPublishJob: (job: () => Promise<void>) => jobs.push(job),
+  } as unknown as QueueManager;
+  const worker = new Worker(
+    getPublicKey(hexToBytes(key)),
+    queue,
+    c,
+    undefined,
+    fake.ctx,
+  );
+  const inlineIcon = `data:image/png;base64,${"a".repeat(86_976)}`;
+  const inlineBanner = "  DATA:image/svg+xml,%3Csvg%2F%3E";
+  const mediaUrl = "https://observed.invalid/relay.png";
+  const rawInfo = {
+    name: "Fixture",
+    software: "relay",
+    icon: inlineIcon,
+    banner: inlineBanner,
+  };
+  const result: RelayCheckResult = {
+    url: "wss://inline-media-observed.invalid/",
+    hostname: "inline-media-observed.invalid",
+    protocol: "wss:",
+    network: "clearnet",
+    checked_at: 1,
+    online: true,
+    ignore: false,
+    parent: "",
+    open: { data: true, duration: 42 },
+    info: { data: rawInfo, duration: 2 },
+  };
+  const runJobs = () => Promise.all(jobs.splice(0).map((job) => job()));
+  try {
+    storeRelayInfo(result.url, rawInfo, "fixture-hash");
+    await worker.publishResult(result);
+    await worker.publishDeltaEvent(result.url, result, "init", true);
+    await runJobs();
+
+    const report = fake.events.find(({ event }) => event.kind === 30166)!.event;
+    deepStrictEqual(JSON.parse(report.content), { name: "Fixture", software: "relay" });
+    ok(report.tags.some(([name, value]) => name === "d" && value === result.url));
+    ok(report.tags.some(([name, value]) => name === "rtt-open" && value === "42"));
+    const first = fake.events.find(({ event }) => event.kind === 1066)!.event;
+    deepStrictEqual(first.tags, [
+      ["r", result.url],
+      ["O", "init"],
+      ["T", "1d"],
+      ["rtt-open", "42"],
+      ["+name", "Fixture"],
+      ["+software", "relay"],
+      ["client", "@nostrwatch/relaymon"],
+    ]);
+    ok(fake.events.some(({ event }) => event.kind === 20166));
+    deepStrictEqual(getRelayInfo(result.url)?.info, rawInfo);
+    deepStrictEqual(getLastDeltaState(result.url)?.state, rawInfo);
+    strictEqual(rawInfo.icon, inlineIcon);
+    strictEqual(rawInfo.banner, inlineBanner);
+
+    const next = {
+      ...result,
+      info: { data: { name: "Renamed", software: "relay", banner: mediaUrl }, duration: 2 },
+    };
+    await worker.publishResult(next);
+    await worker.publishDeltaEvent(next.url, next, undefined, true);
+    await runJobs();
+    const nextReport = fake.events.filter(({ event }) => event.kind === 30166)
+      .at(-1)!.event;
+    const nextDelta = fake.events.filter(({ event }) => event.kind === 1066)
+      .at(-1)!.event;
+    deepStrictEqual(JSON.parse(nextReport.content), next.info.data);
+    deepStrictEqual(nextDelta.tags, [
+      ["r", result.url],
+      ["rtt-open", "42"],
+      ["name", "Renamed"],
+      ["+banner", mediaUrl],
+      ["client", "@nostrwatch/relaymon"],
+    ]);
+  } finally {
+    for (const stop of fake.stops) stop();
+    await worker.closePublishers();
+    Deno.env.delete("RELAYMON_NSEC");
+    setConfig(config());
   }
 });

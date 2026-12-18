@@ -11,6 +11,9 @@ import {
   grantedDomains,
   intentToPath,
   isNapplet,
+  isProjection,
+  projectionOf,
+  pageSettings,
   isOwnPath,
   missingDomains,
   sameDomains,
@@ -40,9 +43,16 @@ const mem = () => {
 }
 
 describe('napplet policy', () => {
-  it('knows only the two monitor napplets', () => {
-    expect(isNapplet('monitor-map')).toBe(true)
+  it('serves only monitor-globe (monitor-map is deprecated, PR #1024), as a flat or a globe view', () => {
+    expect(isNapplet('monitor-map')).toBe(false)
     expect(isNapplet('monitor-globe')).toBe(true)
+    expect(projectionOf('flat')).toBe('flat')
+    expect(projectionOf('globe')).toBe('globe')
+    // remembered choices and markup from before PR #1024 read as their view
+    expect(projectionOf('monitor-map')).toBe('flat')
+    expect(projectionOf('monitor-globe')).toBe('globe')
+    expect(projectionOf('2d')).toBeNull()
+    expect(isProjection('monitor-map')).toBe(false)
     expect(isNapplet('../x')).toBe(false)
     expect(isNapplet(3)).toBe(false)
   })
@@ -90,61 +100,73 @@ describe('napplet policy', () => {
     expect(isOwnPath(null)).toBe(false)
   })
   it('builds the shell URL with validated colours', () => {
-    const u = new URL(shellSrc('monitor-globe', { scheme: 'light', bg: '#010203', fg: 'nope' }), 'https://x')
+    const u = new URL(shellSrc('globe', { scheme: 'light', bg: '#010203', fg: 'nope' }), 'https://x')
     expect(u.pathname).toBe('/napplets/shell/')
     expect(u.searchParams.get('napplet')).toBe('monitor-globe')
     expect(u.searchParams.get('scheme')).toBe('light')
     expect(u.searchParams.get('bg')).toBe('#010203')
     expect(u.searchParams.has('fg')).toBe(false)
-    expect(
-      new URL(shellSrc('monitor-map', { primary: '#00ff00' }), 'https://x').searchParams.get('primary'),
-    ).toBe('#00ff00')
+    expect(new URL(shellSrc('flat', { primary: '#00ff00' }), 'https://x').searchParams.get('primary')).toBe(
+      '#00ff00',
+    )
   })
   it('carries a slot look, and only a known one sets napplet settings', () => {
-    const u = new URL(shellSrc('monitor-map', {}, 'panel'), 'https://x')
+    const u = new URL(shellSrc('flat', {}, 'panel'), 'https://x')
     expect(u.searchParams.get('look')).toBe('panel')
-    expect(new URL(shellSrc('monitor-map'), 'https://x').searchParams.has('look')).toBe(false)
-    expect(configFor('monitor-map', 'panel')).toEqual({
+    expect(new URL(shellSrc('flat'), 'https://x').searchParams.has('look')).toBe(false)
+    expect(configFor('flat', 'panel')).toEqual({
+      projection: 'flat',
       layer: 'relays',
       toolbar: false,
       legend: false,
       texture: false,
     })
-    expect(configFor('monitor-map', 'default')).toEqual({})
+    expect(configFor('flat', 'default')).toEqual({ projection: 'flat' })
+    expect(configFor('globe', 'default')).toEqual({ projection: 'globe' })
+    // the slot names the napplet and its view; the shell reads the projection back
+    const g = new URL(shellSrc('globe', {}, 'panel'), 'https://x').searchParams
+    expect([g.get('napplet'), g.get('projection')]).toEqual(['monitor-globe', 'globe'])
     // preferences › relay colours off: the page asks for ?rc=0, the shell configures tint: false
-    expect(
-      new URL(shellSrc('monitor-map', { tint: false }, 'panel'), 'https://x').searchParams.get('rc'),
-    ).toBe('0')
-    expect(
-      new URL(shellSrc('monitor-map', { tint: true }, 'panel'), 'https://x').searchParams.has('rc'),
-    ).toBe(false)
-    expect(new URL(shellSrc('monitor-globe', { tint: false }), 'https://x').searchParams.has('rc')).toBe(
-      false,
-    )
-    expect(configFor('monitor-map', 'panel', null, [], null, '', '0')).toMatchObject({
+    expect(new URL(shellSrc('flat', { tint: false }, 'panel'), 'https://x').searchParams.get('rc')).toBe('0')
+    expect(new URL(shellSrc('flat', { tint: true }, 'panel'), 'https://x').searchParams.has('rc')).toBe(false)
+    // monitor-globe has relay colours in both views
+    expect(new URL(shellSrc('globe', { tint: false }), 'https://x').searchParams.get('rc')).toBe('0')
+    expect(configFor('flat', 'panel', null, [], null, '', '0')).toMatchObject({
       layer: 'relays',
       tint: false,
     })
-    expect(configFor('monitor-map', 'default', null, [], null, '', '0')).toEqual({ tint: false })
-    expect(configFor('monitor-map', 'panel', null, [], null, '', '1')).not.toHaveProperty('tint')
-    expect(configFor('monitor-globe', 'panel', null, [], null, '', '0')).toEqual({})
-    expect(configFor('monitor-globe', 'panel')).toEqual({})
+    expect(configFor('flat', 'default', null, [], null, '', '0')).toEqual({ projection: 'flat', tint: false })
+    expect(configFor('flat', 'panel', null, [], null, '', '1')).not.toHaveProperty('tint')
+    // a look's settings hold in either view: only the projection differs
+    expect(configFor('globe', 'panel', null, [], null, '', '0')).toEqual({
+      projection: 'globe',
+      layer: 'relays',
+      toolbar: false,
+      legend: false,
+      texture: false,
+      tint: false,
+    })
     expect(isLook('panel')).toBe(true)
     expect(isLook('javascript:')).toBe(false)
   })
   it('remembers the slot choice and tolerates junk', () => {
     const s = mem()
-    expect(readSlot(s, 'home', 'monitor-map')).toBe('monitor-map')
-    writeSlot(s, 'home', 'monitor-globe')
-    expect(readSlot(s, 'home', 'monitor-map')).toBe('monitor-globe')
+    s.m.set('nw.slot.v1', JSON.stringify({ home: 'monitor-globe', x: 'monitor-map', y: 'nope' }))
+    expect(readSlot(s, 'home', 'flat')).toBe('globe')
+    expect(readSlot(s, 'x', 'globe')).toBe('flat')
+    expect(readSlot(s, 'y', 'globe')).toBe('globe')
+    s.m.clear()
+    expect(readSlot(s, 'home', 'flat')).toBe('flat')
+    writeSlot(s, 'home', 'globe')
+    expect(readSlot(s, 'home', 'flat')).toBe('globe')
     s.m.set('nw.slot.v1', '{bad')
-    expect(readSlot(s, 'home', 'monitor-map')).toBe('monitor-map')
-    writeSlot(s, 'home', 'monitor-globe')
-    expect(readSlot(s, 'home', 'monitor-map')).toBe('monitor-globe')
+    expect(readSlot(s, 'home', 'flat')).toBe('flat')
+    writeSlot(s, 'home', 'globe')
+    expect(readSlot(s, 'home', 'flat')).toBe('globe')
     s.m.set('nw.slot.v1', '[1]')
-    writeSlot(s, 'x', 'monitor-map')
-    expect(readSlot(s, 'x', 'monitor-globe')).toBe('monitor-map')
-    writeSlot(null, 'x', 'monitor-map')
+    writeSlot(s, 'x', 'flat')
+    expect(readSlot(s, 'x', 'globe')).toBe('flat')
+    writeSlot(null, 'x', 'flat')
     writeSlot(
       {
         getItem: () => null,
@@ -153,9 +175,9 @@ describe('napplet policy', () => {
         },
       },
       'x',
-      'monitor-map',
+      'flat',
     )
-    expect(readSlot(null, 'x', 'monitor-globe')).toBe('monitor-globe')
+    expect(readSlot(null, 'x', 'globe')).toBe('globe')
     expect(
       readSlot(
         {
@@ -164,9 +186,9 @@ describe('napplet policy', () => {
           },
         },
         'x',
-        'monitor-map',
+        'flat',
       ),
-    ).toBe('monitor-map')
+    ).toBe('flat')
   })
   it('bakes shell plus the granted domains, sorted, into the srcdoc', () => {
     expect(srcdocDomains(manifest)).toEqual(['intent', 'outbox', 'shell', 'storage', 'theme'])
@@ -182,7 +204,8 @@ describe('napplet policy', () => {
     expect(focusRelay('wss://r.example/')).toBe('wss://r.example/')
     for (const bad of [null, 'https://r.example/', 'wss://', `wss://${'a'.repeat(600)}.example/`])
       expect(focusRelay(bad)).toBeNull()
-    expect(configFor('monitor-map', 'relay', 'wss://r.example/')).toEqual({
+    expect(configFor('flat', 'relay', 'wss://r.example/')).toEqual({
+      projection: 'flat',
       layer: 'relay',
       relay: 'wss://r.example/',
       monitors: '',
@@ -190,16 +213,19 @@ describe('napplet policy', () => {
       legend: false,
       texture: false,
     })
-    expect(configFor('monitor-map', 'relay', 'javascript:x')).toEqual({})
-    expect(configFor('monitor-globe', 'relay', 'wss://r.example/')).toEqual({})
-    const src = new URL(shellSrc('monitor-map', {}, 'relay', 'wss://r.example/'), 'https://x.example')
+    expect(configFor('flat', 'relay', 'javascript:x')).toEqual({ projection: 'flat' })
+    expect(configFor('globe', 'relay', 'wss://r.example/')).toMatchObject({
+      projection: 'globe',
+      layer: 'relay',
+    })
+    const src = new URL(shellSrc('flat', {}, 'relay', 'wss://r.example/'), 'https://x.example')
     expect(src.searchParams.get('look')).toBe('relay')
     expect(src.searchParams.get('relay')).toBe('wss://r.example/')
     expect(
-      new URL(shellSrc('monitor-map', {}, 'relay', 'nope'), 'https://x.example').searchParams.has('relay'),
+      new URL(shellSrc('flat', {}, 'relay', 'nope'), 'https://x.example').searchParams.has('relay'),
     ).toBe(false)
     expect(
-      new URL(shellSrc('monitor-map', {}, 'panel', 'wss://r.example/'), 'https://x.example').searchParams.has(
+      new URL(shellSrc('flat', {}, 'panel', 'wss://r.example/'), 'https://x.example').searchParams.has(
         'relay',
       ),
     ).toBe(false)
@@ -221,46 +247,44 @@ describe('napplet policy', () => {
     expect(focusMonitors(`${a.toUpperCase()},${a}, ${b},x`)).toEqual([a, b])
     expect(focusMonitors(42)).toEqual([])
     expect(focusMonitors('a'.repeat(5000))).toEqual([])
-    expect(configFor('monitor-map', 'relay', 'wss://r.example/', [a, 'bad'])).toMatchObject({ monitors: a })
-    const src = new URL(shellSrc('monitor-map', {}, 'relay', 'wss://r.example/', [a, b]), 'https://x.example')
+    expect(configFor('flat', 'relay', 'wss://r.example/', [a, 'bad'])).toMatchObject({ monitors: a })
+    const src = new URL(shellSrc('flat', {}, 'relay', 'wss://r.example/', [a, b]), 'https://x.example')
     expect(src.searchParams.get('monitors')).toBe(`${a},${b}`)
     expect(
-      new URL(shellSrc('monitor-map', {}, 'panel', null, [a]), 'https://x.example').searchParams.has(
-        'monitors',
-      ),
+      new URL(shellSrc('flat', {}, 'panel', null, [a]), 'https://x.example').searchParams.has('monitors'),
     ).toBe(false)
   })
 
   it('gives the bare looks the page monitor colour as the marker', () => {
-    expect(configFor('monitor-map', 'panel', null, [], '#56C8E8')).toMatchObject({ marker: '#56c8e8' })
-    expect(configFor('monitor-map', 'panel', null, [], 'red')).not.toHaveProperty('marker')
-    expect(configFor('monitor-map', 'default', null, [], '#56c8e8')).toEqual({})
-    const bare = new URL(shellSrc('monitor-map', { live: '#56C8E8' }, 'monitors'), 'https://x.example')
+    expect(configFor('flat', 'panel', null, [], '#56C8E8')).toMatchObject({ marker: '#56c8e8' })
+    expect(configFor('flat', 'panel', null, [], 'red')).not.toHaveProperty('marker')
+    expect(configFor('flat', 'default', null, [], '#56c8e8')).toEqual({ projection: 'flat' })
+    const bare = new URL(shellSrc('flat', { live: '#56C8E8' }, 'monitors'), 'https://x.example')
     expect(bare.searchParams.get('live')).toBe('#56c8e8')
-    const framed = new URL(shellSrc('monitor-map', { live: '#56c8e8' }), 'https://x.example')
+    const framed = new URL(shellSrc('flat', { live: '#56c8e8' }), 'https://x.example')
     expect(framed.searchParams.has('live')).toBe(false)
     expect(
-      new URL(shellSrc('monitor-map', { live: 'url(x)' }, 'panel'), 'https://x.example').searchParams.has(
-        'live',
-      ),
+      new URL(shellSrc('flat', { live: 'url(x)' }, 'panel'), 'https://x.example').searchParams.has('live'),
     ).toBe(false)
   })
 
-  it('maps the monitors and reach looks to their monitor-map layers', () => {
+  it('maps the monitors and reach looks to their monitor-globe layers', () => {
     const a = 'a'.repeat(64)
     const b = 'b'.repeat(64)
     expect(isLook('monitors')).toBe(true)
     expect(isLook('reach')).toBe(true)
     expect(isLook('globe')).toBe(false)
-    expect(configFor('monitor-map', 'monitors', null, [a, 'bad', b])).toEqual({
+    expect(configFor('flat', 'monitors', null, [a, 'bad', b])).toEqual({
+      projection: 'flat',
       layer: 'monitors',
       monitors: `${a},${b}`,
       toolbar: false,
       legend: false,
       texture: false,
     })
-    expect(configFor('monitor-map', 'monitors')).toMatchObject({ layer: 'monitors', monitors: '' })
-    expect(configFor('monitor-map', 'reach', null, [a])).toEqual({
+    expect(configFor('flat', 'monitors')).toMatchObject({ layer: 'monitors', monitors: '' })
+    expect(configFor('flat', 'reach', null, [a])).toEqual({
+      projection: 'flat',
       layer: 'reach',
       monitors: a,
       toolbar: false,
@@ -268,24 +292,31 @@ describe('napplet policy', () => {
       texture: false,
     })
     // no monitor to reach: the napplet's defaults
-    expect(configFor('monitor-map', 'reach', null, ['bad'])).toEqual({})
-    expect(configFor('monitor-globe', 'reach', null, [a])).toEqual({})
-    expect(configFor('monitor-globe', 'monitors', null, [a])).toEqual({})
-    const src = new URL(shellSrc('monitor-map', {}, 'reach', null, [a]), 'https://x.example')
+    expect(configFor('flat', 'reach', null, ['bad'])).toEqual({ projection: 'flat' })
+    // the same layers on the globe
+    expect(configFor('globe', 'reach', null, [a])).toMatchObject({
+      projection: 'globe',
+      layer: 'reach',
+      monitors: a,
+    })
+    expect(configFor('globe', 'monitors', null, [a])).toMatchObject({
+      projection: 'globe',
+      layer: 'monitors',
+    })
+    const src = new URL(shellSrc('flat', {}, 'reach', null, [a]), 'https://x.example')
     expect(src.searchParams.get('look')).toBe('reach')
     expect(src.searchParams.get('monitors')).toBe(a)
     expect(src.searchParams.has('relay')).toBe(false)
     expect(
-      new URL(shellSrc('monitor-map', {}, 'monitors', null, [b]), 'https://x.example').searchParams.get(
-        'monitors',
-      ),
+      new URL(shellSrc('flat', {}, 'monitors', null, [b]), 'https://x.example').searchParams.get('monitors'),
     ).toBe(b)
   })
 
   // the operator page's location map: the snapshot's places for its relays, with no monitor
   it('maps a reach look with places and no monitors to a places-only reach layer', () => {
     const places = '40.823,-74.459,o,wss://op.example/ 52.37,4.9,x,wss://two.example/'
-    expect(configFor('monitor-map', 'reach', null, [], null, places)).toEqual({
+    expect(configFor('flat', 'reach', null, [], null, places)).toEqual({
+      projection: 'flat',
       layer: 'reach',
       places,
       toolbar: false,
@@ -293,8 +324,8 @@ describe('napplet policy', () => {
       texture: false,
     })
     // neither monitors nor valid places: still the napplet's defaults
-    expect(configFor('monitor-map', 'reach', null, [], null, 'junk')).toEqual({})
-    const src = new URL(shellSrc('monitor-map', {}, 'reach', null, [], places), 'https://x.example')
+    expect(configFor('flat', 'reach', null, [], null, 'junk')).toEqual({ projection: 'flat' })
+    const src = new URL(shellSrc('flat', {}, 'reach', null, [], places), 'https://x.example')
     expect(src.searchParams.get('places')).toBe(places)
     expect(src.searchParams.has('monitors')).toBe(false)
   })
@@ -313,15 +344,43 @@ describe('napplet policy', () => {
     expect(focusPlaces(places)).toBe(`1,2,o,wss://r.example/ -3,4,m,${a}`)
     expect(focusPlaces(7)).toBe('')
     expect(focusPlaces('1,2,o,wss://r.example/ '.repeat(20000))).toBe('')
-    expect(configFor('monitor-map', 'reach', null, [a], null, places)).toMatchObject({
+    expect(configFor('flat', 'reach', null, [a], null, places)).toMatchObject({
       layer: 'reach',
       places: `1,2,o,wss://r.example/ -3,4,m,${a}`,
     })
-    expect(configFor('monitor-map', 'reach', null, [a], null, 'junk')).not.toHaveProperty('places')
-    const src = new URL(shellSrc('monitor-map', {}, 'reach', null, [a], places), 'https://x.example')
+    expect(configFor('flat', 'reach', null, [a], null, 'junk')).not.toHaveProperty('places')
+    const src = new URL(shellSrc('flat', {}, 'reach', null, [a], places), 'https://x.example')
     expect(src.searchParams.get('places')).toBe(`1,2,o,wss://r.example/ -3,4,m,${a}`)
     // only the reach look carries places
-    const other = new URL(shellSrc('monitor-map', {}, 'monitors', null, [a], places), 'https://x.example')
+    const other = new URL(shellSrc('flat', {}, 'monitors', null, [a], places), 'https://x.example')
     expect(other.searchParams.has('places')).toBe(false)
+  })
+
+  it('passes a page context through NAP-CONFIG, validated, without overriding the look', () => {
+    expect(pageSettings({ filter: 'eu', n: 3, on: true, 'bad key': 1, o: { x: 1 }, nan: NaN })).toEqual({
+      filter: 'eu',
+      n: 3,
+      on: true,
+    })
+    expect(pageSettings(null)).toEqual({})
+    expect(pageSettings(['x'])).toEqual({})
+    expect(pageSettings({ big: 'x'.repeat(70_000) })).toEqual({})
+    expect(
+      configFor('globe', 'panel', null, [], null, '', null, {
+        layer: 'monitor',
+        projection: 'flat',
+        filter: 'eu',
+      }),
+    ).toEqual({
+      projection: 'globe',
+      layer: 'relays',
+      toolbar: false,
+      legend: false,
+      texture: false,
+      filter: 'eu',
+    })
+    const u = new URL(shellSrc('flat', {}, 'panel', null, [], '', { filter: 'eu' }), 'https://x').searchParams
+    expect(JSON.parse(u.get('cfg')!)).toEqual({ filter: 'eu' })
+    expect(new URL(shellSrc('flat', {}, 'panel'), 'https://x').searchParams.has('cfg')).toBe(false)
   })
 })

@@ -1217,10 +1217,10 @@
     </div>
   {:else if st.view === 'map'}
     <!-- mockups js/pages/relays.js › map(vis, { monitors, tint }): the .map panel, here drawn by the real
-         monitor-map napplet (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
+         monitor-globe napplet, flat (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
     <div class="scrollpane pad">
       <div class="map" data-map-panel data-reveal="chart">
-        <NappletSlot id="relays-map" initial="monitor-map" label="relays" chrome={false} look="panel" />
+        <NappletSlot id="relays-map" initial="flat" label="relays" chrome={false} look="panel" />
         <div class="legend">
           <span class="state online">online</span>
           <span class="state stale">stale</span>
@@ -1236,7 +1236,7 @@
   {:else if st.view === 'globe'}
     <!-- the real monitor-globe napplet in the Kehto shell, as the mockup's globe view -->
     <div class="napplet-pane" data-reveal="chart">
-      <NappletSlot id="relays-globe" initial="monitor-globe" label="relays" chrome={false} fill />
+      <NappletSlot id="relays-globe" initial="globe" label="relays" chrome={false} fill />
       <div class="napplet-cap muted">
         monitor-globe · a NIP-5D napplet in a Kehto shell · fed this snapshot’s NIP-66 events · the same build
         runs in any NIP-5D shell

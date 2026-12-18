@@ -42,7 +42,7 @@ const hist = stats.opens.length ? histogram(stats.opens, { max: 2000, highlight:
 const located = stats.seen.filter((r) => r.geo)
 const missing = stats.seen.filter((r) => !r.geo)
 const noun = 'relays this monitor reached'
-// the coverage map plots the snapshot's places (monitor-map's reach layer reads them over its own reports)
+// the coverage map plots the snapshot's places (monitor-globe's reach layer (flat) reads them over its own reports)
 const places = [...located.map((r) => placeOf(r.geo, r.url, r.state)), placeOf(m.geo, m.pubkey, 'monitor')]
   .filter(Boolean)
   .join(' ')
@@ -176,7 +176,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
             <div class="map fit">
               <div
                 data-slot-mount="monitor-reach"
-                data-initial="monitor-map"
+                data-initial="flat"
                 data-label="relays this monitor reached"
                 data-chrome="off"
                 data-look="reach"

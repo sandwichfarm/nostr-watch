@@ -1,22 +1,23 @@
 <script lang="ts">
-  // A switchable napplet slot (mockup notes #7, #8): flat map or globe, remembered per slot id,
-  // re-themed live from the page's computed skin colours.
+  // A switchable napplet slot (mockup notes #7, #8): monitor-globe as a flat map or a globe (its `projection`,
+  // NAP-CONFIG), remembered per slot id, switched live and re-themed live (NAP-THEME) from the page's skin colours.
   import { onMount, untrack } from 'svelte'
   import {
-    NAPPLETS,
+    PROJECTIONS,
     readSlot,
     shellSrc,
     toHex,
     overPage,
     writeSlot,
     type Look,
-    type NappletName,
+    type PageSettings,
+    type Projection,
     type ThemeInput,
   } from './policy.ts'
 
   let {
     id = 'monitors',
-    initial = 'monitor-map' as NappletName,
+    initial = 'flat' as Projection,
     label = 'monitors',
     // chrome: the map/globe switcher row (home); a page with its own view switcher turns it off.
     // fill: the slot fills its pane (mockups components.css › .napplet-slot.fill).
@@ -33,9 +34,12 @@
     places = '',
     // compact: the relay geo page's 300 px monitor network slot (mockups pages.css › .napplet-slot.compact)
     compact = false,
+    // the page's own context for the napplet (a table filter, …): extra NAP-CONFIG keys (policy.ts › pageSettings).
+    // A change restarts the napplet with them in its first push; keys it doesn't declare are dropped.
+    settings = {} as PageSettings,
   }: {
     id?: string
-    initial?: NappletName
+    initial?: Projection
     label?: string
     chrome?: boolean
     fill?: boolean
@@ -44,10 +48,11 @@
     monitors?: string[]
     places?: string
     compact?: boolean
+    settings?: PageSettings
   } = $props()
   const store = typeof localStorage === 'undefined' ? null : localStorage
   // Seeded once from the props (and the remembered choice); later switches go through choose().
-  let current = $state<NappletName>(untrack(() => readSlot(store, id, initial)))
+  let current = $state<Projection>(untrack(() => readSlot(store, id, initial)))
   let frame: HTMLIFrameElement | undefined = $state()
   let host: HTMLDivElement | undefined = $state()
   let src = $state('')
@@ -87,7 +92,7 @@
       primary: toHex(cs.getPropertyValue('--primary-text') || cs.getPropertyValue('--primary')),
       // the monitor colour a bare look draws its monitor cells in
       live: toHex(cs.getPropertyValue('--live')),
-      // preferences › relay colours: monitor-map draws each relay in its own colour, or all in the accent
+      // preferences › relay colours: monitor-globe draws each relay in its own colour, or all in the accent
       tint: root.hasAttribute('data-relay-colors'),
     }
   }
@@ -102,19 +107,32 @@
     }
   }
 
-  /** Switch the napplet (the slot's own tabs, or a page's switch wired by mount.ts › data-switch). */
-  export function choose(name: NappletName) {
+  /**
+   * Switch the view (the slot's own tabs, or a page's switch wired by mount.ts › data-switch). The shell starts
+   * monitor-globe with the projection as its first NAP-CONFIG push: a live push would be remembered as the
+   * visitor's own setting and carried into every other slot, so the slot reloads instead.
+   */
+  export function choose(name: Projection) {
     if (name === current) return
     current = name
     writeSlot(store, id, name)
-    src = shellSrc(name, pageTheme(), look, relay, monitors, places)
+    src = shellSrc(name, pageTheme(), look, relay, monitors, places, settings)
   }
 
+  // a new page context restarts the napplet with it (only once mounted, and only when it really changed)
+  $effect(() => {
+    const next = shellSrc(current, untrack(pageTheme), look, relay, monitors, places, settings)
+    untrack(() => {
+      const q = (u: string) => new URL(u, location.href).searchParams.get('cfg')
+      if (src && q(next) !== q(src)) src = next
+    })
+  })
+
   onMount(() => {
-    src = shellSrc(current, pageTheme(), look, relay, monitors, places)
+    src = shellSrc(current, pageTheme(), look, relay, monitors, places, settings)
     const mo = new MutationObserver(() => {
       // a bare look's monitor colour and the relay tint are settings, read once: a change reloads the napplet
-      const next = shellSrc(current, pageTheme(), look, relay, monitors, places)
+      const next = shellSrc(current, pageTheme(), look, relay, monitors, places, settings)
       const q = (u: string, k: string) => new URL(u, location.href).searchParams.get(k)
       if (
         src &&
@@ -139,13 +157,13 @@
   data-current={current}
 >
   {#if chrome}<div class="slot-switch" role="tablist" aria-label={`${label} view`}>
-      {#each NAPPLETS as name (name)}
+      {#each PROJECTIONS as name (name)}
         <button
           type="button"
           role="tab"
           aria-selected={name === current}
           class:on={name === current}
-          onclick={() => choose(name)}>{name === 'monitor-map' ? 'map' : 'globe'}</button
+          onclick={() => choose(name)}>{name === 'flat' ? 'map' : 'globe'}</button
         >
       {/each}
       <span class="badge" title="NIP-5D napplet">napplet</span>
@@ -155,7 +173,7 @@
       bind:this={frame}
       class="napplet-frame"
       {src}
-      title={`${label} · ${current}`}
+      title={`${label} · monitor-globe`}
       referrerpolicy="no-referrer"
       loading="lazy"
       onload={retheme}

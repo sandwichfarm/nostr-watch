@@ -1,6 +1,6 @@
 ---
 // relay · geo (mockups js/pages/relay-geo.js · note #22): where the relay is, how far each monitor is from it and
-// what that means for its RTT, then the monitor network. Both maps are the monitor-map napplet (the approved
+// what that means for its RTT, then the monitor network. Both maps are the monitor-globe napplet, flat, (the approved
 // amendment): the location map in its `relay` look (this relay and the monitors that reported it, fitted, bare in
 // the mockup's .map panel), the network in its own compact slot. No location: the neutral collapsible.
 import GeoEmpty from '../../islands/relay/GeoEmpty.svelte'
@@ -58,7 +58,7 @@ const facts: [string, string | null][] = [
           <div class="map fit">
             <div
               data-slot-mount="relay-geo"
-              data-initial="monitor-map"
+              data-initial="flat"
               data-label={`${r.host} and its monitors`}
               data-chrome="off"
               data-look="relay"
@@ -126,7 +126,7 @@ const facts: [string, string | null][] = [
   </div>
   <div
     data-slot-mount="relay-network"
-    data-initial="monitor-map"
+    data-initial="flat"
     data-label="monitor map napplet"
     data-chrome="off"
     data-compact="on"

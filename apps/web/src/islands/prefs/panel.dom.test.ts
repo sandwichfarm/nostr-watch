@@ -173,10 +173,10 @@ describe('PrefsPanel', () => {
     const { container } = render(PrefsPanel)
     const home = row(container, 'home.napplet')
     await fireEvent.click(home.querySelectorAll('.seg-ctl button')[1]!)
-    expect(JSON.parse(localStorage.getItem(SLOT_KEY)!)).toEqual({ home: 'monitor-globe' })
+    expect(JSON.parse(localStorage.getItem(SLOT_KEY)!)).toEqual({ home: 'globe' })
     expect(home.querySelectorAll('.seg-ctl button')[1]!.getAttribute('aria-pressed')).toBe('true')
     await fireEvent.click(home.querySelector('.reset')!)
-    expect(JSON.parse(localStorage.getItem(SLOT_KEY)!)).toEqual({ home: 'monitor-map' })
+    expect(JSON.parse(localStorage.getItem(SLOT_KEY)!)).toEqual({ home: 'flat' })
   })
 
   it('monitors: auto clears a custom selection; custom with none chosen goes to the monitors page', async () => {

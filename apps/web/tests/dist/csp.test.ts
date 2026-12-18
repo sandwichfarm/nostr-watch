@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { htmlFiles, isStub, read } from './helpers.ts'
+import { exists, htmlFiles, isStub, read } from './helpers.ts'
 
 const sha = (t: string) => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`
 
@@ -54,7 +54,7 @@ describe('napplet frame documents', () => {
     expect(scriptSrc[0]).toBe("'self'")
     expect(scriptSrc.join(' ')).not.toMatch(/unsafe-/)
     const expected = new Set<string>()
-    for (const name of ['monitor-map', 'monitor-globe']) {
+    for (const name of ['monitor-globe']) {
       const srcdoc = read(`napplets/${name}/srcdoc.txt`)
       const inline = [...srcdoc.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
         (m) => m[1]!,
@@ -66,5 +66,7 @@ describe('napplet frame documents', () => {
     expect(html).toMatch(/<meta name="robots" content="noindex"/)
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/)
     expect(htmlFiles().filter((f) => /napplets\/monitor-/.test(f))).toEqual([])
+    // monitor-map is deprecated (PR #1024): monitor-globe draws the flat map too
+    expect(exists('napplets/monitor-map')).toBe(false)
   })
 })

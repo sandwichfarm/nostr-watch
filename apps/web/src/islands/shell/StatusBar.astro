@@ -51,6 +51,37 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
     }
     <span class="src-name" data-snapshot-via={via} title={provTitle}>{via}</span>
   </button>
+  <div data-probe-menu>
+    <button type="button" class="seg probe-switch" popovertarget="probe-options" aria-haspopup="dialog">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <path d="M0 8h4l2-5 4 10 2-5h4" stroke-linejoin="round"></path>
+      </svg>
+      <span><span class="sr-only">supplemental local </span>probes</span>
+      <b>off</b>
+      <svg
+        width="10"
+        height="10"
+        viewBox="0 0 10 10"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+        aria-hidden="true"
+      >
+        <path d="m1.5 6.5 3.5-3.5 3.5 3.5"></path>
+      </svg>
+    </button>
+    <div id="probe-options" popover="auto" role="dialog" aria-label="supplemental local probes">
+      <a class="menu-row" href="/monitors/local/">local tests</a>
+    </div>
+  </div>
   {
     shown && (
       <span class="seg hide-sm" data-shown title="rows shown / total">
@@ -115,15 +146,47 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
 </footer>
 <style is:global>
   /* overlays clear the status bar, and the tab bar where there is one (shell.css › .popover) */
-  .statusbar-pop {
+  .statusbar-pop,
+  #probe-options {
     position: fixed;
     bottom: calc(var(--status-h) + 8px);
     left: 8px;
     z-index: 50;
   }
   @media (max-width: 839px) {
-    .app:has(> .tabbar) .statusbar-pop {
+    .app:has(> .tabbar) :is(.statusbar-pop, #probe-options) {
       bottom: calc(var(--status-h) + var(--tabbar-h) + 8px);
+    }
+  }
+  #probe-options {
+    inset-block-start: auto;
+    right: auto;
+    left: clamp(8px, var(--probe-x, 8px), 100vw - 284px);
+    margin: 0;
+    padding: 0;
+    width: min(276px, 100vw - 16px);
+    overflow: visible;
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 40px #0004;
+    white-space: normal;
+  }
+  @media (min-width: 540px) {
+    #probe-options {
+      left: clamp(8px, var(--probe-x, 8px), 100vw - 518px);
+    }
+  }
+  @supports not selector(:popover-open) {
+    .statusbar .probe-switch {
+      display: none;
+    }
+    #probe-options {
+      all: unset;
+      display: flex;
+      height: 100%;
+      align-items: center;
     }
   }
   .statusbar .dot.down {

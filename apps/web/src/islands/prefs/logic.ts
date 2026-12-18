@@ -1,4 +1,5 @@
 // Pure helpers behind the preferences UI and the status-bar source popover (one shared prefs store).
+import { modeLabel, PROBE_MODES } from '../../local/modes.ts'
 
 /** A row of the preferences panel (mockups js/prefs.js › REGISTRY), backed by a registry key or the home slot. */
 export type RowKind =
@@ -245,12 +246,7 @@ export const PANEL: readonly PanelGroup[] = [
         desc: 'local tests can back up live sources with your permission. opportunistic checks visited relays. passive scans gradually and exhaustive scans in parallel. relays see your IP address.',
         kind: 'seg',
         wide: true,
-        options: [
-          ['fallback', 'off'],
-          ['opportunistic', 'opportunistic'],
-          ['passive', 'passive'],
-          ['exhaustive', 'exhaustive'],
-        ],
+        options: PROBE_MODES.map((mode) => [mode, modeLabel(mode)] as const),
       },
       {
         key: 'privacy.remoteImages',

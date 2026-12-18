@@ -1,11 +1,12 @@
 import { writable } from 'svelte/store'
 import { prefs } from '../prefs/store.ts'
-import { LIMITS, ProbePool, type Pace, type ProbeWorker } from './pool.ts'
+import { LIMITS, ProbePool, type ProbeWorker } from './pool.ts'
+import type { Mode } from './modes.ts'
 import { probeTarget, probeTargets, type Candidate } from './targets.ts'
 import { reachable, type Probe } from './protocol.ts'
 import { FEE_KEYS, LIMIT_KEYS, type RelayRow } from '../table/row.ts'
 
-export type Mode = Pace | 'opportunistic'
+export type { Mode } from './modes.ts'
 export const MODES: Record<Mode, string> = {
   fallback: 'only when live sources are unavailable, or when you ask',
   opportunistic: 'check relays as you visit their pages',

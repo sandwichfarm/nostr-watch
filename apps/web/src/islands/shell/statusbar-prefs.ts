@@ -3,14 +3,13 @@
 // components themselves load only when their popover/drawer opens.
 import { prefs, REGISTRY, SOURCES, applyPrefsToRoot, type PrefKey } from '../../prefs/index.ts'
 import { localMonitor } from '../../local/monitor.ts'
+import { modeLabel } from '../../local/modes.ts'
 import { cycle, sourceDots } from './statusbar-logic.ts'
 import { healthLog } from '../../sources/health-log.ts'
 import { healthStates } from '../../sources/view.ts'
 
 // per-source state from the runtime health record (sources/health-log.ts: the NIP-66 subscriptions' answers)
 const health = (): Record<string, string> => healthStates(healthLog().get())
-
-const svelteMount = () => import('svelte').then((m) => m.mount)
 
 /** Dots and quick switches. Returns a disposer. */
 export function installPrefsSegments(bar: HTMLElement, doc: Document = document): () => void {
@@ -39,8 +38,20 @@ export function installPrefsSegments(bar: HTMLElement, doc: Document = document)
           : (nameEl.dataset.snapshotVia ?? 'snapshot')
   }
   paintDots()
+  const probes = bar.querySelector<HTMLButtonElement>('.probe-switch')
+  const label = probes?.querySelector('b')
+  if (probes) offs.push(installProbeMenu(bar, probes, doc))
   offs.push(
     localMonitor.subscribe((state) => {
+      if (probes && label) {
+        // A preference change can still be awaiting consent. Display the accepted mode.
+        const enabled = state.mode !== 'fallback'
+        const value = enabled && state.stopped ? 'paused' : modeLabel(state.mode)
+        if (label.textContent !== value) {
+          label.textContent = value
+          probes.toggleAttribute('data-enabled', enabled && !state.stopped)
+        }
+      }
       const active = state.fallback && !state.stopped && !state.error
       if (local === active) return
       local = active
@@ -72,10 +83,62 @@ export function installPrefsSegments(bar: HTMLElement, doc: Document = document)
   return () => offs.forEach((f) => f())
 }
 
+/** The native popover handles early clicks, light dismissal and focus restoration. */
+function installProbeMenu(bar: HTMLElement, trigger: HTMLButtonElement, doc: Document) {
+  const panel = bar.querySelector<HTMLElement>('#probe-options')
+  if (!panel?.showPopover) return () => {}
+  const link = panel.firstElementChild
+  let revision = 0
+  let dispose: (() => void) | undefined
+  const place = () => panel.style.setProperty('--probe-x', `${trigger.getBoundingClientRect().left}px`)
+  const hide = () => panel.hidePopover()
+  const onFocus = (event: FocusEvent) => {
+    if (event.target !== trigger && !panel.contains(event.target as Node)) hide()
+  }
+  const sync = () => {
+    const id = ++revision
+    dispose?.()
+    dispose = undefined
+    if (!panel.matches(':popover-open')) return
+    closeSourcePopover(bar.querySelector('[data-source-popover]'))
+    bar.querySelector('details.menu')?.removeAttribute('open')
+    place()
+    void Promise.all([import('svelte'), import('./ProbeMenu.svelte')])
+      .then(([svelte, { default: ProbeMenu }]) => {
+        if (id !== revision || !panel.matches(':popover-open')) return
+        link?.remove()
+        const app = svelte.mount(ProbeMenu, { target: panel, props: { trigger, panel } })
+        window.addEventListener('resize', place)
+        doc.addEventListener('focusin', onFocus)
+        dispose = () => {
+          window.removeEventListener('resize', place)
+          doc.removeEventListener('focusin', onFocus)
+          void svelte.unmount(app)
+          if (link) panel.append(link)
+        }
+      })
+      .catch(() => {
+        if (link && id === revision) panel.append(link)
+      })
+  }
+  panel.addEventListener('toggle', sync)
+  doc.addEventListener('astro:before-swap', hide)
+  if (panel.matches(':popover-open')) sync()
+  return () => {
+    revision++
+    panel.removeEventListener('toggle', sync)
+    doc.removeEventListener('astro:before-swap', hide)
+    dispose?.()
+  }
+}
+
 let pop: HTMLElement | null = null
 let escWired = false
+let releaseSource: (() => void) | undefined
 
 function closeSourcePopover(trigger: HTMLElement | null) {
+  releaseSource?.()
+  releaseSource = undefined
   pop?.remove()
   pop = null
   trigger?.setAttribute('aria-expanded', 'false')
@@ -92,11 +155,13 @@ export async function toggleSourcePopover(bar: HTMLElement, trigger: HTMLElement
   el.className = 'statusbar-pop'
   bar.append(el)
   trigger.setAttribute('aria-expanded', 'true')
-  const [mount, { default: SourcePopover }] = await Promise.all([
-    svelteMount(),
+  const [svelte, { default: SourcePopover }] = await Promise.all([
+    import('svelte'),
     import('./SourcePopover.svelte'),
   ])
-  if (pop === el) mount(SourcePopover, { target: el, props: { health: health() } })
+  if (pop !== el) return
+  const app = svelte.mount(SourcePopover, { target: el, props: { health: health() } })
+  releaseSource = () => void svelte.unmount(app)
 }
 
 let drawer: { close(): void } | null = null

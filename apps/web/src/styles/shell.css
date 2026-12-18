@@ -298,7 +298,7 @@ a.iconbtn {
   font-size: 12px;
 }
 
-/* status bar (r2, note #14): the only footer. Never wraps; at ≤ 839 px only sources, live and ⋯ remain. */
+/* status bar (r2, note #14): the only footer. Never wraps; at ≤ 839 px only sources, probes, age and ⋯ remain. */
 .statusbar {
   position: fixed;
   left: 0;
@@ -345,9 +345,27 @@ a.iconbtn {
 }
 .statusbar .src-seg {
   gap: 4px;
+  min-width: 0;
+  flex-shrink: 1;
 }
 .statusbar .src-seg .src-name {
   margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.statusbar .probe-switch {
+  height: 100%;
+  gap: 5px;
+}
+.statusbar .probe-switch[data-enabled] :is(b, svg:first-child) {
+  color: var(--primary-text);
+}
+.statusbar .probe-switch:has(+ :popover-open) {
+  background: var(--surface);
+  color: var(--fg);
+}
+@media (max-width: 1040px) {
+  .statusbar .probe-switch svg:first-child { display: none; }
 }
 .statusbar .twins {
   cursor: default;
@@ -500,12 +518,25 @@ button.menu-row:hover {
   .menu-pop .only-sm {
     display: block;
   }
-  .statusbar .src-seg {
+  .statusbar [data-probe-menu] {
     margin-right: auto;
   }
   .statusbar .seg.end {
     margin-left: 0;
   }
+}
+@media (min-width: 840px) and (max-width: 1080px) {
+  .statusbar .seg { padding: 0 6px; }
+  .statusbar .twins { display: none; }
+  .menu-pop .only-sm { display: block; }
+}
+@media (max-width: 460px) {
+  .statusbar .seg { padding: 0 6px; }
+  .statusbar .src-seg { min-width: 46px; }
+  .statusbar .src-seg .src-name { margin-left: 0; }
+  .statusbar .fresh { font-size: 0; }
+  .statusbar .fresh b { font-size: 11px; }
+  .statusbar details.menu summary { padding: 0 9px; }
 }
 /* app-like fixed viewport (note #14): no document scrollbar; the view scrolls inside itself */
 html.fixed-app,

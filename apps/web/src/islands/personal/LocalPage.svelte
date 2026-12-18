@@ -1,7 +1,8 @@
 <script lang="ts">
   import './tables.css'
   import { onMount } from 'svelte'
-  import { localMonitor, MODES, summary, type Mode } from '../../local/monitor.ts'
+  import { localMonitor, MODES, summary } from '../../local/monitor.ts'
+  import { modeLabel, PROBE_MODES } from '../../local/modes.ts'
   import { probeTarget } from '../../local/targets.ts'
   import { reachable, type Probe } from '../../local/protocol.ts'
   import { prefs } from '../../prefs/store.ts'
@@ -12,7 +13,6 @@
   import AddButton from './AddButton.svelte'
   import RelayIdent from '../../ui/RelayIdent.svelte'
 
-  const modes: Mode[] = ['fallback', 'opportunistic', 'passive', 'exhaustive']
   const stats = $derived(summary($localMonitor))
   const check = (url: string) => localMonitor.check(url)
   let query = $state('')
@@ -98,12 +98,12 @@
       >
     </div>
     <div class="mode-controls" role="group" aria-label="supplemental local probes">
-      {#each modes as mode}
+      {#each PROBE_MODES as mode}
         <button
           class="chip"
           title={MODES[mode]}
           aria-pressed={$localMonitor.mode === mode}
-          onclick={() => prefs().set('local.mode', mode)}>{mode === 'fallback' ? 'off' : mode}</button
+          onclick={() => prefs().set('local.mode', mode)}>{modeLabel(mode)}</button
         >
       {/each}
     </div>

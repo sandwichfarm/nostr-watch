@@ -4,6 +4,7 @@ import { DEFAULT_SKIN, DISPLAYS, FONTS, SKINS } from '../styles/skins'
 import { sanitizePresetsDoc } from '../table/presets-doc.ts'
 import { PRESETS_KEY } from '../table/presets.ts'
 import { MULTIPLIER } from '../domain/freshness.ts'
+import { PROBE_MODES } from '../local/modes.ts'
 import { SPEED_KEYS, SPEED_MS } from '../motion/speed.ts'
 import { LOADER_DELAY, LOADER_INTENSITIES, LOADER_STYLES } from '../motion/loader/config.ts'
 
@@ -222,7 +223,7 @@ export const REGISTRY = [
     group: 'monitors',
     label: 'Supplemental local probes',
     type: 'enum',
-    options: ['fallback', 'opportunistic', 'passive', 'exhaustive'],
+    options: PROBE_MODES,
     default: 'fallback',
   },
   { key: 'monitors.selected', group: 'monitors', label: 'Monitors', type: 'list', default: [] },

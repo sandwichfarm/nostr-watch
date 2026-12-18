@@ -132,13 +132,16 @@ To reconsider, open **Local tests** and choose **retry local fallback** or run a
 choose **allow local probes**. Choose **ask before probing again** in Local tests to remove
 that permission and stop running checks. Permission is excluded from preference exports and imports.
 
-Supplemental probes are off by default. Choose a mode on the local monitor page or in Preferences.
+Open **probes** in the fixed bottom bar to change supplemental checks. Hover over a mode
+to reveal its info button, then hover over or focus that button for an explanation.
+On touchscreens, tap the info button. Preferences and Local tests share the same setting.
 
 | Mode | When checks run |
 |---|---|
-| Opportunistic | When visiting a relay, or pressing a probe button |
-| Passive | Sweep the directory gradually, starting one check every two seconds with at most two sockets |
+| Off (default) | Manual checks and fallback when live sources are unavailable |
 | Exhaustive | Sweep the directory with two workers, up to eight simultaneous handshakes and 64 sockets |
+| Passive | Sweep the directory gradually, starting one check every two seconds with at most two sockets |
+| Opportunistic | When visiting a relay, or pressing a probe button |
 
 Automatic checks reuse results for ten minutes. The directory combines network relays and
 the site snapshot. It prioritizes the account's relays, canonicalizes addresses, skips blocked
@@ -178,7 +181,8 @@ and waits for a relay to accept the change. Removing a custom set sends a deleti
 
 The personal Playwright tests use disposable signing keys, intercepted relay traffic and
 controlled sockets inside the built probe workers. Run them with `pnpm e2e tests/e2e/personal.spec.ts`
-after both builds. The consent scenarios are in `tests/e2e/probe-consent.spec.ts`.
+after both builds. The consent and status bar scenarios are in `tests/e2e/probe-consent.spec.ts`
+and `tests/e2e/probe-menu.spec.ts`.
 
 To benchmark the local scheduler and the production worker, run `pnpm build` and then
 `node scripts/bench-local-probes.mjs` from `apps/web`. This requires Chromium from Playwright

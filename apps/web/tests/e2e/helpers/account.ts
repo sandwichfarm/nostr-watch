@@ -191,7 +191,8 @@ export async function probeFixture(page: Page) {
   page.on('console', (message) => {
     if (message.text().startsWith('probe:')) frames.push(message.text().slice(6))
   })
-  await page.route('**/local-probe.worker*.js', async (route) => {
+  // Both the bundled module and Vite's .ts?worker_file dev URL must use the same mock.
+  await page.route('**/local-probe.worker*', async (route) => {
     const response = await route.fetch()
     const mock = `
       self.WebSocket = class {

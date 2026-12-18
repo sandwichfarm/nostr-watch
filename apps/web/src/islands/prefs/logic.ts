@@ -27,16 +27,10 @@ export type PanelGroup = { id: string; label: string; rows: PanelRow[] }
 export const NAPPLET_ROW = 'home.napplet'
 /**
  * Registry keys with no row of their own (the mockup has none for them): `sources.enabled` is the switch on each
- * source row; `monitors.minActive` is the monitors page's floor for automatic selection; `privacy.remoteImages` is
- * kept for imports, but the app loads no remote image anywhere (relay markers are drawn identicons);
+ * source row; `monitors.minActive` is the monitors page's floor for automatic selection;
  * `motion.speedMs` is the speed row's custom value.
  */
-export const NO_ROW = [
-  'sources.enabled',
-  'monitors.minActive',
-  'privacy.remoteImages',
-  'motion.speedMs',
-] as const
+export const NO_ROW = ['sources.enabled', 'monitors.minActive', 'motion.speedMs'] as const
 
 export const PANEL: readonly PanelGroup[] = [
   {
@@ -246,9 +240,28 @@ export const PANEL: readonly PanelGroup[] = [
         wide: true,
       },
       {
+        key: 'local.mode',
+        label: 'supplemental local probes',
+        desc: 'local tests always back up live sources. opportunistic checks visited relays. passive scans gradually and exhaustive scans in parallel. relays see your IP address.',
+        kind: 'seg',
+        wide: true,
+        options: [
+          ['fallback', 'off'],
+          ['opportunistic', 'opportunistic'],
+          ['passive', 'passive'],
+          ['exhaustive', 'exhaustive'],
+        ],
+      },
+      {
+        key: 'privacy.remoteImages',
+        label: 'load profile pictures',
+        desc: 'load public HTTPS avatars for your account and the people you follow.',
+        kind: 'toggle',
+      },
+      {
         key: 'sources.failover',
         label: 'automatic failover',
-        desc: 'when a source fails 3× in 20 s, move to the next and probe the failed one in the background.',
+        desc: 'try the next source if the first is unavailable. if all fail, local tests connect directly to relays and reveal your IP address.',
         kind: 'toggle',
       },
     ],

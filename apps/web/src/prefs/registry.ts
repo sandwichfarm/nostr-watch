@@ -217,6 +217,14 @@ export const REGISTRY = [
     default: ['nip66', 'rest', 'cvm'],
   },
   { key: 'sources.failover', group: 'sources', label: 'Automatic failover', type: 'bool', default: true },
+  {
+    key: 'local.mode',
+    group: 'monitors',
+    label: 'Supplemental local probes',
+    type: 'enum',
+    options: ['fallback', 'opportunistic', 'passive', 'exhaustive'],
+    default: 'fallback',
+  },
   { key: 'monitors.selected', group: 'monitors', label: 'Monitors', type: 'list', default: [] },
   {
     key: 'monitors.minActive',
@@ -250,7 +258,7 @@ export const REGISTRY = [
   {
     key: 'privacy.remoteImages',
     group: 'privacy',
-    label: 'Load relay icons and banners',
+    label: 'Load profile pictures',
     type: 'bool',
     default: true,
   },

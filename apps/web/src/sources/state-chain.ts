@@ -2,7 +2,8 @@
 // validated, every failure (402, 404, timeout, empty, schema mismatch) falling through, nothing ever paid for.
 // NIP-66 answers with the reports published since the build snapshot, judged per monitor (domain/freshness.ts).
 import type { NostrEvent } from 'applesauce-core/helpers'
-import { SourceError, type DataSource, type RelayPatch, type SourceId } from './contract.ts'
+import { queryRelays, type RequestPool } from './relay-query.ts'
+import { relayKey, SourceError, type DataSource, type RelayPatch, type SourceId } from './contract.ts'
 import { CAPABILITIES } from './matrix.ts'
 import { restSource } from './rest.ts'
 import { cvmSource, type CallTool } from './cvm.ts'
@@ -12,19 +13,23 @@ import type { HealthLog, HealthSource } from './health-log.ts'
 export type StateChainOptions = {
   order: string[]
   enabled: string[]
+  /** Setting this to false keeps automatic lookups on the visitor's first enabled source. */
+  failover?: boolean
   /** the API base this build allows (undefined when the build disables it) */
   restBase?: string
   /** NIP-66: the reports since the snapshot, as patches */
   nip66: (signal?: AbortSignal) => Promise<RelayPatch[]>
   /** the CVM transport; the browser build has none yet, so the slot reports itself unavailable */
   callTool?: CallTool
+  /** On a relay page, ask each source for this address only. */
+  relay?: string
   log?: HealthLog
   fetch?: typeof fetch
   timeoutMs?: number
 }
 
 export type StateOutcome = {
-  source: SourceId | 'snapshot'
+  source: SourceId | 'local'
   patches: RelayPatch[]
   skipped: { source: SourceId; reason: string }[]
   /** one line for the panel: where the rows come from and why the sources ahead of it were passed over */
@@ -36,6 +41,7 @@ const NAME: Record<string, string> = {
   cvm: 'cvm',
   nip66: 'nip-66',
   snapshot: 'the build snapshot',
+  local: 'local tests',
 }
 const SOURCES: SourceId[] = ['nip66', 'rest', 'cvm']
 const noCvm: CallTool = async () => {
@@ -68,65 +74,75 @@ export async function runStateChain(o: StateChainOptions): Promise<StateOutcome>
       : []),
     cvmSource({ callTool: o.callTool ?? noCvm, timeoutMs: o.timeoutMs ?? 8000 }),
   ]
-  const router = new SourceRouter({ sources, enabled, order })
+  const allowed = o.failover === false ? (order.length ? order : enabled).slice(0, 1) : enabled
+  const router = new SourceRouter({ sources, enabled: allowed, order })
   const t0 = Date.now()
   let r: Routed<RelayPatch[]>
+  const url = o.relay
+  const capability = url ? 'relay.state' : 'relays.list'
   try {
-    r = await router.listRelays()
+    r = url
+      ? await router.request<RelayPatch[]>(
+          'relay.state',
+          async (source) => {
+            if (source.id === 'nip66') return o.nip66()
+            const patch = await source.relayState!(url)
+            return patch ? [patch] : []
+          },
+          (rows) => {
+            if (!rows.length) return { empty: 'no report for this relay' }
+            return relayKey(rows[0]!.url) === relayKey(url) ? null : { invalid: 'wrong relay' }
+          },
+        )
+      : await router.listRelays()
   } catch (e) {
     const skipped = e instanceof NoSourceAvailable ? e.skipped : []
     for (const s of skipped) o.log?.fail(s.source as HealthSource, s.reason)
-    if (skipped.length) o.log?.failover('relays.list', skipped[0]!.source as HealthSource, 'snapshot')
-    return { source: 'snapshot', patches: [], skipped, note: stateNote('snapshot', skipped) }
+    // The static rows stay visible. A worker result is a browser observation, never a signed patch.
+    const source = o.failover === false ? 'snapshot' : 'local'
+    if (source === 'local' && skipped.length)
+      o.log?.failover(capability, skipped[0]!.source as HealthSource, source)
+    return { source, patches: [], skipped, note: stateNote(source, skipped) }
   }
   for (const s of r.skipped) o.log?.fail(s.source as HealthSource, s.reason)
   o.log?.ok(r.source as HealthSource, Date.now() - t0, `${r.value.length} relays`)
   if (r.skipped.length)
-    o.log?.failover('relays.list', r.skipped[0]!.source as HealthSource, r.source as HealthSource)
+    o.log?.failover(capability, r.skipped[0]!.source as HealthSource, r.source as HealthSource)
   return { source: r.source, patches: r.value, skipped: r.skipped, note: stateNote(r.source, r.skipped) }
 }
 
 /** The NIP-66 answer: verified 30166 reports from `authors` on `relays` since the snapshot, settled by EOSE or time. */
 export function nip66Since(
-  pool: {
-    request: (relays: string[], filter: object) => { subscribe: (o: object) => { unsubscribe(): void } }
-  },
+  pool: RequestPool,
   relays: string[],
   authors: string[],
   since: number,
   toPatches: (events: NostrEvent[]) => RelayPatch[],
   verify: (e: NostrEvent) => boolean,
   ms = 8000,
+  limit?: number,
 ): (signal?: AbortSignal) => Promise<RelayPatch[]> {
-  return (signal) =>
-    new Promise((resolve, reject) => {
-      if (!relays.length) return reject(new SourceError('nip66: no relays configured', 'unavailable'))
-      const events = new Map<string, NostrEvent>()
-      let done = false
-      let sub: { unsubscribe(): void } | undefined
-      const finish = (err?: string) => {
-        if (done) return
-        done = true
-        clearTimeout(timer)
-        sub?.unsubscribe()
-        if (err && !events.size) reject(new SourceError(`nip66: ${err}`, 'unavailable'))
-        else resolve(toPatches([...events.values()]))
-      }
-      const timer = setTimeout(() => finish(), ms)
-      signal?.addEventListener('abort', () => finish('aborted'), { once: true })
-      try {
-        sub = pool
-          .request(relays, { kinds: [30166], since, ...(authors.length ? { authors } : {}) })
-          .subscribe({
-            next: (e: NostrEvent) => {
-              if (e?.kind === 30166 && !events.has(e.id) && verify(e)) events.set(e.id, e)
-            },
-            error: (e: unknown) => finish(String((e as Error)?.message ?? e)),
-            complete: () => finish(),
-          })
-        if (done) sub.unsubscribe()
-      } catch (e) {
-        finish(String((e as Error)?.message ?? e))
-      }
-    })
+  return async (signal) => {
+    const events = new Map<string, NostrEvent>()
+    const { answered, reason } = await queryRelays(
+      pool,
+      relays,
+      [{ kinds: [30166], since, ...(authors.length ? { authors } : {}), ...(limit ? { limit } : {}) }],
+      (e) => {
+        if (
+          e?.kind === 30166 &&
+          e.created_at >= since &&
+          (!authors.length || authors.includes(e.pubkey)) &&
+          !events.has(e.id) &&
+          verify(e)
+        )
+          events.set(e.id, e)
+      },
+      signal,
+      ms,
+    )
+    if ((!answered && !events.size) || signal?.aborted)
+      throw new SourceError(`nip66: ${reason}`, 'unavailable')
+    return toPatches([...events.values()])
+  }
 }

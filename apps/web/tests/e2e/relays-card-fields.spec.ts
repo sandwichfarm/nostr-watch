@@ -1,4 +1,15 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+/** the names a set chooser (RichSelect, qol item 13) offers: open it, read the options, close it */
+async function setNames(page: Page, name: string) {
+  await page.getByRole('combobox', { name, exact: true }).click()
+  const names = await page
+    .getByRole('listbox', { name, exact: true })
+    .locator('[data-value] .rs-t')
+    .allTextContents()
+  await page.keyboard.press('Escape')
+  return names
+}
 
 // The cards view's picker is "fields": it drives what each card shows, keeps its own set (the table's columns
 // are untouched), persists in the URL and saves card field sets that only the cards view offers.
@@ -33,9 +44,7 @@ test('cards: the fields picker changes the cards, persists, and saves a card fie
   // save it as a card field set
   await pop.getByRole('textbox', { name: 'field set name' }).fill('hosting')
   await pop.getByRole('button', { name: 'save set' }).click()
-  await expect(
-    pop.getByRole('combobox', { name: 'field set' }).locator('option', { hasText: 'hosting' }),
-  ).toHaveCount(1)
+  await expect.poll(() => setNames(page, 'field set')).toContain('hosting')
 
   // reload: the field set survives; the table view's columns are still the defaults and offer no card sets
   await page.reload()
@@ -44,6 +53,5 @@ test('cards: the fields picker changes the cards, persists, and saves a card fie
   await expect(page.getByRole('columnheader', { name: /^software/ })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: /^isp/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'columns' }).click()
-  const sets = page.getByRole('dialog', { name: 'columns' }).getByRole('combobox', { name: 'column set' })
-  await expect(sets.locator('option', { hasText: 'hosting' })).toHaveCount(0)
+  expect(await setNames(page, 'column set')).not.toContain('hosting')
 })

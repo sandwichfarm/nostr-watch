@@ -85,6 +85,13 @@ jobs:
           aws configure set default.s3.max_concurrent_requests 48
           aws configure set default.s3.addressing_style path
           aws s3 sync dist/_astro "s3://$BUCKET/_astro" --only-show-errors
+          # the relay pages are nearly all of the files: one process per tab, since a single one is CPU-bound
+          pids=()
+          for tab in checks info audit geo; do
+            aws s3 sync dist "s3://$BUCKET" --only-show-errors --exclude '*' --include "relays/*/$tab/*" &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
           aws s3 sync dist "s3://$BUCKET" --only-show-errors --exclude '_astro/*' --exclude index.html \
             --exclude relays/index.html --exclude monitors/index.html --exclude operators/index.html \
             --exclude software/index.html --exclude 'sitemap*'

@@ -197,17 +197,15 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
   await expect(page.locator('.mode-note')).toContainText('auto:')
   await expect.poll(async () => (await selected()) ?? []).toEqual([])
 
-  // the map view: the monitor-map napplet's monitors layer in the mockup's panel
+  // the map view: the interactive map (islands/map) in the mockup's panel, every located monitor on it
   await page.getByRole('button', { name: 'map', exact: true }).click()
   await expect(page).toHaveURL(/view=map/)
   await expect(page.locator('.scrollpane.pad > p.muted.note')).toContainText(
     /\d+ of \d+ monitors publish a geohash/,
   )
-  const shell = page.frameLocator('[data-napplet-slot="monitors-map"] iframe')
-  await expect(shell.locator('html[data-ready="true"]')).toHaveCount(1, { timeout: 15_000 })
-  const map = shell.frameLocator('#frame iframe').getByTestId('map')
-  await expect(map).toHaveAttribute('data-relays', '0', { timeout: 15_000 })
-  await expect(map).toHaveAttribute('data-monitors', /^[1-9]\d*$/)
+  const map = page.locator('.map[data-map-panel] [data-testid="monitors-map"]')
+  await expect(map.locator('[data-mark]').first()).toBeVisible()
+  await expect(page.locator('[data-napplet-slot]')).toHaveCount(0)
   await page.getByRole('button', { name: 'table', exact: true }).click()
   await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
 })

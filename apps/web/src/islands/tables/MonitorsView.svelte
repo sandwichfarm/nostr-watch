@@ -18,7 +18,6 @@
   import { prefs } from '../../prefs/index.ts'
   import SectionGlyph from '../../ui/SectionGlyph.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
-  import NappletSlot from '../../napplets/NappletSlot.svelte'
 
   let {
     rows: given,
@@ -351,15 +350,18 @@
 <div class="viewhost" data-view={st.view === 'map' ? 'map' : 'table'}>
   {#if st.view === 'map'}
     <div class="scrollpane pad">
-      <div class="map">
-        <NappletSlot
-          id="monitors-map"
-          initial="monitor-map"
-          label="monitor locations"
-          chrome={false}
-          look="monitors"
-          monitors={located.map((r) => r.pubkey)}
-        />
+      <!-- the mockup's .map panel, drawn in the page (islands/map, a lazy chunk): zoom, groups by zoom level,
+           tooltips on hover and focus, a ring on the active monitors -->
+      <div class="map" data-map-panel data-reveal="chart">
+        {#await import('../map/MonitorMap.svelte') then { default: MonitorMap }}
+          <MonitorMap rows={located} {at} used={new Set(rows.filter(checked).map((r) => r.pubkey))} />
+        {/await}
+        <div class="legend">
+          <span class="state online">on schedule</span>
+          <span class="state stale">behind</span>
+          <span class="state offline">overdue</span>
+          <span class="live-text">□ active</span>
+        </div>
       </div>
       <p class="muted note">{located.length} of {rows.length} monitors publish a geohash</p>
     </div>

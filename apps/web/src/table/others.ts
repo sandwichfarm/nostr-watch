@@ -16,6 +16,8 @@ export type MonitorRow = {
   lastReport: number | null
   /** it publishes a location (a geohash), so the monitors map can place it */
   located: boolean
+  /** [lat, lon] of that location (the interactive maps place the monitor there) */
+  geo?: [number, number] | null
 }
 export type OperatorRow = {
   pubkey: string
@@ -133,6 +135,10 @@ export const toMonitorRows = (raw: unknown): MonitorRow[] =>
       relaysSeen: num(o.relaysSeen) ?? 0,
       lastReport: num(o.lastReport),
       located: Array.isArray(o.geo) && o.geo.length === 2 && o.geo.every((x) => num(x) !== null),
+      geo:
+        Array.isArray(o.geo) && o.geo.length === 2 && o.geo.every((x) => num(x) !== null)
+          ? [num(o.geo[0])!, num(o.geo[1])!]
+          : null,
     }
   })
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushSync } from 'svelte'
 import { mountTableIslands } from './mount.ts'
 
@@ -261,7 +261,11 @@ describe('table islands mount', () => {
     flushSync()
     expect(location.search).toContain('view=map')
     expect(document.querySelector('.note')!.textContent).toBe('0 of 2 monitors publish a geohash')
-    expect(document.querySelector('[data-napplet-slot="monitors-map"]')).not.toBeNull()
+    // the interactive map (a lazy chunk, islands/map) in the mockup's panel, not a napplet
+    await vi.waitFor(() =>
+      expect(document.querySelector('.map[data-map-panel] [data-testid="monitors-map"]')).not.toBeNull(),
+    )
+    expect(document.querySelector('[data-napplet-slot]')).toBeNull()
     ;[...document.querySelectorAll<HTMLButtonElement>('.seg-ctl button')]
       .find((b) => b.textContent === 'table')!
       .click()

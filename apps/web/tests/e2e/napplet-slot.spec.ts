@@ -57,6 +57,11 @@ test('home monitors slot hosts monitor-globe in a sandboxed frame; its own selec
   }).toPass({ timeout: 15_000 })
   await napplet.getByTestId('projections').getByText('flat').click()
   await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 15_000 })
+  // its list of relays starts closed here (NAP-CONFIG relays-list); its own button opens it
+  const list = napplet.getByTestId('list-toggle')
+  await expect(list).toHaveAttribute('aria-pressed', 'false')
+  await list.click()
+  await expect(list).toHaveAttribute('aria-pressed', 'true')
   // the napplet fills the panel's 300 px host
   const host = await page.locator('.napplet-host').boundingBox()
   const frame = await iframe.boundingBox()

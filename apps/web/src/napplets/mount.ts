@@ -31,6 +31,8 @@ export function mountSlots(root: ParentNode = document): number {
           monitors: focusMonitors(el.dataset.monitors),
           places: focusPlaces(el.dataset.places),
           compact: el.dataset.compact === 'on',
+          // monitor-globe's own list of relays starts closed (its toolbar button opens it)
+          settings: el.dataset.relaysList === 'hide' ? { 'relays-list': 'hide' } : {},
         },
       }),
     )

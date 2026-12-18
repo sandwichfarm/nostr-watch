@@ -7,6 +7,7 @@
 // page's CSP, which allows the napplet's inline scripts only by hash; it is refused if the live
 // environment resolves a different domain set from the one baked into it.
 // Data: the static NIP-66 events copied at build time (public/napplets/nip66-events.json).
+// Profiles: NAP-COMMON's `common.getProfile` reads kind 0 from the site's profile relays (common.ts).
 // Intents: relay/monitor opens navigate the PARENT page to our own validated paths only.
 import { createMockNapEnvironment, type MockService } from '@kehto/mocks'
 import { createThemeService } from '@kehto/services'
@@ -20,6 +21,10 @@ import {
   type ShellAdapter,
 } from '@kehto/shell'
 import { verifyEvent, type NostrEvent } from 'applesauce-core/helpers/event'
+import { TEST_OVERRIDES, testRelayOverride } from '../islands/relay/test-overrides.ts'
+import { prefs } from '../prefs/index.ts'
+import { createProfileLookup, profileRelays } from './common.ts'
+import { requestOnce } from './relay-req.ts'
 import {
   configFor,
   focusRelay,
@@ -75,6 +80,22 @@ function navigateParent(path: string | null): boolean {
   return false
 }
 
+/** The relays `common.getProfile` reads: the site's own, rendered into this document; none when NIP-66 is turned off. */
+function lookupRelays(): string[] {
+  if (!(prefs().get('sources.enabled') as string[]).includes('nip66')) return []
+  // a test build may point the lookup at a loopback mock relay (the page's ?nw-test-relay); production refuses it
+  const test = TEST_OVERRIDES && (testRelayOverride(location.search) || testRelayOverride(parentSearch()))
+  return test || profileRelays(document.documentElement.dataset.profileRelays)
+}
+
+function parentSearch(): string {
+  try {
+    return window.parent.location.search
+  } catch {
+    return '' // cross-origin parent
+  }
+}
+
 async function start(): Promise<void> {
   if (!isNapplet(name)) throw new Error('unknown napplet')
   const [prepared, manifest, events] = await Promise.all([
@@ -124,6 +145,30 @@ async function start(): Promise<void> {
       } as Message)
     }
     services.intent = wrapped
+  }
+  // NAP-COMMON (draft, napplet/naps PR #67 @ 8cd0eae): profiles come from relays. The rest is already right for a shell
+  // without a user: NIP-19 helpers work, and follows, follow, unfollow, react and report answer `not-signed-in`.
+  const signedOutCommon = env.services.common
+  if (signedOutCommon) {
+    const held = (kind: number) => events.filter((e) => e.kind === kind)
+    const known = new Map<string, NostrEvent>()
+    for (const e of held(0))
+      if ((known.get(e.pubkey)?.created_at ?? -1) < e.created_at) known.set(e.pubkey, e)
+    const monitors = new Set(held(10166).map((e) => e.pubkey))
+    const getProfile = createProfileLookup({
+      relays: lookupRelays(),
+      req: requestOnce,
+      verify: (e) => verifyEvent(e),
+      known: (pubkey) => known.get(pubkey),
+      alongside: () => [...monitors].filter((p) => !known.has(p)),
+    })
+    const wrapped = Object.create(signedOutCommon) as MockService
+    wrapped.handleMessage = (windowId: string, message: Message, send: Send) => {
+      if (message.type !== 'common.getProfile') return signedOutCommon.handleMessage(windowId, message, send)
+      const { id, target } = message as { id?: string; target?: unknown }
+      void getProfile(target).then((r) => send({ type: 'common.getProfile.result', id, ...r } as Message))
+    }
+    services.common = wrapped
   }
 
   const nothing = () => {}

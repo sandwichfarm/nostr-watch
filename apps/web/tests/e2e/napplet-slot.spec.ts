@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type FrameLocator, type Page } from '@playwright/test'
+import { startMockRelay } from './helpers/mock-relay'
 
 /** Console errors from any frame of the page that report a Content Security Policy violation. */
 function cspViolations(page: Page): string[] {
@@ -188,4 +190,37 @@ test('the shell refuses unknown napplets', async ({ page }) => {
   await page.goto('/napplets/shell/?napplet=../../evil')
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'refused')
   await expect(page.locator('#refused')).toContainText('unknown napplet')
+})
+
+test('NAP-COMMON: a monitor is named from its kind 0 on the shell’s relays, and an unknown one stays an npub', async ({
+  page,
+}) => {
+  const csp = cspViolations(page)
+  // real kind 0s, signed by the fleet's monitors
+  const profiles = JSON.parse(readFileSync('tests/e2e/fixtures/monitor-profiles.json', 'utf8')) as {
+    pubkey: string
+    content: string
+  }[]
+  const relay = await startMockRelay()
+  profiles.forEach((e) => relay.store(e as never))
+  try {
+    await page.goto(`/?nw-test-relay=${encodeURIComponent(relay.url)}`)
+    const napplet = page.frameLocator('[data-napplet-slot="home"] iframe').frameLocator('#frame iframe')
+    // the picker lists every monitor on the map
+    await expect(napplet.getByTestId('selected')).toHaveAttribute('data-monitor', /^[0-9a-f]{64}$/, {
+      timeout: 15_000,
+    })
+    await expect(async () => {
+      await napplet.getByTestId('selected').click()
+      await expect(napplet.getByTestId('picker')).toBeVisible({ timeout: 1_000 })
+    }).toPass({ timeout: 15_000 })
+    const who = (hex: string) => napplet.getByTestId('picker').locator(`[data-who="${hex}"] .who-name`)
+    for (const e of profiles)
+      await expect(who(e.pubkey)).toHaveText(JSON.parse(e.content).name, { timeout: 15_000 })
+    // the Seoul monitor has no kind 0 on this relay
+    await expect(who('9bac3d58ef5a34c7c4a9b05b07c98e4afc56655542387b4d36c9d270f898592e')).toHaveText(/^npub1/)
+  } finally {
+    await relay.close()
+  }
+  expect(csp).toEqual([])
 })

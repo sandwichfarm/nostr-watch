@@ -127,11 +127,17 @@
 .tick-mark { box-shadow: inset 0 -1px 0 var(--live); }
 
 /* uptime strip: one cell per day */
-.uptime { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 22px; }
-.uptime i { background: var(--state-online); opacity: .85; }
-.uptime i.down { background: var(--state-offline); opacity: .9; }
-.uptime i.part { background: var(--state-stale); }
-.uptime.sm { height: 12px; gap: 1px; width: 60px; }
+/* one continuous bar: same-status days merge into a run (ui/UptimeStrip.svelte), the colour changes only at a
+   status change, days without data are a muted tone; each day is a transparent hit area for its tooltip */
+.uptime { display: flex; gap: 0; height: 22px; border-radius: 1px; overflow: hidden; }
+.uptime .run { display: flex; flex: 1 1 0; min-width: 0; background: var(--state-online); }
+.uptime .run.up { background: color-mix(in srgb, var(--state-online) 85%, var(--surface)); }
+.uptime .run.part { background: var(--state-stale); }
+.uptime .run.down { background: color-mix(in srgb, var(--state-offline) 90%, var(--surface)); }
+.uptime .run.none { background: color-mix(in srgb, var(--faint) 28%, var(--surface-2)); }
+.uptime i { flex: 1 1 0; min-width: 0; }
+.uptime i:hover, .uptime i:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--fg); }
+.uptime.sm { height: 12px; width: 60px; }
 
 /* schedule board (monitor detail) */
 .sched { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }

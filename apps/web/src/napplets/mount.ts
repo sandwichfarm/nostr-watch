@@ -1,6 +1,6 @@
 // Mounts napplet slots into `[data-slot-mount]` placeholders on every (client-routed) page load.
 // Bundled as an external module (no inline island scripts: the CSP only hashes the head script).
-import { mount, unmount } from 'svelte'
+import { flushSync, mount, unmount } from 'svelte'
 import NappletSlot from './NappletSlot.svelte'
 import { focusRelay, focusMonitors, focusPlaces, isLook, isNapplet, type NappletName } from './policy.ts'
 import { adoptLate } from '../motion/router.ts'
@@ -35,6 +35,7 @@ export function mountSlots(root: ParentNode = document): number {
   for (const [el, app] of mounted) if (!el.isConnected) (unmount(app), mounted.delete(el))
   let n = 0
   for (const el of root.querySelectorAll<HTMLElement>('[data-slot-mount]')) {
+    if (el.closest('.choreo-ghost')) continue // a leaving page's inert copy (motion/router › snapshot)
     if (mounted.has(el)) continue
     const initial: NappletName = isNapplet(el.dataset.initial) ? el.dataset.initial : 'monitor-map'
     el.replaceChildren()
@@ -57,6 +58,7 @@ export function mountSlots(root: ParentNode = document): number {
       }),
     )
     wireSwitch(el)
+    flushSync() // onMount and its first render run now, so the enter adopts the island's real DOM
     adoptLate(el)
     n++
   }

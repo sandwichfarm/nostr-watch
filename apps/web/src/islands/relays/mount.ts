@@ -5,7 +5,7 @@ import { adoptLate } from '../../motion/router'
  * (pattern from islands/relay/mount.ts) and re-runs after each ClientRouter swap.
  * Rows come from the page's own data.json twin, sanitized through table/row.ts.
  */
-import { mount, unmount } from 'svelte'
+import { flushSync, mount, unmount } from 'svelte'
 import RelaysView from './RelaysView.svelte'
 import { toRows } from '../../table/row.ts'
 import { liveAuthors, parseFill, parseFreqs } from '../../sources/monitors.ts'
@@ -38,6 +38,7 @@ export async function mountRelaysIslands(
 ): Promise<number> {
   let n = 0
   for (const el of root.querySelectorAll<HTMLElement>('[data-relays-island]')) {
+    if (el.closest('.choreo-ghost')) continue // a leaving page's inert copy (motion/router › snapshot)
     if (live.has(el)) continue
     const src = el.dataset.src ?? 'data.json'
     if (!/^[a-z0-9/_.-]+$/i.test(src)) continue // same-origin relative paths only
@@ -73,6 +74,7 @@ export async function mountRelaysIslands(
           },
         }),
       )
+      flushSync() // onMount and its first render run now, so the enter adopts the island's real DOM
       adoptLate(el)
       n++
     } catch {

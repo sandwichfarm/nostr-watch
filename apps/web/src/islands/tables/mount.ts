@@ -3,7 +3,7 @@
  * Same CSP-safe pattern as islands/relays/mount.ts: bundled same-origin script, no `client:*`,
  * remount after each ClientRouter swap. Rows come from the page's data.json twin, sanitized by the spec.
  */
-import { mount, unmount } from 'svelte'
+import { flushSync, mount, unmount } from 'svelte'
 import { adoptLate } from '../../motion/router'
 import MonitorsView from './MonitorsView.svelte'
 import OperatorsView from './OperatorsView.svelte'
@@ -19,6 +19,7 @@ export async function mountTableIslands(
 ): Promise<number> {
   let n = 0
   for (const el of root.querySelectorAll<HTMLElement>('[data-table-island-host]')) {
+    if (el.closest('.choreo-ghost')) continue // a leaving page's inert copy (motion/router › snapshot)
     if (live.has(el)) continue
     const id = el.dataset.tableIslandHost as TableId
     if (!Object.hasOwn(SPECS, id)) continue
@@ -65,6 +66,7 @@ export async function mountTableIslands(
                 },
               }),
       )
+      flushSync() // onMount and its first render run now, so the enter adopts the island's real DOM
       adoptLate(el)
       n++
     } catch {

@@ -216,7 +216,9 @@ export function installHomeLive(doc: Document = document): void {
   installed = true
   const run = () => {
     stops.forEach((s) => s())
-    stops = [...doc.querySelectorAll<HTMLElement>('[data-home-live]')].map((el) => wireStrip(el))
+    stops = [...doc.querySelectorAll<HTMLElement>('[data-home-live]')]
+      .filter((el) => !el.closest('.choreo-ghost')) // not a leaving page's inert copy
+      .map((el) => wireStrip(el))
   }
   run()
   doc.addEventListener('astro:page-load', run)

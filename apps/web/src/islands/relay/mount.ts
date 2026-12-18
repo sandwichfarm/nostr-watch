@@ -6,7 +6,7 @@
  * design. This module is bundled to a same-origin file, so it is allowed, and
  * it runs again after every ClientRouter swap.
  */
-import { mount, unmount } from 'svelte'
+import { flushSync, mount, unmount } from 'svelte'
 import Audit from './Audit.svelte'
 import Nip11Live from './Nip11Live.svelte'
 import FallbackLive from './FallbackLive.svelte'
@@ -63,9 +63,10 @@ export function parseKnown(raw: string | undefined): {
 export function mountRelayIslands(root: ParentNode = document): number {
   let count = 0
   const once = (el: Element, make: () => Mounted) => {
-    if (live.has(el)) return
+    if (live.has(el) || el.closest('.choreo-ghost')) return // never into a leaving page's inert copy
     el.replaceChildren()
     live.set(el, make())
+    flushSync() // onMount and its first render run now, so the enter adopts the island's real DOM
     adoptLate(el as HTMLElement) // joins a running enter instead of popping in
     count++
   }

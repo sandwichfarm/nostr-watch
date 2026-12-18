@@ -1,7 +1,8 @@
 // From apps/web with a fresh production build, OpenSSL and Playwright Chromium installed:
 // RUNS=3 node scripts/bench-local-probes.mjs > trials.jsonl
 // Pass one or more of quick, typical, slow or stalled to run a subset.
-// Times TLS, worker startup, scheduling and reads. No public relays or app rendering.
+// Worker cases time TLS, worker startup, scheduling and reads. Pass rendered to include
+// the full UI, from approving Exhaustive to the last displayed result. All relays are local.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { Console } from 'node:console'
@@ -12,6 +13,7 @@ import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 import { build } from 'esbuild'
 import { WebSocketServer } from 'ws'
+import { staticHandler } from './static-server.mjs'
 
 const runs = Number(process.env.RUNS ?? 3)
 assert(Number.isSafeInteger(runs) && runs > 0)
@@ -54,9 +56,11 @@ function fixture(path) {
   }
 }
 
+const serve = staticHandler('dist')
 const tls = certificate()
 const server = createServer(tls, (req, res) => {
   if (req.url === '/') return res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html>')
+  if (req.url !== '/worker.js' && req.url !== '/pool.js') return serve(req, res)
   res
     .writeHead(200, { 'Content-Type': 'text/javascript' })
     .end(req.url === '/pool.js' ? pool.outputFiles[0].contents : worker)
@@ -69,7 +73,7 @@ for (const relay of relays) {
   relay.on('upgrade', (req, socket, head) => {
     const { hang, outcome, events, delay } = fixture(req.url)
     const frames = []
-    requests.push({ hang, frames })
+    requests.push({ path: req.url, hang, frames })
     if (hang) return socket.on('error', () => socket.destroy()).setTimeout(8000, () => socket.destroy())
     function respond(ws) {
       ws.on('message', (raw) => {
@@ -87,6 +91,54 @@ for (const relay of relays) {
     if (ms) setTimeout(connect, ms)
     else connect()
   })
+}
+
+// Load the production Local tests page on our loopback origin. The catalog repeats
+// every address twice. The browser has to choose a single target for each pair.
+async function renderedSweep(page, origin, urls) {
+  const data = urls.map((url) => ({ url, host: new URL(url).host, state: 'online' }))
+  await page.route(`${origin}/relays/data.json`, (route) =>
+    route.fulfill({ json: { data: [...data, ...data] } }),
+  )
+  await page.addInitScript(() => localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'table.live': false })))
+  await page.goto(`${origin}/monitors/local/?motion=off`)
+  await page.getByText(`${urls.length.toLocaleString('en-US')} public relays`).waitFor()
+  const menu = page.locator('[data-probe-menu]')
+  await menu.locator('.probe-switch').click()
+  await menu.getByRole('button', { name: 'exhaustive', exact: true }).click()
+  const allow = page.getByRole('button', { name: 'allow local probes' })
+  await allow.waitFor()
+  assert.equal(requests.length, 0, 'connection before consent')
+  assert.ok(!page.workers().some((w) => w.url().includes('local-probe.worker')), 'worker before consent')
+
+  // Include the final UI update. Sampling on animation frames avoids a round trip
+  // through Playwright for every change and measures how long the page goes between frames.
+  return allow.evaluate((button, count) => {
+    const [checked, reachable] = document.querySelectorAll('.vitals .px-kpi')
+    const value = (node) => Number(node.textContent.replace(/\D/g, ''))
+    const start = performance.now()
+    let first = 0
+    let last = start
+    let maxFrame = 0
+    button.click()
+    return new Promise((resolve, reject) => {
+      function frame() {
+        const now = performance.now()
+        const ms = Math.round(now - start)
+        maxFrame = Math.max(maxFrame, Math.round(now - last))
+        last = now
+        const done = value(checked)
+        if (done && !first) first = ms
+        if (done === count) {
+          if (value(reachable) !== count) return reject(new Error('Missing loopback replies'))
+          return resolve({ ms, first, maxFrame, perSecond: Math.round((count * 1000) / ms) })
+        }
+        if (ms > 60_000) return reject(new Error(`Only ${done}/${count} checks completed`))
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    })
+  }, urls.length)
 }
 
 async function measure({ urls, threads, cap, opening }) {
@@ -162,7 +214,8 @@ const matrix = {
 }
 const selected = process.argv.slice(2)
 const cases = (selected.length ? selected : Object.keys(matrix)).flatMap((mode) => {
-  assert(Object.hasOwn(matrix, mode), 'Choose quick, typical, slow or stalled')
+  if (mode === 'rendered') return [{ mode }]
+  assert(Object.hasOwn(matrix, mode), 'Choose quick, typical, slow, stalled or rendered')
   return matrix[mode].map(([threads, cap, opening]) => ({ mode, threads, cap, opening }))
 })
 const browser = await chromium.launch({
@@ -181,21 +234,35 @@ try {
   console.error('Chromium', browser.version(), assets[0])
   async function trial(config) {
     const { mode } = config
-    const count = mode === 'stalled' ? 96 : relays.length
-    const page = await browser.newPage({ ignoreHTTPSErrors: true })
-    await page.goto('https://127.0.0.1:' + server.address().port)
-    const urls = Array.from(
-      { length: count },
-      (_, i) => 'wss://r' + i + '.probe-bench.example:' + relays[i].address().port + '/' + mode + '/' + i,
-    )
+    const rendered = mode === 'rendered'
+    const count = rendered ? 1796 : mode === 'stalled' ? 96 : relays.length
+    const origin = 'https://127.0.0.1:' + server.address().port
+    const page = await browser.newPage({ ignoreHTTPSErrors: true, serviceWorkers: 'block' })
+    const profile = rendered ? 'typical' : mode
+    const urls = Array.from({ length: count }, (_, i) => {
+      const port = relays[i % relays.length].address().port
+      return `wss://r${i}.probe-bench.example:${port}/${profile}/${i}`
+    })
     requests.length = 0
-    const { results, lag } = await page.evaluate(measure, { urls, ...config })
+    if (!rendered) await page.goto(origin)
+    const result = rendered
+      ? await renderedSweep(page, origin, urls)
+      : await page.evaluate(measure, { urls, ...config })
     await page.close()
     assert.equal(requests.length, count)
     for (const { hang, frames } of requests) {
       if (hang) assert.equal(frames.length, 0)
       else assert.match(frames.join(','), /^REQ,COUNT(,CLOSE)?$/)
     }
+    if (rendered) {
+      assert.deepEqual(
+        new Set(requests.map((r) => r.path)),
+        new Set(urls.map((url) => new URL(url).pathname)),
+      )
+      console.log(JSON.stringify({ mode, count, ...result }))
+      return result
+    }
+    const { results, lag } = result
     assert.deepEqual(new Set(results.map((r) => r.url)), new Set(urls))
     for (const probe of results) {
       const expected = fixture(new URL(probe.url).pathname)
@@ -222,7 +289,9 @@ try {
     for (const config of cases) trials.get(config).push(await trial(config))
     cases.push(...cases.splice(0, 3))
   }
-  console.error('Medians in ms, perSecond in relays/s, lag is max 16 ms interval drift')
+  console.error(
+    'Medians in ms, perSecond in relays/s, lag is max 16 ms interval drift, maxFrame is the largest frame gap',
+  )
   const medians = [...trials].map(([config, rows]) => {
     const stats = { ...config }
     for (const key of Object.keys(rows[0])) {

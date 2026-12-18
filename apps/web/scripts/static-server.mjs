@@ -6,8 +6,6 @@ import { createServer } from 'node:http'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { extname, join, normalize, resolve } from 'node:path'
 
-const root = resolve(process.argv[2] ?? 'dist')
-const port = Number(process.argv[3] ?? 4322)
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
@@ -33,12 +31,21 @@ export function resolveFile(rootDir, urlPath) {
   return existsSync(file) ? file : null
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  createServer((req, res) => {
+export function staticHandler(directory) {
+  const root = resolve(directory)
+  return (req, res) => {
     const file = resolveFile(root, req.url ?? '/')
     const target = file ?? join(root, '404.html')
     res.writeHead(file ? 200 : 404, { 'content-type': TYPES[extname(target)] ?? 'application/octet-stream' })
     if (existsSync(target)) createReadStream(target).pipe(res)
     else res.end('not found')
-  }).listen(port, '127.0.0.1', () => console.log(`static: http://127.0.0.1:${port}/ -> ${root}`))
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const root = resolve(process.argv[2] ?? 'dist')
+  const port = Number(process.argv[3] ?? 4322)
+  createServer(staticHandler(root)).listen(port, '127.0.0.1', () =>
+    console.log(`static: http://127.0.0.1:${port}/ -> ${root}`),
+  )
 }

@@ -4,10 +4,10 @@ The nostr.watch website.
 
 ## Overview
 
-An Astro static build with Svelte 5 islands. It builds to plain files that any static host can
-serve. There is no server and no server-side rendering. Data comes from NIP-66 relays, with the
-REST API and CVM as alternative sources. With permission, browser probes supply live checks if the enabled remote
-sources fail.
+Astro builds a static site with Svelte 5 islands and a snapshot of public NIP-66 reports.
+Any static host can serve it. For current relay state, the browser tries the REST API, then CVM,
+then NIP-66 by default. Visitors can change the source order in Preferences. If no enabled remote
+source can answer, the browser offers to check relays directly with the visitor's permission.
 
 ## Installation
 
@@ -190,6 +190,13 @@ To benchmark the local scheduler and the production worker, run `pnpm build` and
 `node scripts/bench-local-probes.mjs` from `apps/web`. This requires Chromium from Playwright
 and OpenSSL. The benchmark connects to loopback TLS endpoints, varies handshake and reply delays,
 and checks deduplication, protocol outcomes and timeouts. It does not contact public relays.
+
+Run `node scripts/bench-local-probes.mjs rendered` to include the Local tests page. The benchmark
+selects Exhaustive from the bottom bar, checks that no worker or connection starts before approval,
+and measures from approval to the first and last displayed counts. It feeds the directory 3,592
+entries for 1,796 distinct URLs and adds 35 ms to each TLS endpoint's WebSocket upgrade.
+Each URL must receive one check. The report also shows the largest gap between animation frames.
+Both commands run three trials by default. Set `RUNS=1` for a quick check.
 
 Playwright projects (all servers bind to 127.0.0.1):
 

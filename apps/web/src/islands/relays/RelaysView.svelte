@@ -28,7 +28,7 @@
     softwareShare,
   } from '../../table/relay-views.ts'
   import { stamp } from '../../domain/format.ts'
-  import { numMode, timeMode } from '../../prefs/modes.ts'
+  import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   import { relayTint, relayTintColor } from '../../domain/pastel.ts'
   import { relayPath } from '../../domain/relay-path.ts'
   import { createFlasher } from '../../motion/flash.ts'

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { numMode, timeMode } from '../../prefs/modes.ts'
+  import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   // The monitors page (mockups js/pages/monitors.js): the .app-head (title, schedule statline, table/map switch;
   // the "auto" note, then filter), the monitors table.dt and the map view, which is the monitor-map napplet in
   // the mockup's .map panel. Filters, presets, sort and view live in the URL and local presets (the relays

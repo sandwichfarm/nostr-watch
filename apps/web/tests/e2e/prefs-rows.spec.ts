@@ -110,3 +110,16 @@ test('numbers and time: the build text and the live layers follow the chosen sty
   await page.evaluate(() => (document.documentElement.dataset.numbers = 'en'))
   await expect(note).toContainText(/\d,\d{3} public nip-66 events/)
 })
+
+test('time: the tables re-render live when the style changes, with no reload', async ({ page }) => {
+  // the islands read numbers and time from reactive state (prefs/modes.svelte.ts); the e2e data has no count of
+  // 1,000 or more in a table, so the time column carries the proof for both
+  await store(page, { 'appearance.time': 'utc' })
+  await page.goto('/monitors/')
+  const last = page.locator('table tbody tr').first().locator('td').nth(3)
+  await expect(last).toHaveText(/utc$/)
+  await page.evaluate(() => (document.documentElement.dataset.time = 'relative'))
+  await expect(last).toHaveText(/ago$|now$/)
+  await page.evaluate(() => (document.documentElement.dataset.time = 'absolute'))
+  await expect(last).toHaveText(/^(\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}(:\d{2})?$/)
+})

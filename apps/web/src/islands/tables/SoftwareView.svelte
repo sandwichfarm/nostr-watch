@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { numMode } from '../../prefs/modes.ts'
+  import { numMode } from '../../prefs/modes.svelte.ts'
   // The software page (mockups js/pages/software.js): the .app-head (title, families and HHI note, the inline
   // share bar) and the families table.dt. Sort lives in the URL (the relays table's engine and URL state). A
   // share segment opens the relays table filtered to that family. Rendered at build time for no-JS (`ssr`) and

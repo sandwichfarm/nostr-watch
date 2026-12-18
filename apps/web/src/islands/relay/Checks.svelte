@@ -9,7 +9,7 @@
   import { monitorPath } from '../../seo/routes.ts'
   import { mergeChecks, sortChecks, startChecksLive, type CheckKey, type CheckRow } from './checks-model.ts'
   import { ago, num } from '../../domain/format.ts'
-  import { numMode, timeMode } from '../../prefs/modes.ts'
+  import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
 
   let {
     url,

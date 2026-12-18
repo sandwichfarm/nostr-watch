@@ -4,7 +4,7 @@
   import { prefs } from '../../prefs/store.ts'
   import { getRuntime } from '../../runtime/store.ts'
   import { ago } from '../../domain/format.ts'
-  import { timeMode } from '../../prefs/modes.ts'
+  import { timeMode } from '../../prefs/modes.svelte.ts'
   import { resolveFallback, type FallbackTarget } from './relay-models'
   import { fallbackVitals, lookupChecks, relaysOf } from './checks-model'
   import { relayPath } from '../../domain/relay-path'

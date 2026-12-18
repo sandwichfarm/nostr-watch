@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { numMode } from '../../prefs/modes.ts'
+  import { numMode } from '../../prefs/modes.svelte.ts'
   // The operators page (mockups js/pages/operators.js): the .app-head (title, the "known" note, search) and the
   // operators table.dt. Search and sort live in the URL (the relays table's engine and URL state). Rendered at
   // build time for no-JS (`ssr`) and again on mount.

@@ -45,7 +45,7 @@ const bar = shareParts(versionParts(sum.versions))
 const nw = snap.monitors.filter((x) => x.nostrwatch)
 const pool = (nw.length ? nw : snap.monitors).length
 const located = rows.filter((r) => r.geo)
-// the geography map plots the snapshot's places for these relays (monitor-map's reach layer, no monitors)
+// the geography map plots the snapshot's places for these relays (monitor-globe's reach layer (flat), no monitors)
 const places = located
   .map((r) => placeOf(r.geo, r.url, r.state))
   .filter(Boolean)
@@ -164,7 +164,7 @@ const vitals: { label: string; value: string; unit?: string }[] = [
             <div class="map fit">
               <div
                 data-slot-mount="software-places"
-                data-initial="monitor-map"
+                data-initial="flat"
                 data-label={`where the ${name} deployments are`}
                 data-chrome="off"
                 data-look="reach"

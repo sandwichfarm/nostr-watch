@@ -25,6 +25,17 @@ export function relayTint(url: string): { h: number; j: number } {
   return { h, j: rand() };
 }
 
+/** The same colour as #rrggbb (a canvas or WebGL takes no hsl()). */
+export function relayHex(url: string, scheme: 'dark' | 'light'): string {
+  const [h, s, l] = relayColour(url, scheme).match(/[\d.]+/g)!.map(Number);
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
 /** The relay's colour as CSS, readable on the surface in either scheme. */
 export function relayColour(url: string, scheme: 'dark' | 'light'): string {
   const { h, j } = relayTint(url);

@@ -185,27 +185,16 @@ const ENTRIES: [Section, string, string, string][] = [
           }</span
         >
         <span class="end row">
-          <span class="seg-ctl xs" role="group" aria-label="monitor napplet" id="home-napplet-switch">
-            <button type="button" aria-pressed="true" title="monitor-map napplet" data-napplet="monitor-map"
-              >map</button
-            ><button
-              type="button"
-              aria-pressed="false"
-              title="monitor-globe napplet"
-              data-napplet="monitor-globe">globe</button
-            >
-          </span>
           <a href="/monitors/">all →</a>
         </span>
       </div>
       <div
         class="napplet-host"
         data-slot-mount="home"
-        data-initial="monitor-map"
+        data-initial="flat"
         data-label="monitors"
         data-chrome="off"
         data-fill="on"
-        data-switch="home-napplet-switch"
       >
         <noscript><p class="muted note">the monitors map is a napplet and needs javascript.</p></noscript>
       </div>

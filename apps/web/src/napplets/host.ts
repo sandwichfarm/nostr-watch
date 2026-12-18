@@ -1,5 +1,5 @@
 // The napplet slot shell: a minimal Kehto host, one sandboxed napplet per document.
-//   /napplets/shell/?napplet=monitor-map|monitor-globe&scheme=dark|light[&bg=&fg=&primary=][&look=panel|relay|monitors|reach][&relay=wss://…][&monitors=<hex>,…][&places=…][&live=#rrggbb]
+//   /napplets/shell/?napplet=monitor-globe&projection=flat|globe&scheme=dark|light[&bg=&fg=&primary=][&look=panel|relay|monitors|reach][&relay=wss://…][&monitors=<hex>,…][&places=…][&live=#rrggbb]
 // This document is embedded by a same-origin slot iframe. It owns the Kehto bridge, serves only the
 // NAP domains the napplet's manifest declares (minus `resource`), and puts the napplet in a
 // `sandbox="allow-scripts"` srcdoc frame behind this page's `frame-src 'none'` navigation lock.
@@ -25,6 +25,7 @@ import {
   focusRelay,
   focusMonitors,
   grantedDomains,
+  isProjection,
   isLook,
   intentToPath,
   isNapplet,
@@ -42,6 +43,15 @@ const name = query.get('napplet')
 let theme: ThemeInput = Object.fromEntries(
   ['scheme', 'bg', 'fg', 'primary', 'skin'].map((k) => [k, query.get(k) ?? undefined]),
 )
+
+/** The page's own context for the slot (policy.ts › pageSettings re-validates it); junk is no context. */
+function parseSettings(raw: string | null): unknown {
+  try {
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
+}
 
 async function fetchText(path: string): Promise<string> {
   const r = await fetch(path, { credentials: 'omit' })
@@ -71,24 +81,25 @@ async function start(): Promise<void> {
   ])
   const given = grantedDomains(manifest)
   const look = query.get('look')
+  const asked = query.get('projection')
+  // NAP-CONFIG: the slot's settings, the napplet's first push. A later push would count as the visitor's own
+  // setting (remembered for every slot: kit/globe/params.ts), so the slot switches projection by reloading.
+  const values = configFor(
+    isProjection(asked) ? asked : 'flat',
+    isLook(look) ? look : 'default',
+    focusRelay(query.get('relay')),
+    focusMonitors(query.get('monitors')),
+    query.get('live'),
+    query.get('places'),
+    query.get('rc'),
+    parseSettings(query.get('cfg')),
+  )
   const env = createMockNapEnvironment({
     seed: 7,
     user: '',
     only: given.filter((d) => d !== 'theme' && d !== 'storage'),
     // NAP-CONFIG: the shell is the only writer; a slot's look sets the napplet's settings
-    overrides: {
-      config: {
-        values: configFor(
-          name,
-          isLook(look) ? look : 'default',
-          focusRelay(query.get('relay')),
-          focusMonitors(query.get('monitors')),
-          query.get('live'),
-          query.get('places'),
-          query.get('rc'),
-        ),
-      } as never,
-    },
+    overrides: { config: { values } as never },
   })
   for (const e of events) env.store.add(e)
   const themeService = createThemeService({ initialTheme: themeFor(theme) })
@@ -173,7 +184,7 @@ async function start(): Promise<void> {
   frame.srcdoc = prepared
 
   // The slot (same-origin parent) re-themes the napplet when the skin or scheme changes.
-  ;(window as unknown as { nwShell: unknown }).nwShell = {
+  const nwShell = {
     napplet: name,
     granted: domains.filter((d) => d !== 'shell'),
     setTheme(next: ThemeInput) {
@@ -183,6 +194,8 @@ async function start(): Promise<void> {
       themeService.publishTheme(themeFor(next))
     },
   }
+  ;(window as unknown as { nwShell: unknown }).nwShell = nwShell
+  document.documentElement.dataset.projection = String(values.projection)
   document.documentElement.dataset.ready = 'true'
 }
 

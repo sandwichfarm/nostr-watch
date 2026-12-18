@@ -33,12 +33,6 @@ const PAGES: PageType[] = [
   },
   { name: 'relays · map', view: 'map', path: '/relays/?view=map', ready: '.viewhost[data-view="map"] .map' },
   {
-    name: 'relays · globe',
-    view: 'globe',
-    path: '/relays/?view=globe',
-    ready: '.viewhost[data-view="globe"] .napplet-pane',
-  },
-  {
     name: 'relays · charts',
     view: 'charts',
     path: '/relays/?view=charts',

@@ -202,7 +202,7 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
   await expect(page.locator('.mode-note')).toContainText('using the default monitors')
   await expect.poll(async () => (await selected()) ?? []).toEqual([])
 
-  // the map view: the monitor-map napplet's monitors layer in the mockup's panel
+  // the map view: the monitor-globe napplet's flat monitors layer in the mockup's panel
   await page.getByRole('button', { name: 'map', exact: true }).click()
   await expect(page).toHaveURL(/view=map/)
   await expect(page.locator('.scrollpane.pad > p.muted.note')).toContainText(
@@ -210,9 +210,13 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
   )
   const shell = page.frameLocator('[data-napplet-slot="monitors-map"] iframe')
   await expect(shell.locator('html[data-ready="true"]')).toHaveCount(1, { timeout: 15_000 })
-  const map = shell.frameLocator('#frame iframe').getByTestId('map')
-  await expect(map).toHaveAttribute('data-relays', '0', { timeout: 15_000 })
-  await expect(map).toHaveAttribute('data-monitors', /^[1-9]\d*$/)
+  await expect(shell.frameLocator('#frame iframe').locator('canvas[data-projection]')).toHaveAttribute(
+    'data-projection',
+    'flat',
+    { timeout: 15_000 },
+  )
+  await expect(shell.frameLocator('#frame iframe').locator('#app')).toHaveAttribute('data-layer', 'monitors')
+  await expect(shell.frameLocator('#frame iframe').getByTestId('projections')).toBeVisible()
   await page.getByRole('button', { name: 'table', exact: true }).click()
   await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
 })

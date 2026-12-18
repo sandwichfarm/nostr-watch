@@ -2,7 +2,7 @@
   import { numMode } from '../../prefs/modes.svelte.ts'
   // The monitors page (mockups js/pages/monitors.js): the .app-head (title, schedule statline, table/map switch;
   // the "in use" note and the hide-inactive toggle, then filter), the monitors table.dt (MonitorsTable) and the map
-  // view, which is the monitor-map napplet in the mockup's .map panel. Filters, presets, sort and view live in the URL
+  // view, which is the monitor-globe napplet (flat) in the mockup's .map panel. Filters, presets, sort and view live in the URL
   // and local presets (the relays table's engine, namespace `monitors`). Rendered at build time for no-JS (`ssr`) and
   // again on mount.
   // Rows never move under the visitor: the order (in use, then activity) is taken once, on mount; live results restyle
@@ -600,7 +600,7 @@
       <div class="map">
         <NappletSlot
           id="monitors-map"
-          initial="monitor-map"
+          initial="flat"
           label="monitor locations"
           chrome={false}
           look="monitors"

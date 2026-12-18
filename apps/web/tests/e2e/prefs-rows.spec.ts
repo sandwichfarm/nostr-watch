@@ -71,9 +71,12 @@ test('relay colours: off makes names, markers, chart series and map dots neutral
   })
   expect(ident).not.toBeNull()
   expect(ident!.length).toBe(1)
-  // home: the monitors panel's map is configured with tint off
+  // home: the monitors panel's monitor-globe is configured with tint off
   await page.goto('/')
-  await expect(page.locator('iframe[src*="napplet=monitor-map"]').first()).toHaveAttribute('src', /[?&]rc=0/)
+  await expect(page.locator('iframe[src*="napplet=monitor-globe"]').first()).toHaveAttribute(
+    'src',
+    /[?&]rc=0/,
+  )
 })
 
 test('scanlines: the faint lines show in dark mode on a skin that has them, and the switch removes them', async ({

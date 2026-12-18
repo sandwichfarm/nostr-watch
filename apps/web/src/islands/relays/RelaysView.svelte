@@ -1,6 +1,6 @@
 <script lang="ts">
   // Relays island (M6.4–M6.7; mockups relays.html, js/pages/relays.js, js/table.js): the app-like fixed viewport's
-  // two rows of chrome, then a virtualised `table.dt`, cards, charts, or a napplet for map and globe, over the
+  // two rows of chrome, then a virtualised `table.dt`, cards, charts, or the monitor-globe napplet for the map (its own selector: flat or globe), over the
   // snapshot and kept live by NIP-66. State lives in the URL; presets persist locally; rows flash like the old site.
   // The island's nodes sit directly in `main.app-main`, so the shell's `.app-head` / `.viewhost` rules apply.
   import { onMount } from 'svelte'
@@ -54,6 +54,7 @@
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
   import UptimeCell from '../../ui/UptimeCell.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
+  import { placeOf } from '../../napplets/policy.ts'
   import { byKey, mergePatch, startLive } from './live.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
@@ -86,7 +87,7 @@
     total?: number
   } = $props()
 
-  const VIEWS: View[] = ['table', 'cards', 'map', 'globe', 'charts']
+  const VIEWS: View[] = ['table', 'cards', 'map', 'charts']
   const nowS = () => Math.floor(Date.now() / 1000)
   /** the visitor's NIP-66 freshness multiplier (its default is the build's: prefs/registry.ts › buildFreshness) */
   const multiplier = () => prefs().get('nip66.freshness') as number
@@ -181,6 +182,16 @@
     if (!frozen) return result
     const m = byKey(result)
     return frozen.map((k) => m.get(k)).filter((r): r is SnapshotRelay => !!r)
+  })
+  // the map follows the table: unfiltered, every placed relay (the relays layer); filtered, just the rows shown
+  // (monitor-globe's reach layer with these places, NAP-CONFIG)
+  const mapPlaces = $derived.by(() => {
+    void version
+    if (shown.length >= engine.rows().length) return ''
+    return shown
+      .map((r) => placeOf(r.geo, r.url, r.state))
+      .filter(Boolean)
+      .join(' ')
   })
   const presetClean = $derived.by(() => {
     const p = presetList.find((x) => x.id === st.preset)
@@ -1336,10 +1347,17 @@
     </div>
   {:else if st.view === 'map'}
     <!-- mockups js/pages/relays.js › map(vis, { monitors, tint }): the .map panel, here drawn by the real
-         monitor-map napplet (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
+         monitor-globe napplet, flat (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
     <div class="scrollpane pad">
       <div class="map" data-map-panel data-reveal="chart">
-        <NappletSlot id="relays-map" initial="monitor-map" label="relays" chrome={false} look="panel" />
+        <NappletSlot
+          id="relays-map"
+          initial="flat"
+          label="relays"
+          chrome={false}
+          look={mapPlaces ? 'reach' : 'panel'}
+          places={mapPlaces}
+        />
         <div class="legend">
           <span class="state online">online</span>
           <span class="state stale">stale</span>
@@ -1351,15 +1369,6 @@
         {fmtN(shown.filter((r) => r.geo).length)} relays with a geohash · dots in each relay’s colour · cyan squares
         are nostr.watch monitors
       </p>
-    </div>
-  {:else if st.view === 'globe'}
-    <!-- the real monitor-globe napplet in the Kehto shell, as the mockup's globe view -->
-    <div class="napplet-pane" data-reveal="chart">
-      <NappletSlot id="relays-globe" initial="monitor-globe" label="relays" chrome={false} fill />
-      <div class="napplet-cap muted">
-        monitor-globe · a NIP-5D napplet in a Kehto shell · fed this snapshot’s NIP-66 events · the same build
-        runs in any NIP-5D shell
-      </div>
     </div>
   {/if}
 </div>

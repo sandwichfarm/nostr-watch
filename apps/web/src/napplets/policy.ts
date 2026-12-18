@@ -3,9 +3,23 @@
 import { npubEncode } from 'applesauce-core/helpers/pointers'
 import { relayPath } from '../domain/relay-path.ts'
 
-export const NAPPLETS = ['monitor-map', 'monitor-globe'] as const
+/** The napplets this host serves. monitor-map is deprecated (PR #1024): monitor-globe draws both views. */
+export const NAPPLETS = ['monitor-globe'] as const
 export type NappletName = (typeof NAPPLETS)[number]
 export type Scheme = 'dark' | 'light'
+
+/** A slot's view: monitor-globe's `projection` setting (NAP-CONFIG). `flat` is the old monitor-map. */
+export const PROJECTIONS = ['flat', 'globe'] as const
+export type Projection = (typeof PROJECTIONS)[number]
+export const isProjection = (v: unknown): v is Projection =>
+  typeof v === 'string' && (PROJECTIONS as readonly string[]).includes(v)
+/** A slot's view from a projection, or a legacy napplet name (remembered choices, `data-initial`); else null. */
+export function projectionOf(v: unknown): Projection | null {
+  if (isProjection(v)) return v
+  if (v === 'monitor-map') return 'flat'
+  if (v === 'monitor-globe') return 'globe'
+  return null
+}
 
 export interface Manifest {
   kind: number
@@ -51,13 +65,13 @@ const BRAND: Record<Scheme, { background: string; text: string; primary: string 
 
 export interface ThemeInput {
   scheme?: unknown
-  /** the page's monitor colour (--live): monitor-map's `marker` on the bare looks */
+  /** the page's monitor colour (--live): monitor-globe's `marker` on the bare looks */
   live?: unknown
   bg?: unknown
   fg?: unknown
   primary?: unknown
   skin?: unknown
-  /** preferences › relay colours: false draws every relay in the accent (monitor-map's `tint`) */
+  /** preferences › relay colours: false draws every relay in the accent (monitor-globe's `tint`) */
   tint?: unknown
 }
 
@@ -145,7 +159,7 @@ export const isOwnPath = (p: unknown): p is string =>
   typeof p === 'string' && /^\/(relays|monitors)\/[A-Za-z0-9._~%\-/:]+\/$/.test(p) && !p.includes('//')
 
 /**
- * A slot's look. `panel` is the relays page's map (mockups js/charts.js › map): monitor-map draws
+ * A slot's look. `panel` is the relays page's map (mockups js/charts.js › map): monitor-globe (flat) draws
  * every placed relay in its own colour plus the monitors, on the whole world, with no toolbar,
  * legend or scanlines (the page draws the mockup's legend and caption around it).
  */
@@ -171,7 +185,7 @@ export function focusMonitors(v: unknown): string[] {
 const PLACE = /^(-?\d{1,2}(?:\.\d{1,6})?),(-?\d{1,3}(?:\.\d{1,6})?),([osxm]),(\S{1,512})$/
 
 /**
- * The places a `reach` look plots, from the page's snapshot (monitor-map's `places` setting): space-separated
+ * The places a `reach` look plots, from the page's snapshot (monitor-globe's `places` setting): space-separated
  * `lat,lon,o|s|x,wss://relay` and `lat,lon,m,<hex>` (a monitor). Malformed entries are dropped; at most 2000.
  */
 export function focusPlaces(v: unknown): string {
@@ -209,34 +223,37 @@ export function placeOf(
  * places and no monitors it is the operator page's location map: those relays only, fitted.
  */
 export function configFor(
-  name: NappletName,
+  projection: Projection,
   look: Look,
   relay: string | null = null,
   monitors: readonly string[] = [],
   live: unknown = null,
   places: unknown = '',
   tint: unknown = null,
+  settings: unknown = {},
 ): Record<string, unknown> {
-  const base = configLook(name, look, relay, monitors, focusPlaces(places))
+  const page = pageSettings(settings)
+  const base = configLook(look, relay, monitors, focusPlaces(places))
   // the bare looks draw monitors in the page's own monitor colour (mockups components.css › .map .mon)
-  const out =
+  const out: Record<string, unknown> =
     Object.keys(base).length && typeof live === 'string' && HEX6.test(live)
       ? { ...base, marker: live.toLowerCase() }
-      : base
+      : { ...base }
+  for (const [k, v] of Object.entries(page)) if (!(k in out) && k !== 'tint') out[k] = v
+  out.projection = isProjection(projection) ? projection : 'flat'
   // the visitor turned per-relay colours off (preferences › relay colours, ?rc=0): every relay in the accent
-  return name === 'monitor-map' && (tint === '0' || tint === false) ? { ...out, tint: false } : out
+  return tint === '0' || tint === false ? { ...out, tint: false } : out
 }
 
 function configLook(
-  name: NappletName,
   look: Look,
   relay: string | null,
   monitors: readonly string[],
   places: string,
 ): Record<string, unknown> {
-  if (look === 'panel' && name === 'monitor-map')
-    return { layer: 'relays', toolbar: false, legend: false, texture: false }
-  if (look === 'relay' && name === 'monitor-map' && focusRelay(relay))
+  // the relays and monitors map views keep the napplet's toolbar: its own flat/globe selector is the only one
+  if (look === 'panel') return { layer: 'relays', legend: false, texture: false }
+  if (look === 'relay' && focusRelay(relay))
     return {
       layer: 'relay',
       relay,
@@ -245,17 +262,16 @@ function configLook(
       legend: false,
       texture: false,
     }
-  if (look === 'monitors' && name === 'monitor-map')
+  if (look === 'monitors')
     return {
       layer: 'monitors',
       monitors: focusMonitors(monitors.join(',')).join(','),
-      toolbar: false,
       legend: false,
       texture: false,
     }
   const reach = focusMonitors(monitors.join(','))
   // some monitors' reach, or (the operator page) just the host's places with no monitor
-  if (look === 'reach' && name === 'monitor-map' && (reach.length || places))
+  if (look === 'reach' && (reach.length || places))
     return {
       layer: 'reach',
       ...(reach.length ? { monitors: reach.join(',') } : {}),
@@ -267,17 +283,45 @@ function configLook(
   return {}
 }
 
+/**
+ * A page's own context for a slot (a table filter, a selection): extra NAP-CONFIG keys, passed through as given.
+ * Only plain keys and primitive values pass, within a size budget; the slot's look and projection always win.
+ * A napplet whose schema doesn't declare a key never sees it (the config service drops it), so a page can send
+ * keys a newer monitor-globe reads and an older one ignores.
+ */
+export type PageSettings = Record<string, string | number | boolean>
+const SETTING_KEY = /^[a-z][a-z0-9-]{0,39}$/i
+export function pageSettings(input: unknown): PageSettings {
+  const out: PageSettings = {}
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out
+  let budget = 64_000
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    if (!SETTING_KEY.test(k) || Object.keys(out).length >= 32) continue
+    if (typeof v === 'number' && !Number.isFinite(v)) continue
+    if (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') continue
+    budget -= k.length + String(v).length
+    if (budget < 0) break
+    out[k] = v
+  }
+  return out
+}
+
 /** URL of the shell document for a slot; colours are re-validated by the shell itself. */
 export function shellSrc(
-  name: NappletName,
+  projection: Projection,
   t: ThemeInput = {},
   look: Look = 'default',
   relay: string | null = null,
   monitors: readonly string[] = [],
   places = '',
+  settings: PageSettings = {},
 ): string {
   const th = themeFor(t)
-  const q = new URLSearchParams({ napplet: name, scheme: th.scheme })
+  const q = new URLSearchParams({
+    napplet: 'monitor-globe',
+    projection: isProjection(projection) ? projection : 'flat',
+    scheme: th.scheme,
+  })
   if (look !== 'default') q.set('look', look)
   const focus = look === 'relay' ? focusRelay(relay) : null
   if (focus) q.set('relay', focus)
@@ -289,21 +333,23 @@ export function shellSrc(
   if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
   if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)
   if (look !== 'default' && HEX6.test(String(t.live))) q.set('live', String(t.live).toLowerCase())
-  if (name === 'monitor-map' && t.tint === false) q.set('rc', '0')
+  if (t.tint === false) q.set('rc', '0')
+  const extra = pageSettings(settings)
+  if (Object.keys(extra).length) q.set('cfg', JSON.stringify(extra))
   return `/napplets/shell/?${q}`
 }
 
 export const SLOT_KEY = 'nw.slot.v1'
 
-/** Remembered napplet per slot id; unknown values fall back to the given default. */
+/** Remembered view per slot id (a legacy napplet name reads as its view); unknown values fall back. */
 export function readSlot(
   storage: Pick<Storage, 'getItem'> | null,
   id: string,
-  fallback: NappletName,
-): NappletName {
+  fallback: Projection,
+): Projection {
   try {
     const all = JSON.parse(storage?.getItem(SLOT_KEY) ?? '{}') as Record<string, unknown>
-    return isNapplet(all?.[id]) ? (all[id] as NappletName) : fallback
+    return projectionOf(all?.[id]) ?? fallback
   } catch {
     return fallback
   }
@@ -312,9 +358,9 @@ export function readSlot(
 export function writeSlot(
   storage: Pick<Storage, 'getItem' | 'setItem'> | null,
   id: string,
-  name: NappletName,
+  name: Projection,
 ): void {
-  if (!storage || !isNapplet(name)) return
+  if (!storage || !isProjection(name)) return
   let all: Record<string, unknown> = {}
   try {
     const parsed = JSON.parse(storage.getItem(SLOT_KEY) ?? '{}')

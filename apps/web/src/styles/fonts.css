@@ -1,11 +1,40 @@
 /* Default faces (Geist + Geist Mono) and the wordmark face. Alternates live in ./fonts/<id>.css and load on demand.
    Metric-adjusted local fallbacks keep layout stable while the web fonts load (no CLS). */
-@font-face { font-family: 'Geist'; src: url('/fonts/geist-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'Geist Mono'; src: url('/fonts/geist-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'NW Matrix'; src: url('/fonts/NWMatrix-Pixel.woff2') format('woff2'); font-display: block; }
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/geist-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/geist-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NW Matrix';
+  src: url('/fonts/NWMatrix-Pixel.woff2') format('woff2');
+  font-display: block;
+}
 /* Geist has no arrows (→ ↗ ←) or squares (■): the fallback skips them so they come from system-ui, as in the mockups (not Arial's). */
-@font-face { font-family: 'Geist Fallback'; src: local('Arial'), local('Helvetica'), local('Liberation Sans'); size-adjust: 103%; ascent-override: 92%; descent-override: 22%; line-gap-override: 0%; unicode-range: U+0000-218F, U+2200-259F, U+2600-10FFFF; }
-@font-face { font-family: 'Geist Mono Fallback'; src: local('Menlo'), local('Consolas'), local('Liberation Mono'); size-adjust: 100%; ascent-override: 90%; descent-override: 22%; line-gap-override: 0%; }
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans');
+  size-adjust: 103%;
+  ascent-override: 92%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-218F, U+2200-259F, U+2600-10FFFF;
+}
+@font-face {
+  font-family: 'Geist Mono Fallback';
+  src: local('Menlo'), local('Consolas'), local('Liberation Mono');
+  size-adjust: 100%;
+  ascent-override: 90%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
 :root {
   --font-ui: 'Geist', 'Geist Fallback', system-ui, sans-serif;
   --font-num: 'Geist Mono', 'Geist Mono Fallback', ui-monospace, monospace;

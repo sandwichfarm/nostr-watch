@@ -5,7 +5,7 @@
   import { onMount } from 'svelte'
   import { applyPrefsToRoot, defaults, prefs, SOURCES, type PrefKey } from '../../prefs/index.ts'
   import { DEFAULT_SKIN, SKINS, ensureSkinCss } from '../../styles/skins.ts'
-  import { readSlot, writeSlot, isNapplet, type NappletName } from '../../napplets/policy.ts'
+  import { readSlot, writeSlot, isProjection, type Projection } from '../../napplets/policy.ts'
   import { SPEEDS, SPEED_MS, factorLabel, speedFactor } from '../../motion/speed.ts'
   import { LOADER_DELAY } from '../../motion/loader/config.ts'
   import {
@@ -67,7 +67,7 @@
   let values = $state({ ...store.persisted() } as Record<string, unknown>)
   let overridden = $state(store.overridden() as string[])
   let scheme = $state(document.documentElement.dataset.scheme ?? 'dark')
-  let slot = $state<NappletName>(readSlot(ls(), HOME_SLOT, 'monitor-map'))
+  let slot = $state<Projection>(readSlot(ls(), HOME_SLOT, 'flat'))
   let storageNow = $state(document.documentElement.dataset.storage ?? '')
   let root: HTMLElement
   let query = $state('')
@@ -91,7 +91,7 @@
   const list = (key: string) => (Array.isArray(values[key]) ? (values[key] as string[]) : [])
   /** changed from the default by the visitor (a link's visit-only override is not a choice) */
   const changed = (r: PanelRow) => {
-    if (r.key === NAPPLET_ROW) return slot !== 'monitor-map'
+    if (r.key === NAPPLET_ROW) return slot !== 'flat'
     if (r.kind === 'sources')
       return (
         differs(values['sources.order'], DEF['sources.order']) ||
@@ -103,12 +103,12 @@
     return differs(values[r.key], DEF[r.key])
   }
   const choose = (name: string) => {
-    if (!isNapplet(name)) return
+    if (!isProjection(name)) return
     writeSlot(ls(), HOME_SLOT, name)
     slot = name
   }
   const reset = (r: PanelRow) => {
-    if (r.key === NAPPLET_ROW) return choose('monitor-map')
+    if (r.key === NAPPLET_ROW) return choose('flat')
     if (r.kind === 'sources') store.reset('sources.enabled' as PrefKey)
     if (r.kind === 'speed') {
       store.reset('motion.speedMs' as PrefKey)

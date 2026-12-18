@@ -95,7 +95,7 @@ describe('RelaysView', () => {
     expect(ui.getByText('resume')).toBeTruthy()
     await fireEvent.click(ui.getByTitle('pause live updates in the table'))
     await fireEvent.click(ui.getByRole('button', { name: 'copy link to this view' }))
-    for (const v of ['cards', 'charts', 'map', 'globe', 'table']) {
+    for (const v of ['cards', 'charts', 'map', 'table']) {
       await fireEvent.click(ui.getByRole('button', { name: new RegExp(`^${v}$`) }))
       await tick()
       if (v === 'cards') expect(ui.container.querySelectorAll('a.card').length).toBeGreaterThan(0)

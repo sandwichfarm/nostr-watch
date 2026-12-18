@@ -61,6 +61,10 @@
   -webkit-backdrop-filter: var(--blk-blur);
   backdrop-filter: var(--blk-blur);
 }
+/* the update flash (components.css) is a card's top layer, over the skin's own image */
+.card {
+  background-image: linear-gradient(var(--flash-bg), var(--flash-bg)), var(--blk-img);
+}
 /* SECTION: content blocks; a skin may leave them unboxed (--sec-bg transparent, --sec-bw 0, --sec-pad-x 0) */
 .panel,
 .table-wrap,

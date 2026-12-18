@@ -13,7 +13,7 @@ import { access, columnByKey, relayFields } from './fields.ts'
 import { createEngine } from './engine.ts'
 import { decodeState, defaultState, encodeState, MAX_PARAM } from './url-state.ts'
 import { BUILTIN_FILTERS, createPresets, PRESETS_KEY } from './presets.ts'
-import { COLUMNS } from './fields.ts'
+import { COLUMNS, DEFAULT_SORT, defaultRows } from './fields.ts'
 import { getSnapshot } from '../data/snapshot.ts'
 import type { SnapshotRelay } from '../snapshot/schema.ts'
 
@@ -311,5 +311,20 @@ describe('row sanitizer', () => {
     expect(toRow({ url: 'wss://a.b', geo: ['52', 13] })!.geo).toBeNull()
     expect(toRow({ url: 'wss://a.b' })!.geo).toBeNull()
     for (const s of relays) expect(toRow(s)).toEqual(toRow(toRow(s)))
+  })
+})
+
+describe('the default sort', () => {
+  it('last seen descending is the newest first, and matches the static page order (ties keep the data order)', () => {
+    const at = [5, 9, 9, 1]
+    const data = at.map((lastSeen, i) => ({
+      ...relays[0]!,
+      url: `wss://t${i}`,
+      state: i === 3 ? ('offline' as const) : ('online' as const),
+      lastSeen,
+    }))
+    const ran = createEngine(data, relayFields(), () => '').run({ sort: { ...DEFAULT_SORT } })
+    expect(ran.map((r) => r.url)).toEqual(['wss://t1', 'wss://t2', 'wss://t0', 'wss://t3'])
+    expect(defaultRows(data).map((r) => r.url)).toEqual(['wss://t1', 'wss://t2', 'wss://t0'])
   })
 })

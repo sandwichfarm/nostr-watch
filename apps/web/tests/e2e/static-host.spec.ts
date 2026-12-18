@@ -51,8 +51,11 @@ test.describe('404 handling with JavaScript', () => {
     await page.goto('/note/javascript:alert(1)/')
     await page.waitForURL((u) => u.pathname === '/')
   })
-  test('unknown relay paths go to the live fallback page', async ({ page }) => {
+  test('unknown relay paths are looked up in place, at their own address', async ({ page }) => {
     await page.goto('/relays/wss/unknown-relay.example/')
-    await page.waitForURL(/\/relays\/_\/\?url=wss%3A%2F%2Funknown-relay\.example/)
+    await expect(
+      page.locator('[data-nf="relay"] [data-fallback="ok"], [data-nf="404"] .notfound'),
+    ).toHaveCount(1)
+    expect(new URL(page.url()).pathname).toBe('/relays/wss/unknown-relay.example/')
   })
 })

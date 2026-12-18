@@ -25,6 +25,12 @@ describe('seo', () => {
     expect(isNoindex(read('relays/_/index.html'))).toBe(true)
     expect(isNoindex(read('preferences/index.html'))).toBe(true)
   })
+  it('the comparison page is noindex and not in the sitemap', () => {
+    expect(isNoindex(read('compare/index.html'))).toBe(true)
+    const map = read('sitemap-0.xml')
+    expect(map).toContain('/relays/</loc>')
+    expect(map).not.toContain('/compare/')
+  })
   it('sitemap exists', () => {
     expect(exists('sitemap-index.xml')).toBe(true)
   })

@@ -188,7 +188,7 @@ export function historyNote(p: HistoryNote | undefined | null): string {
     p.source === 'rstate-events'
       ? 'rstate aggregate events'
       : p.source === 'last-good'
-        ? 'the last good snapshot'
+        ? 'last good data'
         : 'nip-66 history'
   return `from ${who}' ${via}${p.note ? ` · ${p.note}` : ''}`.replace("1 monitor' ", "1 monitor's ")
 }

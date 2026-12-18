@@ -248,7 +248,7 @@ const vitals: { label: string; value: string; unit?: string }[] = [
   </div>
   <section class="section">
     <div class="section-head">
-      <h2 class="px-label" data-reveal="1">deployments in the snapshot</h2>
+      <h2 class="px-label" data-reveal="1">deployments</h2>
       <a class="end" href={softwareRelaysHref(s.family)}>open in relays →</a>
     </div>
     <RelayDt relays={rows} {pool} caption={`${name} deployments`} limit={60} id="sw-deployments" />

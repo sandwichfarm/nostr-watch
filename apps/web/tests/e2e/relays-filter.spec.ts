@@ -14,7 +14,9 @@ test.describe('relays island', () => {
     await expect(page).toHaveURL(/preset=fast/)
     await expect(count).not.toHaveText(all ?? '')
 
-    // the mockup's default sort is open ascending, so the first click reverses it
+    // the default sort (last seen, newest first) is not in the URL; a first click sorts ascending, a second reverses
+    expect(page.url()).not.toContain('sort=')
+    await page.getByRole('columnheader', { name: /open ms/ }).click()
     await page.getByRole('columnheader', { name: /open ms/ }).click()
     await expect(page).toHaveURL(/sort=open%3Adesc|sort=open:desc/)
 

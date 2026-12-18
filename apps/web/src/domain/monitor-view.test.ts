@@ -116,6 +116,6 @@ describe('scheduleCells', () => {
     expect(scheduleCells('behind').at(-2)).toBe('late')
     expect(scheduleCells('overdue').at(-2)).toBe('miss')
     expect(scheduleCells('silent', 3)).toEqual(['unk', 'miss', 'now'])
-    expect(SCHED_TITLE.unk).toMatch(/no report history/)
+    expect(SCHED_TITLE.unk).toMatch(/no data yet/)
   })
 })

@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test'
 const ROUTES = [
   '/',
   '/relays/',
+  '/compare/',
   '/relays/wss/2-25-5-92.sslip.io/',
   '/relays/wss/2-25-5-92.sslip.io/checks/',
   '/relays/wss/2-25-5-92.sslip.io/info/',
@@ -24,6 +25,8 @@ const ROUTES = [
 // Island routes: analyze the mounted UI, not just the static fallback it replaces.
 const MOUNTED: Record<string, string> = {
   '/relays/': '[data-testid="relays-scroll"] tbody tr[data-url]',
+  // the empty comparison; compare.spec.ts checks one with relays in it
+  '/compare/': '[data-compare-empty]',
   // the build-time render has the same rows: wait for the island's (it drops the static marker)
   '/monitors/': '[data-testid="monitors-scroll"]:not([data-static-table]) tbody tr',
   // the build-time render has the same rows: wait for the island's (it drops the static marker)

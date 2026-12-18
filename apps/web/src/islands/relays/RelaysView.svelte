@@ -16,6 +16,7 @@
     COLUMNS,
     COLUMN_GROUPS,
     DEFAULT_COLUMNS,
+    DEFAULT_SORT,
     GROUPS,
     MOBILE_COLUMNS,
     columnByKey,
@@ -45,6 +46,7 @@
   import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   import { relayTint, relayTintColor } from '../../domain/pastel.ts'
   import { relayPath } from '../../domain/relay-path.ts'
+  import { createOrderHold } from './order-hold.ts'
   import { createFlasher } from '../../motion/flash.ts'
   import { appAnnouncer, region, type LiveChange } from '../shell/announce.ts'
   import { prefs } from '../../prefs/store.ts'
@@ -58,6 +60,7 @@
   import NappletSlot from '../../napplets/NappletSlot.svelte'
   import { placeOf } from '../../napplets/policy.ts'
   import { byKey, mergePatch, startLive } from './live.ts'
+  import { compareHref, keepSelection, takeSelection } from '../compare/model.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
   import { nip66Since, runStateChain } from '../../sources/state-chain.ts'
@@ -98,7 +101,6 @@
   /** the visitor's NIP-66 freshness multiplier (its default is the build's: prefs/registry.ts › buildFreshness) */
   const multiplier = () => prefs().get('nip66.freshness') as number
 
-  const DEFAULT_SORT = { key: 'open', dir: 'asc' } as const
   const fields = relayFields()
   const colKeys = COLUMNS.map((c) => c.key)
   const search = (r: SnapshotRelay) => `${r.host} ${r.name ?? ''} ${r.software.family ?? ''} ${r.cc ?? ''}`
@@ -111,7 +113,7 @@
   // svelte-ignore state_referenced_locally
   const medianOpen = median(relays.map((r) => r.rtt.open).filter((v): v is number => v != null))
 
-  /** URL state, with the mockup's defaults: the `online` preset and open RTT ascending. */
+  /** URL state, with the mockup's defaults: the `online` preset, newest report first. */
   function initialState(params: URLSearchParams): TableState {
     const s = decodeState(params, fields, colKeys)
     if (!params.has('f')) {
@@ -127,7 +129,8 @@
 
   let st: TableState = $state(initialState(new URLSearchParams()))
   let version = $state(0) // bumps when live data changes the rows
-  let frozen: string[] | null = null // display order held while rows flash
+  let frozen: string[] | null = null // the display order while live reports wait to re-order it (order-hold.ts)
+  let pointerIn: Element | null = null // the rows' container while the pointer is over the rows
   let pop: 'filter' | 'cols' | 'presets' | null = $state(null)
   let popAt = $state({ top: 0, left: 0 })
   let presetName = $state('')
@@ -160,18 +163,22 @@
     return presets.columnSets(cards ? 'cards' : 'table').map((p) => ({ ...p }))
   })
   let scrollEl: HTMLDivElement | undefined = $state()
+  let cardsEl: HTMLDivElement | undefined = $state()
   let items: { index: number; start: number; end: number; key: string | number | bigint }[] = $state([])
   let total = $state(0)
   let mobile = $state(false) // < 840 px: four columns (js/table.js › MOBILE_COLS)
   let stacked = $state(false) // < 560 px: two-line rows, no header
-  let selected: string[] = $state([])
+  // svelte-ignore state_referenced_locally
+  let selected: string[] = $state(takeSelection(relays)) // Back from /compare/ finds the selection again
+  const compareTo = $derived(compareHref(selected))
   let paused = $state(false)
   let queue: RelayPatch[] = $state([])
   let copied = $state(false)
   let scheme: 'dark' | 'light' = $state('dark')
   /** preferences › relay colours: the chart series take the relay's own colour, or one neutral colour */
   let relayColors = $state(true)
-  let applyPatches: (p: RelayPatch[], quiet?: boolean) => void = () => {}
+  /** `quiet` (a re-judgement) and `caughtUp` (the reports since the build, on load): no flash, no announcement */
+  let applyPatches: (p: RelayPatch[], how?: 'quiet' | 'caughtUp') => void = () => {}
   /** rows the live layer has refreshed since mount: judged at the wall clock, the rest at the snapshot's time */
   const liveKeys = new Set<string>()
   let sourceNote = $state('')
@@ -185,8 +192,10 @@
     return engine.run({ filter: st.filter, search: st.q, sort: st.sort })
   })
   const shown = $derived.by(() => {
-    if (!frozen) return result
-    const m = byKey(result)
+    const now = result // read first: a re-run must follow the engine even while the order is held
+    if (!frozen) return now
+    // from every row, not only the matching ones: a relay that leaves the filter keeps its place until the release
+    const m = byKey(engine.rows())
     return frozen.map((k) => m.get(k)).filter((r): r is SnapshotRelay => !!r)
   })
   // the map follows the table: unfiltered, every placed relay (the relays layer); filtered, just the rows shown
@@ -210,14 +219,44 @@
   const padBottom = $derived(items.length ? Math.max(0, total - items.at(-1)!.end) : 0)
   const colspan = $derived(stacked ? 1 : cols.length + 1)
 
+  const orderHold = createOrderHold({
+    busy: () =>
+      !!pointerIn?.isConnected ||
+      !!(scrollEl ?? cardsEl)?.querySelector('[data-key]:focus-visible, [data-key] :focus-visible'),
+    release: () => {
+      frozen = null
+      version++
+      if (deferred.length) applyPatches([])
+    },
+  })
+  /** live reports that came in while a due re-order waits for the last flash */
+  let deferred: RelayPatch[] = []
+  function thaw() {
+    frozen = null
+    orderHold.reset()
+    if (deferred.length) queueMicrotask(() => applyPatches([])) // after the change that thawed the order
+  }
+  const enterRows = (e: PointerEvent) => void (pointerIn = e.currentTarget as Element)
+  /** looked at once the focus has landed: it may only be moving to the next row */
+  const leaveFocus = () => void setTimeout(orderHold.look)
+  const leaveRows = () => {
+    pointerIn = null
+    orderHold.look()
+  }
+
   function push(next: Partial<TableState>) {
+    if ('sort' in next || 'filter' in next || 'q' in next || 'view' in next) thaw() // the visitor's own change shows at once
     st = { ...st, ...next }
-    const q = encodeState(st).toString()
+    const isDefault = st.sort?.key === DEFAULT_SORT.key && st.sort.dir === DEFAULT_SORT.dir
+    const q = encodeState(isDefault ? { ...st, sort: null } : st).toString()
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`)
   }
   const sortBy = (key: string) =>
     push({
-      sort: st.sort?.key === key ? { key, dir: st.sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
+      sort:
+        st.sort?.key === key
+          ? { key, dir: st.sort.dir === 'asc' ? 'desc' : 'asc' }
+          : { key, dir: key === DEFAULT_SORT.key ? DEFAULT_SORT.dir : 'asc' },
     })
   const setView = (view: View) => push({ view })
   const applyPreset = (id: string) => {
@@ -607,7 +646,15 @@
     // screen readers hear the live changes at the visitor's level (preferences › live announcements)
     const announcer = appAnnouncer((k) => prefs().get(k))
     region(document)
-    applyPatches = (patches, quiet = false) => {
+    applyPatches = (patches, how) => {
+      if (!how && orderHold.defers()) {
+        deferred = [...deferred, ...patches].slice(-500)
+        return
+      }
+      if (!how && deferred.length) {
+        patches = [...deferred, ...patches] // oldest first: a newer report must win
+        deferred = []
+      }
       const rows = engine.rows()
       const idx = byKey(rows)
       const changes: { key: string; changed: string[] }[] = []
@@ -623,34 +670,33 @@
         changes.push({ key: k, changed })
         heard.push({ host: row.host, state: row.state, was: cur.state, open: row.rtt.open })
       }
-      if (!quiet) announcer.report(heard)
+      if (!how) announcer.report(heard)
       if (!changes.length) return
-      if (quiet) {
+      if (how === 'quiet') {
         // a re-judgement (the visitor's multiplier or monitor choice): repaint in place, no flash or announcement
         engine.setRows([...idx.values()])
         version++
         return
       }
-      frozen ??= shown.map((r) => relayKey(r.url)) // hold positions while flashing
+      frozen ??= shown.map((r) => relayKey(r.url)) // rows keep their places (order-hold.ts)
       engine.setRows([...idx.values()])
       version++
-      queueMicrotask(() => {
-        for (const c of changes) {
-          const row = scrollEl?.querySelector<HTMLElement>(`[data-key="${CSS.escape(c.key)}"]`)
-          if (!row) continue
-          const cells = c.changed
-            .flatMap((k) => CELL_OF[k] ?? [])
-            .map((col) => row.querySelector<HTMLElement>(`[data-col="${col}"]`))
-          flasher.flash(
-            row,
-            cells.filter((x): x is HTMLElement => !!x),
-          )
-        }
-      })
-      setTimeout(() => {
-        frozen = null
-        version++
-      }, 1050)
+      // the reports since the build, read once on load, are not live changes: no flash (and none on first render)
+      if (!how)
+        queueMicrotask(() => {
+          for (const c of changes) {
+            const row = (scrollEl ?? cardsEl)?.querySelector<HTMLElement>(`[data-key="${CSS.escape(c.key)}"]`)
+            if (!row) continue
+            const cells = c.changed
+              .flatMap((k) => CELL_OF[k] ?? [])
+              .map((col) => row.querySelector<HTMLElement>(`[data-col="${col}"]`))
+            flasher.flash(
+              row,
+              cells.filter((x): x is HTMLElement => !!x),
+            )
+          }
+        })
+      orderHold.touch(!how)
     }
     let stopLive = () => {}
     // the live reports come from the monitors the visitor chose on /monitors/, else the build's defaults
@@ -686,7 +732,7 @@
       if (next === rows) return
       applyPatches(
         next.flatMap((r, i) => (r === rows[i] ? [] : [{ url: r.url, state: r.state, seenBy: r.seenBy }])),
-        true,
+        'quiet',
       )
     }
     reJudge()
@@ -725,6 +771,7 @@
           out.source === 'rest' || out.source === 'cvm'
             ? out.patches.map((x) => ({ ...x, reports: [] }))
             : out.patches,
+          'caughtUp',
         )
       })
     }
@@ -736,6 +783,7 @@
     })
     return () => {
       cleanup()
+      orderHold.stop()
       chainOff = true
       offSelection()
       stopLive()
@@ -1283,7 +1331,13 @@
         {/if}
         <!-- row click and j/k are shortcuts: every row has a real link -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <tbody onclick={openRow} onkeydown={rowKeys}>
+        <tbody
+          onclick={openRow}
+          onkeydown={rowKeys}
+          onpointerover={enterRows}
+          onpointerleave={leaveRows}
+          onfocusout={leaveFocus}
+        >
           {#if padTop}<tr class="vspacer" aria-hidden="true"
               ><td {colspan} style:height={`${padTop}px`}></td></tr
             >{/if}
@@ -1395,7 +1449,14 @@
     </div>
   {:else if st.view === 'cards'}
     <div class="scrollpane">
-      <div class="cards">
+      <div
+        class="cards"
+        role="presentation"
+        bind:this={cardsEl}
+        onpointerover={enterRows}
+        onpointerleave={leaveRows}
+        onfocusout={leaveFocus}
+      >
         {#each shown.slice(0, 90) as r (r.url)}
           {@const t = tint(r.url)}
           <a
@@ -1568,7 +1629,12 @@
 </div>
 
 <div class="compare-bar" hidden={!selected.length}>
-  <span class="sel-info">{selected.length} selected (max 4)</span>
-  <button class="btn" disabled title="side-by-side comparison is not built yet">compare</button>
+  <span class="sel-info" id="compare-why"
+    >{selected.length} selected (max 4){#if !compareTo}{' · '}{selected.length < 2
+        ? 'select one more to compare'
+        : 'these addresses can’t be compared'}{/if}</span
+  >
+  {#if compareTo}<a class="btn" href={compareTo} onclick={() => keepSelection(selected)}>compare</a
+    >{:else}<button class="btn" disabled aria-describedby="compare-why">compare</button>{/if}
   <button class="btn ghost" onclick={() => (selected = [])}>clear</button>
 </div>

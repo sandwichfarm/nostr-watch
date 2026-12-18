@@ -38,6 +38,28 @@ describe('applesauceIo against a NIP-01 relay without NIP-77', () => {
     }
   })
 
+  it('a relay that stays silent is given up on early, then skipped; one that answers is not', async () => {
+    const mute = await startMockRelay(reports, { silent: true })
+    const ok = await startMockRelay(reports)
+    closers.push(mute.close, ok.close)
+    const io = applesauceIo(undefined, 200)
+    try {
+      const t = Date.now()
+      expect(await io.req(mute.url, { kinds: [30166] }, 30_000)).toMatchObject({
+        eose: false,
+        error: expect.stringMatching(/nothing received/),
+      })
+      expect(await io.req(mute.url, { kinds: [30166] }, 30_000)).toMatchObject({
+        events: [],
+        error: expect.stringMatching(/skipped/),
+      })
+      expect(Date.now() - t).toBeLessThan(5000)
+      expect((await io.req(ok.url, { kinds: [30166] }, 5000)).eose).toBe(true)
+    } finally {
+      io.close()
+    }
+  })
+
   it('a REQ that never answers times out as not-EOSE', async () => {
     const relay = await startMockRelay(reports, { silent: true })
     closers.push(relay.close)

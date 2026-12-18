@@ -49,14 +49,20 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 /**
  * applesauce-relay implementation.
- * - req: `relay.request(filter)`, which completes on EOSE; a timer bounds it.
+ * - req: `relay.request(filter)`, which completes on EOSE; a timer bounds it. A relay that sends nothing for `idleMs`
+ *   is given up on, and one that never sent anything at all is skipped from then on: every stage waits for its slowest
+ *   relay, so one that accepts the connection and stays silent would otherwise use up the whole build's time.
  * - sync: `relay.sync(have, filter, RECEIVE)` (NIP-77, then REQ {ids} batches for the missing ids). An abort via
  *   `signal` *completes* that observable instead of erroring it, so the timeout is tracked here and reported as
  *   incomplete (findings §7).
  */
-export function applesauceIo(pool: RelayPool = new RelayPool()): RelayIo {
+export function applesauceIo(pool: RelayPool = new RelayPool(), idleMs = 20_000): RelayIo {
+  const answered = new Set<string>()
+  const silent = new Set<string>()
   return {
     req(url, filter, timeoutMs) {
+      if (silent.has(url) && !answered.has(url))
+        return Promise.resolve({ events: [], eose: false, error: 'skipped: it never answered' })
       return new Promise((resolve) => {
         const events: RawEvent[] = []
         let done = false
@@ -64,15 +70,27 @@ export function applesauceIo(pool: RelayPool = new RelayPool()): RelayIo {
           if (done) return
           done = true
           clearTimeout(timer)
+          clearTimeout(idle)
+          if (eose) answered.add(url)
           sub.unsubscribe()
           resolve({ events, eose, ...(error ? { error } : {}) })
         }
         const timer = setTimeout(() => finish(false, `timeout after ${timeoutMs} ms`), timeoutMs)
+        const giveUp = () => {
+          if (!answered.has(url)) silent.add(url)
+          finish(false, `timeout: nothing received for ${idleMs} ms`)
+        }
+        let idle = setTimeout(giveUp, idleMs)
         const sub = pool
           .relay(url)
           .request(filter as never, { timeout: timeoutMs + 1000, reconnect: 1 })
           .subscribe({
-            next: (e) => events.push(toRaw(e as RawEvent)),
+            next: (e) => {
+              events.push(toRaw(e as RawEvent))
+              answered.add(url)
+              clearTimeout(idle)
+              if (!done) idle = setTimeout(giveUp, idleMs)
+            },
             error: (err) => finish(false, message(err)),
             complete: () => finish(true),
           })

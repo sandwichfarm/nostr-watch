@@ -105,11 +105,16 @@ export function mountRelayIslands(root: ParentNode = document): number {
         target: el,
         props: {
           live: el.dataset.live ?? '',
-          cadence: /^\d+ [mhd]$/.test(el.dataset.cadence ?? '') ? el.dataset.cadence : '',
+          indexers: el.dataset.indexers ?? '',
+          monitors: el.dataset.monitors ?? '',
+          // no monitor reported it: now the page says 404 (layouts/LiveRelay.astro)
+          onnone: () => el.closest<HTMLElement>('[data-nf]')?.setAttribute('data-nf', '404'),
         },
       }),
     )
   })
+  if (root.querySelector('[data-history-part]'))
+    void import('./history-live.ts').then((m) => m.fillHistory(root)).catch(() => {})
   return count
 }
 

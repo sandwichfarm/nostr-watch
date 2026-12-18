@@ -16,7 +16,7 @@ vi.mock('../../runtime/store.ts', () => ({ getRuntime: () => rt }))
 import Nip11Live from './Nip11Live.svelte'
 import Audit from './Audit.svelte'
 import Checks from './Checks.svelte'
-import FallbackLive from './FallbackLive.svelte'
+import FallbackLive, { forgetLookups } from './FallbackLive.svelte'
 import GeoEmpty from './GeoEmpty.svelte'
 import { installRelayIslands, mountRelayIslands, parseKnown, unmountRelayIslands } from './mount'
 import { installRelayHead, onCopyClick, refreshAgo } from '../../layouts/relay-head'
@@ -225,43 +225,76 @@ describe('FallbackLive', () => {
       },
     })))
 
-  it('looks a ?url= relay up live and shows its vitals', async () => {
+  const now = () => Math.floor(Date.now() / 1000)
+  const reports = () => [
+    {
+      id: 'm1',
+      sig: '',
+      pubkey: A,
+      kind: 10166,
+      created_at: now() - 90,
+      content: '',
+      tags: [['frequency', '3600']],
+    },
+    {
+      id: 'e1',
+      sig: '',
+      pubkey: A,
+      kind: 30166,
+      created_at: now() - 60,
+      content: '',
+      tags: [
+        ['d', 'wss://example.com/'],
+        ['rtt-open', '120'],
+        ['N', '1'],
+      ],
+    },
+  ]
+  const HIDDEN = /snapshot|fallback|prerendered|noindex/i
+
+  it('looks a ?url= relay up live and reads like any other relay page', async () => {
+    forgetLookups()
     at('/relays/_/?url=wss%3A%2F%2FExample.COM%2F')
-    request([
-      {
-        id: 'e1',
-        sig: '',
-        pubkey: A,
-        kind: 30166,
-        created_at: Math.floor(Date.now() / 1000) - 60,
-        content: '',
-        tags: [
-          ['d', 'wss://example.com/'],
-          ['rtt-open', '120'],
-          ['N', '1'],
-        ],
-      },
-    ])
-    const { container } = render(FallbackLive, { live: 'wss://m.example', cadence: '6 h' })
-    await waitFor(() =>
-      expect(container.querySelector('[data-fallback]')?.getAttribute('data-fallback')).toBe('ok'),
-    )
-    expect(container.querySelector('code')?.textContent).toMatch(/^wss:\/\/example\.com/)
-    expect(container.textContent).toContain('(every 6 h)')
-    await waitFor(() => expect(container.textContent).toContain('found live via nip-66'))
-    expect(container.textContent).toContain('online')
+    document.title = 'Relay · nostr.watch'
+    request(reports())
+    const onnone = vi.fn()
+    const { container } = render(FallbackLive, { live: 'wss://m.example', monitors: A, onnone })
+    await waitFor(() => expect(container.querySelector('[data-phase="complete"]')).not.toBeNull())
+    expect(location.pathname + location.search).toBe('/relays/wss/example.com/')
+    expect(container.querySelector('code')?.textContent).toBe('wss://example.com/')
+    expect(container.querySelector('.hero-facts')?.textContent).toContain('online')
+    expect(container.textContent).toContain('reported by 1 of 1 monitors')
+    expect(container.querySelector('.crumb')?.textContent).not.toContain('_')
+    // open has one reading and read none: no line for either, and no invented value
+    const tiles = [...container.querySelectorAll('.vitals > .tile')].map((t) => t.textContent)
+    expect(tiles[0]).toContain('120')
+    expect(tiles[1]).toContain('—')
+    expect(container.querySelector('.vitals svg.spark')).toBeNull()
+    expect(container.textContent).not.toMatch(HIDDEN)
+    expect(document.title).toBe('wss://example.com/ · nostr.watch')
+    expect(onnone).not.toHaveBeenCalled()
   })
 
-  it('shows the empty state when nothing reported it, and refuses bad targets', async () => {
-    at('/relays/_/?relay=/relays/wss/nobody.example/')
+  it('opens the tab its address names, from the answer already read', async () => {
+    const asked = (rt.pool.request = vi.fn())
+    at('/relays/wss/example.com/checks/')
+    const { container } = render(FallbackLive, { live: 'wss://m.example' })
+    await waitFor(() => expect(container.querySelector('[data-relay-tab="checks"]')).not.toBeNull())
+    expect(container.querySelectorAll('tbody tr[data-monitor]')).toHaveLength(1)
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('says so when nothing reported it, and refuses bad targets', async () => {
+    forgetLookups()
     request([])
-    const first = render(FallbackLive, { live: 'wss://m.example' })
-    await waitFor(() => expect(first.container.textContent).toContain('no monitor has reported this relay'))
-    first.unmount()
-    at('/relays/_/?relay=/relays/wss/nobody.example/')
-    const offline = render(FallbackLive, { live: '' })
-    await waitFor(() => expect(offline.container.textContent).toContain('no monitor has reported this relay'))
-    offline.unmount()
+    for (const live of ['wss://m.example', '']) {
+      at('/relays/wss/nobody.example/')
+      const onnone = vi.fn()
+      const v = render(FallbackLive, { live, onnone })
+      await waitFor(() => expect(onnone).toHaveBeenCalledOnce())
+      expect(v.container.textContent).not.toMatch(HIDDEN)
+      v.unmount()
+    }
     for (const [path, want] of [
       ['/relays/_/?url=wss%3A%2F%2F192.168.0.10%2F', 'blocked'],
       ['/relays/_/?relay=javascript:alert(1)', 'missing'],
@@ -309,7 +342,7 @@ describe('mounting', () => {
       <div data-nip11-island data-relay="javascript:x"></div>
       <div data-checks-island data-relay="wss://r.example/" data-network="Bad Net" data-live="wss://m.example" data-checks="[]"></div>
       <div data-checks-island data-relay="nope"></div>
-      <div data-fallback-live data-live="" data-cadence="evil"></div>`
+      <div data-fallback-live data-live=""></div>`
     fetchInfo.mockRejectedValue(new Error('offline'))
     expect(mountRelayIslands()).toBe(4)
     expect(mountRelayIslands()).toBe(0)

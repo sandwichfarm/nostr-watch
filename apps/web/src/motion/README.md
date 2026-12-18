@@ -7,7 +7,7 @@
 - `data-persist` marks shell chrome (header, nav, status bar). It's never animated; pair it with `transition:persist`.
 - Untagged visible blocks are auto-tagged, so nothing pops in (#20).
 - `<a data-nav-dir="lateral">` marks a sideways move, for tab sub-navs.
-- Import `motion/motion.css` once, globally. It holds the flash keyframes and the pre-enter rule.
+- Import `motion/motion.css` once, globally. It holds the pre-enter rule.
 
 ## Page transitions (ClientRouter)
 
@@ -92,6 +92,10 @@ const flasher = createFlasher({
 flasher.flash(rowEl, changedCellEls) // same frame, rAF-batched
 flasher.isFlashing(rowEl) // hold sort position while true
 ```
+
+The row gets `animate-flash` and the changed cells `changed` for 1 s (`styles/components.css`). Every `.dt` cell,
+`.card`, `.ev` and `.flashable` paints the animated `--flash-bg` above its own background. Reduced motion holds the
+same colours still for the same second.
 
 `changedKeys(prev, next, keys)` applies the old trigger rule (flash only on a real change).
 

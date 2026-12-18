@@ -32,7 +32,11 @@ export function mountSlots(root: ParentNode = document): number {
           places: focusPlaces(el.dataset.places),
           compact: el.dataset.compact === 'on',
           // monitor-globe's own list of relays starts closed (its toolbar button opens it)
-          settings: el.dataset.relaysList === 'hide' ? { 'relays-list': 'hide' } : {},
+          settings: {
+            ...(el.dataset.relaysList === 'hide' ? { 'relays-list': 'hide' } : {}),
+            // how it starts: one monitor, many, or each in turn (its own toolbar changes it)
+            ...(el.dataset.mode === 'cycle' || el.dataset.mode === 'many' ? { mode: el.dataset.mode } : {}),
+          },
         },
       }),
     )

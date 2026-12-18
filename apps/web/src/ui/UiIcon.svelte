@@ -9,6 +9,7 @@
     share: 'M11 5 5 8l6 3M12 3.5a1.5 1.5 0 1 0 0 .01M12 12.5a1.5 1.5 0 1 0 0 .01M4 8a1.5 1.5 0 1 0 0 .01',
     pause: 'M5 3v10m6-10v10',
     play: 'M5 3l8 5-8 5Z',
+    copy: 'M5 5h8v8H5zM3 11V3h8',
     plus: 'M8 3v10M3 8h10',
   } as const
   export type IconName = keyof typeof ICON_PATHS

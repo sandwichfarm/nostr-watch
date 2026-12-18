@@ -29,7 +29,7 @@ export const judgeTime = (liveReport: number | null | undefined, snapshotAt: num
   liveReport != null ? now : snapshotAt
 
 /**
- * The one-time order: monitors in use first, then by activity, then the most relays, then by name. Taken once;
+ * The one-time order: monitors in use first, then by activity, then the newest report, then the most relays, then by name. Taken once;
  * the caller keeps the result and never re-runs it on live updates.
  */
 export function initialOrder(
@@ -38,12 +38,16 @@ export function initialOrder(
   activity: (r: MonitorRow) => MonitorStateKey,
   count: (r: MonitorRow) => number | null,
 ): MonitorRow[] {
-  const key = new Map(rows.map((r) => [r.pubkey, [used(r) ? 0 : 1, ACTIVITY[activity(r)], count(r) ?? -1]]))
+  const key = new Map(
+    rows.map((r) => [r.pubkey, [used(r) ? 0 : 1, ACTIVITY[activity(r)], r.lastReport ?? 0, count(r) ?? -1]]),
+  )
   const name = (r: MonitorRow) => (r.name ?? r.pubkey).toLowerCase()
   return [...rows].sort((a, b) => {
-    const [ua, aa, ca] = key.get(a.pubkey)!
-    const [ub, ab, cb] = key.get(b.pubkey)!
-    return ua! - ub! || aa! - ab! || cb! - ca! || (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0)
+    const [ua, aa, ta, ca] = key.get(a.pubkey)!
+    const [ub, ab, tb, cb] = key.get(b.pubkey)!
+    return (
+      ua! - ub! || aa! - ab! || tb! - ta! || cb! - ca! || (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0)
+    )
   })
 }
 

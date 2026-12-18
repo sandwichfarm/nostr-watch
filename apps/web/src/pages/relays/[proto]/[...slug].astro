@@ -53,7 +53,7 @@ const requirements = { auth: r.requirements.auth, payment: r.requirements.paymen
   import { deferIslands } from '../../../layouts/idle.ts'
   import { queuePresses } from '../../../layouts/press-queue.ts'
   deferIslands(
-    '[data-audit-island],[data-nip11-island],[data-checks-island],[data-fallback-live]',
+    '[data-audit-island],[data-nip11-island],[data-checks-island],[data-history-part]',
     () => import('../../../islands/relay/mount').then((m) => m.installRelayIslands()),
     'idle',
     document,

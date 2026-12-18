@@ -109,8 +109,8 @@
     const next = shellSrc(current, untrack(pageTheme), look, relay, monitors, places, settings)
     untrack(() => {
       const q = (u: string) => {
-        const p = new URL(u, location.href).searchParams
-        return ['look', 'places', 'monitors', 'relay', 'cfg'].map((k) => p.get(k)).join('\n')
+        const { searchParams: p, hash } = new URL(u, location.href)
+        return [hash, ...['look', 'monitors', 'relay', 'cfg'].map((k) => p.get(k))].join('\n')
       }
       if (src && q(next) !== q(src)) src = next
     })

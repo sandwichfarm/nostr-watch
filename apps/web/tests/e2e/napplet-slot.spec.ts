@@ -162,8 +162,16 @@ test('relays map follows the table filter: the filtered rows as monitor-globe re
   await page.goto('/relays/?view=map&q=nos')
   const iframe = page.locator('[data-napplet-slot="relays-map"] iframe')
   await expect(iframe).toHaveAttribute('src', /[?&]look=reach/)
-  await expect(iframe).toHaveAttribute('src', /[?&]places=/)
+  await expect(iframe).toHaveAttribute('src', /#places=/)
   const napplet = page.frameLocator('[data-napplet-slot="relays-map"] iframe').frameLocator('#frame iframe')
+  await expect(napplet.locator('#app')).toHaveAttribute('data-layer', 'reach', { timeout: 15_000 })
+  // another filter, in the page: only the places change, and the napplet starts again with them
+  const shell = page.frameLocator('[data-napplet-slot="relays-map"] iframe').locator('html')
+  await shell.evaluate((el) => (el.dataset.before = 'yes'))
+  const was = await iframe.getAttribute('src')
+  await page.getByRole('searchbox', { name: 'search relays' }).fill('relay')
+  await expect(iframe).not.toHaveAttribute('src', was!)
+  await expect(shell).not.toHaveAttribute('data-before', 'yes')
   await expect(napplet.locator('#app')).toHaveAttribute('data-layer', 'reach', { timeout: 15_000 })
   // no filter: back to every placed relay
   await page.goto('/relays/?view=map')

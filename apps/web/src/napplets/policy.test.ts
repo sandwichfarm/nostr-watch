@@ -19,6 +19,7 @@ import {
   sameDomains,
   srcdocDomains,
   readSlot,
+  placesIn,
   shellSrc,
   themeFor,
   toHex,
@@ -323,7 +324,7 @@ describe('napplet policy', () => {
     // neither monitors nor valid places: still the napplet's defaults
     expect(configFor('flat', 'reach', null, [], null, 'junk')).toEqual({ projection: 'flat' })
     const src = new URL(shellSrc('flat', {}, 'reach', null, [], places), 'https://x.example')
-    expect(src.searchParams.get('places')).toBe(places)
+    expect(placesIn(src.hash)).toBe(places)
     expect(src.searchParams.has('monitors')).toBe(false)
   })
 
@@ -347,10 +348,17 @@ describe('napplet policy', () => {
     })
     expect(configFor('flat', 'reach', null, [a], null, 'junk')).not.toHaveProperty('places')
     const src = new URL(shellSrc('flat', {}, 'reach', null, [a], places), 'https://x.example')
-    expect(src.searchParams.get('places')).toBe(`1,2,o,wss://r.example/ -3,4,m,${a}`)
+    expect(placesIn(src.hash)).toBe(`1,2,o,wss://r.example/ -3,4,m,${a}`)
+    // a live relays map holds well over a thousand: they stay out of the request, which servers cap (HTTP 431, 414)
+    const many = Array.from({ length: 1600 }, (_, i) => `52.37,4.9,o,wss://relay-number-${i}.example/`).join(
+      ' ',
+    )
+    const big = new URL(shellSrc('flat', {}, 'reach', null, [a], many), 'https://x.example')
+    expect((big.pathname + big.search).length).toBeLessThan(1000)
+    expect(placesIn(big.hash)).toBe(many)
     // only the reach look carries places
     const other = new URL(shellSrc('flat', {}, 'monitors', null, [a], places), 'https://x.example')
-    expect(other.searchParams.has('places')).toBe(false)
+    expect(other.hash).toBe('')
   })
 
   it('passes a page context through NAP-CONFIG, validated, without overriding the look', () => {

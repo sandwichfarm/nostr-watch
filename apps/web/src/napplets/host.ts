@@ -26,6 +26,7 @@ import {
   focusMonitors,
   grantedDomains,
   isProjection,
+  placesIn,
   isLook,
   intentToPath,
   isNapplet,
@@ -40,6 +41,8 @@ import {
 
 const query = new URLSearchParams(location.search)
 const name = query.get('napplet')
+// other places only change the fragment, which doesn't reload a document by itself
+addEventListener('hashchange', () => location.reload())
 let theme: ThemeInput = Object.fromEntries(
   ['scheme', 'bg', 'fg', 'primary', 'skin'].map((k) => [k, query.get(k) ?? undefined]),
 )
@@ -90,7 +93,7 @@ async function start(): Promise<void> {
     focusRelay(query.get('relay')),
     focusMonitors(query.get('monitors')),
     query.get('live'),
-    query.get('places'),
+    placesIn(location.hash),
     query.get('rc'),
     parseSettings(query.get('cfg')),
   )

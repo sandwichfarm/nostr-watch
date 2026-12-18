@@ -328,7 +328,6 @@ export function shellSrc(
   const mons = focus || look === 'monitors' || look === 'reach' ? focusMonitors(monitors.join(',')) : []
   if (mons.length) q.set('monitors', mons.join(','))
   const where = look === 'reach' ? focusPlaces(places) : ''
-  if (where) q.set('places', where)
   if (HEX6.test(String(t.bg))) q.set('bg', th.colors.background)
   if (HEX6.test(String(t.fg))) q.set('fg', th.colors.text)
   if (HEX6.test(String(t.primary))) q.set('primary', th.colors.primary)
@@ -336,8 +335,14 @@ export function shellSrc(
   if (t.tint === false) q.set('rc', '0')
   const extra = pageSettings(settings)
   if (Object.keys(extra).length) q.set('cfg', JSON.stringify(extra))
-  return `/napplets/shell/?${q}`
+  // the places go in the fragment, which never reaches the server: a live relays map is ~90 kB of them, and servers
+  // refuse a request line that long (HTTP 431 or 414)
+  return `/napplets/shell/?${q}${where ? `#${new URLSearchParams({ places: where })}` : ''}`
 }
+
+/** The places in a shell URL's fragment (`location.hash`), as `shellSrc` put them there; else null. */
+export const placesIn = (hash: string): string | null =>
+  new URLSearchParams(hash.replace(/^#/, '')).get('places')
 
 export const SLOT_KEY = 'nw.slot.v1'
 

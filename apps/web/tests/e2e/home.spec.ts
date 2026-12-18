@@ -29,6 +29,7 @@ test('the live strip shows the snapshot’s newest reports, takes each new repor
   const rows = strip.locator('.livefeed > .ev')
   // the build's rows: six real reports from the snapshot, each a relay link
   await expect(rows).toHaveCount(6)
+  await expect(rows.locator('[data-add-relay]')).toHaveCount(6)
   await expect(rows.first().locator('a.host')).toHaveAttribute('href', /^\/relays\/wss?\//)
   await expect(rows.first()).toContainText(/^\d\d:\d\d:\d\d/)
   // layout boxes (offsets, which the enter animation's transforms don't touch): the strip and the row below it
@@ -65,6 +66,13 @@ test('the live strip shows the snapshot’s newest reports, takes each new repor
   relay.push30166('wss://after-resume.example/', { open: 9, read: 1, write: 1 }, t + 2)
   await expect(rows.first().locator('a.host')).toHaveText('after-resume.example')
   await expect(rows.nth(1).locator('a.host')).toHaveText('live-one.example')
+  await expect(rows.first().locator('[data-add-relay]')).toHaveAttribute(
+    'data-add-relay',
+    'wss://after-resume.example',
+  )
+  await expect(rows.nth(1).locator('[data-add-relay]')).toHaveAccessibleName(
+    'add wss://live-one.example to a list',
+  )
 })
 
 test('a relay preset opens the relays table with that preset applied', async ({ page }) => {

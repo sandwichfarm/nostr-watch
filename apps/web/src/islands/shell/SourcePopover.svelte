@@ -1,5 +1,6 @@
 <script lang="ts">
   // Inline data-source switcher (mockup note #6): the same prefs keys as the preferences page.
+  import { localMonitor } from '../../local/monitor.ts'
   import { onMount } from 'svelte'
   import { prefs, SOURCES, type PrefKey } from '../../prefs/index.ts'
   import { moveItem, sourceLabel, toggleItem } from '../prefs/logic.ts'
@@ -49,6 +50,17 @@
       </li>
     {/each}
   </ol>
+  <a href="/monitors/local/"
+    >4 · local tests · {$localMonitor.stopped
+      ? 'stopped'
+      : $localMonitor.fallback
+        ? 'fallback active'
+        : $localMonitor.outage
+          ? 'fallback paused'
+          : !failover && $localMonitor.mode === 'fallback'
+            ? 'manual'
+            : $localMonitor.mode}</a
+  >
   <label class="fo"
     ><input
       type="checkbox"

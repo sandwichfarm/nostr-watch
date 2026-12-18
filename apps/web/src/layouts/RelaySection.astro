@@ -7,6 +7,7 @@ import RelayAvatar from '../ui/RelayAvatar.astro'
 import Icon from '../ui/Icon.astro'
 import Tabs from '../ui/Tabs.svelte'
 import { relayTint } from '../domain/pastel.ts'
+import LocalAction from '../islands/personal/LocalAction.svelte'
 import './hero.css'
 import './relay-section.css'
 import { relayPath } from '../domain/relay-path.ts'
@@ -93,6 +94,7 @@ const description =
       <span class="faint">·</span>
       <span>reported by {hero.reported} of {hero.monitors} monitors</span>
     </div>
+    <div data-local-relay={r.url}><LocalAction url={r.url} /></div>
   </header>
   <Tabs
     tabs={RELAY_TABS.map((t) => ({
@@ -113,5 +115,11 @@ const description =
 
 <script>
   import { installRelayHead } from './relay-head.ts'
+  import { queuePresses } from './press-queue.ts'
   installRelayHead()
+  queuePresses('[data-probe-now]', () => {
+    // The persistent header loads the worker controls after first paint.
+    const button = document.querySelector<HTMLButtonElement>('[data-probe-now][data-queued-click]')
+    if (button) button.textContent = 'loading…'
+  })
 </script>

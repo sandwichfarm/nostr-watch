@@ -25,6 +25,8 @@ export function wirePage(doc: Document = document): () => void {
   const say = (t: string) => note && (note.textContent = t)
   const panel = doc.querySelector('[data-prefs-island]')
   const search = doc.querySelector<HTMLInputElement>('[data-prefs-search]')
+  // The search box is visible while the settings island is loading.
+  if (panel && search?.value) filterRows(panel, search.value)
   on(search, 'input', () => panel && filterRows(panel, search!.value))
   on(doc.querySelector('[data-prefs-export]'), 'click', () => {
     const url = URL.createObjectURL(new Blob([store.exportJson()], { type: 'application/json' }))

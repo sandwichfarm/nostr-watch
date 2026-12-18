@@ -25,8 +25,8 @@ export const DEFAULTS: NwConfig = {
   site: { url: 'https://nostr.watch', name: 'nostr.watch', snapshotCadence: '6h' },
   sources: {
     enabled: ['rest', 'cvm', 'nip66'],
-    // The API and CVM answer the whole list, judged server-side; NIP-66 is the last live source. Override with
-    // NW_SOURCES__DEFAULT_ORDER=nip66,rest,cvm.
+    // The API and CVM judge the full list on the server. NIP-66 is the last remote source by default.
+    // To put NIP-66 first, set NW_SOURCES__DEFAULT_ORDER=nip66,rest,cvm.
     defaultOrder: ['rest', 'cvm', 'nip66'],
     order: {
       'relays.live': ['nip66'],

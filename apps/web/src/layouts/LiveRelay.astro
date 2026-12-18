@@ -3,7 +3,7 @@
 // and "404 · no signal". layouts/not-found.ts picks one before the visitor sees either: a relay's address is looked up
 // first and reads "no signal" only when no monitor reported it. Without JavaScript the 404 shows.
 import NotFound from './NotFound.astro'
-import { config } from '../config/index.ts'
+import { browserCvm, config } from '../config/index.ts'
 import './hero.css'
 import './relay-section.css'
 
@@ -18,7 +18,9 @@ const { lookup = false } = Astro.props
   <div
     class="relay-fallback"
     data-nf-live
-    data-live={config.sources.nip66.relays.join(',')}
+    data-live={config.sources.enabled.includes('nip66') ? config.sources.nip66.relays.join(',') : ''}
+    data-cvm={browserCvm}
+    data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
     data-indexers={config.sources.nip66.indexers.join(',')}
     data-monitors={config.monitors.defaults.join(',')}
   >
@@ -43,7 +45,8 @@ const { lookup = false } = Astro.props
 </script>
 
 <style is:global>
-  [data-nf]:not([data-nf='relay']) > [data-nf-live],
+  /* An unreported relay keeps its address and the actions to save it or check it locally. */
+  [data-nf]:not([data-nf='relay']) > [data-nf-live]:not([data-fallback-live]),
   [data-nf='relay'] > .notfound {
     display: none;
   }

@@ -1,5 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from '@playwright/test'
+import { useRelaySnapshot } from './helpers/snapshot'
+
+test.beforeEach(useRelaySnapshot)
 
 // qol item 13: the shared rich dropdown (src/ui/RichSelect.svelte) in the relays toolbar: the column/field set
 // chooser, the filter builder's field and operator pickers, and the "create preset" actions.

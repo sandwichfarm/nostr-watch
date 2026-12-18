@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { useRelaySnapshot } from './helpers/snapshot'
 
 // the software page is the mockup's table.dt with its inline share bar (it has no presets or search): the header
 // cells sort, in the URL; a share segment opens the relays table filtered to that family. Its build-time render
@@ -176,6 +177,7 @@ test('monitors filter preset saves under its own namespace and survives navigati
 })
 
 test('monitors: the map view, and the monitors a visitor chooses to use', async ({ page }) => {
+  await useRelaySnapshot({ page })
   await page.goto('/monitors/')
   const scroll = page.getByTestId('monitors-scroll')
   await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
@@ -224,6 +226,7 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
 test('relays: sources live in the status bar popover, which shares state with the prefs store', async ({
   page,
 }) => {
+  await useRelaySnapshot({ page })
   await page.goto('/relays/')
   await expect(page.getByTestId('relays-scroll').locator('tbody tr[data-url]').first()).toBeVisible()
   // the mockup toolbar has no sources button

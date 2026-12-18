@@ -10,9 +10,11 @@
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
   import { ago, num, text } from '../../domain/format.ts'
   import { relayPath } from '../../domain/relay-path.ts'
+  import { localMonitor, localResult } from '../../local/monitor.ts'
   import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   import { relayKey, type RelayPatch } from '../../sources/contract.ts'
   import type { RelayRow } from '../../table/row.ts'
+  import AddButton from '../personal/AddButton.svelte'
   import {
     currentPatches,
     liveRelay,
@@ -345,6 +347,7 @@
                     onclick={() => remove(c.url)}><UiIcon name="x" /></button
                   >
                 </div>
+                <AddButton url={c.url} label />
               </th>
             {/each}
           </tr>
@@ -356,14 +359,24 @@
             <tr data-field="state" class={{ differs: diff === 'differs' }}>
               {@render name('state', diff)}
               {#each cols as c, i (c.url)}
-                <td
-                  >{#if rows[i]}<StateDot state={rows[i].state} />{:else if c.phase === 'none'}<strong
-                      >not found</strong
-                    >
-                    <span class="muted cmp-why">no monitor reports it</span>{:else}<span class="muted"
-                      >loading…</span
-                    >{/if}</td
-                >
+                {@const local = localResult($localMonitor, c.url)}
+                <td>
+                  {#if rows[i]}
+                    <StateDot state={rows[i].state} />
+                  {:else if c.phase === 'none' && local}
+                    <span class="muted">no published state</span>
+                  {:else if c.phase === 'none'}
+                    <strong>not found</strong>
+                    <span class="muted cmp-why">no monitor reports it</span>
+                  {:else}
+                    <span class="muted">loading…</span>
+                  {/if}
+                  {#if local}
+                    <span class="muted cmp-why" data-local-result>
+                      checked by <a href="/monitors/local/">local tests</a> · {local.outcome}
+                    </span>
+                  {/if}
+                </td>
               {/each}
             </tr>
           {/if}
@@ -519,6 +532,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-bottom: 4px;
   }
   .cmp-head a {
     flex: 1;

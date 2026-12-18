@@ -4,9 +4,10 @@ The nostr.watch website.
 
 ## Overview
 
-An Astro static build with Svelte 5 islands. It builds to plain files that any static host can
-serve. There is no server and no server-side rendering. Data comes from NIP-66 relays, with the
-REST API and CVM as alternative sources.
+Astro builds a static site with Svelte 5 islands and a snapshot of public NIP-66 reports.
+Any static host can serve it. For current relay state, the browser tries the REST API, then CVM,
+then NIP-66 by default. Visitors can change the source order in Preferences. If no enabled remote
+source can answer, the browser offers to check relays directly with the visitor's permission.
 
 ## Installation
 
@@ -112,6 +113,62 @@ Switch sources from the status-bar popover; stop the container to watch failover
 - `NW_PROFILE=production` / `NW_CONTRACT_TARGET=production` is an explicit opt-in against the public
   service. It is never part of CI. A 402 there reads as "unavailable", not as a failure.
 
+## Local tests
+
+The pinned **local tests** row on `/monitors/` opens `/monitors/local/`. A visitor can check a
+public `wss://` address without signing in. If every remote source fails, the relay directory
+keeps the snapshot visible and offers local probes with up to eight sockets. A successful NIP-66
+request with no changes since the snapshot counts as a response. Turning off automatic failover
+keeps current-state lookups on the first enabled source. Manual checks and explicitly enabled
+supplemental checks remain available.
+
+Before starting a worker, the browser asks for permission to connect directly to relays.
+Approval covers the requested check, the current supplemental mode or the current outage.
+Opening a single relay during an outage only asks to check that address. Cancelling keeps
+the snapshot in place. Source retries will not ask again during the same outage.
+To reconsider, open **Local tests** and choose **retry local fallback** or run a manual check.
+
+**Don't ask me again** saves approval for all local checks in this browser only when you
+choose **allow local probes**. Choose **ask before probing again** in Local tests to remove
+that permission and stop running checks. Permission is excluded from preference exports and imports.
+
+Open **probes** in the fixed bottom bar to change supplemental checks. Hover over a mode
+to reveal its info button, then hover over or focus that button for an explanation.
+On touchscreens, tap the info button. Preferences and Local tests share the same setting.
+With supplemental checks off, the bar shows **fallback** during an approved outage or
+**running** while a one-time check is in progress.
+
+| Mode | When checks run |
+|---|---|
+| Off (default) | Manual checks and fallback when live sources are unavailable |
+| Exhaustive | Sweep the directory with two workers, up to eight simultaneous handshakes and 64 sockets |
+| Passive | Sweep the directory gradually, starting one check every two seconds with at most two sockets |
+| Opportunistic | When visiting a relay, or pressing a probe button |
+
+Automatic checks reuse results for ten minutes. The directory combines network relays and
+the site snapshot. It prioritizes the account's relays, canonicalizes addresses, skips blocked
+and local-network targets, and collapses duplicate paths using available NIP-11 metadata.
+Inbox, outbox and independent language endpoints stay separate.
+
+Each destination sees the visitor's IP address. Workers measure the handshake and first reply
+to a small NIP-01 read and request an optional one-hour count. They never authenticate, sign,
+or publish events. Results expire after one hour. Anonymous results can survive a reload in
+session storage. Account results stay in memory and clear on sign-out or account change.
+
+## Accounts and relay lists
+
+The top-right Sigport control supports browser extensions, remote signers and read-only identities.
+`/for-you/` uses verified profile, contact and relay-list events to show shared relays and
+estimate how many more people a write relay could reach. The signed-in tab checks for updates
+every five minutes while visible. Profile pictures can be disabled in Preferences.
+
+Use the plus beside a relay, or edit a draft on `/lists/`. Favorites is the built-in
+`30002` set with identifier `favorites`. Custom sets keep their identifier when renamed.
+Standard lists include NIP-65 read/write relays, DM inboxes, search, feeds, blocked, private
+and wiki relays. Private lists require NIP-44 and stay encrypted on the wire.
+Publishing is explicit. The editor checks the latest version, verifies the returned signature
+and waits for a relay to accept the change. Removing a custom set sends a deletion request.
+
 ## Testing
 
 | Command | What |
@@ -123,6 +180,23 @@ Switch sources from the status-bar popover; stop the container to watch failover
 | `e2e` | Playwright. Needs both `build` (static-host project) and `build:e2e` (everything else) |
 | `contrast` | WCAG AA contrast for every skin × scheme |
 | `budget` | Gzipped HTML, JS-on-load and CSS per page against the performance budgets; prints a table, exits 1 on overrun |
+
+The personal Playwright tests use disposable signing keys, intercepted relay traffic and
+controlled sockets inside the built probe workers. Run them with `pnpm e2e tests/e2e/personal.spec.ts`
+after both builds. The consent and status bar scenarios are in `tests/e2e/probe-consent.spec.ts`
+and `tests/e2e/probe-menu.spec.ts`.
+
+To benchmark the local scheduler and the production worker, run `pnpm build` and then
+`node scripts/bench-local-probes.mjs` from `apps/web`. This requires Chromium from Playwright
+and OpenSSL. The benchmark connects to loopback TLS endpoints, varies handshake and reply delays,
+and checks deduplication, protocol outcomes and timeouts. It does not contact public relays.
+
+Run `node scripts/bench-local-probes.mjs rendered` to include the Local tests page. The benchmark
+selects Exhaustive from the bottom bar, checks that no worker or connection starts before approval,
+and measures from approval to the first and last displayed counts. It feeds the directory 3,592
+entries for 1,796 distinct URLs and adds 35 ms to each TLS endpoint's WebSocket upgrade.
+Each URL must receive one check. The report also shows the largest gap between animation frames.
+Both commands run three trials by default. Set `RUNS=1` for a quick check.
 
 Playwright projects (all servers bind to 127.0.0.1):
 

@@ -247,6 +247,8 @@
 /* live strip (home) */
 .livefeed { display: grid; }
 .livefeed .ev { display: grid; grid-template-columns: 72px minmax(140px, 1.2fr) 90px 70px minmax(0, 1.5fr); gap: 12px; align-items: center; padding: 5px 10px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
+.livefeed .ev:has(.list-add) { position: relative; padding-right: 34px; }
+.livefeed .ev .list-add { position: absolute; right: 4px; }
 .livefeed .ev:last-child { border-bottom: 0; }
 @media (max-width: 839px) { .livefeed .ev { grid-template-columns: 62px minmax(0, 1fr) auto 56px; gap: 8px; } .livefeed .ev .hide-sm { display: none; } }
 

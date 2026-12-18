@@ -36,6 +36,7 @@ export function collect(
   filters: Filter[],
   ms: number,
   verify: (e: NostrEvent) => boolean,
+  signal?: AbortSignal,
 ): Promise<NostrEvent[]> {
   return new Promise((done) => {
     const events = new Map<string, NostrEvent>()
@@ -45,15 +46,18 @@ export function collect(
       if (settled) return
       settled = true
       clearTimeout(timer)
+      signal?.removeEventListener('abort', finish)
       sub?.unsubscribe()
-      done([...events.values()])
+      done(signal?.aborted ? [] : [...events.values()])
     }
     let timer = setTimeout(finish, ms)
     let shortened = false
-    if (!relays.length) return finish()
+    if (signal?.aborted || !relays.length) return finish()
+    signal?.addEventListener('abort', finish, { once: true })
     try {
       sub = pool.request(relays, filters).subscribe({
         next: (e) => {
+          if (settled) return
           if (!events.has(e.id) && filters.some((f) => f.kinds?.includes(e.kind)) && verify(e))
             events.set(e.id, e)
           if (!shortened && !settled && events.get(e.id)?.kind === KIND_DISCOVERY) {
@@ -91,6 +95,7 @@ export type LookupOptions = {
   verify: (e: NostrEvent) => boolean
   now?: number
   ms?: number
+  signal?: AbortSignal
 }
 
 export type LiveRelay = {
@@ -163,16 +168,27 @@ export async function lookupRelay(
     ],
     ms,
     o.verify,
+    o.signal,
   )
+  if (o.signal?.aborted) return null
   const first = relayFrom(base, { ...o, now })
   if (!first) return null
   onUpdate(first)
+  if (o.signal?.aborted) return null
   const authors = first.relay.observations.map((x) => x.monitor)
   const people = [...new Set([...(first.relay.operator ? [first.relay.operator] : []), ...authors])]
   const [history, profiles] = await Promise.all([
-    collect(o.pool, o.relays, historyFilters(o.url, authors, now), ms, o.verify),
-    collect(o.pool, o.indexers ?? [], [{ kinds: [0], authors: people }], Math.min(ms, 4000), o.verify),
+    collect(o.pool, o.relays, historyFilters(o.url, authors, now), ms, o.verify, o.signal),
+    collect(
+      o.pool,
+      o.indexers ?? [],
+      [{ kinds: [0], authors: people }],
+      Math.min(ms, 4000),
+      o.verify,
+      o.signal,
+    ),
   ])
+  if (o.signal?.aborted) return null
   const full = relayFrom([...base, ...history, ...profiles], { ...o, now }) ?? first
   onUpdate(full)
   return full

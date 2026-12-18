@@ -23,6 +23,23 @@ export function installStatusBar(doc: Document = document): () => void {
   const offs: (() => void)[] = []
   installCopy(doc) // every page's `button[data-copy]` (about, sources), with no page script
 
+  // The footer persists across navigations. Browser-only pages have no public document twins.
+  const syncTwins = () => {
+    const path = doc.location.pathname
+    const shown = bar.querySelector<HTMLElement>('[data-shown]')
+    if (shown) shown.hidden = !doc.querySelector('[data-relays-island], [data-table-island-host]')
+    const page = path.endsWith('/') ? path : `${path}/`
+    for (const group of bar.querySelectorAll<HTMLElement>('[data-twin-links]')) {
+      group.hidden = !!doc.querySelector('[data-personal-page]')
+      for (const link of group.querySelectorAll('a')) {
+        link.href = page + (link.textContent === 'md' ? 'index.md' : 'data.json')
+      }
+    }
+  }
+  syncTwins()
+  doc.addEventListener('astro:page-load', syncTwins)
+  offs.push(() => doc.removeEventListener('astro:page-load', syncTwins))
+
   const trigger = bar.querySelector<HTMLButtonElement>('[data-source-popover]')
   trigger?.addEventListener(
     'click',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { liveRelaysOf, mountRelaysIslands, parseCvm } from './mount.ts'
+import { mountRelaysIslands } from './mount.ts'
+import { liveRelaysOf, parseCvm } from '../../sources/browser-config.ts'
 
 const row = {
   url: 'wss://a.example/',

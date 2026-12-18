@@ -3,7 +3,7 @@
 // NIP-66 subscriptions over websockets (home live strip, /relays/, the /sources/ probe); the REST and CVM
 // adapters have no runtime caller yet, so their rows stay empty until one exists. Kept in memory (soft
 // navigations keep module state) and in sessionStorage, so a hard load within the visit still shows it.
-export type HealthSource = 'rest' | 'cvm' | 'nip66' | 'router'
+export type HealthSource = 'rest' | 'cvm' | 'nip66' | 'local' | 'router'
 export type HealthKind = 'ok' | 'warn' | 'bad'
 export type HealthEvent = { at: number; src: HealthSource; msg: string; kind: HealthKind }
 export type SourceRecord = {
@@ -47,7 +47,7 @@ function sanitize(raw: unknown): HealthState {
   const out: HealthState = { sources: {}, log: [] }
   if (!raw || typeof raw !== 'object') return out
   const r = raw as Partial<HealthState>
-  const SRC = ['rest', 'cvm', 'nip66', 'router']
+  const SRC = ['rest', 'cvm', 'nip66', 'local', 'router']
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined)
   for (const [k, v] of Object.entries(r.sources ?? {})) {
     if (!SRC.includes(k) || !v || typeof v !== 'object') continue

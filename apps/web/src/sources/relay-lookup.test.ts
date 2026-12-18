@@ -80,6 +80,45 @@ describe('lookupRelay', () => {
     expect(got!.relay.uptime30d).toBeGreaterThan(0)
     expect(p.request).toHaveBeenCalledTimes(2) // no indexers given: no profile request
   })
+  it('stops before opening history and profile requests if the visitor leaves after the first report', async () => {
+    const p = pool([announce(A), report(A, [])])
+    const controller = new AbortController()
+    const options = {
+      ...opts,
+      pool: p,
+      relays: ['wss://m.example'],
+      indexers: ['wss://profiles.example'],
+      verify: () => true,
+      signal: controller.signal,
+    }
+    const update = vi.fn(() => controller.abort())
+    expect(await lookupRelay(options, update)).toBeNull()
+    expect(update).toHaveBeenCalledOnce()
+    expect(p.request).toHaveBeenCalledOnce()
+    expect(await lookupRelay(options, update)).toBeNull()
+    expect(p.request).toHaveBeenCalledOnce()
+  })
+  it('cancels pending reads and drops partial results on a source change', async () => {
+    const unsubscribe = vi.fn()
+    const p: LookupPool = {
+      request: () => ({
+        subscribe: (o) => {
+          o.next(report(A, []))
+          return { unsubscribe }
+        },
+      }),
+    }
+    const controller = new AbortController()
+    const update = vi.fn()
+    const answer = lookupRelay(
+      { ...opts, pool: p, relays: ['wss://m.example'], verify: () => true, signal: controller.signal },
+      update,
+    )
+    controller.abort()
+    expect(await answer).toBeNull()
+    expect(update).not.toHaveBeenCalled()
+    expect(unsubscribe).toHaveBeenCalledOnce()
+  })
   it('is null when nobody reported it, and drops events that fail verification', async () => {
     const o = { ...opts, relays: ['wss://m.example'] }
     expect(await lookupRelay({ ...o, pool: pool([]), verify: () => true })).toBeNull()

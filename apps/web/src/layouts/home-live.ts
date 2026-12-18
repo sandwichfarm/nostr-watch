@@ -1,0 +1,179 @@
+// The home page's live strip (mockups js/pages/home.js › feed): the build renders the snapshot's newest reports
+// into six fixed `.ev` rows; this module, loaded at idle, subscribes the shared pool to new NIP-66 30166 reports
+// from the live monitors and writes each verified report into the top row, moving the others down. The rows are
+// reused (text and attributes rewritten), so nothing is inserted or removed and nothing below the strip moves.
+// `pause` stops new reports from entering, as in the mockup; `resume` lets them in again.
+import type { NostrEvent } from 'applesauce-core/helpers'
+import { verifyEvent } from 'applesauce-core/helpers/event'
+import { getRuntime, type Runtime } from '../runtime/store.ts'
+import { KIND_DISCOVERY, patchesFrom30166 } from '../sources/nip66.ts'
+import { liveAuthors } from '../sources/monitors.ts'
+import { normalizeRelayUrl, relayPath } from '../domain/relay-path.ts'
+import { relayTint } from '../domain/pastel.ts'
+import { clock, hostOf, type FeedEntry } from '../domain/home-view.ts'
+import { createFlasher, type FlashMode } from '../motion/flash.ts'
+import { prefs } from '../prefs/index.ts'
+import { TEST_OVERRIDES, testRelayOverride } from '../islands/relay/test-overrides.ts'
+
+const HEX = /^[0-9a-f]{64}$/
+
+/** `data-names`: a JSON object of monitor pubkey → name; anything malformed is dropped. */
+export function parseNames(raw: string | undefined): Map<string, string> {
+  const out = new Map<string, string>()
+  try {
+    const v: unknown = JSON.parse(raw ?? '{}')
+    if (v && typeof v === 'object' && !Array.isArray(v))
+      for (const [k, n] of Object.entries(v as Record<string, unknown>))
+        if (HEX.test(k) && typeof n === 'string' && n) out.set(k, n.slice(0, 60))
+  } catch {
+    /* none */
+  }
+  return out
+}
+
+export const relaysOf = (raw: string | undefined): string[] =>
+  (raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^wss:\/\/[^\s/]+\/?$/i.test(s))
+    .slice(0, 8)
+
+/** A verified 30166 report → a strip entry (null when it names no valid relay). */
+export function entryOf(e: NostrEvent, names: ReadonlyMap<string, string>, now: number): FeedEntry | null {
+  if (e.kind !== KIND_DISCOVERY) return null
+  const url = normalizeRelayUrl(e.tags.find((t) => t[0] === 'd')?.[1])
+  if (!url) return null
+  const p = patchesFrom30166([e], now)[0]
+  const name = names.get(e.pubkey)
+  return {
+    at: e.created_at,
+    url,
+    host: hostOf(url),
+    state: p?.state ?? 'online',
+    open: p?.rtt?.open ?? null,
+    seenBy: name ? [name] : [],
+  }
+}
+
+/** Write an entry into a strip row's five cells (time, relay, state, open, seen by). */
+export function paintRow(row: HTMLElement, e: FeedEntry): void {
+  const [time, link, state, open, seen] = [...row.children] as HTMLElement[]
+  if (!time || !link || !state || !open || !seen) return
+  time.textContent = clock(e.at)
+  const a = link as HTMLAnchorElement
+  a.href = relayPath(e.url) ?? `/relays/_/?url=${encodeURIComponent(e.url)}`
+  a.textContent = e.host
+  const t = relayTint(e.url)
+  a.style.setProperty('--rc-h', String(t.h))
+  a.style.setProperty('--rc-j', t.j.toFixed(3))
+  state.className = `state ${e.state}`
+  state.textContent = e.state
+  open.textContent = e.open != null ? `${e.open.toLocaleString('en-US')} ms` : '—'
+  seen.textContent = e.seenBy.length ? `seen by ${e.seenBy.join(', ')}` : ''
+}
+
+/** Read a row back into an entry (the build's rows carry their url and time as data attributes). */
+function readRow(row: HTMLElement): FeedEntry | null {
+  const [time, link, state, open, seen] = [...row.children] as HTMLElement[]
+  const url = row.dataset.url
+  const at = Number(row.dataset.at)
+  if (!url || !Number.isFinite(at) || !link || !state || !open || !seen || !time) return null
+  const st = state.textContent?.trim()
+  const ms = Number((open.textContent ?? '').replace(/[^0-9]/g, ''))
+  const by = (seen.textContent ?? '').replace(/^seen by /, '').trim()
+  return {
+    at,
+    url,
+    host: link.textContent ?? hostOf(url),
+    state: st === 'stale' || st === 'offline' ? st : 'online',
+    open: /\d/.test(open.textContent ?? '') ? ms : null,
+    seenBy: by ? by.split(', ') : [],
+  }
+}
+
+/** Wire one strip: the pause button now, the live subscription when live data is on. Returns a stop function. */
+export function wireStrip(
+  host: HTMLElement,
+  rt: () => Runtime = getRuntime,
+  now: () => number = () => Math.floor(Date.now() / 1000),
+): () => void {
+  if (host.dataset.wired) return () => {}
+  host.dataset.wired = 'on'
+  const rows = [...host.querySelectorAll<HTMLElement>('.livefeed > .ev')]
+  const entries = rows.map(readRow)
+  let paused = false
+  const btn = host.querySelector<HTMLButtonElement>('[data-live-pause]')
+  const onPause = () => {
+    paused = !paused
+    btn?.setAttribute('aria-pressed', String(paused))
+    if (btn) btn.textContent = paused ? 'resume' : 'pause'
+  }
+  btn?.addEventListener('click', onPause)
+  const stopBtn = () => btn?.removeEventListener('click', onPause)
+
+  const relays = (TEST_OVERRIDES && testRelayOverride(location.search)) || relaysOf(host.dataset.live)
+  const p = prefs()
+  const enabled = p.get('sources.enabled') as string[]
+  if (!rows.length || !relays.length || p.get('table.live') === false || !enabled.includes('nip66'))
+    return () => (stopBtn(), delete host.dataset.wired)
+  const names = parseNames(host.dataset.names)
+  const authors = liveAuthors(p.get('monitors.selected'), (host.dataset.monitors ?? '').split(','))
+  const flasher = createFlasher({
+    mode: () => (document.documentElement.dataset.motion as FlashMode) || 'full',
+    enabled: () => p.get('motion.flash') !== 'off',
+  })
+  const seen = new Set<string>()
+  const runtime = rt()
+  const sub = runtime.pool
+    .subscription(relays, {
+      kinds: [KIND_DISCOVERY],
+      since: now(),
+      ...(authors.length ? { authors } : {}),
+    })
+    .subscribe({
+      next: (e: NostrEvent) => {
+        if (paused || seen.has(e.id) || !verifyEvent(e)) return
+        seen.add(e.id)
+        void Promise.resolve()
+          .then(() => runtime.eventStore.add(e))
+          .catch(() => {})
+        const entry = entryOf(e, names, now())
+        if (!entry) return
+        entries.unshift(entry)
+        entries.length = rows.length
+        rows.forEach((r, i) => {
+          const en = entries[i]
+          if (en) {
+            paintRow(r, en)
+            r.dataset.url = en.url
+            r.dataset.at = String(en.at)
+          }
+        })
+        document.documentElement.dataset.liveAt = String(entry.at)
+        flasher.flash(rows[0]!)
+      },
+      error: () => {},
+    })
+  host.dataset.liveReady = 'on'
+  return () => {
+    sub.unsubscribe()
+    stopBtn()
+    delete host.dataset.wired
+    delete host.dataset.liveReady
+  }
+}
+
+let stops: (() => void)[] = []
+let installed = false
+/** Wire every strip on the page, again after each client-router swap (installs once per document). */
+export function installHomeLive(doc: Document = document): void {
+  if (installed) return
+  installed = true
+  const run = () => {
+    stops.forEach((s) => s())
+    stops = [...doc.querySelectorAll<HTMLElement>('[data-home-live]')].map((el) => wireStrip(el))
+  }
+  run()
+  doc.addEventListener('astro:page-load', run)
+  doc.addEventListener('astro:before-swap', () => (stops.forEach((s) => s()), (stops = [])))
+}

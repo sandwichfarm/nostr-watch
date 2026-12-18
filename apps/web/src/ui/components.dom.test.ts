@@ -76,6 +76,25 @@ describe('layout', () => {
     expect(container.querySelector('.tile svg.spark path')).not.toBeNull()
     expect(container.textContent).toContain('12 known')
   })
+  it('VitalsStrip keeps a spark’s place with a titled "—" when there is no series, and titles a delta', () => {
+    const { container } = render(VitalsStrip, {
+      items: [
+        {
+          label: 'online',
+          value: '182',
+          delta: { text: '—', title: 'no earlier snapshot' },
+          noSpark: 'no history',
+        },
+        { label: 'countries', value: '20' },
+      ],
+    })
+    const [a, b] = container.querySelectorAll('.vitals > .tile')
+    const none = a!.querySelector('div.spark.none')!
+    expect(none.getAttribute('title')).toBe('no history')
+    expect(none.textContent?.trim()).toBe('—')
+    expect(a!.querySelector('.delta.muted')!.getAttribute('title')).toBe('no earlier snapshot')
+    expect(b!.querySelector('div.spark')!.childElementCount).toBe(0)
+  })
   it('Tabs mark the current page', () => {
     render(Tabs, {
       tabs: [

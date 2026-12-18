@@ -6,7 +6,7 @@ test.describe('plain static host', () => {
     const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: 'http://127.0.0.1:4322' })
     const page = await ctx.newPage()
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('nostr.watch')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('nostr.watch · relay network status')
     await ctx.close()
   })
 

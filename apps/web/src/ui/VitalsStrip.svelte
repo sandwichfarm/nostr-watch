@@ -7,8 +7,10 @@
     value: string
     unit?: string
     spark?: number[]
+    /** no series to draw (the snapshot keeps no history): keep the spark's place with a faint "—", titled */
+    noSpark?: string
     note?: string
-    delta?: { text: string; tone?: 'ok' | 'bad' | 'muted' }
+    delta?: { text: string; tone?: 'ok' | 'bad' | 'muted'; title?: string }
     live?: boolean
   }
   let { items }: { items: Vital[] } = $props()
@@ -26,13 +28,17 @@
                 ? 'ok-text'
                 : v.delta.tone === 'bad'
                   ? 'bad-text'
-                  : 'muted'}">{v.delta.text}</span
+                  : 'muted'}"
+              title={v.delta.title}>{v.delta.text}</span
             >{/if}{#if v.note}<span class="unit">{v.note}</span>{/if}
         </dd>
       </dl>
-      {#if v.spark && v.spark.length}<Sparkline values={v.spark} width={160} />{:else}<div
-          class="spark"
-        ></div>{/if}
+      {#if v.spark && v.spark.length}<Sparkline values={v.spark} width={160} />{:else if v.noSpark}<div
+          class="spark none"
+          title={v.noSpark}
+        >
+          <span class="faint">—</span>
+        </div>{:else}<div class="spark"></div>{/if}
     </div>
   {/each}
 </div>

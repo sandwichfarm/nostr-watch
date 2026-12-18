@@ -100,7 +100,8 @@
     }
   }
 
-  function choose(name: NappletName) {
+  /** Switch the napplet (the slot's own tabs, or a page's switch wired by mount.ts › data-switch). */
+  export function choose(name: NappletName) {
     if (name === current) return
     current = name
     writeSlot(store, id, name)

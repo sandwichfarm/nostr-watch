@@ -40,7 +40,8 @@ export const REGISTRY: Record<NappletName, Entry> = {
   'relay-policy': { archetype: 'relay-policy', params: ['network'], links: ['relay-list'] },
   'relay-churn': { archetype: 'relay-churn', params: ['network'], links: ['relay'] },
   'report-globe': { archetype: 'report-globe', params: ['monitors'], links: ['relay'] },
-  'monitor-globe': { archetype: 'monitor-globe', params: ['monitor'], links: ['relay'] },
+  'monitor-globe': { archetype: 'monitor-globe', params: ['monitor', 'monitors', 'relay', 'layer', 'mode', 'cycle', 'projection', 'animation', 'zoom', 'relays-list'], links: ['relay'] },
+  // deprecated: monitor-globe with `projection: flat`
   'monitor-map': { archetype: 'monitor-map', params: ['monitor'], links: ['relay'] },
   monitor: { archetype: 'monitor', params: ['pubkey'], links: ['relay', 'relay-list', 'report-globe', 'monitor-globe'] },
   'monitor-consensus': { archetype: 'monitor-consensus', params: ['network'], links: ['monitor', 'relay'] },

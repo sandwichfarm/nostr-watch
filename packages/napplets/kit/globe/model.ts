@@ -19,11 +19,23 @@ export interface GlobeParams {
   flight: number;
   /** How a report travels: an arc through the air, or a pulse along the fibre network (kit/globe/fibre.ts). */
   animation: Animation;
+  /** A globe, or the same surface unrolled into a flat map (kit/globe/unroll.ts). */
+  projection: Projection;
+  /** 1 fits the globe or the whole map in the frame. */
+  zoom: number;
 }
 
 export type Animation = 'projectile' | 'fibre';
+export type Projection = 'globe' | 'flat';
 
-export const DEFAULT_GLOBE: GlobeParams = { rotation: 2, cooldown: 20, pointSize: 3, glow: 0.7, mesh: true, borders: true, flight: 2.4, animation: 'projectile' };
+/** What a globe is looking at: the place at its centre (degrees) and the zoom. */
+export interface GlobeView {
+  lon: number;
+  lat: number;
+  zoom: number;
+}
+
+export const DEFAULT_GLOBE: GlobeParams = { rotation: 2, cooldown: 20, pointSize: 3, glow: 0.7, mesh: true, borders: true, flight: 2.4, animation: 'projectile', projection: 'globe', zoom: 1 };
 
 export interface GlobePoint {
   id: string;
@@ -32,12 +44,18 @@ export interface GlobePoint {
   /** ms timestamp it appeared (performance.now()); fades over `cooldown`. */
   born?: number;
   size?: number;
+  /** 0–1 (default 0.9; a point that stays). */
+  alpha?: number;
+  /** Show a hex `color` exactly; without it the globe's points render hex colours darker. */
+  exact?: boolean;
 }
 
 export interface Beacon {
   id: string;
   at: LonLat;
   selected?: boolean;
+  /** Its colour, hex (default: the accent, or the warning colour when selected). */
+  color?: string;
 }
 
 export interface Projectile {
@@ -48,6 +66,7 @@ export interface Projectile {
   fired: number;
   duration: number;
   landed?: boolean;
+  id?: string;
   onLand?: () => void;
   /** A fibre pulse: the surface path it rides out and back (ms `duration` for the round trip). */
   path?: SurfacePath;
@@ -56,6 +75,8 @@ export interface Projectile {
 export interface FireOptions {
   /** Ride this polyline of [lon, lat] on the surface, out and back, instead of an arc through the air. */
   path?: LonLat[];
+  /** An id for where it lands: the point left there can be picked (default: none). */
+  id?: string;
   /** ms: for a path, the whole round trip; default: the `flight` setting. */
   duration?: number;
 }
@@ -89,10 +110,17 @@ export interface Globe {
   fire(from: LonLat, to: LonLat, color: string, onLand?: () => void, options?: FireOptions): void;
   /** The cable network drawn faintly under fibre pulses: polylines of [lon, lat]. */
   setNetwork(lines: LonLat[][]): void;
-  /** Clicks on a beacon (its id) or on nothing (null). */
+  /** Clicks on a beacon or, where there is none, a point (its id), or on nothing (null). */
   onPick(handler: (id: string | null) => void): void;
-  /** Turn the globe so `at` faces the viewer. */
-  focus(at: LonLat): void;
+  /** What the pointer is over, as `onPick` would pick it, and where in the window; null when it leaves. */
+  onHover(handler: (id: string | null, x: number, y: number) => void): void;
+  /** Bring `at` to the centre, gliding there when `smooth` (at once under reduced motion). */
+  focus(at: LonLat, smooth?: boolean): void;
+  /** What it is looking at now. */
+  view(): GlobeView;
+  setView(view: Partial<GlobeView>): void;
+  /** The user dragged or zoomed (heard when the drag ends, and on every zoom step). */
+  onView(handler: (view: GlobeView) => void): void;
   /** Pause or resume the spin (the user can also drag). */
   setPaused(paused: boolean): void;
   dispose(): void;
@@ -195,4 +223,23 @@ export function age(born: number | undefined, now: number, lifeMs: number): numb
 
 export function reducedMotion(): boolean {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+/** How near (px) a click must be to a beacon, and to a point. */
+const REACH = { beacon: 14, point: 7 };
+
+/** The beacon nearest (x, y), or the nearest point when no beacon is near; points without an id of their own (landings) are passed over. */
+export function nearest(x: number, y: number, beacons: readonly Beacon[], points: readonly GlobePoint[], screenOf: (at: LonLat) => { x: number; y: number; front: boolean }): string | null {
+  const search = (items: readonly { id: string; at: LonLat }[], reach: number) => {
+    let best: string | null = null;
+    let near = reach;
+    for (const item of items) {
+      if (!item.id) continue;
+      const s = screenOf(item.at);
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (s.front && d < near) [best, near] = [item.id, d];
+    }
+    return best;
+  };
+  return search(beacons, REACH.beacon) ?? search(points, REACH.point);
 }

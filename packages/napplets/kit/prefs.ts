@@ -9,8 +9,8 @@ import { has } from './domains.ts';
 const memory = new Map<string, string>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** The stored value merged over `defaults` (unknown keys dropped, wrong types replaced by the default). */
-export async function loadPrefs<T extends Record<string, unknown>>(key: string, defaults: T): Promise<T> {
+/** The stored object as it is, or null when nothing (or nothing readable) is stored: what was never saved is absent. */
+export async function loadStored(key: string): Promise<Record<string, unknown> | null> {
   let raw: string | null = memory.get(key) ?? null;
   if (has('storage')) {
     try {
@@ -19,12 +19,18 @@ export async function loadPrefs<T extends Record<string, unknown>>(key: string, 
       raw = null;
     }
   }
-  if (!raw) return { ...defaults };
+  if (!raw) return null;
   try {
-    return mergePrefs(defaults, JSON.parse(raw));
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   } catch {
-    return { ...defaults };
+    return null;
   }
+}
+
+/** The stored value merged over `defaults` (unknown keys dropped, wrong types replaced by the default). */
+export async function loadPrefs<T extends Record<string, unknown>>(key: string, defaults: T): Promise<T> {
+  return mergePrefs(defaults, await loadStored(key));
 }
 
 export function mergePrefs<T extends Record<string, unknown>>(defaults: T, stored: unknown): T {
@@ -44,11 +50,18 @@ export function savePrefs(key: string, value: unknown, delay = 300): void {
   const text = JSON.stringify(value);
   memory.set(key, text);
   clearTimeout(timers.get(key));
-  timers.set(
-    key,
-    setTimeout(() => {
-      timers.delete(key);
-      if (has('storage')) storageSetItem(key, text).catch(() => {});
-    }, delay),
-  );
+  timers.set(key, setTimeout(write, delay, key));
+}
+
+function write(key: string): void {
+  clearTimeout(timers.get(key));
+  timers.delete(key);
+  if (has('storage')) storageSetItem(key, memory.get(key)!).catch(() => {});
+}
+
+// a frame closed within a burst's delay still saves it
+if (typeof document !== 'undefined') {
+  const flush = () => [...timers.keys()].forEach(write);
+  document.addEventListener('visibilitychange', () => document.hidden && flush());
+  globalThis.addEventListener('pagehide', flush);
 }

@@ -119,11 +119,14 @@
     src = shellSrc(name, pageTheme(), look, relay, monitors, places, settings)
   }
 
-  // a new page context restarts the napplet with it (only once mounted, and only when it really changed)
+  // a new look or page context (the table's filter, …) restarts the napplet with it in its first NAP-CONFIG push
   $effect(() => {
     const next = shellSrc(current, untrack(pageTheme), look, relay, monitors, places, settings)
     untrack(() => {
-      const q = (u: string) => new URL(u, location.href).searchParams.get('cfg')
+      const q = (u: string) => {
+        const p = new URL(u, location.href).searchParams
+        return ['look', 'places', 'monitors', 'relay', 'cfg'].map((k) => p.get(k)).join('\n')
+      }
       if (src && q(next) !== q(src)) src = next
     })
   })

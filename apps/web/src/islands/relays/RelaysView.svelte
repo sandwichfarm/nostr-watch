@@ -40,6 +40,7 @@
   import UiIcon from '../../ui/UiIcon.svelte'
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
+  import { placeOf } from '../../napplets/policy.ts'
   import { byKey, mergePatch, startLive } from './live.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
@@ -142,6 +143,16 @@
     if (!frozen) return result
     const m = byKey(result)
     return frozen.map((k) => m.get(k)).filter((r): r is SnapshotRelay => !!r)
+  })
+  // the map follows the table: unfiltered, every placed relay (the relays layer); filtered, just the rows shown
+  // (monitor-globe's reach layer with these places, NAP-CONFIG)
+  const mapPlaces = $derived.by(() => {
+    void version
+    if (shown.length >= engine.rows().length) return ''
+    return shown
+      .map((r) => placeOf(r.geo, r.url, r.state))
+      .filter(Boolean)
+      .join(' ')
   })
   const presetClean = $derived.by(() => {
     const p = presetList.find((x) => x.id === st.preset)
@@ -1220,7 +1231,14 @@
          monitor-globe napplet, flat (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
     <div class="scrollpane pad">
       <div class="map" data-map-panel data-reveal="chart">
-        <NappletSlot id="relays-map" initial="flat" label="relays" chrome={false} look="panel" />
+        <NappletSlot
+          id="relays-map"
+          initial="flat"
+          label="relays"
+          chrome={false}
+          look={mapPlaces ? 'reach' : 'panel'}
+          places={mapPlaces}
+        />
         <div class="legend">
           <span class="state online">online</span>
           <span class="state stale">stale</span>

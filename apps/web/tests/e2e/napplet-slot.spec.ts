@@ -172,6 +172,22 @@ test('relays map view: the flat monitor-globe relays layer in the mockup panel, 
   expect(csp).toEqual([])
 })
 
+test('relays map follows the table filter: the filtered rows as monitor-globe reach places (NAP-CONFIG)', async ({
+  page,
+}) => {
+  const csp = cspViolations(page)
+  await page.goto('/relays/?view=map&q=nos')
+  const iframe = page.locator('[data-napplet-slot="relays-map"] iframe')
+  await expect(iframe).toHaveAttribute('src', /[?&]look=reach/)
+  await expect(iframe).toHaveAttribute('src', /[?&]places=/)
+  const napplet = page.frameLocator('[data-napplet-slot="relays-map"] iframe').frameLocator('#frame iframe')
+  await expect(napplet.locator('#app')).toHaveAttribute('data-layer', 'reach', { timeout: 15_000 })
+  // no filter: back to every placed relay
+  await page.goto('/relays/?view=map')
+  await expect(iframe).toHaveAttribute('src', /[?&]look=panel/)
+  expect(csp).toEqual([])
+})
+
 test('the shell refuses unknown napplets', async ({ page }) => {
   await page.goto('/napplets/shell/?napplet=../../evil')
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'refused')

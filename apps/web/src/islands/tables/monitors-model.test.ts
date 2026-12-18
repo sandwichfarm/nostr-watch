@@ -110,3 +110,12 @@ describe('stale count title', () => {
     expect(staleTitle(null, NOW)).toBe('relays in its last reports (not current)')
   })
 })
+
+describe('judgeTime', () => {
+  it('judges at now only a monitor the relays answered for; others keep the snapshot time', async () => {
+    const { judgeTime } = await import('./monitors-model.ts')
+    expect(judgeTime(1000, 500, 2000)).toBe(2000)
+    expect(judgeTime(undefined, 500, 2000)).toBe(500)
+    expect(judgeTime(null, 500, 2000)).toBe(500)
+  })
+})

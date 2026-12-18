@@ -56,6 +56,25 @@ describe('monitors view: live activity', () => {
   it('judges again, now, when the relays answered (an old report is overdue now)', async () => {
     expect(await render(new Map([[pk('a'), AT - 60]]))).toBe('overdue')
   })
+  // owner bug: a multi-network daily monitor (Fisherman) showed inactive when the relays answered for the other
+  // monitors but not for it: its snapshot report was judged at now, so a build older than its window read overdue
+  it('keeps the snapshot judgement of a monitor the relays said nothing about, while others answered', async () => {
+    live.newest = new Map([[pk('b'), Math.floor(Date.now() / 1000) - 60]])
+    localStorage.clear()
+    history.replaceState(null, '', '/monitors/')
+    document.body.innerHTML = `<div data-table-island-host="monitors" data-monitors="${pk('a')},${pk('b')}" data-live="wss://relay.example"></div>`
+    const host = document.querySelector<HTMLElement>('[data-table-island-host]')!
+    const daily = { ...row('a', AT - 600), frequency: 86400, networks: ['clearnet', 'fips', 'i2p', 'tor'] }
+    const app = mount(MonitorsView, { target: host, props: { rows: [daily, row('b', AT - 60)], at: AT } })
+    flushSync()
+    await vi.waitFor(() => expect(host.dataset.monitorsLive).toBe('on'))
+    await tick()
+    const state = (c: string) =>
+      document.querySelector(`tbody tr[data-pubkey="${pk(c)}"] .state`)!.textContent
+    expect(state('b')).toBe('on schedule')
+    expect(state('a')).toBe('on schedule')
+    unmount(app)
+  })
 })
 
 describe('monitors view: the `?` count', () => {

@@ -61,6 +61,13 @@ describe('browser NIP-66 freshness (re-judged with the visitor multiplier)', () 
     expect(rejudge([r], 1.1, NOW, new Set([A]))[0]).toBe(r)
   })
 
+  // owner bug: "network is any of tor" (with the default "online") showed 0 rows for a visitor whose chosen monitors
+  // don't check tor; every tor relay, reported only by a multi-network monitor, was judged on no reports: offline
+  it('judges a relay none of the chosen monitors reports on all its reports', () => {
+    const tor = row([[86400, NOW - 600, B]])
+    expect(rejudge([tor], 1.1, NOW, new Set([A]))[0]).toMatchObject({ state: 'online', seenBy: 1 })
+  })
+
   it('mixed frequencies: one current monitor keeps the relay online', () => {
     const r = row([
       [3600, NOW - 10_000, A],

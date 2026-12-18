@@ -324,7 +324,7 @@ select.in { padding-right: 4px; }
 .fb-mode { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .fb-mode .iconbtn { margin-left: auto; }
 .fb-rule { display: grid; grid-template-columns: 132px 112px minmax(0, 1fr) 22px; gap: 6px; align-items: start; }
-.fb-rule > select { width: 100%; }
+.fb-rule > select, .fb-rule > .rs-trigger { width: 100%; }
 .fb-add { display: flex; gap: 6px; }
 @media (max-width: 559px) { .fb-rule { grid-template-columns: 1fr 1fr 22px; } .fb-rule > :nth-child(3) { grid-column: 1 / 3; grid-row: 2; } }
 .pm-pop { width: min(480px, calc(100vw - 16px)); max-width: none; }

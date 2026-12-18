@@ -21,6 +21,7 @@
   const fmtN = (n: number | null | undefined) => fmtNum(n, numMode())
   import { prefs } from '../../prefs/index.ts'
   import UiIcon from '../../ui/UiIcon.svelte'
+  import RichSelect from '../../ui/RichSelect.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
   import MonitorsTable, { type RowInfo } from './MonitorsTable.svelte'
 
@@ -125,7 +126,7 @@
     filters: spec.filters,
     columns: spec.columnSets,
   })
-  const fieldKeys = Object.keys(fields)
+  const fieldOptions = Object.entries(fields).map(([value, f]) => ({ value, label: f.label }))
   const located = rows.filter((r) => r.located)
 
   /** monitors announced after the snapshot (live); appended to the engine's rows */
@@ -535,25 +536,18 @@
           </div>
         {:else}
           <div class="fb-rule">
-            <select
-              class="in xs"
-              aria-label="field"
+            <RichSelect
+              label="field"
+              options={fieldOptions}
               value={it.f}
-              onchange={(e) => {
-                const f = e.currentTarget.value
-                updateRule(i, { f, op: firstOp(f), v: blank(f) })
-              }}
-            >
-              {#each fieldKeys as k (k)}<option value={k}>{fields[k]!.label}</option>{/each}
-            </select>
-            <select
-              class="in xs"
-              aria-label="operator"
+              onchange={(f) => updateRule(i, { f, op: firstOp(f), v: blank(f) })}
+            />
+            <RichSelect
+              label="operator"
+              options={OPS[fields[it.f]!.type].map((value) => ({ value }))}
               value={it.op}
-              onchange={(e) => updateRule(i, { op: e.currentTarget.value })}
-            >
-              {#each OPS[fields[it.f]!.type] as op (op)}<option value={op}>{op}</option>{/each}
-            </select>
+              onchange={(op) => updateRule(i, { op })}
+            />
             {#if fields[it.f]!.type === 'bool'}
               <div class="seg-ctl xs" role="group" aria-label="value">
                 <button aria-pressed={it.v === true} onclick={() => updateRule(i, { v: true })}>yes</button>

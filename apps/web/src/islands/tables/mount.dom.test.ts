@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushSync } from 'svelte'
 import { mountTableIslands } from './mount.ts'
 
@@ -207,13 +207,19 @@ describe('table islands mount', () => {
     flushSync()
     btn('rule').click()
     flushSync()
-    const field = document.querySelector<HTMLSelectElement>('select[aria-label="field"]')!
-    field.value = 'seen'
-    field.dispatchEvent(new Event('change', { bubbles: true }))
-    flushSync()
-    const op = document.querySelector<HTMLSelectElement>('select[aria-label="operator"]')!
-    op.value = 'gt'
-    op.dispatchEvent(new Event('change', { bubbles: true }))
+    // the rich dropdowns: open the trigger, then take the option
+    const choose = async (label: string, value: string) => {
+      document.querySelector<HTMLButtonElement>(`button[role="combobox"][aria-label="${label}"]`)!.click()
+      await vi.waitFor(() =>
+        expect(document.querySelector(`[role="listbox"][aria-label="${label}"]`)).not.toBeNull(),
+      )
+      document
+        .querySelector<HTMLElement>(`[role="listbox"][aria-label="${label}"] [data-value="${value}"]`)!
+        .click()
+      flushSync()
+    }
+    await choose('field', 'seen')
+    await choose('operator', 'gt')
     const val = document.querySelector<HTMLInputElement>('input[aria-label="value"]')!
     val.value = '5'
     val.dispatchEvent(new Event('input', { bubbles: true }))

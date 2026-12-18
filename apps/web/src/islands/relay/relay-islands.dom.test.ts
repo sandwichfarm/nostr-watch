@@ -321,6 +321,21 @@ describe('mounting', () => {
     document.dispatchEvent(new Event('astro:page-load'))
     fetchInfo.mockReset()
   })
+
+  it('a "run audit" pressed before the island mounted starts the audit when it mounts (never a dead click)', async () => {
+    document.body.innerHTML = `<div data-audit-island data-relay="wss://r.example/" data-nips="1" data-queued-click="1"></div>`
+    FakeWorker.last = null
+    expect(mountRelayIslands()).toBe(1)
+    const host = document.querySelector<HTMLElement>('[data-audit-island]')!
+    expect(host.hasAttribute('data-hydrated')).toBe(true)
+    expect(host.dataset.queuedClick).toBeUndefined()
+    await waitFor(() =>
+      expect(host.querySelector('[data-audit-status]')?.getAttribute('data-audit-status')).toBe('running'),
+    )
+    expect(FakeWorker.last).not.toBeNull()
+    document.body.innerHTML = ''
+    unmountRelayIslands()
+  })
 })
 
 describe('relay head', () => {

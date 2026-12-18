@@ -31,6 +31,21 @@ test.describe('relay section', () => {
     }
   })
 
+  test('"run audit" pressed before the island has mounted is not a dead click', async ({ page }) => {
+    await page.routeWebSocket(/.*/, (ws) => ws.close())
+    // idle never comes, so the island only loads because of the click
+    await page.addInitScript(() => {
+      ;(window as unknown as { requestIdleCallback: unknown }).requestIdleCallback = () => 0
+    })
+    await page.goto(`${RELAY}audit/`)
+    await expect(page.locator('[data-audit-island]')).not.toHaveAttribute('data-hydrated', '')
+    await page.getByRole('button', { name: 'run audit' }).click()
+    await expect(page.locator('[data-audit-status]')).toHaveAttribute(
+      'data-audit-status',
+      /running|completed|error/,
+    )
+  })
+
   test('geo tab shows the neutral collapsible when the relay has no location', async ({ page }) => {
     await page.goto(`${RELAY}geo/`)
     const geo = page.locator('[data-geo]')

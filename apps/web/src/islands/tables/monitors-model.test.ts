@@ -51,6 +51,16 @@ describe('initialOrder', () => {
     )
     expect(out.map((r) => r.pubkey)).toEqual(['c', 'a', 'b', 'f', 'd', 'e'])
   })
+  it('newest report first inside the groups, before the relay count', () => {
+    const at: Record<string, number | null> = { a: 5, b: 1, c: 9, d: null, e: 3, f: 7 }
+    const out = initialOrder(
+      rows.map((r) => ({ ...r, lastReport: at[r.pubkey]! })),
+      (r) => r.pubkey === 'a' || r.pubkey === 'b',
+      () => 'on',
+      (r) => counts[r.pubkey]!,
+    )
+    expect(out.map((r) => r.pubkey)).toEqual(['a', 'b', 'c', 'f', 'e', 'd'])
+  })
   it('does not touch its input', () => {
     const copy = [...rows]
     initialOrder(

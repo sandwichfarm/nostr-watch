@@ -108,7 +108,7 @@
   const isUsed = (pk: string) => (custom ? selected.includes(pk) : auto.has(pk))
   const countOf = (r: MonitorRow) => relayCount(r, inBuild.has(r.pubkey), live.get(r.pubkey)?.count)
 
-  // the one-time order: in use first, then activity, then the most relays (never re-sorted on live data)
+  // the one-time order: in use first, then activity, then the newest report (never re-sorted on live data)
   // svelte-ignore state_referenced_locally
   const rows = initialOrder(
     given,

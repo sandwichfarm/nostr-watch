@@ -16,6 +16,7 @@
     COLUMNS,
     COLUMN_GROUPS,
     DEFAULT_COLUMNS,
+    DEFAULT_SORT,
     GROUPS,
     MOBILE_COLUMNS,
     columnByKey,
@@ -45,6 +46,7 @@
   import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   import { relayTint, relayTintColor } from '../../domain/pastel.ts'
   import { relayPath } from '../../domain/relay-path.ts'
+  import { createOrderHold } from './order-hold.ts'
   import { createFlasher } from '../../motion/flash.ts'
   import { appAnnouncer, region, type LiveChange } from '../shell/announce.ts'
   import { prefs } from '../../prefs/store.ts'
@@ -94,7 +96,6 @@
   /** the visitor's NIP-66 freshness multiplier (its default is the build's: prefs/registry.ts › buildFreshness) */
   const multiplier = () => prefs().get('nip66.freshness') as number
 
-  const DEFAULT_SORT = { key: 'open', dir: 'asc' } as const
   const fields = relayFields()
   const colKeys = COLUMNS.map((c) => c.key)
   const search = (r: SnapshotRelay) => `${r.host} ${r.name ?? ''} ${r.software.family ?? ''} ${r.cc ?? ''}`
@@ -107,7 +108,7 @@
   // svelte-ignore state_referenced_locally
   const medianOpen = median(relays.map((r) => r.rtt.open).filter((v): v is number => v != null))
 
-  /** URL state, with the mockup's defaults: the `online` preset and open RTT ascending. */
+  /** URL state, with the mockup's defaults: the `online` preset, newest report first. */
   function initialState(params: URLSearchParams): TableState {
     const s = decodeState(params, fields, colKeys)
     if (!params.has('f')) {
@@ -123,7 +124,8 @@
 
   let st: TableState = $state(initialState(new URLSearchParams()))
   let version = $state(0) // bumps when live data changes the rows
-  let frozen: string[] | null = null // display order held while rows flash
+  let frozen: string[] | null = null // the display order while live reports wait to re-order it (order-hold.ts)
+  let pointerIn: Element | null = null // the rows' container while the pointer is over the rows
   let pop: 'filter' | 'cols' | 'presets' | null = $state(null)
   let popAt = $state({ top: 0, left: 0 })
   let presetName = $state('')
@@ -183,8 +185,10 @@
     return engine.run({ filter: st.filter, search: st.q, sort: st.sort })
   })
   const shown = $derived.by(() => {
-    if (!frozen) return result
-    const m = byKey(result)
+    const now = result // read first: a re-run must follow the engine even while the order is held
+    if (!frozen) return now
+    // from every row, not only the matching ones: a relay that leaves the filter keeps its place until the release
+    const m = byKey(engine.rows())
     return frozen.map((k) => m.get(k)).filter((r): r is SnapshotRelay => !!r)
   })
   // the map follows the table: unfiltered, every placed relay (the relays layer); filtered, just the rows shown
@@ -206,14 +210,44 @@
   const padBottom = $derived(items.length ? Math.max(0, total - items.at(-1)!.end) : 0)
   const colspan = $derived(stacked ? 1 : cols.length + 1)
 
+  const orderHold = createOrderHold({
+    busy: () =>
+      !!pointerIn?.isConnected ||
+      !!(scrollEl ?? cardsEl)?.querySelector('[data-key]:focus-visible, [data-key] :focus-visible'),
+    release: () => {
+      frozen = null
+      version++
+      if (deferred.length) applyPatches([])
+    },
+  })
+  /** live reports that came in while a due re-order waits for the last flash */
+  let deferred: RelayPatch[] = []
+  function thaw() {
+    frozen = null
+    orderHold.reset()
+    if (deferred.length) queueMicrotask(() => applyPatches([])) // after the change that thawed the order
+  }
+  const enterRows = (e: PointerEvent) => void (pointerIn = e.currentTarget as Element)
+  /** looked at once the focus has landed: it may only be moving to the next row */
+  const leaveFocus = () => void setTimeout(orderHold.look)
+  const leaveRows = () => {
+    pointerIn = null
+    orderHold.look()
+  }
+
   function push(next: Partial<TableState>) {
+    if ('sort' in next || 'filter' in next || 'q' in next || 'view' in next) thaw() // the visitor's own change shows at once
     st = { ...st, ...next }
-    const q = encodeState(st).toString()
+    const isDefault = st.sort?.key === DEFAULT_SORT.key && st.sort.dir === DEFAULT_SORT.dir
+    const q = encodeState(isDefault ? { ...st, sort: null } : st).toString()
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`)
   }
   const sortBy = (key: string) =>
     push({
-      sort: st.sort?.key === key ? { key, dir: st.sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
+      sort:
+        st.sort?.key === key
+          ? { key, dir: st.sort.dir === 'asc' ? 'desc' : 'asc' }
+          : { key, dir: key === DEFAULT_SORT.key ? DEFAULT_SORT.dir : 'asc' },
     })
   const setView = (view: View) => push({ view })
   const applyPreset = (id: string) => {
@@ -604,6 +638,14 @@
     const announcer = appAnnouncer((k) => prefs().get(k))
     region(document)
     applyPatches = (patches, how) => {
+      if (!how && orderHold.defers()) {
+        deferred = [...deferred, ...patches].slice(-500)
+        return
+      }
+      if (!how && deferred.length) {
+        patches = [...deferred, ...patches] // oldest first: a newer report must win
+        deferred = []
+      }
       const rows = engine.rows()
       const idx = byKey(rows)
       const changes: { key: string; changed: string[] }[] = []
@@ -627,7 +669,7 @@
         version++
         return
       }
-      frozen ??= shown.map((r) => relayKey(r.url)) // hold positions while flashing
+      frozen ??= shown.map((r) => relayKey(r.url)) // rows keep their places (order-hold.ts)
       engine.setRows([...idx.values()])
       version++
       // the reports since the build, read once on load, are not live changes: no flash (and none on first render)
@@ -645,10 +687,7 @@
             )
           }
         })
-      setTimeout(() => {
-        frozen = null
-        version++
-      }, 1050)
+      orderHold.touch(!how)
     }
     let stopLive = () => {}
     // the live reports come from the monitors the visitor chose on /monitors/, else the build's defaults
@@ -730,6 +769,7 @@
     })
     return () => {
       cleanup()
+      orderHold.stop()
       chainOff = true
       offSelection()
       stopLive()
@@ -1277,7 +1317,13 @@
         {/if}
         <!-- row click and j/k are shortcuts: every row has a real link -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <tbody onclick={openRow} onkeydown={rowKeys}>
+        <tbody
+          onclick={openRow}
+          onkeydown={rowKeys}
+          onpointerover={enterRows}
+          onpointerleave={leaveRows}
+          onfocusout={leaveFocus}
+        >
           {#if padTop}<tr class="vspacer" aria-hidden="true"
               ><td {colspan} style:height={`${padTop}px`}></td></tr
             >{/if}
@@ -1389,7 +1435,14 @@
     </div>
   {:else if st.view === 'cards'}
     <div class="scrollpane">
-      <div class="cards" bind:this={cardsEl}>
+      <div
+        class="cards"
+        role="presentation"
+        bind:this={cardsEl}
+        onpointerover={enterRows}
+        onpointerleave={leaveRows}
+        onfocusout={leaveFocus}
+      >
         {#each shown.slice(0, 90) as r (r.url)}
           {@const t = tint(r.url)}
           <a

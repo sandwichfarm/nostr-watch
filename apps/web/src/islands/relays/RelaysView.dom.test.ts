@@ -43,15 +43,16 @@ describe('RelaysView', () => {
     document.body.insertAdjacentHTML('beforeend', '<b data-shown-n></b>')
     const ui = render(RelaysView, { relays: rows, pool: 8 })
     const count = () => document.querySelector('[data-shown-n]')!.textContent
-    // mockup defaults: the online preset (its rule as a chip) and open RTT ascending
+    // mockup defaults: the online preset (its rule as a chip) and the newest report first, which the URL leaves out
     await tick()
     expect(count()).toBe('20')
     expect(ui.getByRole('button', { name: 'online' }).getAttribute('aria-pressed')).toBe('true')
     expect(ui.getByLabelText('active filters').textContent).toContain('state is any of online')
-    expect(ui.container.querySelector('th[aria-sort="ascending"]')?.textContent).toContain('open ms')
+    expect(ui.container.querySelector('th[aria-sort="descending"]')?.textContent).toContain('last seen')
     await fireEvent.click(ui.getByRole('button', { name: 'all' }))
     expect(count()).toBe('30')
     expect(location.search).toContain('preset=all')
+    expect(location.search).not.toContain('sort=')
     await fireEvent.input(ui.getByLabelText('search relays'), { target: { value: 'r1' } })
     await fireEvent.click(ui.getByRole('button', { name: /^filter$/ }))
     await fireEvent.click(ui.getByRole('button', { name: 'rule' }))

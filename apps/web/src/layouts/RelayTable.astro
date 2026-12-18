@@ -4,6 +4,7 @@ import StateDot from '../ui/StateDot.svelte'
 import { relayHue } from '../domain/colors.ts'
 import { relayPath } from '../domain/relay-path.ts'
 import { text } from '../domain/format.ts'
+import { columnByKey } from '../table/fields.ts'
 import type { SnapshotRelay } from '../snapshot/schema.ts'
 /** Server-rendered relay table: complete and readable without JS. The live island (wave 4) takes over. */
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 }
 const { relays, limit = 100, caption = 'relays', compact = false } = Astro.props
 const rows = relays.slice(0, limit)
+const lastSeen = columnByKey('last')!.fmt!
 const ms = (v: number | null) => (v == null ? '—' : String(v))
 ---
 
@@ -23,7 +25,15 @@ const ms = (v: number | null) => (v == null ? '—' : String(v))
     <caption class="sr-only">{caption}</caption>
     <thead data-reveal="head">
       <tr>
-        <th scope="col">relay</th><th scope="col">state</th><th scope="col" class="num">open ms</th>
+        <th scope="col">relay</th><th scope="col">state</th>
+        {
+          !compact && (
+            <th scope="col" class="num">
+              last seen
+            </th>
+          )
+        }
+        <th scope="col" class="num">open ms</th>
         {
           !compact && (
             <>
@@ -63,6 +73,7 @@ const ms = (v: number | null) => (v == null ? '—' : String(v))
             <td>
               <StateDot state={r.state} />
             </td>
+            {!compact && <td class="num">{lastSeen(r)}</td>}
             <td class="num">{ms(r.rtt.open)}</td>
             {!compact && <td class="num">{ms(r.rtt.read)}</td>}
             {!compact && <td class="num">{ms(r.rtt.write)}</td>}

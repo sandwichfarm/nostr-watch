@@ -27,6 +27,8 @@ export interface PrefsStore {
   subscribe(fn: Listener): () => void
   /** keys currently forced by the URL for this visit only (not persisted) */
   overridden(): PrefKey[]
+  /** the visitor's own choices, without this visit's URL overrides (what the preferences rows show) */
+  persisted(): Readonly<Prefs>
   exportJson(): string
   importJson(text: string): { applied: string[]; rejected: string[] }
 }
@@ -112,6 +114,7 @@ export function createPrefsStore({
       return () => listeners.delete(fn)
     },
     overridden: () => Object.keys(session) as PrefKey[],
+    persisted: () => ({ ...persisted }),
     exportJson() {
       const out: Record<string, unknown> = { ...persisted }
       for (const def of JSON_REGISTRY) {

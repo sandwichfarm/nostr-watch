@@ -1,262 +1,234 @@
 <script lang="ts">
-  // Preferences UI generated from the registry (M7.2). Same store as the status-bar quick switches.
+  // The preferences rows (mockups js/prefs.js › prefsPanel): one panel for the full page and the drawer, the
+  // same store as the status-bar switches. Each `.pref` row is label + changed dot, the control, a reset that
+  // only shows when the value differs from its default, and the description.
   import { onMount } from 'svelte'
-  import { applyPrefsToRoot, prefs, type PrefDef, type PrefKey } from '../../prefs/index.ts'
+  import { applyPrefsToRoot, defaults, prefs, SOURCES, type PrefKey } from '../../prefs/index.ts'
+  import { DEFAULT_SKIN, SKINS, ensureSkinCss } from '../../styles/skins.ts'
+  import { readSlot, writeSlot, isNapplet, type NappletName } from '../../napplets/policy.ts'
   import {
-    exportFileName,
-    groupedRegistry,
-    importSummary,
+    NAPPLET_ROW,
+    SOURCE_ROW,
+    differs,
+    filterRows,
     moveItem,
-    optionLabel,
-    sourceLabel,
+    panelGroups,
+    rowText,
     toggleItem,
+    type PanelRow,
   } from './logic.ts'
 
-  let { compact = false } = $props()
+  let { compact = false, first = '' }: { compact?: boolean; first?: string } = $props()
   const store = prefs()
-  const groups = groupedRegistry()
-  let values = $state({ ...store.all() } as Record<string, unknown>)
+  const groups = $derived(panelGroups(first))
+  const DEF = defaults() as Record<string, unknown>
+  const HOME_SLOT = 'home'
+  const ls = () => {
+    try {
+      return globalThis.localStorage ?? null
+    } catch {
+      return null
+    }
+  }
+  // the rows show the visitor's own choices; a link's visit-only override (?scheme=…) is marked, not shown
+  let values = $state({ ...store.persisted() } as Record<string, unknown>)
   let overridden = $state(store.overridden() as string[])
-  let note = $state('')
+  let scheme = $state(document.documentElement.dataset.scheme ?? 'dark')
+  let slot = $state<NappletName>(readSlot(ls(), HOME_SLOT, 'monitor-map'))
+  let storageNow = $state(document.documentElement.dataset.storage ?? '')
+  let root: HTMLElement
+  let query = $state('')
 
-  onMount(() =>
-    store.subscribe(() => {
-      values = { ...store.all() }
+  onMount(() => {
+    for (const s of SKINS) ensureSkinCss(s) // each swatch renders its skin in place (.skin-scope)
+    return store.subscribe(() => {
+      values = { ...store.persisted() }
       overridden = store.overridden()
-    }),
-  )
+      scheme = document.documentElement.dataset.scheme ?? scheme
+    })
+  })
+  $effect(() => {
+    filterRows(root, query)
+  })
 
   const set = (key: string, v: unknown) => {
     store.set(key as PrefKey, v)
     applyPrefsToRoot(store)
   }
   const list = (key: string) => (Array.isArray(values[key]) ? (values[key] as string[]) : [])
-  const label = (d: PrefDef, v: string) => (d.key.startsWith('sources.') ? sourceLabel(v) : optionLabel(v))
-
-  const previewStore = (skin: string) =>
-    ({
-      ...store,
-      get: (k: PrefKey) => (k === 'appearance.skin' ? skin : store.get(k)),
-      all: () => ({ ...store.all(), 'appearance.skin': skin }),
-    }) as typeof store
-  // Live preview: hovering or focusing a skin applies it until the pointer leaves.
-  function preview(skin: string | null) {
-    applyPrefsToRoot(skin ? previewStore(skin) : store)
+  /** changed from the default by the visitor (a link's visit-only override is not a choice) */
+  const changed = (r: PanelRow) => {
+    if (r.key === NAPPLET_ROW) return slot !== 'monitor-map'
+    if (r.kind === 'sources')
+      return (
+        differs(values['sources.order'], DEF['sources.order']) ||
+        differs(values['sources.enabled'], DEF['sources.enabled'])
+      )
+    return differs(values[r.key], DEF[r.key])
   }
-
-  function exportPrefs() {
-    const url = URL.createObjectURL(new Blob([store.exportJson()], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = exportFileName()
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const choose = (name: string) => {
+    if (!isNapplet(name)) return
+    writeSlot(ls(), HOME_SLOT, name)
+    slot = name
   }
-
-  async function importPrefs(e: Event) {
-    const file = (e.currentTarget as HTMLInputElement).files?.[0]
-    if (!file || file.size > 64 * 1024) return void (note = 'file too large or missing')
-    note = importSummary(store.importJson(await file.text()))
+  const reset = (r: PanelRow) => {
+    if (r.key === NAPPLET_ROW) return choose('monitor-map')
+    if (r.kind === 'sources') store.reset('sources.enabled' as PrefKey)
+    store.reset(r.key as PrefKey)
     applyPrefsToRoot(store)
+  }
+  const pressed = (r: PanelRow, v: string) =>
+    r.key === NAPPLET_ROW
+      ? slot === v
+      : r.kind === 'monitors'
+        ? (v === 'custom') === list(r.key).length > 0
+        : values[r.key] === v
+  const pick = (r: PanelRow, v: string) => {
+    if (r.key === NAPPLET_ROW) return choose(v)
+    if (r.kind === 'monitors') {
+      if (v === 'auto') return set(r.key, [])
+      if (!list(r.key).length) location.assign('/monitors/') // custom monitors are chosen on the monitors page
+      return
+    }
+    set(r.key, v)
+  }
+  const toggleSource = (s: string) => {
+    set('sources.enabled', toggleItem(list('sources.enabled'), s, SOURCES, true))
   }
 </script>
 
-<div class="prefs" class:compact data-prefs-ui>
-  {#each groups as g (g.group)}
-    <section class="pref-group" aria-labelledby={`pg-${g.group}`}>
-      <h2 id={`pg-${g.group}`} class="pref-group-title">{g.group}</h2>
-      {#each g.defs as d (d.key)}
-        <div class="pref-row" data-pref={d.key}>
-          <span class="pref-label" id={`pl-${d.key}`}>
-            {d.label}
-            {#if overridden.includes(d.key)}<span class="pref-note" title="set by the URL for this visit"
-                >url</span
-              >{/if}
-          </span>
-          <div class="pref-control" role="group" aria-labelledby={`pl-${d.key}`}>
-            {#if d.type === 'enum' && d.key === 'appearance.skin'}
-              <div class="swatches">
-                {#each d.options as o (o)}
+<div class="prefs" class:compact data-prefs-ui bind:this={root}>
+  {#if compact}
+    <input
+      type="search"
+      class="prefsearch"
+      placeholder="search settings…"
+      aria-label="search settings"
+      bind:value={query}
+    />
+  {/if}
+  {#each groups as g (g.id)}
+    <section class="pref-group" id={compact ? undefined : `group-${g.id}`} data-group={g.id}>
+      <h2 class="px-label pref-group-title" data-reveal="1">{g.label}</h2>
+      {#each g.rows as r (r.key)}
+        {@const lbl = `pl-${compact ? 'd-' : ''}${r.key.replace('.', '-')}`}
+        <div class="pref" data-reveal="2" data-pref={r.key} data-text={rowText(r)}>
+          <div class="lbl" id={lbl}>
+            {r.label}<i class="changed" class:off={!changed(r)} title="changed from default"></i>
+          </div>
+          <div class="ctl" class:wide={r.wide}>
+            {#if r.kind === 'skin'}
+              <div class="skin-pick" role="group" aria-labelledby={lbl}>
+                {#each SKINS as k (k)}
                   <button
                     type="button"
-                    class="swatch"
-                    class:on={values[d.key] === o}
-                    aria-pressed={values[d.key] === o}
-                    onclick={() => set(d.key, o)}
-                    onpointerenter={() => preview(o)}
-                    onpointerleave={() => preview(null)}
-                    onfocus={() => preview(o)}
-                    onblur={() => preview(null)}>{optionLabel(o)}</button
+                    aria-pressed={values[r.key] === k}
+                    title={`skin: ${k}`}
+                    onclick={() => set(r.key, k)}
+                    ><span
+                      class="skin-swatch skin-scope"
+                      data-skin={k}
+                      data-scheme={scheme}
+                      aria-hidden="true"
+                      ><span class="sw-blk"
+                        ><span class="sw-line"><span class="sw-dot"></span><span class="sw-bar"></span></span
+                        ><span class="sw-txt"></span></span
+                      ></span
+                    >{k}{k === DEFAULT_SKIN ? ' · default' : ''}</button
                   >
                 {/each}
               </div>
-            {:else if d.type === 'enum'}
-              <select
-                class="in"
-                value={values[d.key]}
-                onchange={(e) => set(d.key, e.currentTarget.value)}
-                aria-labelledby={`pl-${d.key}`}
-              >
-                {#each d.options as o (o)}<option value={o}>{optionLabel(o)}</option>{/each}
-              </select>
-            {:else if d.type === 'bool'}
-              <input
-                type="checkbox"
-                checked={values[d.key] === true}
-                onchange={(e) => set(d.key, e.currentTarget.checked)}
-                aria-labelledby={`pl-${d.key}`}
-              />
-            {:else if d.type === 'number'}
-              <input
-                class="in num"
-                type="number"
-                min={d.min}
-                max={d.max}
-                value={values[d.key]}
-                onchange={(e) => set(d.key, Number(e.currentTarget.value))}
-                aria-labelledby={`pl-${d.key}`}
-              />
-            {:else if d.type === 'list' && d.options && d.ordered}
-              <ol class="order">
-                {#each list(d.key) as v, i (v)}
-                  <li>
-                    <span>{label(d, v)}</span>
+            {:else if r.kind === 'toggle'}
+              <button
+                type="button"
+                class="toggle"
+                role="switch"
+                aria-checked={values[r.key] === true}
+                aria-labelledby={lbl}
+                onclick={() => set(r.key, values[r.key] !== true)}
+              ></button>
+            {:else if r.kind === 'sources'}
+              <div class="srclist">
+                {#each list('sources.order') as s, i (s)}
+                  {@const on = list('sources.enabled').includes(s)}
+                  <div class="srcrow" data-src={s}>
+                    <span class="grip" aria-hidden="true">{i + 1}</span>
+                    <div>
+                      <div>{SOURCE_ROW[s]?.[0] ?? s}</div>
+                      <div class="muted sub">{SOURCE_ROW[s]?.[1] ?? ''}</div>
+                    </div>
                     <button
                       type="button"
-                      aria-label={`move ${label(d, v)} up`}
+                      class="iconbtn"
+                      aria-label={`move ${SOURCE_ROW[s]?.[0] ?? s} up`}
                       disabled={i === 0}
-                      onclick={() => set(d.key, moveItem(list(d.key), i, -1))}>↑</button
+                      onclick={() => set('sources.order', moveItem(list('sources.order'), i, -1))}>↑</button
                     >
                     <button
                       type="button"
-                      aria-label={`move ${label(d, v)} down`}
-                      disabled={i === list(d.key).length - 1}
-                      onclick={() => set(d.key, moveItem(list(d.key), i, 1))}>↓</button
-                    >
-                  </li>
+                      class="toggle"
+                      role="switch"
+                      aria-checked={on}
+                      aria-label={`enable ${SOURCE_ROW[s]?.[0] ?? s}`}
+                      onclick={() => toggleSource(s)}
+                    ></button>
+                  </div>
                 {/each}
-              </ol>
-            {:else if d.type === 'list' && d.options}
-              {#each d.options as o (o)}
-                <label class="chk"
-                  ><input
-                    type="checkbox"
-                    checked={list(d.key).includes(o)}
-                    onchange={(e) => {
-                      set(d.key, toggleItem(list(d.key), o, d.options!, d.key === 'sources.enabled'))
-                      e.currentTarget.checked = (store.get(d.key as PrefKey) as string[]).includes(o)
-                    }}
-                  />{label(d, o)}</label
-                >
-              {/each}
+                <div class="muted sub">then the build snapshot (always on, never disabled)</div>
+              </div>
             {:else}
-              <span class="muted"
-                >{list(d.key).length ? `${list(d.key).length} selected` : 'build defaults'} ·
-                <a href="/monitors/">choose on the monitors page</a></span
+              <div
+                class="seg-ctl"
+                role="group"
+                aria-labelledby={lbl}
+                title={overridden.includes(r.key)
+                  ? `this visit: ${store.get(r.key as PrefKey)} (set by the link)`
+                  : undefined}
               >
+                {#each r.options ?? [] as [v, label] (v)}
+                  <button type="button" aria-pressed={pressed(r, v)} onclick={() => pick(r, v)}
+                    >{label}</button
+                  >
+                {/each}
+              </div>
             {/if}
+          </div>
+          <button type="button" class="btn ghost reset" class:off={!changed(r)} onclick={() => reset(r)}
+            >reset</button
+          >
+          <div class="desc">
+            {r.desc}{r.key === 'storage.backend' && storageNow ? ` currently: ${storageNow}.` : ''}
           </div>
         </div>
       {/each}
     </section>
   {/each}
-  <div class="pref-actions">
-    <button type="button" onclick={exportPrefs}>export</button>
-    <label class="import"
-      >import <input type="file" accept="application/json,.json" onchange={importPrefs} /></label
-    >
-    <button
-      type="button"
-      onclick={() => (store.reset(), applyPrefsToRoot(store), (note = 'reset to defaults'))}>reset all</button
-    >
-    {#if note}<span class="muted" role="status">{note}</span>{/if}
-  </div>
 </div>
 
 <style>
-  .prefs {
-    display: grid;
-    gap: 16px;
-  }
+  /* the inline styles of mockups js/prefs.js */
   .pref-group-title {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted, inherit);
-    margin: 0 0 4px;
+    margin: 18px 0 2px;
   }
-  .pref-row {
-    display: grid;
-    grid-template-columns: minmax(140px, 220px) 1fr;
-    gap: 12px;
-    align-items: center;
-    padding: 6px 0;
+  /* style="grid-column: 2 / 3" in the mockup, so it beats the phone and drawer rules (.pref .ctl { 1 / -1 }) */
+  .prefs .pref .ctl.wide {
+    grid-column: 2 / 3;
   }
-  .compact .pref-row {
-    grid-template-columns: 1fr;
-    gap: 4px;
+  .off {
+    visibility: hidden;
   }
-  .pref-note {
-    font-size: 10px;
-    margin-left: 6px;
-    color: var(--accent);
+  .sub {
+    font-size: 11.5px;
   }
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .swatch,
-  .pref-actions button,
-  .order button {
-    font: inherit;
-    padding: 2px 8px;
-    border-radius: var(--radius-sm, 4px);
-    background: var(--surface-2);
+  .prefsearch {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    background: var(--surface);
     color: var(--fg);
-    border: 0;
-    cursor: pointer;
-  }
-  .swatch.on {
-    outline: 1px solid var(--primary);
-  }
-  .order {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 4px;
-  }
-  .order li {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .order li span {
-    min-width: 64px;
-  }
-  .chk {
-    margin-right: 12px;
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-  }
-  .pref-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .import input {
-    position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
-  }
-  .import {
-    cursor: pointer;
-    padding: 2px 8px;
-    background: var(--surface-2);
-    border-radius: var(--radius-sm, 4px);
+    margin-bottom: 6px;
+    font: inherit;
   }
 </style>

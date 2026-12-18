@@ -6,7 +6,7 @@ test('no CSP violations or page errors on key pages', async ({ page }) => {
     if (m.type() === 'error' && /Content Security Policy|CSP/i.test(m.text())) problems.push(m.text())
   })
   page.on('pageerror', (e) => problems.push(String(e)))
-  for (const p of ['/', '/relays/', '/monitors/', '/software/', '/sources/']) {
+  for (const p of ['/', '/relays/', '/monitors/', '/software/', '/sources/', '/about/', '/preferences/']) {
     await page.goto(p)
     await expect(page.locator('main')).toBeVisible()
   }

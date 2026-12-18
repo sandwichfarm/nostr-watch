@@ -56,7 +56,7 @@
       onchange={(e) => store.set('sources.failover' as PrefKey, e.currentTarget.checked)}
     /> automatic failover</label
   >
-  <a href="/preferences/#pg-sources">all source settings</a>
+  <a href="/preferences/#group-data">all source settings</a>
 </div>
 
 <style>

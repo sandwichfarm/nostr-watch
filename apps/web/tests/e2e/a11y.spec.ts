@@ -18,6 +18,7 @@ const ROUTES = [
   '/about/',
   '/sources/',
   '/preferences/',
+  '/this-page-does-not-exist/',
 ]
 
 // Island routes: analyze the mounted UI, not just the static fallback it replaces.
@@ -30,6 +31,8 @@ const MOUNTED: Record<string, string> = {
   // the build-time render has the same rows: wait for the island's (it drops the static marker)
   '/software/': '[data-testid="software-scroll"]:not([data-static-table]) tbody tr',
   '/relays/wss/2-25-5-92.sslip.io/checks/': '[data-checks-island][data-checks-live]',
+  // the mounted rows (segmented controls, switches, skin swatches, source rows)
+  '/preferences/': '[data-prefs-island] .pref[data-pref="sources.order"] .srcrow',
 }
 
 async function serious(page: import('@playwright/test').Page, route: string) {
@@ -72,5 +75,17 @@ test('axe: second skin (paper), dark and light', async ({ page }) => {
       const v = await serious(page, r)
       if (v.length) found[`${scheme} ${r}`] = v
     }
+  expect(found).toEqual({})
+})
+
+test('axe: the preferences drawer, dark and light', async ({ page }) => {
+  const found: Record<string, string[]> = {}
+  for (const scheme of ['dark', 'light'] as const) {
+    await page.goto(`/sources/?scheme=${scheme}&motion=off`)
+    await page.locator('[data-open-prefs]').click()
+    await expect(page.locator('aside.drawer .pref').first()).toBeVisible()
+    const v = await serious(page, 'drawer')
+    if (v.length) found[scheme] = v
+  }
   expect(found).toEqual({})
 })

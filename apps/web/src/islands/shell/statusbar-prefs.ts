@@ -90,18 +90,91 @@ export async function toggleSourcePopover(bar: HTMLElement, trigger: HTMLElement
   if (pop === el) mount(SourcePopover, { target: el, props: { health: health() } })
 }
 
-let drawer: HTMLElement | null = null
+let drawer: { close(): void } | null = null
 
-/** Preferences drawer from the ⋯ menu. */
-export async function togglePrefsDrawer(doc: Document = document) {
-  if (drawer) return void (drawer.remove(), (drawer = null))
-  const el = (drawer = doc.createElement('aside'))
-  el.className = 'prefs-drawer'
-  el.setAttribute('aria-label', 'preferences')
-  doc.body.append(el)
-  const [mount, { default: PrefsPanel }] = await Promise.all([
-    svelteMount(),
+const SVG = 'http://www.w3.org/2000/svg'
+/** The mockup's ui icon `x` (core.js › icon), built as nodes. */
+function xIcon(doc: Document): SVGSVGElement {
+  const svg = doc.createElementNS(SVG, 'svg')
+  for (const [k, v] of Object.entries({
+    viewBox: '0 0 16 16',
+    class: 'ui-icon',
+    'aria-hidden': 'true',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.4',
+    'stroke-linecap': 'square',
+  }))
+    svg.setAttribute(k, v)
+  const path = doc.createElementNS(SVG, 'path')
+  path.setAttribute('d', 'M4 4l8 8M12 4l-8 8')
+  svg.append(path)
+  return svg
+}
+
+/**
+ * The preferences drawer (mockups shell.js › openDrawer): a scrim and `aside.drawer` with a header ("preferences",
+ * all settings, close) over the compact panel, `first` (a group id) on top. Esc, the scrim and close dismiss it;
+ * calling it again while open closes it.
+ */
+export async function togglePrefsDrawer(doc: Document = document, first = '') {
+  if (drawer) return drawer.close()
+  const scrim = doc.createElement('div')
+  scrim.className = 'scrim'
+  const dr = doc.createElement('aside')
+  dr.className = 'drawer'
+  dr.setAttribute('role', 'dialog')
+  dr.setAttribute('aria-modal', 'true')
+  dr.setAttribute('aria-label', 'preferences')
+  dr.dataset.prefsDrawer = ''
+  const head = doc.createElement('header')
+  const title = doc.createElement('span')
+  title.className = 'px-h2'
+  title.textContent = 'preferences'
+  const spacer = doc.createElement('span')
+  spacer.className = 'spacer'
+  const all = doc.createElement('a')
+  all.className = 'btn ghost'
+  all.href = '/preferences/'
+  all.textContent = 'all settings'
+  const x = doc.createElement('button')
+  x.type = 'button'
+  x.className = 'iconbtn'
+  x.setAttribute('aria-label', 'close')
+  x.append(xIcon(doc))
+  head.append(title, spacer, all, x)
+  const body = doc.createElement('div')
+  body.className = 'body'
+  dr.append(head, body)
+  doc.body.append(scrim, dr)
+  let app: unknown = null
+  let unmountFn: ((a: unknown) => void) | null = null
+  const esc = (e: KeyboardEvent) => e.key === 'Escape' && close()
+  const close = () => {
+    if (drawer !== self) return
+    drawer = null
+    doc.removeEventListener('keydown', esc)
+    doc.removeEventListener('astro:before-swap', close)
+    if (app && unmountFn) unmountFn(app)
+    scrim.remove()
+    dr.remove()
+  }
+  const self = { close }
+  drawer = self
+  scrim.addEventListener('click', close)
+  x.addEventListener('click', close)
+  all.addEventListener('click', close)
+  doc.addEventListener('keydown', esc)
+  doc.addEventListener('astro:before-swap', close)
+  const [svelte, { default: PrefsPanel }] = await Promise.all([
+    import('svelte'),
     import('../prefs/PrefsPanel.svelte'),
   ])
-  if (drawer === el) mount(PrefsPanel, { target: el, props: { compact: true } })
+  if (drawer !== self) return
+  unmountFn = (a) => void svelte.unmount(a as Parameters<typeof svelte.unmount>[0])
+  app = svelte.mount(PrefsPanel, {
+    target: body,
+    props: { compact: true, first: first || doc.documentElement.dataset.prefGroup || '' },
+  })
+  dr.querySelector<HTMLElement>('button, input, select')?.focus()
 }

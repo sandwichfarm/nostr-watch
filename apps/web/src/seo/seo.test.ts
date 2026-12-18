@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canonical, datasetLd, metaText, safeJsonLd, websiteLd } from './meta.ts'
 import { njumpTarget, SIMPLE_REDIRECTS } from './redirects.ts'
-import { notFoundTarget } from './not-found.ts'
+import { notFoundTarget, relayGuess } from './not-found.ts'
 import {
   monitorPath,
   npub,
@@ -69,6 +69,15 @@ describe('redirects', () => {
     expect(notFoundTarget('/relays/wss/user@evil.com/')).toBeNull()
     expect(notFoundTarget('//evil.com')).toBeNull()
     expect(notFoundTarget('/nothing/')).toBeNull()
+  })
+  it('404 relay guess', () => {
+    expect(relayGuess('/nos.lol/')).toBe('wss://nos.lol/')
+    expect(relayGuess('/Relay.Example.com/x/')).toBe('wss://relay.example.com/')
+    expect(relayGuess('/this-page-does-not-exist/')).toBeNull()
+    expect(relayGuess('/')).toBeNull()
+    expect(relayGuess('/user@evil.com/')).toBeNull()
+    expect(relayGuess('/%E0%A4%A/')).toBeNull()
+    expect(relayGuess('/127.0.0.1/')).toBeNull()
   })
 })
 

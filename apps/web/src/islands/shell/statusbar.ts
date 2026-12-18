@@ -4,6 +4,7 @@
 // segments load at idle from statusbar-prefs.ts; the popover and drawer components load when opened.
 import { relativeAge } from './statusbar-logic.ts'
 import { whenIdle } from '../../layouts/idle.ts'
+import { installCopy } from '../../layouts/copy.ts'
 
 type PrefsMod = typeof import('./statusbar-prefs.ts')
 let mod: Promise<PrefsMod> | null = null
@@ -20,6 +21,7 @@ export function installStatusBar(doc: Document = document): () => void {
   if (!bar || bar.dataset.wired) return () => {}
   bar.dataset.wired = 'true'
   const offs: (() => void)[] = []
+  installCopy(doc) // every page's `button[data-copy]` (about, sources), with no page script
 
   const trigger = bar.querySelector<HTMLButtonElement>('[data-source-popover]')
   trigger?.addEventListener(
@@ -94,6 +96,18 @@ export function installStatusBar(doc: Document = document): () => void {
   }
   doc.addEventListener('click', onTheme)
   offs.push(() => doc.removeEventListener('click', onTheme))
+
+  // ⌘K / Ctrl+K (the header's kbd hint, the 404 page's "press ⌘K"): focus the header search until the command
+  // palette is wired. Where the header collapses search to its icon, the key opens the relays search instead.
+  const onSearchKey = (e: KeyboardEvent) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return
+    const input = doc.querySelector<HTMLInputElement>('.shell-header .search input')
+    e.preventDefault()
+    if (input && input.getClientRects().length) input.focus()
+    else doc.location.assign('/relays/')
+  }
+  doc.addEventListener('keydown', onSearchKey)
+  offs.push(() => doc.removeEventListener('keydown', onSearchKey))
 
   let disposed = false
   whenIdle(

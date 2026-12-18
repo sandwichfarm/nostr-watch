@@ -1,22 +1,51 @@
 import { describe, expect, it } from 'vitest'
 import {
+  differs,
   exportFileName,
-  groupedRegistry,
   importSummary,
   moveItem,
+  NAPPLET_ROW,
+  NO_ROW,
   optionLabel,
+  PANEL,
+  panelGroups,
   sourceLabel,
   toggleItem,
 } from './logic.ts'
+import { REGISTRY, type PrefDef } from '../../prefs/index.ts'
 import { cycle, healthBySource, relativeAge, sourceDots } from '../shell/statusbar-logic.ts'
 import { invert, shouldMorph } from '../shell/morph-logic.ts'
 
 describe('prefs UI logic', () => {
-  it('groups the registry in display order', () => {
-    const g = groupedRegistry()
-    expect(g[0].group).toBe('appearance')
-    expect(g.flatMap((x) => x.defs).length).toBeGreaterThan(10)
-    expect(groupedRegistry([])).toEqual([])
+  it('lays out the registry in the mockup groups: every key once, a row or knowingly none', () => {
+    expect(PANEL.map((g) => g.id)).toEqual(['appearance', 'motion', 'data', 'home', 'nip66', 'storage'])
+    const keys = PANEL.flatMap((g) => g.rows.map((r) => r.key))
+    expect(new Set(keys).size).toBe(keys.length)
+    const regKeys = (REGISTRY as readonly PrefDef[]).map((d) => d.key)
+    for (const k of keys) if (k !== NAPPLET_ROW) expect(regKeys).toContain(k)
+    expect([...regKeys].sort()).toEqual([...keys.filter((k) => k !== NAPPLET_ROW), ...NO_ROW].sort())
+    // every option a row offers is a value the registry accepts
+    for (const r of PANEL.flatMap((g) => g.rows)) {
+      const def = (REGISTRY as readonly PrefDef[]).find((d) => d.key === r.key)
+      if (def?.type === 'enum') for (const [v] of r.options ?? []) expect(def.options).toContain(v)
+    }
+  })
+  it('puts the requested group first and keeps the rest in order', () => {
+    expect(panelGroups('data').map((g) => g.id)).toEqual([
+      'data',
+      'appearance',
+      'motion',
+      'home',
+      'nip66',
+      'storage',
+    ])
+    expect(panelGroups().map((g) => g.id)).toEqual(PANEL.map((g) => g.id))
+    expect(panelGroups('nope').map((g) => g.id)).toEqual(PANEL.map((g) => g.id))
+  })
+  it('compares values with their defaults', () => {
+    expect(differs(['a', 'b'], ['a', 'b'])).toBe(false)
+    expect(differs(['b', 'a'], ['a', 'b'])).toBe(true)
+    expect(differs('dark', 'system')).toBe(true)
   })
   it('moves and toggles list items', () => {
     expect(moveItem(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c'])

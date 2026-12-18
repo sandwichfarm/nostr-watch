@@ -29,7 +29,13 @@ export function toolPayload<T>(result: unknown): T {
 
 export type CvmOptions = { callTool: CallTool; timeoutMs: number; now?: () => number }
 
-/** Tool names mirror the REST paths (architecture/data-sources.md). */
+/** Tool names mirror the REST paths (architecture/data-sources.md). The sources page lists them. */
+export const CVM_TOOLS = {
+  list: 'relays/list/detailed',
+  state: 'relays/state',
+  monitors: 'monitors/list',
+} as const
+
 export function cvmSource(opts: CvmOptions): DataSource {
   const nowSec = () => opts.now?.() ?? Math.floor(Date.now() / 1000)
   async function call<T>(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
@@ -49,17 +55,17 @@ export function cvmSource(opts: CvmOptions): DataSource {
     id: 'cvm',
     capabilities: new Set(CAPABILITIES.cvm),
     async listRelays(signal) {
-      const body = await call<{ relays?: RestRelay[] }>('relays/list/detailed', { limit: 500 }, signal)
+      const body = await call<{ relays?: RestRelay[] }>(CVM_TOOLS.list, { limit: 500 }, signal)
       return (body.relays ?? []).map((r) => patchFromRest(r, nowSec())).filter(validPatch)
     },
     async relayState(url, signal) {
-      const body = await call<{ relay?: RestRelay }>('relays/state', { relayUrl: url }, signal)
+      const body = await call<{ relay?: RestRelay }>(CVM_TOOLS.state, { relayUrl: url }, signal)
       if (!body.relay) return null
       const p: RelayPatch = patchFromRest(body.relay, nowSec())
       return validPatch(p) ? p : null
     },
     async listMonitors(signal) {
-      const body = await call<{ monitors?: RestMonitor[] }>('monitors/list', { limit: 500 }, signal)
+      const body = await call<{ monitors?: RestMonitor[] }>(CVM_TOOLS.monitors, { limit: 500 }, signal)
       return (body.monitors ?? [])
         .filter((m) => typeof m?.pubkey === 'string' && /^[0-9a-f]{64}$/.test(m.pubkey))
         .map(

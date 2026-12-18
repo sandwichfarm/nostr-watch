@@ -1,5 +1,5 @@
 import { njumpTarget } from './redirects.ts'
-import { relayFromPath } from '../domain/relay-path.ts'
+import { isBlockedRelay, normalizeRelayUrl, relayFromPath } from '../domain/relay-path.ts'
 
 /**
  * Where the static 404 page sends a visitor, or null to stay. Two cases only:
@@ -12,4 +12,20 @@ export function notFoundTarget(pathname: string): string | null {
   const relay = relayFromPath(pathname)
   if (relay) return `/relays/_/?url=${encodeURIComponent(relay)}`
   return null
+}
+
+/**
+ * The 404 page's "try it as a relay": the path's first segment read as a relay host (`/nos.lol/` → `wss://nos.lol/`),
+ * for the live fallback page. Null when it can't be a relay host (then the button opens the fallback page as is).
+ */
+export function relayGuess(pathname: string): string | null {
+  let seg: string
+  try {
+    seg = decodeURIComponent(pathname.split('/').filter(Boolean)[0] ?? '')
+  } catch {
+    return null
+  }
+  if (!seg.includes('.')) return null
+  const url = normalizeRelayUrl(`wss://${seg}`)
+  return url && !isBlockedRelay(url) ? `${url}/` : null
 }

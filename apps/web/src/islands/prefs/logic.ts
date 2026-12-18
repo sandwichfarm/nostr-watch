@@ -1,23 +1,221 @@
 // Pure helpers behind the preferences UI and the status-bar source popover (one shared prefs store).
-import { REGISTRY, type PrefDef } from '../../prefs/index.ts'
 
-export const GROUP_ORDER = [
-  'appearance',
-  'motion',
-  'sources',
-  'monitors',
-  'table',
-  'storage',
-  'privacy',
-] as const
-export type Group = (typeof GROUP_ORDER)[number]
-
-/** Registry entries grouped in display order; empty groups are dropped. */
-export function groupedRegistry(defs: readonly PrefDef[] = REGISTRY as readonly PrefDef[]) {
-  return GROUP_ORDER.map((group) => ({ group, defs: defs.filter((d) => d.group === group) })).filter(
-    (g) => g.defs.length,
-  )
+/** A row of the preferences panel (mockups js/prefs.js › REGISTRY), backed by a registry key or the home slot. */
+export type RowKind = 'seg' | 'skin' | 'toggle' | 'sources' | 'monitors' | 'napplet'
+export type PanelRow = {
+  key: string
+  label: string
+  desc: string
+  kind: RowKind
+  /**
+   * mockup `wide` (its inline grid-column 2 / 3): kept for the wide controls (skin, source order). The mockup's type and
+   * transition rows are wide for their seven and six options; with four and two here they are ordinary rows, so on
+   * phones and in the drawer they take their own line instead of squeezing the label column.
+   */
+  wide?: boolean
+  /** [value, label] in the mockup's order; values the registry lacks are dropped */
+  options?: readonly (readonly [string, string])[]
 }
+export type PanelGroup = { id: string; label: string; rows: PanelRow[] }
+
+/** The home monitors panel choice lives in the napplet slot store (napplets/policy.ts › SLOT_KEY), not in prefs. */
+export const NAPPLET_ROW = 'home.napplet'
+/**
+ * Registry keys with no row of their own: `sources.enabled` is the switch on each source row; the other two have
+ * nothing reading them yet, and a control that changes nothing is not shown (they still travel in export/import).
+ */
+export const NO_ROW = ['sources.enabled', 'monitors.minActive', 'privacy.remoteImages'] as const
+
+export const PANEL: readonly PanelGroup[] = [
+  {
+    id: 'appearance',
+    label: 'appearance',
+    rows: [
+      {
+        key: 'appearance.scheme',
+        label: 'theme',
+        desc: 'system follows your OS. dark is the brand default.',
+        kind: 'seg',
+        options: [
+          ['system', 'system'],
+          ['dark', 'dark'],
+          ['light', 'light'],
+        ],
+      },
+      {
+        key: 'appearance.density',
+        label: 'density',
+        desc: 'auto: compact with a mouse, comfortable on touch.',
+        kind: 'seg',
+        options: [
+          ['auto', 'auto'],
+          ['compact', 'compact'],
+          ['comfortable', 'comfortable'],
+        ],
+      },
+      {
+        key: 'appearance.skin',
+        label: 'skin',
+        desc: 'how blocks look: colour, borders, corners, depth.',
+        kind: 'skin',
+        wide: true,
+      },
+      {
+        key: 'appearance.font',
+        label: 'type',
+        desc: 'interface + numbers pairing.',
+        kind: 'seg',
+        options: [
+          ['geist', 'geist'],
+          ['inter', 'inter'],
+          ['plex', 'plex'],
+          ['jetbrains', 'jetbrains'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'motion',
+    label: 'motion',
+    rows: [
+      {
+        key: 'motion.mode',
+        label: 'animation',
+        desc: 'full: cascades, tickers, transitions. reduced: short fades only. off: nothing moves. system follows prefers-reduced-motion.',
+        kind: 'seg',
+        options: [
+          ['system', 'system'],
+          ['full', 'full'],
+          ['reduced', 'reduced'],
+          ['off', 'off'],
+        ],
+      },
+      {
+        key: 'motion.flash',
+        label: 'update flash',
+        desc: 'a 1 s violet row flash when a relay reports, with the changed values flashing in sync (the old nostr.watch flash).',
+        kind: 'seg',
+        options: [
+          ['row', 'row'],
+          ['off', 'off'],
+        ],
+      },
+      {
+        key: 'motion.transitions',
+        label: 'page transition',
+        desc: 'how one page hands over to the next.',
+        kind: 'seg',
+        options: [
+          ['cascade', 'cascade'],
+          ['none', 'none'],
+        ],
+      },
+      {
+        key: 'table.live',
+        label: 'live updates',
+        desc: 'keep the page current after load. off = the static snapshot only.',
+        kind: 'toggle',
+      },
+    ],
+  },
+  {
+    id: 'data',
+    label: 'data sources',
+    rows: [
+      {
+        key: 'sources.order',
+        label: 'source order',
+        desc: 'each capability uses the first healthy source in this order. the build sets the defaults.',
+        kind: 'sources',
+        wide: true,
+      },
+      {
+        key: 'sources.failover',
+        label: 'automatic failover',
+        desc: 'when a source fails 3× in 20 s, move to the next and probe the failed one in the background.',
+        kind: 'toggle',
+      },
+    ],
+  },
+  {
+    id: 'home',
+    label: 'home',
+    rows: [
+      {
+        key: NAPPLET_ROW,
+        label: 'monitors panel',
+        desc: 'which napplet the home page runs in its monitors panel. both are NIP-5D napplets that also work in other shells.',
+        kind: 'napplet',
+        options: [
+          ['monitor-map', 'flat map'],
+          ['monitor-globe', 'globe'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'nip66',
+    label: 'nip-66',
+    rows: [
+      {
+        key: 'monitors.selected',
+        label: 'monitors',
+        desc: 'auto uses the build’s default monitors and fills gaps gracefully. custom is chosen on the monitors page.',
+        kind: 'monitors',
+        options: [
+          ['auto', 'auto'],
+          ['custom', 'custom'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'storage',
+    label: 'storage',
+    rows: [
+      {
+        key: 'storage.backend',
+        label: 'cache',
+        desc: 'opfs sqlite in a worker; falls back to indexeddb, then memory.',
+        kind: 'seg',
+        options: [
+          ['auto', 'auto'],
+          ['opfs', 'opfs'],
+          ['idb', 'indexeddb'],
+          ['memory', 'memory'],
+        ],
+      },
+    ],
+  },
+]
+
+/** The panel's groups, `first` (a group id) moved to the front (mockups prefs.js › prefsPanel({ first })). */
+export const panelGroups = (first = ''): PanelGroup[] =>
+  [...PANEL].sort((a, b) => (a.id === first ? -1 : b.id === first ? 1 : 0))
+
+/** The text a settings search matches (label and description, lower case). */
+export const rowText = (r: PanelRow) => `${r.label} ${r.desc}`.toLowerCase()
+
+/** Hide the `.pref` rows whose `data-text` doesn't contain the query (an empty query shows every row). */
+export function filterRows(root: ParentNode, query: string): number {
+  const q = query.trim().toLowerCase()
+  let shown = 0
+  root.querySelectorAll<HTMLElement>('.pref[data-text]').forEach((r) => {
+    r.hidden = !!q && !(r.dataset.text ?? '').includes(q)
+    if (!r.hidden) shown++
+  })
+  return shown
+}
+
+/** The source rows' names and lines (mockups prefs.js › sourcesCtl). */
+export const SOURCE_ROW: Record<string, readonly [string, string]> = {
+  rest: ['api', 'rest · api.nostr.watch/v2'],
+  cvm: ['cvm', 'contextvm tools over nostr'],
+  nip66: ['nip-66', 'raw monitor events from relays'],
+}
+
+/** True when a pref differs from its default (the changed dot and the row's reset). */
+export const differs = (value: unknown, def: unknown) => JSON.stringify(value) !== JSON.stringify(def)
 
 /** Move an item one step up (-1) or down (+1); out-of-range moves return a copy unchanged. */
 export function moveItem<T>(list: readonly T[], index: number, dir: -1 | 1): T[] {

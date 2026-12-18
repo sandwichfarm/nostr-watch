@@ -77,7 +77,7 @@ jobs:
           AWS_DEFAULT_REGION: ${{ vars.DEPLOY_S3_REGION }}
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-          AWS_RETRY_MODE: adaptive
+          AWS_RETRY_MODE: standard
           AWS_MAX_ATTEMPTS: '8'
           BUCKET: ${{ secrets.DEPLOY_S3_BUCKET }}
         run: |

@@ -116,7 +116,8 @@ test('time: the tables re-render live when the style changes, with no reload', a
   // 1,000 or more in a table, so the time column carries the proof for both
   await store(page, { 'appearance.time': 'utc' })
   await page.goto('/monitors/')
-  const last = page.locator('table tbody tr').first().locator('td').nth(3)
+  // the use column is first, then monitor, state, reports every, last report
+  const last = page.locator('table tbody tr').first().locator('td').nth(4)
   await expect(last).toHaveText(/utc$/)
   await page.evaluate(() => (document.documentElement.dataset.time = 'relative'))
   await expect(last).toHaveText(/ago$|now$/)

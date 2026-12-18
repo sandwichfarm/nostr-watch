@@ -1,6 +1,6 @@
 ---
 import { monitorFill } from '../sources/monitors.ts'
-// Home (mockups home.html, js/pages/home.js): vitals, the live strip, top movers beside the monitors napplet, the
+// Home (mockups home.html, js/pages/home.js): vitals, the monitors napplet beside top movers, the live strip, the
 // section entries and the relay presets. Everything renders from the build snapshot; the live strip takes new
 // NIP-66 reports at idle (layouts/home-live.ts) and the napplet mounts when visible (napplets/mount.ts).
 import App from '../layouts/App.astro'
@@ -89,41 +89,44 @@ const ENTRIES: [Section, string, string, string][] = [
       { label: 'monitors', value: fmtN(counts.nostrwatch), unit: `of ${counts.announced} announced` },
     ]}
   />
-  <section
-    class="panel flush section"
-    data-reveal="2"
-    data-home-live
-    data-live={config.sources.nip66.relays.join(',')}
-    data-monitors={config.monitors.defaults.join(',')}
-    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
-    data-names={names}
-  >
-    <div class="panel-head">
-      <h2 class="px-label"><span class="live-text">● </span>live</h2>
-      <span class="muted">reports as monitors publish them</span>
-      <span class="end"
-        ><button type="button" class="btn ghost sm" aria-pressed="false" data-live-pause>pause</button></span
-      >
-    </div>
-    <div class="livefeed" aria-live="off">
-      {
-        feed.map((e) => (
-          <div class="ev" data-reveal="2" data-url={e.url} data-at={e.at}>
-            <span class="muted num">{clock(e.at)}</span>
-            <a class="ellipsis rc host" href={hrefOf(e.url)} style={tint(e.url)}>
-              {text(e.host, 200)}
-            </a>
-            <span class={`state ${e.state}`}>{e.state}</span>
-            <span class="num">{e.open != null ? `${fmtN(e.open)} ms` : '—'}</span>
-            <span class="muted ellipsis hide-sm">
-              {e.seenBy.length ? `seen by ${e.seenBy.join(', ')}` : ''}
-            </span>
-          </div>
-        ))
-      }
-    </div>
-  </section>
   <div class="grid-2 pair section">
+    <div class="panel napplet-panel" data-reveal="2">
+      <div class="panel-head">
+        <h2 class="px-label">monitors</h2>
+        <span
+          class="badge"
+          title="a NIP-5D napplet, sandboxed in a Kehto shell; the same build loads in any NIP-5D shell"
+          >napplet · nip-5d</span
+        >
+        <span class="muted"
+          ><span class="ok-text">{sched.on} on schedule</span> · <span class="warn-text"
+            >{sched.behind} behind</span
+          >{
+            sched.overdue > 0 && (
+              <>
+                {' · '}
+                <span class="bad-text">{sched.overdue} overdue</span>
+              </>
+            )
+          }</span
+        >
+        <span class="end row">
+          <a href="/monitors/">all →</a>
+        </span>
+      </div>
+      <div
+        class="napplet-host"
+        data-slot-mount="home"
+        data-initial="globe"
+        data-mode="cycle"
+        data-label="monitors"
+        data-chrome="off"
+        data-fill="on"
+        data-relays-list="hide"
+      >
+        <noscript><p class="muted note">the monitors map is a napplet and needs javascript.</p></noscript>
+      </div>
+    </div>
     <div class="panel fill" data-reveal="2">
       <div class="panel-head">
         <h2 class="px-label">top movers · 24h</h2>
@@ -164,44 +167,41 @@ const ENTRIES: [Section, string, string, string][] = [
         }
       </div>
     </div>
-    <div class="panel napplet-panel" data-reveal="2">
-      <div class="panel-head">
-        <h2 class="px-label">monitors</h2>
-        <span
-          class="badge"
-          title="a NIP-5D napplet, sandboxed in a Kehto shell; the same build loads in any NIP-5D shell"
-          >napplet · nip-5d</span
-        >
-        <span class="muted"
-          ><span class="ok-text">{sched.on} on schedule</span> · <span class="warn-text"
-            >{sched.behind} behind</span
-          >{
-            sched.overdue > 0 && (
-              <>
-                {' · '}
-                <span class="bad-text">{sched.overdue} overdue</span>
-              </>
-            )
-          }</span
-        >
-        <span class="end row">
-          <a href="/monitors/">all →</a>
-        </span>
-      </div>
-      <div
-        class="napplet-host"
-        data-slot-mount="home"
-        data-initial="globe"
-        data-mode="cycle"
-        data-label="monitors"
-        data-chrome="off"
-        data-fill="on"
-        data-relays-list="hide"
-      >
-        <noscript><p class="muted note">the monitors map is a napplet and needs javascript.</p></noscript>
-      </div>
-    </div>
   </div>
+  <section
+    class="panel flush section"
+    data-reveal="2"
+    data-home-live
+    data-live={config.sources.nip66.relays.join(',')}
+    data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
+    data-names={names}
+  >
+    <div class="panel-head">
+      <h2 class="px-label"><span class="live-text">● </span>live</h2>
+      <span class="muted">reports as monitors publish them</span>
+      <span class="end"
+        ><button type="button" class="btn ghost sm" aria-pressed="false" data-live-pause>pause</button></span
+      >
+    </div>
+    <div class="livefeed" aria-live="off">
+      {
+        feed.map((e) => (
+          <div class="ev" data-reveal="2" data-url={e.url} data-at={e.at}>
+            <span class="muted num">{clock(e.at)}</span>
+            <a class="ellipsis rc host" href={hrefOf(e.url)} style={tint(e.url)}>
+              {text(e.host, 200)}
+            </a>
+            <span class={`state ${e.state}`}>{e.state}</span>
+            <span class="num">{e.open != null ? `${fmtN(e.open)} ms` : '—'}</span>
+            <span class="muted ellipsis hide-sm">
+              {e.seenBy.length ? `seen by ${e.seenBy.join(', ')}` : ''}
+            </span>
+          </div>
+        ))
+      }
+    </div>
+  </section>
   <section class="section">
     <div class="entries">
       {

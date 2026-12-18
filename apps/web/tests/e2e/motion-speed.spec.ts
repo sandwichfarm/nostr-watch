@@ -11,6 +11,8 @@ type Timing = {
   exitRate: number
   enterRate: number
   ghostMs: number
+  /** how much of the exit timeline was still unplayed when the ghost was removed (0: it played to its end) */
+  exitLeft: number
   enterMs: number
   reloads: number
 }
@@ -31,6 +33,7 @@ function instrument() {
       const old = document.querySelector('main:not(.choreo-ghost)')
       const t0 = performance.now()
       let enter: any = null
+      let exit: any = null
       const tick = () => {
         const c = w.__nwChoreo
         const now = performance.now() - t0
@@ -39,9 +42,14 @@ function instrument() {
         if (ex && !st.exitS) {
           st.exitS = ex.duration() / Math.abs(ex.timeScale() || 1)
           st.exitRate = Math.abs(ex.timeScale())
+          exit = ex
         }
         if (ghost && !st.ghostAt) st.ghostAt = now
-        if (!ghost && st.ghostAt && !st.ghostGone) st.ghostGone = now
+        if (!ghost && st.ghostAt && !st.ghostGone) {
+          st.ghostGone = now
+          // a mirrored exit plays in reverse, down to 0
+          st.exitLeft = exit.data === 'mirror' ? exit.time() : exit.duration() - exit.time()
+        }
         const main = document.querySelector('main:not(.choreo-ghost)')
         const en = c?.current?.()
         if (main && main !== old && en && !en.paused() && !enter) {
@@ -101,6 +109,7 @@ async function measure(page: Page, path: string): Promise<Timing> {
     exitRate: s.exitRate,
     enterRate: s.enterRate,
     ghostMs: s.ghostGone - s.ghostAt,
+    exitLeft: s.exitLeft,
     enterMs: s.enterEnd - s.enterAt,
     reloads,
   }
@@ -136,8 +145,9 @@ test.describe('animation speed (qol #15)', () => {
     expect(fastest.enterMs).toBeLessThan(normal.enterMs)
     expect(slowest.enterMs).toBeGreaterThan(normal.enterMs * 1.3)
     expect(slowest.ghostMs).toBeGreaterThan(normal.ghostMs)
-    // a slow exit is never cut short by the ghost's hard cap
-    expect(slowest.ghostMs / 1000).toBeGreaterThan(slowest.exitS * 0.9)
+    // a slow exit is never cut short by the ghost's hard cap (read off the timeline: the ghost's time on screen is
+    // sampled per frame, so one long frame on a slow runner makes a complete exit look short)
+    expect(slowest.exitLeft).toBeCloseTo(0, 3)
   })
 
   test('a change in preferences applies to the next navigation, without a reload', async ({ page }) => {

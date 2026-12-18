@@ -34,7 +34,7 @@ test('the live strip shows the snapshot’s newest reports, takes each new repor
   // layout boxes (offsets, which the enter animation's transforms don't touch): the strip and the row below it
   const layout = () =>
     page.evaluate(() =>
-      ['[data-home-live]', '.grid-2.pair'].map((sel) => {
+      ['[data-home-live]', 'main .entries'].map((sel) => {
         const el = document.querySelector<HTMLElement>(sel)!
         return [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]
       }),

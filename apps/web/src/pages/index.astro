@@ -32,8 +32,9 @@ const snap = getSnapshot()
 const n = snap.network
 const at = snap.meta.snapshotAt
 const description = `Live nostr relay monitoring: ${n.online} of ${n.relays} relays online, measured by ${n.monitors} NIP-66 monitors.`
-const counts = homeCounts(snap)
-const sched = scheduleCounts(snap, at)
+const inUse = new Set(config.monitors.defaults)
+const counts = homeCounts(snap, inUse)
+const sched = scheduleCounts(snap, at, inUse, config.nip66.freshnessMultiplier)
 const feed = recentReports(snap, 6)
 const offline = offlineRelays(snap, 4)
 const names = JSON.stringify(Object.fromEntries([...monitorNames(snap)].map(([k, v]) => [k, text(v, 60)])))
@@ -90,6 +91,7 @@ const ENTRIES: [Section, string, string, string][] = [
   />
   <section
     class="panel flush section"
+    data-reveal="2"
     data-home-live
     data-live={config.sources.nip66.relays.join(',')}
     data-monitors={config.monitors.defaults.join(',')}
@@ -106,7 +108,7 @@ const ENTRIES: [Section, string, string, string][] = [
     <div class="livefeed" aria-live="off">
       {
         feed.map((e) => (
-          <div class="ev" data-url={e.url} data-at={e.at}>
+          <div class="ev" data-reveal="2" data-url={e.url} data-at={e.at}>
             <span class="muted num">{clock(e.at)}</span>
             <a class="ellipsis rc host" href={hrefOf(e.url)} style={tint(e.url)}>
               {text(e.host, 200)}
@@ -122,7 +124,7 @@ const ENTRIES: [Section, string, string, string][] = [
     </div>
   </section>
   <div class="grid-2 pair section">
-    <div class="panel fill">
+    <div class="panel fill" data-reveal="2">
       <div class="panel-head">
         <h2 class="px-label">top movers · 24h</h2>
         <span class="end" title={moversFrom} data-provenance={prov.history?.source ?? 'none'}>open rtt</span>
@@ -162,7 +164,7 @@ const ENTRIES: [Section, string, string, string][] = [
         }
       </div>
     </div>
-    <div class="panel napplet-panel">
+    <div class="panel napplet-panel" data-reveal="2">
       <div class="panel-head">
         <h2 class="px-label">monitors</h2>
         <span
@@ -183,27 +185,17 @@ const ENTRIES: [Section, string, string, string][] = [
           }</span
         >
         <span class="end row">
-          <span class="seg-ctl xs" role="group" aria-label="monitor napplet" id="home-napplet-switch">
-            <button type="button" aria-pressed="true" title="monitor-map napplet" data-napplet="monitor-map"
-              >map</button
-            ><button
-              type="button"
-              aria-pressed="false"
-              title="monitor-globe napplet"
-              data-napplet="monitor-globe">globe</button
-            >
-          </span>
           <a href="/monitors/">all →</a>
         </span>
       </div>
       <div
         class="napplet-host"
         data-slot-mount="home"
-        data-initial="monitor-map"
+        data-initial="flat"
         data-label="monitors"
         data-chrome="off"
         data-fill="on"
-        data-switch="home-napplet-switch"
+        data-relays-list="hide"
       >
         <noscript><p class="muted note">the monitors map is a napplet and needs javascript.</p></noscript>
       </div>
@@ -213,7 +205,7 @@ const ENTRIES: [Section, string, string, string][] = [
     <div class="entries">
       {
         ENTRIES.map(([k, label, href, sub]) => (
-          <a class="entry" href={href}>
+          <a class="entry" href={href} data-reveal="2">
             <Glyph rows={sectionGrid(k)} scale={2} class={`sec-${k}`} />
             <span>
               <span class="px-h2 entry-title">{label}</span>
@@ -225,7 +217,7 @@ const ENTRIES: [Section, string, string, string][] = [
         ))
       }
     </div>
-    <div class="preset-block">
+    <div class="preset-block" data-reveal="2">
       <span class="px-label">relay presets</span>
       <div class="chips">
         {

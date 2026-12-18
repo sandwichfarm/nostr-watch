@@ -37,6 +37,9 @@ export function lazyOnly(dist) {
     { name: 'sqlite-wasm', files: byName(/^sqlite3|sqlite\.worker/) },
     { name: 'workers (auditor, schemata, storage)', files: byName(/\.worker-/) },
     { name: 'Kehto host', files: kehto },
+    // the loading graphic between pages: fetched only when a navigation is late (motion/loader)
+    { name: 'loading graphic (three.js)', files: byName(/^loader-gl\./) },
+    { name: 'loading graphic scenes', files: byName(/^loader-(hairlines|fluid|minimal)\./) },
   ]
 }
 

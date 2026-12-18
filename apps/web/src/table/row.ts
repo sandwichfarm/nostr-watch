@@ -29,6 +29,43 @@ export type RelayRow = {
       8 hex], so the state can be re-judged in the browser with the visitor's freshness multiplier
       (domain/freshness.ts) and live reports can replace a monitor's entry */
   reports?: Report[] | null
+  /** the extra columns (table/fields.ts › groups): absent when no source has them */
+  contact?: string | null
+  country?: string | null
+  isp?: string | null
+  asn?: string | null
+  rttDelta24h?: number | null
+  /** how many monitors have ever reported the relay (current or not), and the newest report's monitor */
+  reportsN?: number | null
+  monitor?: string | null
+  info?: RowInfo | null
+}
+
+export const LIMIT_KEYS = [
+  'subs',
+  'filters',
+  'limit',
+  'subid',
+  'tags',
+  'content',
+  'message',
+  'pow',
+  'lower',
+  'upper',
+] as const
+export type LimitKey = (typeof LIMIT_KEYS)[number]
+export const FEE_KEYS = ['admission', 'subscription', 'publication'] as const
+/** NIP-11 details (the snapshot's relay `info`): structural copy, table/ stays independent of snapshot/ */
+export type RowInfo = {
+  nip11: boolean
+  errors?: number
+  icon?: boolean
+  banner?: boolean
+  retention?: boolean
+  opValid?: boolean
+  limits?: Partial<Record<LimitKey, number>>
+  fees?: Partial<Record<(typeof FEE_KEYS)[number], string>>
+  geohash?: string
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -37,6 +74,42 @@ const geoOf = (v: unknown): [number, number] | null =>
   Array.isArray(v) && v.length === 2 && Math.abs(num(v[0]) ?? 99) <= 90 && Math.abs(num(v[1]) ?? 999) <= 180
     ? [v[0] as number, v[1] as number]
     : null
+const bool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined)
+const count = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER ? v : undefined
+function infoOf(v: unknown): RowInfo | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  const out: RowInfo = { nip11: o.nip11 === true }
+  const errors = count(o.errors)
+  if (errors !== undefined) out.errors = errors
+  for (const k of ['icon', 'banner', 'retention', 'opValid'] as const) {
+    const b = bool(o[k])
+    if (b !== undefined) out[k] = b
+  }
+  const lim = o.limits && typeof o.limits === 'object' ? (o.limits as Record<string, unknown>) : null
+  if (lim) {
+    const limits: Partial<Record<LimitKey, number>> = {}
+    for (const k of LIMIT_KEYS) {
+      const n = count(lim[k])
+      if (n !== undefined) limits[k] = n
+    }
+    out.limits = limits
+  }
+  const fees = o.fees && typeof o.fees === 'object' ? (o.fees as Record<string, unknown>) : null
+  if (fees) {
+    const f: Partial<Record<(typeof FEE_KEYS)[number], string>> = {}
+    for (const k of FEE_KEYS) {
+      const x = str(fees[k], 40)
+      if (x) f[k] = x
+    }
+    out.fees = f
+  }
+  const gh = str(o.geohash, 12)
+  if (gh && /^[0-9b-hjkmnp-z]+$/.test(gh)) out.geohash = gh
+  return out
+}
+
 const STATES: RelayState[] = ['online', 'stale', 'offline']
 
 const networkOf = (host: string) =>
@@ -91,6 +164,14 @@ export function toRow(raw: unknown): RelayRow | null {
     uptimeDays: Array.isArray(o.uptimeDays)
       ? o.uptimeDays.slice(0, 30).map((d) => (typeof d === 'number' && d >= 0 && d <= 1 ? d : null))
       : null,
+    contact: str(o.contact, 120),
+    country: str(o.country, 64),
+    isp: str(o.isp, 120),
+    asn: str(o.asn, 32),
+    rttDelta24h: num(o.rttDelta24h),
+    reportsN: count(o.reportsN) ?? null,
+    monitor: str(o.monitor, 64),
+    info: infoOf(o.info),
     reports: Array.isArray(o.reports)
       ? o.reports
           .slice(0, 64)
@@ -132,7 +213,10 @@ export function rejudge(
   let changed = false
   const out = rows.map((r) => {
     if (!r.reports?.length) return r
-    const reports = only?.size ? r.reports.filter((x) => only.has(x[2])) : r.reports
+    // a relay none of the chosen monitors reports (e.g. a tor relay when no chosen monitor checks tor) is judged on
+    // all its reports: the choice has no opinion about it, and judging it on none would turn it offline
+    const chosen = only?.size ? r.reports.filter((x) => only.has(x[2])) : r.reports
+    const reports = chosen.length ? chosen : r.reports
     const { state, seenBy } = judgeReports(reports, multiplier, typeof at === 'number' ? at : at(r))
     if (state === r.state && seenBy === r.seenBy) return r
     changed = true

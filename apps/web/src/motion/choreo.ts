@@ -4,6 +4,7 @@
 // construction (audit() lists any orphan). Exits are the enter built on the old page, played in reverse at 1.8×.
 import type { Gsap } from './gsap'
 import { CLEAR, EASE, ORDER, PRIM, ROLES, TIME, type Dir, type Role, type Vars } from './tokens'
+import { rateOf } from './speed'
 
 type Timeline = ReturnType<Gsap['timeline']>
 export type Geometry = {
@@ -23,26 +24,40 @@ export const domGeometry: Geometry = {
       parseFloat(cs.borderTopWidth) > 0 ||
       parseFloat(cs.borderLeftWidth) > 0 ||
       (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') ||
-      cs.backgroundImage !== 'none'
+      (cs.backgroundImage !== 'none' && !el.matches('td, .card, .ev'))
     )
   },
 }
 
 const SKIP = 'script, style, template, .choreo-ghost, [data-persist]'
 
+/** numeric phases (mockups' `data-reveal="0|1|2|3|4"`): the role a phase stands for when no selector applies */
+const PHASE_ROLE: Record<string, Role> = { 0: 'title', 1: 'toolbar', 2: 'card', 3: 'chart', 4: 'card' }
+
+/** mockups js/choreo.js › roleOf: an explicit role, else inferred from the element, else its phase's role */
 export function roleOf(el: Element): Role {
   const d = (el as HTMLElement).dataset?.reveal
   if (d && (ROLES as readonly string[]).includes(d)) return d as Role
   if (el.matches('tr')) return 'row'
-  if (el.matches('thead, .panel-head')) return 'head'
-  if (el.matches('h1, .page-head')) return 'title'
+  if (el.matches('thead, .panel-head, .section-head, .spec-head')) return 'head'
+  if (el.matches('h1, .px-h1, .page-head')) return 'title'
   if (el.matches('.crumb, nav[aria-label="breadcrumb"]')) return 'crumb'
-  if (el.matches('hr, .rule')) return 'rule'
+  if (el.matches('.rule, hr')) return 'rule'
   if (el.matches('[data-cells]')) return 'board'
-  if (el.matches('svg, canvas, .map, .chart, .napplet-slot, iframe')) return 'chart'
-  if (el.matches('.toolbar, .chips, .preset-bar, [role="toolbar"], [role="tablist"]')) return 'toolbar'
+  if (
+    el.matches(
+      'svg, canvas, iframe, .map, .globe-wrap, .chart, .napplet-slot, .napplet-host, .napplet-pane, .share, .hist',
+    )
+  )
+    return 'chart'
+  if (
+    el.matches(
+      '.app-head, .app-row, .toolbar, .chips, .preset-bar, .seg-ctl, .try, .preset-block, .statline, [role="toolbar"], [role="tablist"]',
+    )
+  )
+    return 'toolbar'
   if (el.matches('.vitals, .tile')) return 'number'
-  return 'card'
+  return (d && PHASE_ROLE[d]) || 'card'
 }
 
 /** Every visible block under root: tagged ones, plus auto-tagged untagged ones (exhaustive). */
@@ -82,10 +97,23 @@ export function units(root: Element, geo: Geometry = domGeometry): HTMLElement[]
 export type Group = { role: Role; els: HTMLElement[] }
 export function groupsOf(list: HTMLElement[], geo: Geometry = domGeometry): Group[] {
   const m = new Map<number, Group>()
+  const keyOf = new Map<HTMLElement, number>()
+  for (const el of list)
+    keyOf.set(el, el.dataset.revealOrder != null ? Number(el.dataset.revealOrder) : ORDER[roleOf(el)])
+  // a block that holds other blocks (a table frame and its rows) arrives no later than the first of them:
+  // otherwise it would keep them hidden and then reveal them all at once, as one block
+  for (let pass = 0, changed = true; changed && pass < 4; pass++) {
+    changed = false
+    for (const el of list)
+      for (const inner of list) {
+        if (inner === el || keyOf.get(inner)! >= keyOf.get(el)! || !el.contains(inner)) continue
+        keyOf.set(el, keyOf.get(inner)!)
+        changed = true
+      }
+  }
   for (const el of list) {
-    const role = roleOf(el)
-    const key = el.dataset.revealOrder != null ? Number(el.dataset.revealOrder) : ORDER[role]
-    if (!m.has(key)) m.set(key, { role, els: [] })
+    const key = keyOf.get(el)!
+    if (!m.has(key)) m.set(key, { role: roleOf(el), els: [] })
     m.get(key)!.els.push(el)
   }
   const reading = (a: Element, b: Element) => {
@@ -309,6 +337,8 @@ type Opts = {
   keep?: Element | null
   origin?: Pt | null
   band?: Element | null
+  /** the speed preference's duration multiplier (speed.ts): the timeline's time scale is its inverse */
+  speed?: number
 }
 
 function visibleUnits(root: Element, geo: Geometry, keep?: Element | null) {
@@ -322,12 +352,57 @@ function visibleUnits(root: Element, geo: Geometry, keep?: Element | null) {
 export function enterTimeline(
   G: Gsap,
   root: Element,
-  { dir = 'lateral', concept = 'cascade', geo = domGeometry, origin }: Opts = {},
+  { dir = 'lateral', concept = 'cascade', geo = domGeometry, origin, speed = 1 }: Opts = {},
 ): Timeline {
   const tl = G.timeline({ paused: true })
   const def = CONCEPTS[concept] ?? CONCEPTS.cascade
   def.enter?.(tl, groupsOf(visibleUnits(root, geo), geo), { dir, origin, geo })
+  if (def.enter) extras(tl, root, Math.min(0.3, tl.duration() * 0.5), geo)
+  if (speed !== 1) tl.timeScale(rateOf(speed))
   return tl
+}
+
+/**
+ * The data-driven tail of an enter (mockups js/motion.js › reveal): sparkline traces draw and board cells light,
+ * starting at 70% of `at`. Only what is on screen; their blocks are already in the chain.
+ */
+export function extras(tl: Timeline, root: Element, at: number, geo: Geometry = domGeometry): void {
+  const vp = geo.viewport()
+  const vis = (el: Element) => {
+    const r = geo.rect(el)
+    return r.bottom > 0 && r.top < vp.h
+  }
+  for (const p of Array.from(root.querySelectorAll<SVGPathElement>('path.trace')).filter(vis)) {
+    const len = typeof p.getTotalLength === 'function' ? p.getTotalLength() || 300 : 300
+    tl.fromTo(
+      p,
+      { strokeDasharray: len, strokeDashoffset: len },
+      {
+        strokeDashoffset: 0,
+        duration: 0.6,
+        ease: 'power2.out',
+        clearProps: 'strokeDasharray,strokeDashoffset',
+        data: { role: 'trace' },
+      },
+      at * 0.7,
+    )
+  }
+  for (const wrap of Array.from(root.querySelectorAll('[data-cells]')).filter(vis)) {
+    const cells = Array.from(wrap.children)
+    if (!cells.length) continue
+    tl.from(
+      cells,
+      {
+        opacity: 0,
+        duration: 0.01,
+        stagger: { each: Math.min(0.012, 0.3 / cells.length) },
+        ease: 'steps(1)',
+        clearProps: 'opacity',
+        data: { role: 'cells' },
+      },
+      at * 0.7,
+    )
+  }
 }
 
 /**
@@ -338,23 +413,25 @@ export function enterTimeline(
 export function exitTimeline(
   G: Gsap,
   root: Element,
-  { dir = 'lateral', concept = 'cascade', geo = domGeometry, keep, origin, band }: Opts = {},
+  { dir = 'lateral', concept = 'cascade', geo = domGeometry, keep, origin, band, speed = 1 }: Opts = {},
 ): Timeline {
   const tl = G.timeline({ paused: true })
   const def = CONCEPTS[concept] ?? CONCEPTS.cascade
   const list = visibleUnits(root, geo, keep)
   if (def.exit) {
     def.exit(tl, list, { dir, origin, geo, band })
+    if (speed !== 1) tl.timeScale(rateOf(speed))
     return tl
   }
   def.enter?.(tl, groupsOf(list, geo), { dir, origin, geo })
-  tl.progress(1).timeScale(TIME.exitScale)
+  tl.progress(1).timeScale(TIME.exitScale * rateOf(speed))
   tl.data = 'mirror'
   return tl
 }
 /** a mirrored exit is played in reverse; an explicit one forward */
 export const isMirror = (tl: Timeline) => tl.data === 'mirror'
-export const exitSeconds = (tl: Timeline) => tl.duration() / tl.timeScale()
+/** real seconds of an exit; GSAP reports a reversed timeline's time scale as negative */
+export const exitSeconds = (tl: Timeline) => tl.duration() / Math.abs(tl.timeScale() || 1)
 
 /** Orphans: visible text/painted elements at t=0 of an enter that no tween controls (e2e uses this). */
 export function audit(root: Element, tl: Timeline, geo: Geometry = domGeometry) {

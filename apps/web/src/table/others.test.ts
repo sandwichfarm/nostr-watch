@@ -122,6 +122,19 @@ describe('operators spec', () => {
     expect(spec.fields.operator!.get(rows[1]!)).toBe(pk('d'))
     expect(spec.path(rows[0]!)).toBe('/operators/npub1c/')
   })
+  it('shows a base nip-05 (_@domain) as the domain, and searches the claim', () => {
+    const rows = spec.toRows([
+      { pubkey: pk('c'), path: '/operators/npub1c/', name: 'c', nip05: '_@example.com', relays: [] },
+      { pubkey: pk('d'), path: '/operators/npub1d/', name: 'd', nip05: 'dan@example.org', relays: [] },
+      { pubkey: pk('e'), path: '/operators/npub1e/', name: 'e', relays: [] },
+    ])
+    expect(rows.map((r) => spec.cell(r, 'nip05'))).toEqual(['example.com', 'dan@example.org', ''])
+    expect(
+      createEngine(rows, spec.fields, spec.text)
+        .run({ search: '_@example' })
+        .map((r) => r.name),
+    ).toEqual(['c'])
+  })
 })
 
 describe('operators rows', () => {
@@ -210,7 +223,7 @@ describe('namespaced presets', () => {
     const s = mem()
     const rf = relayFields()
     const rel = createPresets(s, rf, ['host', 'state'])
-    rel.saveFilter('mine', { mode: 'and', items: [{ f: 'state', op: 'in', v: ['online'] }] })
+    rel.saveFilter('mine', { mode: 'and', items: [{ f: 'state', op: 'in', v: ['online', 'stale'] }] })
     const m = monitorsSpec()
     const mp = createPresets(s, m.fields, ['monitor', 'seen'], {
       ns: 'monitors',
@@ -246,13 +259,13 @@ describe('namespaced presets', () => {
 
 describe('sanitizePresetsDoc', () => {
   it('dedupes ids within a section and against built-ins', () => {
-    const f = { mode: 'and', items: [] }
+    const f = (v: number) => ({ mode: 'and', items: [{ f: 'open', op: 'lt', v }] })
     const out = sanitizePresetsDoc({
       v: 1,
       filters: [
-        { id: 'online', name: 'a', filter: f },
-        { id: 'x', name: 'b', filter: f },
-        { id: 'x', name: 'c', filter: f },
+        { id: 'online', name: 'a', filter: f(1) },
+        { id: 'x', name: 'b', filter: f(2) },
+        { id: 'x', name: 'c', filter: f(3) },
       ],
       columns: [{ id: 'default', name: 'd', cols: ['host'] }],
     })!
@@ -264,8 +277,14 @@ describe('sanitizePresetsDoc', () => {
     const out = sanitizePresetsDoc({
       v: 1,
       filters: [
-        { id: 'ok', name: 'ok', filter: { mode: 'and', items: [{ f: 'state', op: 'in', v: ['online'] }] } },
+        { id: 'ok', name: 'ok', filter: { mode: 'and', items: [{ f: 'state', op: 'in', v: ['offline'] }] } },
         { id: 'bad', name: 'bad', filter: { mode: 'and', items: [{ f: 'nope', op: 'in', v: [] }] } },
+        // same content as "ok" with its values reordered: a duplicate, dropped
+        {
+          id: 'ok2',
+          name: 'ok2',
+          filter: { mode: 'and', items: [{ f: 'state', op: 'in', v: [' Offline '] }] },
+        },
         { id: 'x', name: 'x', filter: 'junk' },
       ],
       columns: [
@@ -280,8 +299,8 @@ describe('sanitizePresetsDoc', () => {
         hacker: { filters: [{ id: 'h', filter: { mode: 'and', items: [] } }] },
       },
     })!
-    expect(out.filters.map((p) => p.id)).toEqual(['ok', 'bad'])
-    expect(out.filters[1]!.filter.items).toEqual([])
+    // "bad" loses its unknown field and becomes the empty filter: the built-in "all", so it is dropped too
+    expect(out.filters.map((p) => p.id)).toEqual(['ok'])
     expect(out.columns).toEqual([{ id: 'c', name: 'c', cols: ['host'] }])
     expect(Object.keys(out.tables)).toEqual(['monitors'])
     expect(sanitizePresetsDoc(null)).toBeUndefined()

@@ -27,6 +27,12 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
   const opNames = new Map(snap.operators.map((o) => [o.pubkey, o.name]))
   const opLabel = (pk: string | null) => (pk ? operatorLabel(pk, opNames.get(pk)) : null)
   const monFreq = new Map(snap.monitors.map((m) => [m.pubkey, m.frequency]))
+  const monName = new Map(snap.monitors.map((m) => [m.pubkey, m.name ?? `${m.pubkey.slice(0, 8)}…`]))
+  /** the monitor that filed the newest report */
+  const lastMonitor = (os: Snapshot['relays'][number]['observations']) => {
+    const o = os.reduce<(typeof os)[number] | null>((a, b) => (!a || b.at > a.at ? b : a), null)
+    return o ? (monName.get(o.monitor) ?? `${o.monitor.slice(0, 8)}…`) : null
+  }
   const pages: AgentPage[] = [
     {
       path: '/',
@@ -61,6 +67,15 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
             operator: opLabel(r.operator),
             uptime30d: r.uptime30d ?? null,
             uptimeDays: r.uptimeDays ?? null,
+            // the extra columns (table/fields.ts): sparse, so relays without a value cost nothing
+            ...(r.contact ? { contact: r.contact } : {}),
+            ...(r.country ? { country: r.country } : {}),
+            ...(r.isp ? { isp: r.isp } : {}),
+            ...(r.asn ? { asn: r.asn } : {}),
+            ...(r.rttDelta24h != null ? { rttDelta24h: r.rttDelta24h } : {}),
+            reportsN: r.observations.length,
+            ...(r.observations.length ? { monitor: lastMonitor(r.observations) } : {}),
+            ...(r.info ? { info: r.info } : {}),
             // NIP-66 snapshots only: what the browser needs to re-judge freshness with the visitor's multiplier
             ...(snap.meta.mode === 'nip66' || snap.meta.source === 'fixture'
               ? {

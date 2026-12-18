@@ -2,6 +2,10 @@
 // country lines, an atmosphere glow, fading report points, monitor beacons,
 // and projectiles on great-circle arcs. Everything is drawn from bundled
 // geometry; nothing is fetched.
+//
+// Geometry is kept as [longitude, latitude, radius] and put in space by the
+// vertex shader (kit/globe/unroll.ts), so the globe and the flat map are the
+// same lines, points and arcs, and one uniform unrolls the one into the other.
 
 import {
   AdditiveBlending,
@@ -9,13 +13,13 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  DoubleSide,
   Group,
-  Line,
-  LineBasicMaterial,
   LineSegments,
+  LinearSRGBColorSpace,
   Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
+  PlaneGeometry,
   Points,
   Scene,
   ShaderMaterial,
@@ -25,7 +29,9 @@ import {
 } from 'three';
 import { WORLD_LINES, type LonLat } from '../geo.ts';
 import { colours, onColours, type Colours } from '../theme.ts';
-import { age, arcPoints, DEFAULT_GLOBE, pulseAt, reducedMotion, surfacePath, toVector, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
+import { age, arcPoints, DEFAULT_GLOBE, nearest, pulseAt, reducedMotion, surfacePath, type Beacon, type Globe, type GlobeParams, type GlobePoint, type Projectile, type Ring } from './model.ts';
+import { placeOf, smoothstep, toPlace, turn, unroll, UNROLL_GLSL, type Vec3 } from './unroll.ts';
+import { ViewControl } from './view.ts';
 
 const POINTS_VERTEX = /* glsl */ `
   attribute float size;
@@ -34,10 +40,11 @@ const POINTS_VERTEX = /* glsl */ `
   varying float vAlpha;
   varying vec3 vTint;
   uniform float pixelRatio;
+  ${UNROLL_GLSL}
   void main() {
     vAlpha = alpha;
     vTint = tint;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vec4 mv = modelViewMatrix * vec4(unroll(vec3(turn(position.x - centre), position.yz)), 1.0);
     gl_PointSize = size * pixelRatio;
     gl_Position = projectionMatrix * mv;
   }
@@ -62,6 +69,41 @@ const RING_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(vTint, ring * vAlpha);
   }
 `;
+// a line's longitude is taken from its segment's anchor, so a segment over the seam is not drawn across the map
+const LINE_VERTEX = /* glsl */ `
+  attribute float anchor;
+  varying float vLon;
+  ${UNROLL_GLSL}
+  void main() {
+    vLon = turn(anchor - centre) + turn(position.x - anchor);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(unroll(vec3(vLon, position.yz)), 1.0);
+  }
+`;
+const LINE_FRAGMENT = /* glsl */ `
+  uniform vec3 color;
+  uniform float opacity;
+  uniform float flatness;
+  varying float vLon;
+  void main() {
+    if (flatness > 0.001 && abs(vLon) > 3.141592653589793) discard;
+    gl_FragColor = vec4(color, opacity);
+    #include <colorspace_fragment>
+  }
+`;
+// the surface itself: its longitudes are already from the centre
+const SURFACE_VERTEX = /* glsl */ `
+  ${UNROLL_GLSL}
+  void main() {
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(unroll(position), 1.0);
+  }
+`;
+const SURFACE_FRAGMENT = /* glsl */ `
+  uniform vec3 color;
+  void main() {
+    gl_FragColor = vec4(color, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
 const GLOW_VERTEX = /* glsl */ `
   varying vec3 vNormal;
   void main() {
@@ -81,11 +123,66 @@ const GLOW_FRAGMENT = /* glsl */ `
   }
 `;
 
+// the same halo around the flat map: 1 at its edge, gone `reach` away
+const EDGE_VERTEX = /* glsl */ `
+  varying vec2 vAt;
+  void main() {
+    vAt = position.xy;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const EDGE_FRAGMENT = /* glsl */ `
+  uniform vec3 tint;
+  uniform float strength;
+  uniform float reach;
+  varying vec2 vAt;
+  void main() {
+    float d = length(max(abs(vAt) - vec2(3.141592653589793, 1.5707963267948966), 0.0)) / reach;
+    // only outside the edge: the sheet still curves away behind this plane while it flattens
+    if (d <= 0.0) discard;
+    gl_FragColor = vec4(tint, pow(clamp(1.0 - d, 0.0, 1.0), 2.2) * 0.36 * strength);
+  }
+`;
+
 const R = 1;
 const MAX_POINTS = 6000;
+/** The halo's width around the flat map, in globe radii. */
+const EDGE_REACH = 0.42;
+const FOV = 32;
+const HALF_FOV = Math.tan((FOV / 2) * (Math.PI / 180));
 
-function v3([x, y, z]: [number, number, number], r = R): Vector3 {
-  return new Vector3(x * r, y * r, z * r);
+interface Uniforms {
+  flatness: { value: number };
+  centre: { value: number };
+}
+
+/** Line segments through `lines` of [lon, lat, radius] (radians). */
+function segments(lines: Iterable<readonly Vec3[]>): BufferGeometry {
+  const at: number[] = [];
+  const anchors: number[] = [];
+  for (const line of lines) {
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]];
+      at.push(...a, ...b);
+      const anchor = a[0] + turn(b[0] - a[0]) / 2;
+      anchors.push(anchor, anchor);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+  geometry.setAttribute('anchor', new BufferAttribute(new Float32Array(anchors), 1));
+  return geometry;
+}
+
+function lineMaterial(shared: Uniforms, opacity: number): ShaderMaterial {
+  return new ShaderMaterial({ vertexShader: LINE_VERTEX, fragmentShader: LINE_FRAGMENT, uniforms: { ...shared, color: { value: new Color() }, opacity: { value: opacity } }, transparent: true, depthWrite: false });
+}
+
+function linesOf(geometry: BufferGeometry, material: ShaderMaterial): LineSegments<BufferGeometry, ShaderMaterial> {
+  const lines = new LineSegments(geometry, material);
+  // its bounds are in longitude and latitude, not in space
+  lines.frustumCulled = false;
+  return lines;
 }
 
 /** `a` mixed toward `b` by `t`, in sRGB (3- or 6-digit hex). */
@@ -116,7 +213,7 @@ class PointLayer {
   private alphas = new Float32Array(MAX_POINTS);
   private tints = new Float32Array(MAX_POINTS * 3);
 
-  constructor(fragment: string, pixelRatio: number, additive = false) {
+  constructor(fragment: string, pixelRatio: number, shared: Uniforms, additive = false) {
     this.geometry.setAttribute('position', new BufferAttribute(this.positions, 3));
     this.geometry.setAttribute('size', new BufferAttribute(this.sizes, 1));
     this.geometry.setAttribute('alpha', new BufferAttribute(this.alphas, 1));
@@ -125,7 +222,7 @@ class PointLayer {
     const material = new ShaderMaterial({
       vertexShader: POINTS_VERTEX,
       fragmentShader: fragment,
-      uniforms: { pixelRatio: { value: pixelRatio } },
+      uniforms: { ...shared, pixelRatio: { value: pixelRatio } },
       transparent: true,
       depthWrite: false,
       blending: additive ? AdditiveBlending : undefined,
@@ -153,42 +250,39 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   const pixelRatio = Math.min(2, globalThis.devicePixelRatio || 1);
   renderer.setPixelRatio(pixelRatio);
-  renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab';
   renderer.domElement.dataset.testid = 'globe';
   renderer.domElement.dataset.renderer = 'webgl';
   container.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(32, 1, 0.1, 100);
-  let distance = 4.2;
-  camera.position.set(0, 0, distance);
+  const camera = new PerspectiveCamera(FOV, 1, 0.2, 200);
+  const canvas = renderer.domElement;
+  const shared: Uniforms = { flatness: { value: 0 }, centre: { value: 0 } };
 
+  /** Everything on the surface: tilted as a globe, moved up and down as a map. */
   const earth = new Group();
-  earth.rotation.x = 0.38;
   scene.add(earth);
-  const spin = new Group();
-  earth.add(spin);
 
-  const sphereMaterial = new MeshBasicMaterial({ color: 0x000000 });
-  spin.add(new Mesh(new SphereGeometry(R * 0.998, 64, 48), sphereMaterial));
+  const surface = new PlaneGeometry(Math.PI * 2, Math.PI, 128, 64);
+  const grid = surface.getAttribute('position') as BufferAttribute;
+  for (let i = 0; i < grid.count; i++) grid.setZ(i, R * 0.998);
+  const sphereMaterial = new ShaderMaterial({ vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, uniforms: { ...shared, color: { value: new Color() } }, side: DoubleSide });
+  const sphere = new Mesh(surface, sphereMaterial);
+  sphere.frustumCulled = false;
+  earth.add(sphere);
 
-  // graticule every 15°
-  const mesh: number[] = [];
-  for (let lon = -180; lon < 180; lon += 15) for (let lat = -90; lat < 90; lat += 5) mesh.push(...toVector([lon, lat]), ...toVector([lon, lat + 5]));
-  for (let lat = -75; lat <= 75; lat += 15) for (let lon = -180; lon < 180; lon += 5) mesh.push(...toVector([lon, lat]), ...toVector([lon + 5, lat]));
-  const meshGeometry = new BufferGeometry();
-  meshGeometry.setAttribute('position', new BufferAttribute(new Float32Array(mesh.map((x) => x * 1.001)), 3));
-  const meshMaterial = new LineBasicMaterial({ transparent: true, opacity: 0.16 });
-  const meshLines = new LineSegments(meshGeometry, meshMaterial);
-  spin.add(meshLines);
+  // graticule every 15°; the parallels at the poles are points on the globe and the map's upper and lower edges
+  const mesh: Vec3[][] = [];
+  const along = (from: number, to: number) => Array.from({ length: (to - from) / 5 + 1 }, (_, i) => from + i * 5);
+  for (let lon = -180; lon < 180; lon += 15) mesh.push(along(-90, 90).map((lat) => placeOf([lon, lat], 1.001)));
+  for (let lat = -90; lat <= 90; lat += 15) mesh.push(along(-180, 180).map((lon) => placeOf([lon, lat], 1.001)));
+  const meshMaterial = lineMaterial(shared, 0.16);
+  const meshLines = linesOf(segments(mesh), meshMaterial);
+  earth.add(meshLines);
 
-  const borders: number[] = [];
-  for (const line of WORLD_LINES) for (let i = 1; i < line.length; i++) borders.push(...toVector(line[i - 1] as LonLat), ...toVector(line[i] as LonLat));
-  const bordersGeometry = new BufferGeometry();
-  bordersGeometry.setAttribute('position', new BufferAttribute(new Float32Array(borders.map((x) => x * 1.002)), 3));
-  const bordersMaterial = new LineBasicMaterial({ transparent: true, opacity: 0.75 });
-  const borderLines = new LineSegments(bordersGeometry, bordersMaterial);
-  spin.add(borderLines);
+  const bordersMaterial = lineMaterial(shared, 0.75);
+  const borderLines = linesOf(segments(WORLD_LINES.map((line) => line.map((at) => placeOf(at, 1.002)))), bordersMaterial);
+  earth.add(borderLines);
 
   const glowMaterial = new ShaderMaterial({
     vertexShader: GLOW_VERTEX,
@@ -199,24 +293,37 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     transparent: true,
     depthWrite: false,
   });
-  scene.add(new Mesh(new SphereGeometry(R * 1.18, 64, 48), glowMaterial));
+  const glow = new Mesh(new SphereGeometry(R * 1.18, 64, 48), glowMaterial);
+  scene.add(glow);
+  const edgeMaterial = new ShaderMaterial({
+    vertexShader: EDGE_VERTEX,
+    fragmentShader: EDGE_FRAGMENT,
+    uniforms: { tint: glowMaterial.uniforms.tint, strength: { value: 0 }, reach: { value: EDGE_REACH } },
+    blending: AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+  });
+  const edge = new Mesh(new PlaneGeometry(2 * (Math.PI + EDGE_REACH), Math.PI + 2 * EDGE_REACH), edgeMaterial);
+  // in step with the sheet, just behind it
+  edge.position.z = 0.98;
+  earth.add(edge);
 
-  const dots = new PointLayer(DOT_FRAGMENT, pixelRatio);
-  const rings = new PointLayer(RING_FRAGMENT, pixelRatio);
-  const beaconLayer = new PointLayer(RING_FRAGMENT, pixelRatio);
-  const beaconCores = new PointLayer(DOT_FRAGMENT, pixelRatio);
-  spin.add(dots.object, rings.object, beaconLayer.object, beaconCores.object);
+  const dots = new PointLayer(DOT_FRAGMENT, pixelRatio, shared);
+  const rings = new PointLayer(RING_FRAGMENT, pixelRatio, shared);
+  const beaconLayer = new PointLayer(RING_FRAGMENT, pixelRatio, shared);
+  const beaconCores = new PointLayer(DOT_FRAGMENT, pixelRatio, shared);
+  earth.add(dots.object, rings.object, beaconLayer.object, beaconCores.object);
 
   const arcs = new Group();
-  spin.add(arcs);
+  earth.add(arcs);
 
   // the fibre network, faint, under fibre pulses (shown in fibre mode)
-  const networkMaterial = new LineBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false });
-  const networkLines = new LineSegments(new BufferGeometry(), networkMaterial);
+  const networkMaterial = lineMaterial(shared, 0.4);
+  const networkLines = linesOf(segments([]), networkMaterial);
   networkLines.visible = false;
-  spin.add(networkLines);
-  const heads = new PointLayer(DOT_FRAGMENT, pixelRatio, true);
-  spin.add(heads.object);
+  earth.add(networkLines);
+  const heads = new PointLayer(DOT_FRAGMENT, pixelRatio, shared, true);
+  earth.add(heads.object);
 
   let theme: Colours = colours();
   const c = { primary: new Color(), accent: new Color(), warn: new Color(0xffb000), bg: new Color() };
@@ -228,23 +335,21 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     c.accent.set(css('--accent', '#3ee8ff').startsWith('#') ? css('--accent', '#3ee8ff') : '#3ee8ff');
     c.warn.set(css('--warn', '#ffb000'));
     // mix in sRGB: a 4% lerp in linear space lifts the sphere to a washed grey
-    sphereMaterial.color.set(mixHex(next.background, next.text, 0.04));
-    meshMaterial.color.copy(c.primary);
-    networkMaterial.color.copy(c.accent);
-    bordersMaterial.color.copy(c.primary);
+    (sphereMaterial.uniforms.color.value as Color).set(mixHex(next.background, next.text, 0.04));
+    (meshMaterial.uniforms.color.value as Color).copy(c.primary);
+    (networkMaterial.uniforms.color.value as Color).copy(c.accent);
+    (bordersMaterial.uniforms.color.value as Color).copy(c.primary);
     (glowMaterial.uniforms.tint.value as Color).copy(c.primary);
   };
   const stopTheme = onColours(paintTheme);
 
-  let fading: GlobePoint[] = [];
+  let fading: (GlobePoint & { tint?: Color })[] = [];
   let fixed: GlobePoint[] = [];
   let beacons: Beacon[] = [];
-  const flights: (Projectile & { line: Line; positions: Float32Array; total: number })[] = [];
-  let landed: Ring[] = [];
-  let paused = false;
-  let held = false;
-  let angle = 0;
+  const flights: (Projectile & { line: LineSegments<BufferGeometry, ShaderMaterial>; total: number; tint?: Color })[] = [];
+  let landed: (Ring & { tint?: Color })[] = [];
   let pickHandler: ((id: string | null) => void) | null = null;
+  let hoverHandler: ((id: string | null, x: number, y: number) => void) | null = null;
   const colorCache = new Map<string, Color>();
   const colourOf = (value: string) => {
     if (value === 'primary') return c.primary;
@@ -254,71 +359,82 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     if (!color) colorCache.set(value, (color = new Color(value)));
     return color;
   };
+  const tints = new Map<string, Color>();
+  /** A monitor's own hex colour as points show it (their shader writes colours unconverted); undefined for a theme colour. */
+  const tintOf = (value: string | undefined): Color | undefined => {
+    if (!value?.startsWith('#')) return undefined;
+    let color = tints.get(value);
+    if (!color) tints.set(value, (color = new Color().setStyle(value, LinearSRGBColorSpace)));
+    return color;
+  };
+
+  let width = 0;
+  let height = 1;
+  /** How far the camera stands from the globe's centre, and from the map. */
+  const globeDistance = () => Math.max(1.4, (1 + 3.2 / view.zoom) * (camera.aspect < 1 ? 0.95 / camera.aspect : 1));
+  const mapDistance = () => (Math.max(Math.PI / 2, Math.PI / camera.aspect) * 1.06) / HALF_FOV / view.zoom;
+  /** Degrees the map can pan north or south before its edge passes the frame's. */
+  const mapPan = () => (Math.max(0, (Math.PI / 2) * 1.06 - mapDistance() * HALF_FOV) * 180) / Math.PI;
+  const view: ViewControl = new ViewControl(
+    canvas,
+    {
+      perPixel: () => (0.006 / view.zoom) * (1 - view.flatness) + ((2 * mapDistance() * HALF_FOV) / height) * view.flatness,
+      panLimit: () => view.limit(mapPan()),
+      tap: (x, y) => pickHandler?.(pickAt(x, y)),
+      hover(at) {
+        const id = at && hoverHandler ? pickAt(at.x, at.y) : null;
+        hoverHandler?.(id, at?.x ?? 0, at?.y ?? 0);
+        return id !== null;
+      },
+    },
+    params,
+  );
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = container;
-    if (w === 0 || h === 0) return;
+    if (w === 0 || h === 0 || (w === width && h === height)) return;
+    width = w;
     renderer.setSize(w, h, false);
+    height = h;
     camera.aspect = w / h;
-    // keep the whole globe in a tall or wide frame
-    const fit = w < h ? distance * (h / w) * 0.95 : distance;
-    camera.position.set(0, 0, Math.max(2.2, fit));
     camera.updateProjectionMatrix();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(container);
 
-  // drag to turn, wheel to zoom
-  let drag: { x: number; y: number; angle: number; tilt: number; moved: boolean } | null = null;
-  const canvas = renderer.domElement;
-  canvas.addEventListener('pointerdown', (event) => {
-    drag = { x: event.clientX, y: event.clientY, angle, tilt: earth.rotation.x, moved: false };
-    canvas.setPointerCapture(event.pointerId);
-    canvas.style.cursor = 'grabbing';
-    held = true;
-  });
-  canvas.addEventListener('pointermove', (event) => {
-    if (!drag) return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-    angle = drag.angle + dx * 0.006;
-    earth.rotation.x = Math.max(-1.2, Math.min(1.2, drag.tilt + dy * 0.006));
-  });
-  canvas.addEventListener('pointerup', (event) => {
-    const wasDrag = drag?.moved;
-    drag = null;
-    held = false;
-    canvas.style.cursor = 'grab';
-    if (!wasDrag) pick(event.clientX, event.clientY);
-  });
-  canvas.addEventListener(
-    'wheel',
-    (event) => {
-      event.preventDefault();
-      distance = Math.max(2.2, Math.min(8, distance * (1 + Math.sign(event.deltaY) * 0.08)));
-      resize();
-    },
-    { passive: false },
-  );
-
-  function screenOf(at: LonLat): { x: number; y: number; front: boolean } {
-    const p = v3(toVector(at)).applyMatrix4(spin.matrixWorld);
-    const front = p.clone().normalize().dot(camera.position.clone().normalize()) > 0.05;
-    const s = p.project(camera);
-    const rect = canvas.getBoundingClientRect();
-    return { x: rect.left + ((s.x + 1) / 2) * rect.width, y: rect.top + ((1 - s.y) / 2) * rect.height, front };
+  /** Put the camera and the surface where the view says. */
+  function aim(): void {
+    const f = view.flatness;
+    const lat = (view.seen() * Math.PI) / 180;
+    shared.flatness.value = f;
+    shared.centre.value = (view.lon * Math.PI) / 180;
+    // the globe turns about its centre; the sheet slides in its own plane, which ends at z = 0
+    earth.rotation.x = lat * (1 - f);
+    earth.position.set(0, -lat * f, -f);
+    camera.position.set(0, 0, globeDistance() * (1 - f) + mapDistance() * f);
+    // gone before the seam opens wide enough to see it inside
+    const globe = 1 - smoothstep(0, 0.04, f);
+    glow.visible = globe > 0;
+    glowMaterial.uniforms.strength.value = params.glow * globe;
+    edge.visible = f > 0.93;
+    edgeMaterial.uniforms.strength.value = params.glow * smoothstep(0.93, 1, f);
   }
 
-  function pick(x: number, y: number): void {
-    let best: { id: string; d: number } | null = null;
-    for (const b of beacons) {
-      const s = screenOf(b.at);
-      if (!s.front) continue;
-      const d = Math.hypot(s.x - x, s.y - y);
-      if (d < 14 && (!best || d < best.d)) best = { id: b.id, d };
-    }
-    pickHandler?.(best?.id ?? null);
+  function pickAt(x: number, y: number): string | null {
+    const rect = canvas.getBoundingClientRect();
+    // as it is now, not as the last frame drew it
+    resize();
+    aim();
+    earth.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    return nearest(x - rect.left, y - rect.top, beacons, [...fixed, ...fading], (at) => {
+      const [lon, lat, r] = placeOf(at);
+      const placed = unroll(turn(lon - shared.centre.value), lat, r, view.flatness);
+      const p = new Vector3(...placed.at).applyMatrix4(earth.matrixWorld);
+      const front = new Vector3(...placed.normal).transformDirection(earth.matrixWorld).dot(camera.position.clone().sub(p).normalize()) > 0.02;
+      const s = p.project(camera);
+      return { x: ((s.x + 1) / 2) * rect.width, y: ((1 - s.y) / 2) * rect.height, front };
+    });
   }
 
   let last = performance.now();
@@ -328,20 +444,19 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     frame = requestAnimationFrame(tick);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (!paused && !held && !still) angle += (params.rotation * Math.PI) / 180 * dt;
-    spin.rotation.y = angle;
+    view.step(now, dt, params.rotation);
+    aim();
     meshLines.visible = params.mesh;
     borderLines.visible = params.borders;
     networkLines.visible = params.animation === 'fibre';
-    glowMaterial.uniforms.strength.value = params.glow;
 
     const life = params.cooldown * 1000;
     fading = fading.filter((p) => age(p.born, now, life) < 1);
     const dotItems = [
-      ...fixed.map((p) => ({ at: toVector(p.at).map((x) => x * 1.004) as [number, number, number], size: (p.size ?? params.pointSize) * 1.6, alpha: 0.9, color: colourOf(p.color) })),
+      ...fixed.map((p) => ({ at: placeOf(p.at, 1.004), size: (p.size ?? params.pointSize) * 1.6, alpha: p.alpha ?? 0.9, color: (p.exact && tintOf(p.color)) || colourOf(p.color) })),
       ...fading.map((p) => {
         const a = 1 - age(p.born, now, life);
-        return { at: toVector(p.at).map((x) => x * 1.005) as [number, number, number], size: (p.size ?? params.pointSize) * (1.2 + a * 1.4), alpha: 0.15 + 0.85 * a, color: colourOf(p.color) };
+        return { at: placeOf(p.at, 1.005), size: (p.size ?? params.pointSize) * (1.2 + a * 1.4), alpha: 0.15 + 0.85 * a, color: p.tint ?? colourOf(p.color) };
       }),
     ];
     dots.write(dotItems);
@@ -350,45 +465,46 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     const ringItems = [
       ...landed.map((r) => {
         const t = (now - r.born) / 1400;
-        return { at: toVector(r.at).map((x) => x * 1.006) as [number, number, number], size: 8 + t * 26, alpha: 1 - t, color: colourOf(r.color) };
+        return { at: placeOf(r.at, 1.006), size: 8 + t * 26, alpha: 1 - t, color: r.tint ?? colourOf(r.color) };
       }),
       ...fading
         .filter((p) => now - (p.born ?? 0) < 900)
         .map((p) => {
           const t = (now - (p.born ?? 0)) / 900;
-          return { at: toVector(p.at).map((x) => x * 1.006) as [number, number, number], size: 6 + t * 22, alpha: 0.8 * (1 - t), color: c.accent };
+          return { at: placeOf(p.at, 1.006), size: 6 + t * 22, alpha: 0.8 * (1 - t), color: c.accent };
         }),
     ];
     rings.write(ringItems);
 
-    beaconLayer.write(beacons.map((b) => ({ at: toVector(b.at).map((x) => x * 1.008) as [number, number, number], size: b.selected ? 26 : 15, alpha: 0.9, color: b.selected ? c.warn : c.accent })));
-    beaconCores.write(beacons.map((b) => ({ at: toVector(b.at).map((x) => x * 1.008) as [number, number, number], size: b.selected ? 9 : 6, alpha: 1, color: b.selected ? c.warn : c.accent })));
+    const beaconColour = (b: Beacon) => tintOf(b.color) ?? (b.selected ? c.warn : c.accent);
+    beaconLayer.write(beacons.map((b) => ({ at: placeOf(b.at, 1.008), size: b.selected ? 26 : 15, alpha: 0.9, color: beaconColour(b) })));
+    beaconCores.write(beacons.map((b) => ({ at: placeOf(b.at, 1.008), size: b.selected ? 9 : 6, alpha: 1, color: beaconColour(b) })));
 
-    const headItems: { at: [number, number, number]; size: number; alpha: number; color: Color }[] = [];
+    const headItems: { at: Vec3; size: number; alpha: number; color: Color }[] = [];
     for (let i = flights.length - 1; i >= 0; i--) {
       const f = flights[i];
       const t = Math.min(1, (now - f.fired) / f.duration);
       if (f.path) {
         // a pulse out along the fibre and back, paced by distance; it lands half way
         const pulse = pulseAt(f.path, t);
-        f.line.geometry.setDrawRange(0, Math.max(2, pulse.lit));
-        (f.line.material as LineBasicMaterial).opacity = t < 1 ? 0.9 : Math.max(0, 0.9 - (now - f.fired - f.duration) / 1500);
-        if (t < 1) headItems.push({ at: pulse.head, size: params.pointSize * 2.6, alpha: 1, color: colourOf(f.color) });
+        f.line.geometry.setDrawRange(0, 2 * Math.max(1, pulse.lit - 1));
+        f.line.material.uniforms.opacity.value = t < 1 ? 0.9 : Math.max(0, 0.9 - (now - f.fired - f.duration) / 1500);
+        if (t < 1) headItems.push({ at: toPlace(pulse.head), size: params.pointSize * 2.6, alpha: 1, color: f.tint ?? colourOf(f.color) });
       } else {
         const shown = Math.max(2, Math.ceil(t * f.total));
-        f.line.geometry.setDrawRange(0, shown);
-        (f.line.material as LineBasicMaterial).opacity = t < 1 ? 0.85 : Math.max(0, 0.85 - (now - f.fired - f.duration) / 2500);
+        f.line.geometry.setDrawRange(0, 2 * (shown - 1));
+        f.line.material.uniforms.opacity.value = t < 1 ? 0.85 : Math.max(0, 0.85 - (now - f.fired - f.duration) / 2500);
       }
       if ((f.path ? t >= 0.5 : t >= 1) && !f.landed) {
         f.landed = true;
-        landed.push({ at: f.to, color: f.color, born: now });
-        fading.push({ id: `land-${now}-${i}`, at: f.to, color: f.color, born: now });
+        landed.push({ at: f.to, color: f.color, born: now, tint: f.tint });
+        fading.push({ id: f.id ?? '', at: f.to, color: f.color, born: now, tint: f.tint });
         f.onLand?.();
       }
-      if ((f.line.material as LineBasicMaterial).opacity <= 0) {
+      if (f.line.material.uniforms.opacity.value <= 0) {
         arcs.remove(f.line);
         f.line.geometry.dispose();
-        (f.line.material as LineBasicMaterial).dispose();
+        f.line.material.dispose();
         flights.splice(i, 1);
       }
     }
@@ -396,12 +512,14 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     renderer.render(scene, camera);
   }
   resize();
+  aim();
   frame = requestAnimationFrame(tick);
 
   return {
     kind: 'webgl',
     setParams(next) {
       params = { ...params, ...next };
+      view.apply(next);
     },
     flash(point) {
       fading.push({ ...point, born: point.born ?? performance.now() });
@@ -415,35 +533,39 @@ export function createWebglGlobe(container: HTMLElement, initial: Partial<GlobeP
     },
     fire(from, to, color, onLand, options = {}) {
       const path = options.path ? surfacePath(options.path) : undefined;
-      const points = path ? path.points : arcPoints(from, to);
-      const positions = new Float32Array(points.flat());
-      const geometry = new BufferGeometry();
-      geometry.setAttribute('position', new BufferAttribute(positions, 3));
-      geometry.setDrawRange(0, 2);
-      const line = new Line(geometry, new LineBasicMaterial({ color: colourOf(color), transparent: true, opacity: 0.85 }));
+      const points = path ? path.points : arcPoints(from, to, 96);
+      const material = lineMaterial(shared, 0.85);
+      // a copy: a flight keeps the colour it was fired in
+      (material.uniforms.color.value as Color).copy(colourOf(color));
+      const line = linesOf(segments([points.map(toPlace)]), material);
+      line.geometry.setDrawRange(0, 2);
       arcs.add(line);
       const duration = still ? 1 : Math.max(1, options.duration ?? params.flight * 1000);
-      flights.push({ from, to, color, fired: performance.now(), duration, line, positions, total: points.length, onLand, path });
+      flights.push({ from, to, color, fired: performance.now(), duration, line, total: points.length, onLand, id: options.id, path, tint: tintOf(color) });
     },
     setNetwork(lines) {
-      const segments: number[] = [];
-      for (const line of lines) {
-        const { points } = surfacePath(line, 0.02, 1.0025);
-        for (let i = 1; i < points.length; i++) segments.push(...points[i - 1], ...points[i]);
-      }
       networkLines.geometry.dispose();
-      networkLines.geometry = new BufferGeometry();
-      networkLines.geometry.setAttribute('position', new BufferAttribute(new Float32Array(segments), 3));
+      networkLines.geometry = segments(lines.map((line) => surfacePath(line, 0.02, 1.0025).points.map(toPlace)));
     },
     onPick(handler) {
       pickHandler = handler;
     },
-    focus([lon, lat]) {
-      angle = (-lon * Math.PI) / 180;
-      earth.rotation.x = Math.max(-1.2, Math.min(1.2, (lat * Math.PI) / 180));
+    onHover(handler) {
+      hoverHandler = handler;
+    },
+    focus([lon, lat], smooth = false) {
+      view.focus(lon, lat, smooth);
+    },
+    view: () => view.view(),
+    setView(next) {
+      if (next.zoom !== undefined) view.apply({ zoom: next.zoom });
+      view.focus(next.lon ?? view.lon, next.lat ?? view.lat, false);
+    },
+    onView(handler) {
+      view.onChange(handler);
     },
     setPaused(next) {
-      paused = next;
+      view.paused = next;
     },
     dispose() {
       cancelAnimationFrame(frame);

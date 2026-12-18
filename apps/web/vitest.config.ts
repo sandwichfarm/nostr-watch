@@ -39,6 +39,10 @@ export default defineConfig({
         // browser-only: exercised by tests/e2e/storage.spec.ts in a real browser
         'src/runtime/browser-env.ts',
         'src/workers/**',
+        // WebGL (three.js) loader scenes: exercised by tests/e2e/page-loader.spec.ts in a real browser
+        'src/motion/loader/loader-gl.ts',
+        'src/motion/loader/loader-hairlines.ts',
+        'src/motion/loader/loader-fluid.ts',
       ],
       reporter: ['text-summary', 'json-summary', 'html'],
       thresholds: { lines: 80, branches: 70, ...enforced },

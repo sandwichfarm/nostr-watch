@@ -58,14 +58,23 @@ describe('RelaysView', () => {
     expect(ui.getByLabelText('active filters').textContent).toContain('open ms < 400')
     await fireEvent.click(ui.getByRole('button', { name: 'any' }))
     await fireEvent.click(ui.getByRole('button', { name: 'all', pressed: false }))
+    /** a RichSelect (qol item 13): open its trigger, click the option */
+    const choose = async (name: string, value: string) => {
+      await fireEvent.click(ui.getByRole('combobox', { name }))
+      await tick()
+      await fireEvent.click(
+        document.querySelector(`[role="listbox"][aria-label="${name}"] [data-value="${value}"]`)!,
+      )
+    }
     for (const f of ['state', 'paid', 'nips', 'host', 'last']) {
-      await fireEvent.change(ui.getByLabelText('field'), { target: { value: f } })
-      const group = ui.queryByRole('group', { name: 'value' })
-      if (group) await fireEvent.click(group.querySelector('button')!)
+      await choose('field', f)
+      const group =
+        ui.queryByRole('group', { name: 'value' }) ?? ui.queryByRole('listbox', { name: /values$/ })
+      if (group) await fireEvent.click(group.querySelector('button, [role="option"]')!)
       else await fireEvent.input(ui.getByLabelText('value'), { target: { value: '1h' } })
     }
-    await fireEvent.change(ui.getByLabelText('field'), { target: { value: 'open' } })
-    await fireEvent.change(ui.getByLabelText('operator'), { target: { value: 'between' } })
+    await choose('field', 'open')
+    await choose('operator', 'between')
     await fireEvent.input(ui.getByLabelText('upper value'), { target: { value: '900' } })
     await fireEvent.input(ui.getByLabelText('preset name'), { target: { value: 'mine' } })
     await fireEvent.click(ui.getByRole('button', { name: 'save as preset' }))
@@ -83,7 +92,7 @@ describe('RelaysView', () => {
     await fireEvent.click(ui.getAllByRole('button', { name: 'move left' })[1]!)
     await fireEvent.input(ui.getByLabelText('column set name'), { target: { value: 'set' } })
     await fireEvent.click(ui.getByRole('button', { name: 'save set' }))
-    await fireEvent.change(ui.getByLabelText('column set'), { target: { value: 'latency' } })
+    await choose('column set', 'latency')
     expect(location.search).toContain('cols=host')
     await fireEvent.click(ui.getByRole('button', { name: 'reset to default' }))
     await fireEvent.click(ui.getByRole('button', { name: 'columns' }))
@@ -95,7 +104,7 @@ describe('RelaysView', () => {
     expect(ui.getByText('resume')).toBeTruthy()
     await fireEvent.click(ui.getByTitle('pause live updates in the table'))
     await fireEvent.click(ui.getByRole('button', { name: 'copy link to this view' }))
-    for (const v of ['cards', 'charts', 'map', 'globe', 'table']) {
+    for (const v of ['cards', 'charts', 'map', 'table']) {
       await fireEvent.click(ui.getByRole('button', { name: new RegExp(`^${v}$`) }))
       await tick()
       if (v === 'cards') expect(ui.container.querySelectorAll('a.card').length).toBeGreaterThan(0)

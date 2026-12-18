@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushSync } from 'svelte'
 import { mountTableIslands } from './mount.ts'
 
@@ -151,18 +151,21 @@ describe('table islands mount', () => {
   it('mounts the monitors page view from the twin: sort, presets, the use column and the map view', async () => {
     history.replaceState(null, '', '/monitors/')
     localStorage.clear()
+    localStorage.setItem('nw.monitors.hideInactive', 'off') // both fixture monitors are inactive
     document.body.innerHTML =
-      '<span data-shown-n>?</span><div data-table-island-host="monitors" data-at="1000000"><div data-static-table="monitors">static</div></div>' +
+      `<span data-shown-n>?</span><div data-table-island-host="monitors" data-at="1000000" data-monitors="${pk('a')}"><div data-static-table="monitors">static</div></div>` +
       '<div data-table-island-host="nope"></div><div data-table-island-host="software" data-src="https://evil/x"></div>'
     expect(await mountTableIslands(document, fake({ data: monitors }))).toBe(1)
     flushSync()
     await tick()
     expect(document.querySelector('[data-static-table]')).toBeNull()
     const names = () => [...document.querySelectorAll('tbody .mon-name')].map((a) => a.textContent)
-    // most relays seen first, as in the mockup
-    expect(names()).toEqual(['beta', 'alpha'])
+    // the monitors in use first (alpha is a default), then by activity
+    expect(names()).toEqual(['alpha', 'beta'])
     expect(document.querySelector('[data-shown-n]')!.textContent).toBe('2')
-    expect(document.querySelector('.statline')!.textContent).toMatch(/0 on schedule.*2 reporting/)
+    expect(document.querySelector('.statline')!.textContent).toMatch(/0 on schedule.*2 inactive.*1 in use/)
+    // the use control is the first column
+    expect(document.querySelector('thead th')!.textContent).toBe('use')
     // a sortable header: ascending, then descending
     const th = [...document.querySelectorAll<HTMLElement>('thead th')].find(
       (t) => t.textContent === 'relays',
@@ -204,13 +207,19 @@ describe('table islands mount', () => {
     flushSync()
     btn('rule').click()
     flushSync()
-    const field = document.querySelector<HTMLSelectElement>('select[aria-label="field"]')!
-    field.value = 'seen'
-    field.dispatchEvent(new Event('change', { bubbles: true }))
-    flushSync()
-    const op = document.querySelector<HTMLSelectElement>('select[aria-label="operator"]')!
-    op.value = 'gt'
-    op.dispatchEvent(new Event('change', { bubbles: true }))
+    // the rich dropdowns: open the trigger, then take the option
+    const choose = async (label: string, value: string) => {
+      document.querySelector<HTMLButtonElement>(`button[role="combobox"][aria-label="${label}"]`)!.click()
+      await vi.waitFor(() =>
+        expect(document.querySelector(`[role="listbox"][aria-label="${label}"]`)).not.toBeNull(),
+      )
+      document
+        .querySelector<HTMLElement>(`[role="listbox"][aria-label="${label}"] [data-value="${value}"]`)!
+        .click()
+      flushSync()
+    }
+    await choose('field', 'seen')
+    await choose('operator', 'gt')
     const val = document.querySelector<HTMLInputElement>('input[aria-label="value"]')!
     val.value = '5'
     val.dispatchEvent(new Event('input', { bubbles: true }))
@@ -230,22 +239,32 @@ describe('table islands mount', () => {
     btn('done').click()
     flushSync()
     expect(document.querySelector('.fb-pop')).toBeNull()
-    // use: the nostr.watch monitor is automatic; ticking another makes a saved custom selection
-    expect(document.querySelector('.badge.live')!.textContent).toBe('auto')
+    // use: the default monitor is used automatically; ticking another makes a saved choice
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="use alpha"]')!.checked).toBe(true)
+    expect(document.querySelector('.mode-note')!.textContent).toContain('using the default monitors')
     document.querySelector<HTMLInputElement>('input[aria-label="use beta"]')!.click()
     flushSync()
-    expect(document.querySelector('.mode-note')!.textContent).toContain('custom selection · 2 monitors')
+    expect(document.querySelector('.mode-note')!.textContent).toContain('your choice · 2 monitors')
+    expect(document.querySelector('.statline')!.textContent).toMatch(/2 in use/)
     expect(JSON.parse(localStorage.getItem('nw.prefs.v1')!)['monitors.selected']).toHaveLength(2)
     document.querySelector<HTMLInputElement>('input[aria-label="use beta"]')!.click()
     document.querySelector<HTMLInputElement>('input[aria-label="use alpha"]')!.click()
     flushSync()
-    // never saved empty: the last one stays chosen until "back to auto"
-    expect(document.querySelector('.mode-note')!.textContent).toContain('custom selection · 1 monitors')
+    // never saved empty: the last one stays chosen until "use the defaults"
+    expect(document.querySelector('.mode-note')!.textContent).toContain('your choice · 1 monitors')
     ;[...document.querySelectorAll<HTMLButtonElement>('button')]
-      .find((b) => b.textContent === 'back to auto')!
+      .find((b) => b.textContent === 'use the defaults')!
       .click()
     flushSync()
-    expect(document.querySelector('.mode-note')!.textContent).toContain('auto:')
+    expect(document.querySelector('.mode-note')!.textContent).toContain('using the default monitors')
+    // hide inactive: both are inactive; the one in use stays so it can be unticked
+    const hide = document.querySelector<HTMLInputElement>('.mon-hide input')!
+    hide.click()
+    flushSync()
+    expect(names()).toEqual(['alpha'])
+    expect(localStorage.getItem('nw.monitors.hideInactive')).toBe('on')
+    hide.click()
+    flushSync()
     // a row click opens its link
     let opened = ''
     document.addEventListener('click', (e) => {

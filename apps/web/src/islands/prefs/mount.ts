@@ -1,6 +1,6 @@
 // Mounts the preferences panel into `[data-prefs-island]` (the full page) on every page load, and wires the page's
 // own parts (mockups js/pages/preferences.js): the settings search, export, import and the group rail.
-import { mount, unmount } from 'svelte'
+import { flushSync, mount, unmount } from 'svelte'
 import PrefsPanel from './PrefsPanel.svelte'
 import { adoptLate } from '../../motion/router'
 import { applyPrefsToRoot, prefs } from '../../prefs/index.ts'
@@ -67,9 +67,11 @@ export function mountPrefs(root: ParentNode = document): number {
   for (const [el, app] of mounted) if (!el.isConnected) (unmount(app), mounted.delete(el))
   let n = 0
   for (const el of root.querySelectorAll<HTMLElement>('[data-prefs-island]')) {
+    if (el.closest('.choreo-ghost')) continue // a leaving page's inert copy (motion/router › snapshot)
     if (mounted.has(el)) continue
     el.replaceChildren()
     mounted.set(el, mount(PrefsPanel, { target: el, props: { compact: el.dataset.compact === 'true' } }))
+    flushSync() // onMount and its first render run now, so the enter adopts the island's real DOM
     adoptLate(el)
     n++
   }

@@ -4,6 +4,8 @@ import { DEFAULT_SKIN, DISPLAYS, FONTS, SKINS } from '../styles/skins'
 import { sanitizePresetsDoc } from '../table/presets-doc.ts'
 import { PRESETS_KEY } from '../table/presets.ts'
 import { MULTIPLIER } from '../domain/freshness.ts'
+import { SPEED_KEYS, SPEED_MS } from '../motion/speed.ts'
+import { LOADER_DELAY, LOADER_INTENSITIES, LOADER_STYLES } from '../motion/loader/config.ts'
 
 export const SOURCES = ['nip66', 'rest', 'cvm'] as const
 export type SourceId = (typeof SOURCES)[number]
@@ -146,6 +148,56 @@ export const REGISTRY = [
     options: ['cascade', 'radiate', 'scan', 'deal', 'blocks', 'none'],
     default: 'cascade',
     url: { param: 'vt', persist: false },
+  },
+  // the duration multiplier of every transition and reveal timeline (motion/speed.ts); not the update flash
+  {
+    key: 'motion.speed',
+    group: 'motion',
+    label: 'Animation speed',
+    type: 'enum',
+    options: SPEED_KEYS,
+    default: 'normal',
+    url: { param: 'speed', persist: false },
+  },
+  {
+    // the custom speed: one block's arrival in ms (500 = 1×); used while motion.speed is 'custom'
+    key: 'motion.speedMs',
+    group: 'motion',
+    label: 'Custom speed (ms)',
+    type: 'number',
+    min: SPEED_MS.min,
+    max: SPEED_MS.max,
+    step: 1,
+    default: SPEED_MS.default,
+    url: { param: 'speedms', persist: false },
+  },
+  // the loading graphic between pages (motion/loader): shown only when the next page is late
+  { key: 'motion.loader', group: 'motion', label: 'Loading graphic', type: 'bool', default: true },
+  {
+    key: 'motion.loaderStyle',
+    group: 'motion',
+    label: 'Loading graphic style',
+    type: 'enum',
+    options: LOADER_STYLES,
+    default: 'hairlines',
+  },
+  {
+    key: 'motion.loaderIntensity',
+    group: 'motion',
+    label: 'Loading graphic intensity',
+    type: 'enum',
+    options: LOADER_INTENSITIES,
+    default: 'medium',
+  },
+  {
+    key: 'motion.loaderDelay',
+    group: 'motion',
+    label: 'Loading graphic delay (ms)',
+    type: 'number',
+    min: LOADER_DELAY.min,
+    max: LOADER_DELAY.max,
+    step: LOADER_DELAY.step,
+    default: LOADER_DELAY.default,
   },
   {
     key: 'sources.enabled',

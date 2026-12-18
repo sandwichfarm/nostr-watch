@@ -7,6 +7,11 @@ import { defineConfig, devices } from '@playwright/test'
 //   the shipped files work on any static host.
 // Firefox runs a smoke and security pass: home, no-JS rendering, CSP-clean key pages and the /relays/_/ fallback that refuses
 // private hosts. The ported apps/gui Firefox specs are follow-ups (see README).
+// Ports are overridable so parallel checkouts (git worktrees) never share, or silently reuse, each other's
+// preview servers: E2E_PORT (default 4321) and E2E_STATIC_PORT (default 4322).
+const PORT = Number(process.env.E2E_PORT ?? 4321)
+const STATIC_PORT = Number(process.env.E2E_STATIC_PORT ?? 4322)
+process.env.E2E_STATIC_PORT = String(STATIC_PORT)
 const FIREFOX = /(smoke|no-js|pages|relay-section)\.spec\.ts/
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -14,25 +19,25 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
-  use: { baseURL: 'http://127.0.0.1:4321', trace: 'retain-on-failure' },
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', testIgnore: /static-host\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', testMatch: FIREFOX, use: { ...devices['Desktop Firefox'] } },
     {
       name: 'static-host',
       testMatch: /static-host\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4322' },
+      use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${STATIC_PORT}` },
     },
   ],
   webServer: [
     {
-      command: 'pnpm preview --outDir dist-e2e --port 4321 --ignore-lock',
-      url: 'http://127.0.0.1:4321/',
+      command: `pnpm preview --outDir dist-e2e --port ${PORT} --ignore-lock`,
+      url: `http://127.0.0.1:${PORT}/`,
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: 'node scripts/static-server.mjs dist 4322',
-      url: 'http://127.0.0.1:4322/',
+      command: `node scripts/static-server.mjs dist ${STATIC_PORT}`,
+      url: `http://127.0.0.1:${STATIC_PORT}/`,
       reuseExistingServer: !process.env.CI,
     },
   ],

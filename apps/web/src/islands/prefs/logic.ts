@@ -1,7 +1,16 @@
 // Pure helpers behind the preferences UI and the status-bar source popover (one shared prefs store).
 
 /** A row of the preferences panel (mockups js/prefs.js › REGISTRY), backed by a registry key or the home slot. */
-export type RowKind = 'seg' | 'skin' | 'toggle' | 'sources' | 'monitors' | 'napplet' | 'stepper'
+export type RowKind =
+  | 'seg'
+  | 'skin'
+  | 'toggle'
+  | 'sources'
+  | 'monitors'
+  | 'napplet'
+  | 'stepper'
+  | 'speed'
+  | 'delay'
 export type PanelRow = {
   key: string
   label: string
@@ -19,9 +28,15 @@ export const NAPPLET_ROW = 'home.napplet'
 /**
  * Registry keys with no row of their own (the mockup has none for them): `sources.enabled` is the switch on each
  * source row; `monitors.minActive` is the monitors page's floor for automatic selection; `privacy.remoteImages` is
- * kept for imports, but the app loads no remote image anywhere (relay markers are drawn identicons).
+ * kept for imports, but the app loads no remote image anywhere (relay markers are drawn identicons);
+ * `motion.speedMs` is the speed row's custom value.
  */
-export const NO_ROW = ['sources.enabled', 'monitors.minActive', 'privacy.remoteImages'] as const
+export const NO_ROW = [
+  'sources.enabled',
+  'monitors.minActive',
+  'privacy.remoteImages',
+  'motion.speedMs',
+] as const
 
 export const PANEL: readonly PanelGroup[] = [
   {
@@ -163,6 +178,55 @@ export const PANEL: readonly PanelGroup[] = [
         ],
       },
       {
+        key: 'motion.speed',
+        label: 'animation speed',
+        desc: 'how fast page transitions and reveals play, fastest (0.5×) to slowest (2×). custom: how long one block takes to arrive, in ms (500 is normal). the update flash keeps its own 1 s.',
+        kind: 'speed',
+        wide: true,
+        options: [
+          ['fastest', 'fastest'],
+          ['faster', 'faster'],
+          ['normal', 'normal'],
+          ['slower', 'slower'],
+          ['slowest', 'slowest'],
+          ['custom', 'custom'],
+        ],
+      },
+      {
+        key: 'motion.loader',
+        label: 'loading graphic',
+        desc: 'a faint full-screen pattern while the next page is late to arrive. off: nothing is drawn or downloaded.',
+        kind: 'toggle',
+      },
+      {
+        key: 'motion.loaderStyle',
+        label: 'loading style',
+        desc: 'hairlines: fibre routed through relay nodes. fluid: a slow flow on the pixel grid. minimal: the mark alone.',
+        kind: 'seg',
+        options: [
+          ['hairlines', 'hairlines'],
+          ['fluid', 'fluid'],
+          ['minimal', 'minimal'],
+        ],
+      },
+      {
+        key: 'motion.loaderIntensity',
+        label: 'loading contrast',
+        desc: 'how strongly the pattern shows. all three stay muted: it is texture, not content.',
+        kind: 'seg',
+        options: [
+          ['low', 'low'],
+          ['medium', 'medium'],
+          ['high', 'high'],
+        ],
+      },
+      {
+        key: 'motion.loaderDelay',
+        label: 'loading delay',
+        desc: 'how long a page may take before the pattern shows, so a quick page never flashes it.',
+        kind: 'delay',
+      },
+      {
         key: 'table.live',
         label: 'live updates',
         desc: 'keep the page current after load. off = the static snapshot only.',
@@ -186,22 +250,6 @@ export const PANEL: readonly PanelGroup[] = [
         label: 'automatic failover',
         desc: 'when a source fails 3× in 20 s, move to the next and probe the failed one in the background.',
         kind: 'toggle',
-      },
-    ],
-  },
-  {
-    id: 'home',
-    label: 'home',
-    rows: [
-      {
-        key: NAPPLET_ROW,
-        label: 'monitors panel',
-        desc: 'which napplet the home page runs in its monitors panel. both are NIP-5D napplets that also work in other shells.',
-        kind: 'napplet',
-        options: [
-          ['monitor-map', 'flat map'],
-          ['monitor-globe', 'globe'],
-        ],
       },
     ],
   },

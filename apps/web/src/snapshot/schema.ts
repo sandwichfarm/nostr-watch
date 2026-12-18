@@ -32,6 +32,38 @@ export const provenanceSchema = z
   })
   .strict()
 
+/** NIP-11-derived details (snapshot/relay-info.ts): sparse, every key optional */
+const limitsSchema = z
+  .object(
+    Object.fromEntries(
+      ['subs', 'filters', 'limit', 'subid', 'tags', 'content', 'message', 'pow', 'lower', 'upper'].map(
+        (k) => [k, z.number().int().nonnegative().optional()],
+      ),
+    ),
+  )
+  .strict()
+export const relayInfoSchema = z
+  .object({
+    nip11: z.boolean(),
+    errors: z.number().int().nonnegative().optional(),
+    icon: z.literal(true).optional(),
+    banner: z.literal(true).optional(),
+    retention: z.literal(true).optional(),
+    opValid: z.boolean().optional(),
+    limits: limitsSchema.optional(),
+    fees: z
+      .object({
+        admission: z.string().max(40).optional(),
+        subscription: z.string().max(40).optional(),
+        publication: z.string().max(40).optional(),
+      })
+      .strict()
+      .optional(),
+    geohash: z.string().max(12).optional(),
+  })
+  .strict()
+export type RelayInfo = z.infer<typeof relayInfoSchema>
+
 export const relaySchema = z
   .object({
     url: z.string().regex(/^wss?:\/\//),
@@ -65,6 +97,8 @@ export const relaySchema = z
     rttSeries: z.array(rttSeriesSchema).optional(),
     /** relative change of the open RTT over the 24 h series (last vs first, same monitor) */
     rttDelta24h: z.number().nullable().optional(),
+    /** NIP-11 details and the geohash, from the newest report (optional: older snapshots and API sources) */
+    info: relayInfoSchema.optional(),
   })
   .strict()
 
@@ -80,6 +114,9 @@ export const monitorSchema = z
     announced: z.number().int(),
     relaysSeen: z.number().int().nonnegative(),
     lastReport: z.number().int().nullable(),
+    /** a monitor outside the build's set: how many relays it currently reports (counted at build from its own
+        reports), null when unknown. Absent for the build's monitors (relaysSeen) and in older snapshots. */
+    relaysReported: z.number().int().nonnegative().nullable().optional(),
   })
   .strict()
 

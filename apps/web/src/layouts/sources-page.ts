@@ -207,7 +207,9 @@ export function installSources(
 ): boolean {
   off?.()
   off = null
-  const root = doc.querySelector<HTMLElement>('[data-sources-page]')
+  const root = [...doc.querySelectorAll<HTMLElement>('[data-sources-page]')].find(
+    (el) => !el.closest('.choreo-ghost'),
+  )
   if (!root) return false
   const store = prefs()
   const paint = () => paintSources(root, store, Date.now(), log)

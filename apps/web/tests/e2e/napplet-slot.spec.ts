@@ -32,37 +32,91 @@ async function expectRendered(shell: FrameLocator) {
   expect(Math.max(...sizes)).toBeGreaterThan(200 * 100)
 }
 
-test('home monitors slot hosts the map napplet in a sandboxed frame and switches to the globe', async ({
+test('home monitors slot hosts monitor-globe in a sandboxed frame; its own selector switches flat and globe', async ({
   page,
 }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const csp = cspViolations(page)
   await page.goto('/')
-  const slot = page.locator('[data-napplet-slot="home"]')
-  await expect(slot).toHaveAttribute('data-current', 'monitor-map')
+  const iframe = page.locator('[data-napplet-slot="home"] iframe')
+  // monitor-map is deprecated (PR #1024): monitor-globe starts flat (NAP-CONFIG projection)
+  await expect(iframe).toHaveAttribute('src', /[?&]napplet=monitor-globe&projection=flat/)
+  // no web-side map/globe switch: the napplet's toolbar is the only one
+  await expect(page.locator('#home-napplet-switch, .slot-switch [role="tab"]')).toHaveCount(0)
   const shell = page.frameLocator('[data-napplet-slot="home"] iframe')
   await expectRendered(shell)
   await expect(shell.locator('#frame iframe')).toHaveAttribute('sandbox', 'allow-scripts')
-  // the panel head's map/globe switch (mockups home.js › monitorsPanel: .seg-ctl.xs) drives the slot
-  const sw = page.getByRole('group', { name: 'monitor napplet' })
-  await expect(sw.getByRole('button', { name: 'map' })).toHaveAttribute('aria-pressed', 'true')
-  await sw.getByRole('button', { name: 'globe' }).click()
-  await expect(slot).toHaveAttribute('data-current', 'monitor-globe')
-  await expect(sw.getByRole('button', { name: 'globe' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(sw.getByRole('button', { name: 'map' })).toHaveAttribute('aria-pressed', 'false')
-  await expectRendered(page.frameLocator('[data-napplet-slot="home"] iframe'))
-  await page.reload()
-  await expect(page.locator('[data-napplet-slot="home"]')).toHaveAttribute('data-current', 'monitor-globe')
-  await expect(sw.getByRole('button', { name: 'globe' })).toHaveAttribute('aria-pressed', 'true')
+  const napplet = shell.frameLocator('#frame iframe')
+  const canvas = napplet.locator('canvas[data-projection]')
+  await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 15_000 })
+  // a click in the frame's first moments can miss the nested frames (the button never hears it), so click until it takes
+  await expect(async () => {
+    await napplet.getByTestId('projections').getByText('3D').click()
+    await expect(canvas).toHaveAttribute('data-projection', 'globe', { timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
+  await napplet.getByTestId('projections').getByText('flat').click()
+  await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 15_000 })
+  // its list of relays starts closed here (NAP-CONFIG relays-list); its own button opens it
+  const list = napplet.getByTestId('list-toggle')
+  await expect(list).toHaveAttribute('aria-pressed', 'false')
+  await list.click()
+  await expect(list).toHaveAttribute('aria-pressed', 'true')
   // the napplet fills the panel's 300 px host
   const host = await page.locator('.napplet-host').boundingBox()
-  const frame = await page.locator('[data-napplet-slot="home"] iframe').boundingBox()
+  const frame = await iframe.boundingBox()
   expect(Math.round(host?.height ?? 0)).toBe(300)
   expect(Math.abs((frame?.height ?? 0) - (host?.height ?? 0))).toBeLessThanOrEqual(2)
   expect(errors).toEqual([])
   expect(csp).toEqual([])
 })
+
+for (const projection of ['flat', 'globe'] as const) {
+  test(`NAP-THEME: monitor-globe (${projection}) follows the page scheme and skin live, with no CSP errors`, async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    const csp = cspViolations(page)
+    await page.goto('/')
+    const shell = page.frameLocator('[data-napplet-slot="home"] iframe')
+    await expectRendered(shell)
+    const napplet = shell.frameLocator('#frame iframe')
+    // the napplet is up (its first NAP-CONFIG push says flat) before its own selector is used
+    await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'flat', {
+      timeout: 15_000,
+    })
+    if (projection === 'globe')
+      await expect(async () => {
+        await napplet.getByTestId('projections').getByText('3D').click()
+        await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'globe', {
+          timeout: 2_000,
+        })
+      }).toPass({ timeout: 15_000 })
+    await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', projection, {
+      timeout: 15_000,
+    })
+    const root = napplet.locator('html')
+    const bgOf = () => root.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--bg'))
+    const scheme = await page.locator('html').getAttribute('data-scheme')
+    const other = scheme === 'light' ? 'dark' : 'light'
+    await expect(root).toHaveAttribute('data-scheme', scheme ?? 'dark', { timeout: 15_000 })
+    const before = await bgOf()
+    // a scheme flip re-themes the running napplet (no reload)
+    await page.evaluate((s) => (document.documentElement.dataset.scheme = s), other)
+    await expect(root).toHaveAttribute('data-scheme', other)
+    await expect.poll(bgOf).not.toBe(before)
+    // a skin change re-themes it too (the default skin is refined-graphite)
+    const afterScheme = await bgOf()
+    await expect(page.locator('html')).not.toHaveAttribute('data-skin', 'paper')
+    await page.evaluate(() => (document.documentElement.dataset.skin = 'paper'))
+    await expect.poll(bgOf).not.toBe(afterScheme)
+    // still the same projection: re-theming doesn't restart the napplet
+    await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', projection)
+    expect(errors).toEqual([])
+    expect(csp).toEqual([])
+  })
+}
 
 test('home map napplet shows the snapshot’s monitors, judged as of the snapshot, not as of now', async ({
   page,
@@ -76,7 +130,7 @@ test('home map napplet shows the snapshot’s monitors, judged as of the snapsho
   })
 })
 
-test('relays map view: the monitor-map relays layer in the mockup panel, drawn from the build snapshot', async ({
+test('relays map view: the flat monitor-globe relays layer in the mockup panel, drawn from the build snapshot', async ({
   page,
 }) => {
   const errors: string[] = []
@@ -89,14 +143,44 @@ test('relays map view: the monitor-map relays layer in the mockup panel, drawn f
   const shell = page.frameLocator('[data-napplet-slot="relays-map"] iframe')
   await expect(shell.locator('html[data-ready="true"]')).toHaveCount(1, { timeout: 15_000 })
   const napplet = shell.frameLocator('#frame iframe')
-  const map = napplet.getByTestId('map')
-  await expect(map).toHaveAttribute('data-relays', /^[1-9]\d*$/, { timeout: 15_000 })
-  await expect(map).toHaveAttribute('data-monitors', /^[1-9]\d*$/)
-  // the panel's look: no napplet toolbar, legend or scanlines
-  await expect(napplet.getByRole('toolbar')).toHaveCount(0)
-  await expect(napplet.locator('.mm-legend')).toHaveCount(0)
-  await expect(napplet.locator('#app.flat')).toHaveCount(1)
+  await expect(page.locator('[data-napplet-slot="relays-map"] iframe')).toHaveAttribute(
+    'src',
+    /napplet=monitor-globe&projection=flat/,
+  )
+  await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'flat', {
+    timeout: 15_000,
+  })
+  // the panel look's settings (NAP-CONFIG) reach monitor-globe: the relays layer, with its own flat/globe selector
+  await expect(napplet.locator('#app')).toHaveAttribute('data-layer', 'relays')
+  await expect(napplet.getByTestId('projections')).toBeVisible()
+  // an old ?view=globe link opens the one map view
+  await page.goto('/relays/?view=globe')
+  await expect(page.locator('[data-napplet-slot="relays-map"] iframe')).toBeVisible()
   expect(errors).toEqual([])
+  expect(csp).toEqual([])
+})
+
+test('relays map follows the table filter: the filtered rows as monitor-globe reach places (NAP-CONFIG)', async ({
+  page,
+}) => {
+  const csp = cspViolations(page)
+  await page.goto('/relays/?view=map&q=nos')
+  const iframe = page.locator('[data-napplet-slot="relays-map"] iframe')
+  await expect(iframe).toHaveAttribute('src', /[?&]look=reach/)
+  await expect(iframe).toHaveAttribute('src', /#places=/)
+  const napplet = page.frameLocator('[data-napplet-slot="relays-map"] iframe').frameLocator('#frame iframe')
+  await expect(napplet.locator('#app')).toHaveAttribute('data-layer', 'reach', { timeout: 15_000 })
+  // another filter, in the page: only the places change, and the napplet starts again with them
+  const shell = page.frameLocator('[data-napplet-slot="relays-map"] iframe').locator('html')
+  await shell.evaluate((el) => (el.dataset.before = 'yes'))
+  const was = await iframe.getAttribute('src')
+  await page.getByRole('searchbox', { name: 'search relays' }).fill('relay')
+  await expect(iframe).not.toHaveAttribute('src', was!)
+  await expect(shell).not.toHaveAttribute('data-before', 'yes')
+  await expect(napplet.locator('#app')).toHaveAttribute('data-layer', 'reach', { timeout: 15_000 })
+  // no filter: back to every placed relay
+  await page.goto('/relays/?view=map')
+  await expect(iframe).toHaveAttribute('src', /[?&]look=panel/)
   expect(csp).toEqual([])
 })
 

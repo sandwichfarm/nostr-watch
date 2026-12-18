@@ -152,7 +152,11 @@ test('monitors island mounts, sorts and keeps state in the URL', async ({ page }
 })
 
 test('monitors filter preset saves under its own namespace and survives navigation', async ({ page }) => {
-  await page.goto('/monitors/')
+  // a filter of its own: the default one is the built-in "all", and a copy of a preset is refused (item 14)
+  const f = Buffer.from(JSON.stringify({ mode: 'and', items: [{ f: 'seen', op: 'gt', v: 3 }] })).toString(
+    'base64url',
+  )
+  await page.goto(`/monitors/?f=${f}`)
   await expect(page.getByTestId('monitors-scroll').locator('tbody tr').nth(1)).toBeVisible()
   await monitorsMounted(page)
   await page.getByRole('button', { name: /^filter/ }).click()
@@ -176,14 +180,15 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
   const scroll = page.getByTestId('monitors-scroll')
   await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
   await monitorsMounted(page)
-  // the build's nostr.watch monitors are used automatically
-  await expect(page.locator('.mode-note')).toContainText('auto:')
-  await expect(scroll.locator('tbody .badge.live').first()).toHaveText('auto')
+  // the default monitors are used automatically
+  await expect(page.locator('.mode-note')).toContainText('using the default monitors')
+  await expect(scroll.getByRole('checkbox').first()).toBeChecked()
 
-  // ticking one makes a custom selection, saved in the preferences store
-  const box = scroll.getByRole('checkbox').first()
+  // ticking another (shown once "hide inactive" is off) makes a choice of their own, saved in the preferences store
+  await page.getByLabel('hide inactive').uncheck()
+  const box = scroll.locator('tbody input[type=checkbox]:not(:checked)').first()
   await box.check()
-  await expect(page.locator('.mode-note')).toContainText('custom selection')
+  await expect(page.locator('.mode-note')).toContainText('your choice')
   const selected = () =>
     page.evaluate(
       () =>
@@ -192,12 +197,12 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
   await expect.poll(async () => (await selected())?.length ?? 0).toBeGreaterThan(1)
   await page.reload()
   await monitorsMounted(page)
-  await expect(page.locator('.mode-note')).toContainText('custom selection')
-  await page.getByRole('button', { name: 'back to auto' }).click()
-  await expect(page.locator('.mode-note')).toContainText('auto:')
+  await expect(page.locator('.mode-note')).toContainText('your choice')
+  await page.getByRole('button', { name: 'use the defaults' }).click()
+  await expect(page.locator('.mode-note')).toContainText('using the default monitors')
   await expect.poll(async () => (await selected()) ?? []).toEqual([])
 
-  // the map view: the monitor-map napplet's monitors layer in the mockup's panel
+  // the map view: the monitor-globe napplet's flat monitors layer in the mockup's panel
   await page.getByRole('button', { name: 'map', exact: true }).click()
   await expect(page).toHaveURL(/view=map/)
   await expect(page.locator('.scrollpane.pad > p.muted.note')).toContainText(
@@ -205,9 +210,13 @@ test('monitors: the map view, and the monitors a visitor chooses to use', async 
   )
   const shell = page.frameLocator('[data-napplet-slot="monitors-map"] iframe')
   await expect(shell.locator('html[data-ready="true"]')).toHaveCount(1, { timeout: 15_000 })
-  const map = shell.frameLocator('#frame iframe').getByTestId('map')
-  await expect(map).toHaveAttribute('data-relays', '0', { timeout: 15_000 })
-  await expect(map).toHaveAttribute('data-monitors', /^[1-9]\d*$/)
+  await expect(shell.frameLocator('#frame iframe').locator('canvas[data-projection]')).toHaveAttribute(
+    'data-projection',
+    'flat',
+    { timeout: 15_000 },
+  )
+  await expect(shell.frameLocator('#frame iframe').locator('#app')).toHaveAttribute('data-layer', 'monitors')
+  await expect(shell.frameLocator('#frame iframe').getByTestId('projections')).toBeVisible()
   await page.getByRole('button', { name: 'table', exact: true }).click()
   await expect(scroll.locator('tbody tr').nth(1)).toBeVisible()
 })

@@ -15,7 +15,16 @@ import {
   type Concept,
   type Geometry,
 } from './choreo'
-import { adoptLate, dirOf, ensureBand, freeze, installChoreoRouter, originOf } from './router'
+import {
+  adoptLate,
+  dirOf,
+  ensureBand,
+  freeze,
+  installChoreoRouter,
+  keepStyles,
+  originOf,
+  snapshot,
+} from './router'
 import { lateralEnter, lateralExit, lateralParts, lateralSign, SLIDE_PX } from './lateral'
 import { changedKeys, createFlasher, FIELD_CLASS, ROW_CLASS, STATIC_CLASS } from './flash'
 import { reveal } from './reveal'
@@ -78,6 +87,14 @@ function fakeG() {
         return self
       },
       time: () => 0,
+      totalTime() {
+        return self
+      },
+      added: [] as [unknown, number][],
+      add(child: unknown, at: number) {
+        self.added.push([child, at])
+        return self
+      },
       eventCallback(n: string, f: () => void) {
         cbs[n] = f
         return self
@@ -160,8 +177,19 @@ describe('choreo', () => {
       ['<div class="tile"></div>', 'number'],
       ['<div class="crumb"></div>', 'crumb'],
       ['<p></p>', 'card'],
+      // the mockups' numeric phases, when no selector says otherwise
+      ['<p data-reveal="0"></p>', 'title'],
+      ['<span data-reveal="1"></span>', 'toolbar'],
+      ['<div data-reveal="2"></div>', 'card'],
+      ['<div data-reveal="3"></div>', 'chart'],
+      ['<tr data-reveal="2"></tr>', 'row'],
+      ['<h1 class="px-h1" data-reveal="0"></h1>', 'title'],
+      ['<div class="tile" data-reveal="2"></div>', 'number'],
+      ['<div class="app-row"></div>', 'toolbar'],
+      ['<div class="napplet-host"></div>', 'chart'],
+      ['<div class="section-head"></div>', 'head'],
     ] as const) {
-      const d = document.createElement('div')
+      const d = document.createElement(html.startsWith('<tr') ? 'tbody' : 'div')
       d.innerHTML = html
       expect(roleOf(d.firstElementChild!)).toBe(role)
     }
@@ -226,9 +254,14 @@ describe('router (ClientRouter spike)', () => {
     document.dispatchEvent(prep)
     await (prep as unknown as { loader: () => Promise<void> }).loader()
     expect(loaded).toHaveBeenCalled()
-    expect(main.classList.contains('choreo-ghost')).toBe(true)
-    expect(main.style.position).toBe('fixed')
+    // the exit plays on an inert copy that took the live page's place (its islands keep their own DOM)
+    const ghost = document.querySelector<HTMLElement>('main.choreo-ghost')!
+    expect(ghost).not.toBe(main)
+    expect(main.isConnected).toBe(false)
+    expect(ghost.textContent).toBe(main.textContent)
+    expect(ghost.style.position).toBe('fixed')
     const exitTl = G.made.at(-1)!
+    expect(exitTl.tweens.every((t) => t.targets().every((e) => ghost.contains(e as Node)))).toBe(true)
     expect(exitTl.state).toContain('reverse')
     // Astro swap replaces the body; the ghost must be re-attached
     const skip = vi.fn()
@@ -241,20 +274,46 @@ describe('router (ClientRouter spike)', () => {
     document.dispatchEvent(swap)
     ;(swap as unknown as { swap: () => void }).swap()
     expect(skip).toHaveBeenCalled()
-    expect(document.body.contains(main)).toBe(true)
+    expect(document.body.contains(ghost)).toBe(true)
+    // the new page stays hidden from the swap until its enter has applied the hidden state (no flash)
+    expect(document.documentElement.classList.contains('nw-pre-enter')).toBe(true)
     t = 100
     document.dispatchEvent(nav('astro:page-load'))
     await vi.waitFor(() => expect(G.delayedCall).toHaveBeenCalled())
+    expect(document.documentElement.classList.contains('nw-pre-enter')).toBe(false)
     const wait = G.delayedCall.mock.calls.at(-1)![0] as number
     expect(wait).toBeCloseTo((1 / 1.8) * TIME.enterAfterExit - 0.1)
     expect(G.made.at(-1)!.state).toContain('play')
     expect(document.activeElement?.textContent).toBe('Relay')
     exitTl.cbs.onReverseComplete!()
-    expect(document.body.contains(main)).toBe(false)
+    expect(document.body.contains(ghost)).toBe(false)
     timers.forEach((f) => f())
     G.made.at(-1)!.cbs.onComplete!()
     expect(r.current()).toBeNull()
     r.uninstall()
+  })
+  it('a next page slower than the exit is still held hidden from the swap until its enter is built', async () => {
+    page()
+    const G = fakeG()
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => {} })
+    try {
+      const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+      document.dispatchEvent(prep)
+      await (prep as unknown as { loader: () => Promise<void> }).loader()
+      G.made.at(-1)!.cbs.onReverseComplete!() // the exit ended: the ghost is gone before the page arrives
+      expect(document.querySelector('.choreo-ghost')).toBeNull()
+      const swap = nav('astro:before-swap', {
+        swap: () => (document.body.innerHTML = '<main><h1>late</h1><p>page</p></main>'),
+      })
+      document.dispatchEvent(swap)
+      ;(swap as unknown as { swap: () => void }).swap()
+      expect(document.documentElement.classList.contains('nw-pre-enter')).toBe(true)
+      document.dispatchEvent(nav('astro:page-load'))
+      await vi.waitFor(() => expect(document.documentElement.classList.contains('nw-pre-enter')).toBe(false))
+    } finally {
+      r.uninstall()
+      document.documentElement.classList.remove('nw-pre-enter')
+    }
   })
   it('interrupts, fades in reduced mode, and stays out of the way when off', async () => {
     page()
@@ -280,6 +339,112 @@ describe('router (ClientRouter spike)', () => {
     document.dispatchEvent(nav('astro:before-swap', { swap: () => {} }))
     document.dispatchEvent(nav('astro:page-load'))
     off.uninstall()
+  })
+  it('an island that mounts before the enter starts rebuilds it; one that mounts later chains in', async () => {
+    page()
+    const G = fakeG()
+    const pending: (() => void)[] = []
+    G.delayedCall.mockImplementation((_s: number, fn: () => void) => void pending.push(fn))
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => 0 })
+    const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const swap = nav('astro:before-swap', {
+      swap: () => (document.body.innerHTML = '<main><h1>n</h1><div class="host"><p>static</p></div></main>'),
+    })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
+    document.dispatchEvent(nav('astro:page-load'))
+    await vi.waitFor(() => expect(pending.length).toBe(1))
+    const first = r.current() as unknown as FakeTl
+    const host = document.querySelector<HTMLElement>('main .host')!
+    host.innerHTML = '<p>live</p><p>more</p>'
+    expect(adoptLate(host)).toBe(true)
+    expect(first.state).toEqual(['progress', 'kill']) // the old one leaves no hidden state behind
+    const second = r.current() as unknown as FakeTl
+    expect(second).not.toBe(first)
+    const targets = second.tweens.flatMap((t) => t.targets()) as Element[]
+    expect(targets.length).toBeGreaterThan(0)
+    expect(targets.every((e) => e.isConnected)).toBe(true) // built on the live DOM, island included
+    expect(targets.some((e) => e.contains(host.firstElementChild))).toBe(true)
+    pending[0]!() // its scheduled start plays whichever enter is current
+    expect(second.state).toContain('play')
+    // now playing: a later island's blocks join as their own chain inside the running enter
+    host.innerHTML = '<p>later</p>'
+    expect(adoptLate(host)).toBe(true)
+    expect(r.current()).toBe(second as never)
+    expect(second.added).toHaveLength(1)
+    const sub = second.added[0]![0] as FakeTl
+    expect(sub.tweens.flatMap((t) => t.targets()).map((e) => (e as Element).textContent)).toEqual(['later'])
+    r.uninstall()
+  })
+  it('keepStyles: the leaving page’s own stylesheets come back first in <head>', () => {
+    document.head.innerHTML =
+      '<style id="shared"></style><style id="page-a"></style><style id="page-b"></style>'
+    const before = Array.from(document.head.querySelectorAll('style'))
+    // Astro's head swap keeps what both pages share and drops the rest
+    before.slice(1).forEach((e) => e.remove())
+    document.head.insertAdjacentHTML('beforeend', '<style id="next"></style>')
+    const kept = keepStyles(document, before)
+    expect(kept.map((e) => e.id)).toEqual(['page-a', 'page-b'])
+    expect(Array.from(document.head.children).map((e) => e.id)).toEqual([
+      'page-a',
+      'page-b',
+      'shared',
+      'next',
+    ])
+  })
+  it('the leaving page’s own <link> is never taken out of <head> (a re-inserted link reloads: the ghost re-flows)', async () => {
+    document.head.innerHTML =
+      '<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/page-a.css"><style id="a"></style>'
+    const pageA = document.head.querySelector('link[href="/page-a.css"]')!
+    page()
+    const G = fakeG()
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => {} })
+    const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const next = document.implementation.createHTMLDocument('')
+    next.head.innerHTML = '<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/page-b.css">'
+    next.body.innerHTML = '<main><h1>b</h1></main>'
+    const removed: Element[] = []
+    new MutationObserver((ms) =>
+      ms.forEach((m) => removed.push(...(Array.from(m.removedNodes) as Element[]))),
+    ).observe(document.head, { childList: true })
+    // what Astro's swapHeadElements does: keep what the new head also has (same href), drop the rest, append new
+    const astroSwap = () => {
+      for (const el of Array.from(document.head.children)) {
+        const href = el.matches('link[rel=stylesheet]') ? el.getAttribute('href') : null
+        const twin = href ? next.head.querySelector(`link[rel=stylesheet][href="${href}"]`) : null
+        if (twin) twin.remove()
+        else el.remove()
+      }
+      document.head.append(...Array.from(next.head.children))
+      document.body.replaceWith(next.body)
+    }
+    const swap = nav('astro:before-swap', { swap: astroSwap, newDocument: next })
+    try {
+      document.dispatchEvent(swap)
+      ;(swap as unknown as { swap: () => void }).swap()
+      await Promise.resolve()
+      expect(removed).not.toContain(pageA)
+      expect(pageA.isConnected).toBe(true)
+      // the new page's own sheet comes after it (wins a tie) and nothing is doubled
+      const hrefs = Array.from(document.head.querySelectorAll('link'), (l) => l.getAttribute('href'))
+      expect(hrefs).toEqual(['/app.css', '/page-a.css', '/page-b.css'])
+      expect(document.head.querySelector('style#a')).not.toBeNull() // <style>s are put back as before
+    } finally {
+      r.uninstall()
+    }
+  })
+  it('snapshot: an inert copy takes the live page’s place', () => {
+    document.body.innerHTML = '<main id="main"><p>x</p><canvas width="5" height="5"></canvas></main>'
+    const live = document.querySelector('main')!
+    const copy = snapshot(live)
+    expect(copy).not.toBe(live)
+    expect(live.isConnected).toBe(false)
+    expect(document.querySelector('main')).toBe(copy)
+    expect(copy.querySelectorAll('canvas')).toHaveLength(1)
   })
   it('direction hints and freeze', () => {
     const a = document.createElement('a')
@@ -426,20 +591,24 @@ describe('lateral tab moves', () => {
     const exitTl = G.made.at(-1)!
     expect(exitTl.state).toContain('play')
     expect(exitTl.tweens[0].vars.x).toBe(-SLIDE_PX)
+    const ghost = document.querySelector('main.choreo-ghost')!
+    expect(main.isConnected).toBe(false)
     exitTl.cbs.onComplete!() // exit finished before the swap: the ghost stays until the swap
-    expect(document.body.contains(main)).toBe(true)
+    expect(document.body.contains(ghost)).toBe(true)
     const swap = nav('astro:before-swap', { swap: () => (document.body.innerHTML = '') })
     document.dispatchEvent(swap)
     ;(swap as unknown as { swap: () => void }).swap()
-    expect(document.body.contains(main)).toBe(false)
+    expect(document.body.contains(ghost)).toBe(false)
     tabPage(2)
     document.dispatchEvent(nav('astro:page-load'))
     await vi.waitFor(() => expect(G.delayedCall).toHaveBeenCalled())
     const en = G.made.at(-1)!
     expect(en.tweens.find((t) => (t.targets()[0] as Element).matches?.('.relay-body'))!.vars.x).toBe(SLIDE_PX)
-    // a late island joins the running enter
+    // a late island in the new page joins the running enter; one outside it doesn't
     en.state.length = 0
     const late = document.createElement('div')
+    expect(adoptLate(late)).toBe(false)
+    document.querySelector('main .relay-body')!.append(late)
     expect(adoptLate(late)).toBe(true)
     r.uninstall()
     expect(adoptLate(late)).toBe(false)
@@ -456,12 +625,14 @@ describe('lateral tab moves', () => {
     await (prep as unknown as { loader: () => Promise<void> }).loader()
     const exitTl = G.made.at(-1)!
     expect(exitTl.tweens[0].vars.x).toBe(SLIDE_PX)
+    const ghost = document.querySelector('main.choreo-ghost')!
+    expect(ghost).not.toBe(main)
     const swap = nav('astro:before-swap', { swap: () => (document.body.innerHTML = '') })
     document.dispatchEvent(swap)
     ;(swap as unknown as { swap: () => void }).swap()
-    expect(document.body.contains(main)).toBe(true)
+    expect(document.body.contains(ghost)).toBe(true)
     exitTl.cbs.onComplete!()
-    expect(document.body.contains(main)).toBe(false)
+    expect(document.body.contains(ghost)).toBe(false)
     r.uninstall()
   })
 })
@@ -737,5 +908,147 @@ describe('page transitions', () => {
     const band = ensureBand(document)
     expect(ensureBand(document)).toBe(band)
     expect(band.hasAttribute('data-persist')).toBe(true)
+  })
+})
+
+describe('animation speed (qol #15)', () => {
+  const nav = (type: string, extra: Record<string, unknown> = {}) => Object.assign(new Event(type), extra)
+  const run = async (mode: 'full' | 'reduced', speed: number) => {
+    page()
+    const G = fakeG()
+    const waits: number[] = []
+    const r = installChoreoRouter({
+      mode: () => mode,
+      speed: () => speed,
+      loadG: async () => G,
+      geo: geo(),
+      now: () => 0,
+      later: (_fn, ms) => waits.push(ms),
+    })
+    const prep = nav('astro:before-preparation', { direction: 'forward', loader: async () => {} })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const exit = G.made.at(-1)
+    const swap = nav('astro:before-swap', {
+      swap: () => {
+        document.body.innerHTML = '<main><h1>Next</h1><p>new</p><p>more</p></main>'
+      },
+    })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
+    document.dispatchEvent(nav('astro:page-load'))
+    await vi.waitFor(() => expect(mode === 'full' ? G.delayedCall : G.fromTo).toHaveBeenCalled())
+    r.uninstall()
+    return { G, exit, enter: G.made.at(-1), waits }
+  }
+  it('scales the exit and the enter as one time scale, and stretches the hard caps', async () => {
+    const slow = await run('full', 2)
+    expect(slow.exit!.timeScale()).toBeCloseTo(TIME.exitScale / 2)
+    expect(slow.enter!.timeScale()).toBeCloseTo(0.5)
+    expect(slow.waits).toContain(TIME.ghostMax * 2000)
+    // the enter still starts at its share of the (now longer) exit, in real seconds
+    expect(slow.G.delayedCall.mock.calls.at(-1)![0]).toBeCloseTo((1 / (TIME.exitScale / 2)) * 0.5)
+    const fast = await run('full', 0.5)
+    expect(fast.exit!.timeScale()).toBeCloseTo(TIME.exitScale * 2)
+    expect(fast.enter!.timeScale()).toBeCloseTo(2)
+    // never shorter than the normal cap: a fast setting must not cut a slow page short
+    expect(fast.waits).toContain(TIME.ghostMax * 1000)
+    const normal = await run('full', 1)
+    expect(normal.exit!.timeScale()).toBeCloseTo(TIME.exitScale)
+    expect(normal.enter!.timeScale()).toBe(1)
+  })
+  it('reduced motion wins: its short fade is not scaled', async () => {
+    const r = await run('reduced', 2)
+    expect(r.G.fromTo).toHaveBeenCalledWith(
+      expect.anything(),
+      { opacity: 0 },
+      expect.objectContaining({ duration: TIME.reducedFade }),
+    )
+    expect(r.G.made).toEqual([])
+  })
+  it('a bad multiplier is normal speed; the lateral slide scales too', async () => {
+    const bad = await run('full', Number.NaN)
+    expect(bad.enter!.timeScale()).toBe(1)
+    const G = fakeG()
+    const main = document.createElement('main')
+    main.innerHTML = '<nav class="tabs"><a>a</a></nav><section>body</section>'
+    expect((lateralEnter(G, main, 1, 1.5) as unknown as FakeTl).timeScale()).toBeCloseTo(1 / 1.5)
+    expect((lateralExit(G, main, 1, 0.5) as unknown as FakeTl).timeScale()).toBe(2)
+    expect((enterTimeline(G, main, { geo: geo(), speed: 2 }) as unknown as FakeTl).timeScale()).toBe(0.5)
+    const sc = exitTimeline(G, main, { geo: geo(), concept: 'scan', speed: 2 }) as unknown as FakeTl
+    expect(sc.timeScale()).toBe(0.5)
+  })
+})
+
+describe('an enter that ends without onComplete', () => {
+  it('is over once it has played to its end (a late island shortened it under the playhead)', async () => {
+    page()
+    const G = fakeG()
+    const r = installChoreoRouter({ mode: () => 'full', loadG: async () => G, geo: geo(), later: () => 0 })
+    document.dispatchEvent(Object.assign(new Event('astro:page-load')))
+    await vi.waitFor(() => expect(G.delayedCall).toHaveBeenCalled())
+    const tl = G.made.at(-1)!
+    let prog = 0.5
+    tl.paused = () => false
+    tl.progress = () => prog
+    expect(r.current()).toBe(tl)
+    prog = 1 // its onComplete never fired
+    expect(r.current()).toBeNull()
+    r.uninstall()
+  })
+})
+
+describe('an enter waits for an island that replaces the static view', () => {
+  const run = async () => {
+    document.body.innerHTML =
+      '<main><h1>Relays</h1><div data-relays-island><table data-static-relays><tr><td>a</td></tr></table></div></main>'
+    const G = fakeG()
+    const timers: (() => void)[] = []
+    const r = installChoreoRouter({
+      mode: () => 'full',
+      loadG: async () => G,
+      geo: geo(),
+      later: (fn) => timers.push(fn),
+      awaitIslands: '[data-static-relays]',
+    })
+    document.dispatchEvent(new Event('astro:page-load'))
+    await vi.waitFor(() => expect(G.made.length).toBe(1))
+    await Promise.resolve()
+    return { G, timers, r, first: G.made[0]! }
+  }
+  it('starts on the island’s view once it mounts (rebuilt), not on the static stand-in', async () => {
+    const { G, r, first } = await run()
+    expect(G.delayedCall).not.toHaveBeenCalled()
+    const host = document.querySelector<HTMLElement>('[data-relays-island]')!
+    host.innerHTML = '<div class="viewhost" data-view="cards"><div class="card">c</div></div>'
+    expect(adoptLate(host)).toBe(true)
+    expect(first.state).toContain('kill') // rebuilt on the live DOM
+    expect(G.delayedCall).toHaveBeenCalledTimes(1)
+    expect(G.made.at(-1)!.state).toContain('play')
+    r.uninstall()
+  })
+  it('an island that keeps the stand-in (or another island) doesn’t release it; a stale cap is ignored', async () => {
+    const { G, timers, r } = await run()
+    const other = document.createElement('div')
+    document.querySelector('main')!.append(other)
+    adoptLate(other)
+    expect(G.delayedCall).not.toHaveBeenCalled()
+    // a second navigation: the first one's cap must not start it
+    document.dispatchEvent(new Event('astro:page-load'))
+    await vi.waitFor(() => expect(G.made.length).toBeGreaterThan(1))
+    await Promise.resolve()
+    const calls = G.delayedCall.mock.calls.length
+    timers[0]!()
+    expect(G.delayedCall.mock.calls.length).toBe(calls)
+    timers.at(-1)!()
+    expect(G.delayedCall.mock.calls.length).toBe(calls + 1)
+    r.uninstall()
+  })
+  it('never waits past the cap', async () => {
+    const { G, timers, r } = await run()
+    timers.forEach((f) => f())
+    expect(G.delayedCall).toHaveBeenCalledTimes(1)
+    expect(G.made.at(-1)!.state).toContain('play')
+    r.uninstall()
   })
 })

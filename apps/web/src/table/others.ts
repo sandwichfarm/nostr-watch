@@ -1,5 +1,6 @@
 // Monitors, operators and software tables (M6.8): row shapes, sanitizers, fields, columns and built-in
 // presets. Same engine and query language as the relays table; table/ stays independent of snapshot/.
+import { nip05Display } from '../domain/nip05.ts'
 import { emptyFilter } from './query.ts'
 import type { Column, Field } from './fields.ts'
 import type { ColumnPreset, FilterPreset } from './presets.ts'
@@ -13,6 +14,8 @@ export type MonitorRow = {
   checks: string[]
   networks: string[]
   relaysSeen: number
+  /** a monitor outside the build's set: how many relays it currently reports (counted at build); null unknown */
+  relaysReported: number | null
   lastReport: number | null
   /** it publishes a location (a geohash), so the monitors map can place it */
   located: boolean
@@ -93,13 +96,11 @@ const rowsOf = <R>(raw: unknown, f: (o: Record<string, unknown>) => R | null): R
   })
 const ago = (now: () => number, t: number | null) => (t === null ? null : now() - t)
 const short = (hex: string) => `${hex.slice(0, 12)}…`
-const top = (values: string[], n: number) => {
+/** Every distinct value, most common first: filters offer them all (qol item 19). */
+const top = (values: string[]) => {
   const c = new Map<string, number>()
   for (const v of values) c.set(v, (c.get(v) ?? 0) + 1)
-  return [...c.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, n)
-    .map(([k]) => k)
+  return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k)
 }
 const all = (id = 'all'): FilterPreset => ({
   id,
@@ -131,6 +132,7 @@ export const toMonitorRows = (raw: unknown): MonitorRow[] =>
       checks: strList(o.checks),
       networks: strList(o.networks, 8),
       relaysSeen: num(o.relaysSeen) ?? 0,
+      relaysReported: num(o.relaysReported),
       lastReport: num(o.lastReport),
       located: Array.isArray(o.geo) && o.geo.length === 2 && o.geo.every((x) => num(x) !== null),
     }
@@ -186,7 +188,8 @@ export function monitorsSpec(now: () => number = () => Math.floor(Date.now() / 1
       get: (r) => r.checks.join(' '),
     },
     networks: { label: 'networks', type: 'text', get: (r) => r.networks.join(' ') },
-    seen: { label: 'relays seen', type: 'num', get: (r) => r.relaysSeen },
+    // a monitor outside the build's set: the relays it reports (counted at build), as the table shows
+    seen: { label: 'relays seen', type: 'num', get: (r) => r.relaysReported ?? r.relaysSeen },
     report: { label: 'last report', type: 'date', get: (r) => ago(now, r.lastReport) },
   }
   return {
@@ -291,7 +294,9 @@ export function operatorsSpec(): TableSpec<OperatorRow> {
               : k === 'hosting'
                 ? r.hosting.map(([s]) => s).join(' · ')
                 : k === 'nip05'
-                  ? (r.nip05 ?? '')
+                  ? r.nip05
+                    ? nip05Display(r.nip05)
+                    : ''
                   : '',
     filters: [
       all(),
@@ -332,11 +337,7 @@ export function softwareSpec(): TableSpec<SoftwareRow> {
         type: 'enum',
         indexed: true,
         get: (r) => r.family.toLowerCase(),
-        options: (rows) =>
-          top(
-            rows.map((r) => r.family.toLowerCase()),
-            24,
-          ),
+        options: (rows) => top(rows.map((r) => r.family.toLowerCase())),
       },
       relays: { label: 'deployed', type: 'num', get: (r) => r.relays },
       online: { label: 'online %', type: 'num', get: (r) => (r.relays ? r.online / r.relays : 0) },

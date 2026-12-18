@@ -1,9 +1,9 @@
 <script lang="ts">
   // Relays island (M6.4–M6.7; mockups relays.html, js/pages/relays.js, js/table.js): the app-like fixed viewport's
-  // two rows of chrome, then a virtualised `table.dt`, cards, charts, or a napplet for map and globe, over the
+  // two rows of chrome, then a virtualised `table.dt`, cards, charts, or the monitor-globe napplet for the map (its own selector: flat or globe), over the
   // snapshot and kept live by NIP-66. State lives in the URL; presets persist locally; rows flash like the old site.
   // The island's nodes sit directly in `main.app-main`, so the shell's `.app-head` / `.viewhost` rules apply.
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import {
     Virtualizer,
     elementScroll,
@@ -11,11 +11,25 @@
     observeElementRect,
   } from '@tanstack/virtual-core'
   import type { RelayRow as SnapshotRelay } from '../../table/row.ts'
-  import { relayFields, COLUMNS, DEFAULT_COLUMNS, MOBILE_COLUMNS, columnByKey } from '../../table/fields.ts'
+  import {
+    relayFields,
+    COLUMNS,
+    COLUMN_GROUPS,
+    DEFAULT_COLUMNS,
+    GROUPS,
+    MOBILE_COLUMNS,
+    columnByKey,
+    type Column,
+  } from '../../table/fields.ts'
   import { createEngine } from '../../table/engine.ts'
   import { OPS, OP_LABEL, countRules, isGroup, ruleText, type Group, type Rule } from '../../table/query.ts'
   import { decodeState, encodeState, type TableState, type View } from '../../table/url-state.ts'
-  import { createPresets } from '../../table/presets.ts'
+  import {
+    createPresets,
+    DEFAULT_CARD_FIELDS,
+    type ColumnPreset,
+    type FilterPreset,
+  } from '../../table/presets.ts'
   import {
     SHARE_COLORS,
     countBy,
@@ -39,7 +53,10 @@
   import RelayIdent from '../../ui/RelayIdent.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
+  import UptimeCell from '../../ui/UptimeCell.svelte'
+  import RichSelect, { type RichOption } from '../../ui/RichSelect.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
+  import { placeOf } from '../../napplets/policy.ts'
   import { byKey, mergePatch, startLive } from './live.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
@@ -72,7 +89,7 @@
     total?: number
   } = $props()
 
-  const VIEWS: View[] = ['table', 'cards', 'map', 'globe', 'charts']
+  const VIEWS: View[] = ['table', 'cards', 'map', 'charts']
   const nowS = () => Math.floor(Date.now() / 1000)
   /** the visitor's NIP-66 freshness multiplier (its default is the build's: prefs/registry.ts › buildFreshness) */
   const multiplier = () => prefs().get('nip66.freshness') as number
@@ -112,7 +129,32 @@
   let presetName = $state('')
   let colSetName = $state('')
   let presetList = $state(presets.filters())
-  let colSets = $state(presets.columnSets())
+  /** the cards view has its own field set (table/presets.ts › SetView): the picker drives whichever is shown */
+  const cards = $derived(st.view === 'cards')
+  const pickerName = $derived(cards ? 'fields' : 'columns')
+  /** identity slots every card has: not in the cards' field picker */
+  const CARD_FIXED = ['host', 'state']
+  const picked = $derived(
+    cards
+      ? (st.fields ?? DEFAULT_CARD_FIELDS).filter((k) => !CARD_FIXED.includes(k))
+      : (st.cols ?? DEFAULT_COLUMNS),
+  )
+  const pickedCols = $derived(picked.map((k) => columnByKey(k)!).filter(Boolean))
+  /** the card's field area: the picked fields minus the description (it has its own slot) */
+  const cardList = $derived(pickedCols.filter((c) => c.key !== 'description'))
+  /** a field's card value: the registry's format, with units and the table's relative times */
+  function cardValue(c: Column, r: SnapshotRelay): string | null {
+    if (c.key === 'last') return ago(r.lastSeen)
+    if (c.key === 'seen') return `${r.seenBy}/${pool}`
+    const v = c.fmt?.(r) ?? null
+    return v == null ? null : c.unit ? `${v} ${c.unit}` : v
+  }
+  let setsVersion = $state(0)
+  const colSets = $derived.by(() => {
+    void setsVersion
+    // copies: a rename changes a stored preset in place, and the list must see the new name
+    return presets.columnSets(cards ? 'cards' : 'table').map((p) => ({ ...p }))
+  })
   let scrollEl: HTMLDivElement | undefined = $state()
   let items: { index: number; start: number; end: number; key: string | number | bigint }[] = $state([])
   let total = $state(0)
@@ -142,6 +184,16 @@
     if (!frozen) return result
     const m = byKey(result)
     return frozen.map((k) => m.get(k)).filter((r): r is SnapshotRelay => !!r)
+  })
+  // the map follows the table: unfiltered, every placed relay (the relays layer); filtered, just the rows shown
+  // (monitor-globe's reach layer with these places, NAP-CONFIG)
+  const mapPlaces = $derived.by(() => {
+    void version
+    if (shown.length >= engine.rows().length) return ''
+    return shown
+      .map((r) => placeOf(r.geo, r.url, r.state))
+      .filter(Boolean)
+      .join(' ')
   })
   const presetClean = $derived.by(() => {
     const p = presetList.find((x) => x.id === st.preset)
@@ -186,50 +238,198 @@
     return ''
   }
   const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
-  const toggleIn = (i: number, rule: Rule, o: string, asNum = false) => {
-    const cur = asList(rule.v)
-    const next = cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o]
-    updateRule(i, { v: asNum ? next.map(Number) : next })
+  /**
+   * A value rule's choices (qol item 19): every value in the data, no cutoff, most common first with its count.
+   * Enum fields keep their own order when it is fixed (state, access); NIPs order by frequency.
+   */
+  const valueOptions = (f: string): RichOption[] => {
+    const fd = fields[f]!
+    const n = new Map<string, number>()
+    for (const r of relays) {
+      const v = fd.get(r)
+      for (const x of Array.isArray(v) ? v : [v]) if (x != null) n.set(String(x), (n.get(String(x)) ?? 0) + 1)
+    }
+    const keys =
+      fd.type === 'nips'
+        ? [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || Number(a) - Number(b))
+        : (fd.options?.(relays) ?? [...n.keys()])
+    return keys.map((k) => ({ value: k, count: n.get(k) ?? 0 }))
   }
-  const commonNips = $derived(
-    countBy(relays, (r) => r.nips.map(String))
-      .slice(0, 24)
-      .map((p) => p.label),
+  const optionCache = new Map<string, RichOption[]>()
+  const optionsOf = (f: string) => {
+    let o = optionCache.get(f)
+    if (!o) optionCache.set(f, (o = valueOptions(f)))
+    return o
+  }
+  /** the rule's field picker (qol item 13): every filterable field, under the column picker's groups */
+  const TYPE_DESC: Record<string, string> = {
+    num: 'number',
+    enum: 'one of a list',
+    text: 'text',
+    bool: 'yes / no',
+    nips: 'nip list',
+    date: 'time ago',
+  }
+  const fieldOptions: RichOption[] = Object.entries(fields).map(([k, f]) => {
+    const g = columnByKey(k)?.group
+    return {
+      value: k,
+      label: f.label,
+      desc: TYPE_DESC[f.type],
+      group: GROUPS.find((x) => x.key === g)?.label ?? 'other',
+    }
+  })
+  fieldOptions.sort(
+    (a, b) => GROUPS.findIndex((g) => g.label === a.group) - GROUPS.findIndex((g) => g.label === b.group),
   )
+  const opOptions = (f: string): RichOption[] =>
+    OPS[fields[f]!.type].map((op) => ({ value: op, label: OP_LABEL[op] ?? op }))
+  /** the set chooser's choices: built-in and saved sets, each described by its fields */
+  const setOptions = $derived(
+    colSets.map((c) => ({
+      value: c.id,
+      label: c.name,
+      group: c.builtin ? 'built-in' : 'yours',
+      desc: c.cols.map((k) => columnByKey(k)?.label ?? k).join(', '),
+    })),
+  )
+  /** the set the picker currently shows, if it is exactly one of them */
+  const currentSet = $derived(colSets.find((c) => c.cols.join() === picked.join())?.id ?? '')
+
+  // ---- create a preset (qol item 13 actions) ----
+  /** "from current view": the filter as a preset and the columns (or card fields) as a set, one name */
+  let viewForm = $state(false)
+  let viewName = $state('')
+  let viewMsg = $state('')
+  function saveView() {
+    const n = viewName.trim()
+    if (!n) return
+    const filter = $state.snapshot(st.filter) as Group
+    const set = [...picked]
+    const view = cards ? 'cards' : 'table'
+    const fdup = presets.duplicateOf(filter)
+    const sdup = presets.duplicateSetOf(set, view)
+    if (fdup && sdup) return void (dupNote = { where: 'view', preset: fdup, set: sdup })
+    const said: string[] = []
+    if (fdup) said.push(`the filters match ${whose(fdup)}`)
+    else {
+      const p = presets.saveFilter(n, filter)
+      presetList = presets.filters().map((p) => ({ ...p }))
+      push({ preset: p.id })
+      said.push(`filters saved as preset “${n}”`)
+    }
+    if (sdup) said.push(`the ${pickerName} match ${whose(sdup)}`)
+    else {
+      presets.saveColumns(n, set, view)
+      setsVersion++
+      said.push(`${pickerName} saved as set “${n}”`)
+    }
+    viewMsg = `${said.join('; ')}.`
+    viewName = ''
+    viewForm = false
+  }
+  /** "new filters…": a guided pass through the filter builder (pick fields, set conditions, name, save) */
+  let guide: { filter: Group; preset: TableState['preset'] } | null = $state(null)
+  let filterBtn: HTMLButtonElement | undefined = $state()
+  const guideStep = $derived(!st.filter.items.length ? 1 : !presetName.trim() ? 2 : 3)
+  function startGuide() {
+    guide = { filter: $state.snapshot(st.filter) as Group, preset: st.preset }
+    presetName = ''
+    dupNote = null
+    push({ filter: { mode: 'and', items: [] }, preset: null })
+    pop = null
+    if (filterBtn) placePop('filter', filterBtn)
+    void tick().then(() =>
+      document.querySelector<HTMLElement>('[role="combobox"][aria-label="pick a field"]')?.focus(),
+    )
+  }
+  function cancelGuide() {
+    const g = guide
+    guide = null
+    if (g) push({ filter: g.filter, preset: g.preset })
+  }
+  /** a NIP typed in that the data lacks (a new or rare one): 1–3 digits */
+  const nipTyped = (t: string) => (/^\d{1,3}$/.test(t.trim()) ? String(Number(t.trim())) : null)
+  /** a save (or an imported link) that matched an existing preset: shown with "open it" and "rename it" */
+  let dupNote: {
+    where: 'filter' | 'cols' | 'view'
+    preset: FilterPreset | ColumnPreset
+    /** "from current view": the set that matched too */
+    set?: ColumnPreset
+  } | null = $state(null)
+  let notice = $state('')
+  const whose = (p: { builtin?: boolean; name: string }) =>
+    `${p.builtin ? 'the built-in' : 'your'} preset “${p.name}”`
+  function openDup() {
+    const d = dupNote
+    if (!d) return
+    if ('filter' in d.preset) push({ filter: d.preset.filter, preset: d.preset.id })
+    else setPicked([...d.preset.cols])
+    if (d.set) setPicked([...d.set.cols])
+    dupNote = null
+    viewForm = false
+  }
+  const dupName = (d: typeof dupNote) =>
+    d?.where === 'filter' ? presetName : d?.where === 'view' ? viewName : colSetName
+  function renameDup() {
+    const d = dupNote
+    const n = dupName(d).trim()
+    if (!d || d.preset.builtin || !n) return
+    presets.rename(d.preset.id, n)
+    presetList = presets.filters().map((p) => ({ ...p }))
+    setsVersion++
+    if (d.set && !d.set.builtin) presets.rename(d.set.id, n)
+    presetName = ''
+    colSetName = ''
+    viewName = ''
+    dupNote = null
+  }
   const savePreset = () => {
     if (!presetName.trim()) return
+    const dup = presets.duplicateOf($state.snapshot(st.filter) as Group)
+    if (dup) return void (dupNote = { where: 'filter', preset: dup })
     const p = presets.saveFilter(presetName, $state.snapshot(st.filter) as Group)
-    presetList = presets.filters()
+    presetList = presets.filters().map((p) => ({ ...p }))
     presetName = ''
     push({ preset: p.id })
+    guide = null
     pop = null
   }
+  const setPicked = (next: string[]) => push(cards ? { fields: next } : { cols: next })
   const toggleCol = (k: string) => {
-    const cur = st.cols ?? DEFAULT_COLUMNS
-    push({ cols: cur.includes(k) ? cur.filter((c) => c !== k) : [...cur, k] })
+    const cur = picked
+    setPicked(cur.includes(k) ? cur.filter((c) => c !== k) : [...cur, k])
   }
   const moveCol = (k: string, by: number) => {
-    const cur = [...(st.cols ?? DEFAULT_COLUMNS)]
+    const cur = [...picked]
     const i = cur.indexOf(k)
     const j = i + by
     if (i < 0 || j < 0 || j >= cur.length) return
     cur.splice(i, 1)
     cur.splice(j, 0, k)
-    push({ cols: cur })
+    setPicked(cur)
   }
   const saveCols = () => {
     if (!colSetName.trim()) return
-    presets.saveColumns(colSetName, st.cols ?? DEFAULT_COLUMNS)
-    colSets = presets.columnSets()
+    const dup = presets.duplicateSetOf([...picked], cards ? 'cards' : 'table')
+    if (dup) return void (dupNote = { where: 'cols', preset: dup })
+    presets.saveColumns(colSetName, [...picked], cards ? 'cards' : 'table')
+    setsVersion++
     colSetName = ''
   }
   /** Open a popover under its button (js/table.js › placeUnder): fixed, so a scrolling toolbar never clips it. */
   function openPop(which: NonNullable<typeof pop>, e: MouseEvent) {
+    dupNote = null
+    viewForm = false
+    viewMsg = ''
     if (pop === which) {
       pop = null
       return
     }
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    placePop(which, e.currentTarget as HTMLElement)
+  }
+  function placePop(which: NonNullable<typeof pop>, el: HTMLElement) {
+    const r = el.getBoundingClientRect()
     popAt = {
       top: Math.round(r.bottom + 6),
       left: Math.round(Math.max(8, Math.min(r.left, innerWidth - 448))),
@@ -330,8 +530,10 @@
     st = initialState(new URLSearchParams(location.search))
     const imp = presets.importParam(new URLSearchParams(location.search).get('import'))
     if (imp) {
-      presetList = presets.filters()
+      presetList = presets.filters().map((p) => ({ ...p }))
       push({ filter: imp.filter, preset: imp.id })
+      if (imp.duplicate)
+        notice = `This link's preset matches ${whose(imp)}, so that one is open; nothing new was saved.`
     }
     const readRoot = () => {
       scheme = document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'
@@ -541,7 +743,7 @@
 
 <div class="app-head">
   <div class="app-row">
-    <h1 class="px-h1 app-title">relays</h1>
+    <h1 class="px-h1 app-title" data-reveal="0">relays</h1>
     <div class="preset-bar" role="group" aria-label="presets">
       {#each presetList.filter((p) => p.pinned) as p (p.id)}
         <button
@@ -595,6 +797,7 @@
       {/each}
       <div class="anchor">
         <button
+          bind:this={filterBtn}
           class="btn ghost sm"
           aria-haspopup="dialog"
           aria-expanded={pop === 'filter'}
@@ -618,10 +821,11 @@
     <div class="anchor">
       <button
         class="btn ghost sm"
-        aria-label="columns"
-        title="columns"
+        aria-label={pickerName}
+        title={cards ? 'fields shown on each card' : 'columns'}
         aria-expanded={pop === 'cols'}
-        onclick={(e) => openPop('cols', e)}><UiIcon name="cols" /><span class="lbl">columns</span></button
+        onclick={(e) => openPop('cols', e)}
+        ><UiIcon name="cols" /><span class="lbl">{pickerName}</span></button
       >
     </div>
     <button
@@ -646,9 +850,21 @@
     style:left={`${popAt.left}px`}
   >
     <div class="pop-head">
-      <h3 class="px-label">filter</h3>
+      <h3 class="px-label">{guide ? 'new preset' : 'filter'}</h3>
       <span class="spacer"></span><span class="muted">{fmtN(shown.length)} match</span>
     </div>
+    {#if guide}
+      <div class="fb-guide" role="group" aria-label="new preset steps">
+        <ol>
+          {#each ['pick a field', 'set its condition', 'name it and save'] as t, k (t)}
+            <li aria-current={guideStep === k + 1 ? 'step' : undefined} class={[guideStep > k + 1 && 'done']}>
+              {t}
+            </li>
+          {/each}
+        </ol>
+        <button class="btn ghost xs" onclick={cancelGuide}>cancel</button>
+      </div>
+    {/if}
     <div class="fb-group">
       <div class="fb-mode">
         <span class="muted">match</span>
@@ -671,32 +887,25 @@
         {:else}
           {@const fd = fields[it.f]!}
           <div class="fb-rule">
-            <select
-              class="in xs"
-              aria-label="field"
+            <RichSelect
+              label="field"
+              options={fieldOptions}
               value={it.f}
-              onchange={(e) => {
-                const f = e.currentTarget.value
+              onchange={(f) => {
                 const op = OPS[fields[f]!.type][0]!
                 updateRule(i, { f, op, v: defaultValue(f, op) })
               }}
-            >
-              {#each Object.entries(fields) as [k, f] (k)}<option value={k}>{f.label}</option>{/each}
-            </select>
-            <select
-              class="in xs"
-              aria-label="operator"
+            />
+            <RichSelect
+              label="operator"
+              options={opOptions(it.f)}
               value={it.op}
-              onchange={(e) => {
-                const op = e.currentTarget.value
+              onchange={(op) =>
                 updateRule(
                   i,
                   (op === 'between') !== (it.op === 'between') ? { op, v: defaultValue(it.f, op) } : { op },
-                )
-              }}
-            >
-              {#each OPS[fd.type] as op (op)}<option value={op}>{OP_LABEL[op] ?? op}</option>{/each}
-            </select>
+                )}
+            />
             {#if fd.type === 'num'}
               {#if it.op === 'between'}
                 <span class="row"
@@ -730,26 +939,18 @@
                 <button aria-pressed={it.v === true} onclick={() => updateRule(i, { v: true })}>yes</button>
                 <button aria-pressed={it.v === false} onclick={() => updateRule(i, { v: false })}>no</button>
               </div>
-            {:else if fd.type === 'enum'}
-              <div class="opt-chips" role="group" aria-label="value">
-                {#each fd.options?.(relays) ?? [] as o (o)}
-                  <button
-                    class="chip xs"
-                    aria-pressed={asList(it.v).includes(o)}
-                    onclick={() => toggleIn(i, it, o)}>{o}</button
-                  >
-                {/each}
-              </div>
-            {:else if fd.type === 'nips'}
-              <div class="opt-chips" role="group" aria-label="value">
-                {#each commonNips as n (n)}
-                  <button
-                    class="chip xs"
-                    aria-pressed={asList(it.v).includes(n)}
-                    onclick={() => toggleIn(i, it, n, true)}>{n}</button
-                  >
-                {/each}
-              </div>
+            {:else if fd.type === 'enum' || fd.type === 'nips'}
+              {@const opts = optionsOf(it.f)}
+              <RichSelect
+                mode="inline"
+                label={`${fd.label} values`}
+                options={opts}
+                value={asList(it.v)}
+                filterable={opts.length > 6 || fd.type === 'nips'}
+                placeholder={fd.type === 'nips' ? 'filter or add: 50, 59' : `filter ${fd.label}…`}
+                custom={fd.type === 'nips' ? nipTyped : undefined}
+                onchange={(v) => updateRule(i, { v: fd.type === 'nips' ? v.map(Number) : v })}
+              />
             {:else}
               <input
                 class="in xs"
@@ -771,7 +972,20 @@
         {/if}
       {/each}
       <div class="fb-add">
-        <button class="btn ghost xs" onclick={addRule}><UiIcon name="plus" />rule</button>
+        {#if guide && !st.filter.items.length}
+          <RichSelect
+            label="pick a field"
+            placeholder="pick a field…"
+            options={fieldOptions}
+            value=""
+            onchange={(f) => {
+              const op = OPS[fields[f]!.type][0]!
+              setFilter({ ...st.filter, items: [{ f, op, v: defaultValue(f, op) }] })
+            }}
+          />
+        {:else}
+          <button class="btn ghost xs" onclick={addRule}><UiIcon name="plus" />rule</button>
+        {/if}
       </div>
     </div>
     <div class="pop-foot">
@@ -784,6 +998,7 @@
       />
       <button class="btn primary xs" onclick={savePreset} disabled={!presetName.trim()}>save as preset</button
       >
+      {#if dupNote?.where === 'filter'}{@render dupBox()}{/if}
       <span class="spacer"></span>
       <button class="btn ghost xs" onclick={() => setFilter({ ...st.filter, items: [] })}>clear</button>
       <button class="btn xs" onclick={() => (pop = null)}>done</button>
@@ -813,7 +1028,7 @@
             disabled={p.builtin}
             onclick={() => {
               presets.pin(p.id, !p.pinned)
-              presetList = presets.filters()
+              presetList = presets.filters().map((p) => ({ ...p }))
             }}
           ></button>
           {#if p.builtin}
@@ -826,7 +1041,7 @@
               aria-label={`rename ${p.name}`}
               onchange={(e) => {
                 presets.rename(p.id, e.currentTarget.value.trim() || p.name)
-                presetList = presets.filters()
+                presetList = presets.filters().map((p) => ({ ...p }))
               }}
             />
           {/if}
@@ -837,7 +1052,7 @@
             disabled={i === 0 || p.builtin}
             onclick={() => {
               presets.move(p.id, -1)
-              presetList = presets.filters()
+              presetList = presets.filters().map((p) => ({ ...p }))
             }}>↑</button
           >
           <button
@@ -846,7 +1061,7 @@
             disabled={i === presetList.length - 1 || p.builtin}
             onclick={() => {
               presets.move(p.id, 1)
-              presetList = presets.filters()
+              presetList = presets.filters().map((p) => ({ ...p }))
             }}>↓</button
           >
           <button
@@ -864,7 +1079,7 @@
               aria-label={`delete ${p.name}`}
               onclick={() => {
                 presets.remove(p.id)
-                presetList = presets.filters()
+                presetList = presets.filters().map((p) => ({ ...p }))
               }}><UiIcon name="x" /></button
             >
           {/if}
@@ -881,67 +1096,154 @@
   <div
     class="popover drop cp-pop"
     role="dialog"
-    aria-label="columns"
+    aria-label={pickerName}
+    data-picker={cards ? 'fields' : 'columns'}
     style:top={`${popAt.top}px`}
     style:left={`${popAt.left}px`}
   >
     <div class="pop-head">
-      <h3 class="px-label">columns</h3>
+      <h3 class="px-label">{cards ? 'card fields' : 'columns'}</h3>
       <span class="spacer"></span>
-      <select
-        class="in xs"
-        aria-label="column set"
-        onchange={(e) => {
-          const s = colSets.find((c) => c.id === e.currentTarget.value)
-          if (s) push({ cols: [...s.cols] })
+      <RichSelect
+        label={cards ? 'field set' : 'column set'}
+        options={setOptions}
+        value={currentSet}
+        placeholder="choose a set…"
+        actionsLabel="create preset"
+        actions={[
+          {
+            id: 'from-view',
+            label: 'create preset → from current view',
+            desc: `this filter (${countRules(st.filter)} rule${countRules(st.filter) === 1 ? '' : 's'}) and these ${pickerName}`,
+            run: () => {
+              viewForm = true
+              viewMsg = ''
+              dupNote = null
+              void tick().then(() =>
+                document.querySelector<HTMLElement>('[aria-label="new preset name"]')?.focus(),
+              )
+            },
+          },
+          {
+            id: 'new-filters',
+            label: 'create preset → new filters…',
+            desc: 'pick fields, set conditions, name it, save',
+            run: startGuide,
+          },
+        ]}
+        onchange={(id) => {
+          const c = colSets.find((x) => x.id === id)
+          if (c) setPicked([...c.cols])
+        }}
+      />
+    </div>
+    {#if viewForm}
+      <form
+        class="cp-create"
+        aria-label="create preset from current view"
+        onsubmit={(e) => {
+          e.preventDefault()
+          saveView()
         }}
       >
-        <option value="">choose a set…</option>
-        {#each colSets as s (s.id)}<option value={s.id}>{s.name}{s.builtin ? '' : ' ·'}</option>{/each}
-      </select>
-    </div>
+        <span class="muted"
+          >save this filter ({countRules(st.filter)} rule{countRules(st.filter) === 1 ? '' : 's'}) and these {pickerName}
+          as</span
+        >
+        <input
+          class="in xs"
+          aria-label="new preset name"
+          maxlength="40"
+          placeholder="name"
+          bind:value={viewName}
+        />
+        <button class="btn primary xs" type="submit" disabled={!viewName.trim()}>create</button>
+        <button class="btn ghost xs" type="button" onclick={() => ((viewForm = false), (dupNote = null))}
+          >cancel</button
+        >
+        {#if dupNote?.where === 'view'}{@render dupBox()}{/if}
+      </form>
+    {/if}
+    {#if viewMsg}<p class="muted cp-made" role="status">{viewMsg}</p>{/if}
+    {#snippet colRow(c: Column, on: boolean)}
+      <div class={['cp-row', !on && 'off']} data-col-key={c.key}>
+        <span class="grip" aria-hidden="true"></span>
+        <label class="row grow" title={c.title}
+          ><input
+            type="checkbox"
+            checked={on}
+            disabled={c.key === 'host'}
+            onchange={() => toggleCol(c.key)}
+          />{c.label}{#if c.unit}<span class="faint">{` ${c.unit}`}</span>{/if}</label
+        >
+        {#if on && c.key !== 'host'}
+          <div class="seg-ctl xs" role="group" aria-label={`${c.label} order`}>
+            <button aria-label="move left" title="move earlier" onclick={() => moveCol(c.key, -1)}>↑</button>
+            <button aria-label="move right" title="move later" onclick={() => moveCol(c.key, 1)}>↓</button>
+          </div>
+        {:else}<span></span>{/if}
+        <span></span>
+      </div>
+    {/snippet}
     <div class="cp-list">
-      {#each [...(st.cols ?? DEFAULT_COLUMNS).map((k) => columnByKey(k)!), ...COLUMNS.filter((c) => !(st.cols ?? DEFAULT_COLUMNS).includes(c.key))].filter(Boolean) as c (c.key)}
-        {@const on = (st.cols ?? DEFAULT_COLUMNS).includes(c.key)}
-        <div class={['cp-row', !on && 'off']}>
-          <span class="grip" aria-hidden="true"></span>
-          <label class="row grow"
-            ><input
-              type="checkbox"
-              checked={on}
-              disabled={c.key === 'host'}
-              onchange={() => toggleCol(c.key)}
-            />{c.label}{#if c.unit}<span class="faint">{` ${c.unit}`}</span>{/if}</label
-          >
-          {#if on && c.key !== 'host'}
-            <div class="seg-ctl xs" role="group" aria-label={`${c.label} order`}>
-              <button aria-label="move left" title="move earlier" onclick={() => moveCol(c.key, -1)}>↑</button
-              >
-              <button aria-label="move right" title="move later" onclick={() => moveCol(c.key, 1)}>↓</button>
-            </div>
-          {:else}<span></span>{/if}
-          <span></span>
-        </div>
+      <div class="cp-group px-label" role="presentation">shown</div>
+      {#if cards}<div class="cp-fixed faint">identity is fixed on every card: icon, relay, state</div>{/if}
+      {#each pickedCols as c (c.key)}
+        {@render colRow(c, true)}
+      {/each}
+      {#each COLUMN_GROUPS as g (g.key)}
+        {@const off = g.columns.filter(
+          (c) => !picked.includes(c.key) && !(cards && CARD_FIXED.includes(c.key)),
+        )}
+        {#if off.length}
+          <div class="cp-group px-label" role="presentation" data-group={g.key}>{g.label}</div>
+          {#each off as c (c.key)}{@render colRow(c, false)}{/each}
+        {/if}
       {/each}
     </div>
     <div class="pop-foot">
       <input
         class="in xs"
         placeholder="set name"
-        aria-label="column set name"
+        aria-label={cards ? 'field set name' : 'column set name'}
         maxlength="40"
         bind:value={colSetName}
       />
       <button class="btn primary xs" onclick={saveCols} disabled={!colSetName.trim()}>save set</button>
+      {#if dupNote?.where === 'cols'}{@render dupBox()}{/if}
       <span class="spacer"></span>
-      <button class="btn ghost xs" onclick={() => push({ cols: null })}>reset to default</button>
+      <button class="btn ghost xs" onclick={() => push(cards ? { fields: null } : { cols: null })}
+        >reset to default</button
+      >
     </div>
   </div>
 {/if}
 
+{#snippet dupBox()}
+  {#if dupNote}
+    <div class="dup-note" role="status" data-dup={dupNote.preset.id}>
+      <span
+        >This matches {whose(dupNote.preset)}{#if dupNote.set}{` and ${whose(dupNote.set)}`}{/if}; it was not
+        saved again.</span
+      >
+      <button class="btn xs" onclick={openDup}>open it</button>
+      {#if !dupNote.preset.builtin}<button
+          class="btn ghost xs"
+          onclick={renameDup}
+          disabled={!dupName(dupNote).trim()}>rename it to “{dupName(dupNote).trim()}”</button
+        >{/if}
+    </div>
+  {/if}
+{/snippet}
+{#if notice}
+  <p class="dup-note banner" role="status">
+    <span>{notice}</span><button class="btn ghost xs" onclick={() => (notice = '')}>dismiss</button>
+  </p>
+{/if}
+
 <div class="viewhost" data-view={st.view}>
   {#if st.view === 'table'}
-    <div class="table-wrap" bind:this={scrollEl} data-testid="relays-scroll">
+    <div class="table-wrap" bind:this={scrollEl} data-testid="relays-scroll" data-reveal="2">
       <table class="dt" aria-label="relays" aria-rowcount={shown.length + 1}>
         {#if !stacked}
           <colgroup
@@ -949,10 +1251,11 @@
           >
           <thead>
             <tr>
-              <th class="chk" scope="col"><span class="sr-only">select</span></th>
+              <th class="chk" scope="col" data-reveal="1"><span class="sr-only">select</span></th>
               {#each cols as c (c.key)}
                 {@const sorted = st.sort?.key === c.key}
                 <th
+                  data-reveal="1"
                   scope="col"
                   class:num={c.num}
                   aria-sort={sorted ? (st.sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}
@@ -979,6 +1282,7 @@
               {@const t = tint(r.url)}
               {#if stacked}
                 <tr
+                  data-reveal="2"
                   tabindex="-1"
                   class:offline={r.state === 'offline'}
                   data-key={relayKey(r.url)}
@@ -1001,6 +1305,7 @@
                 </tr>
               {:else}
                 <tr
+                  data-reveal="2"
                   tabindex="-1"
                   class:offline={r.state === 'offline'}
                   class:selected={selected.includes(r.url)}
@@ -1047,18 +1352,13 @@
                       {:else if c.key === 'access'}{#if r.requirements.payment}<span class="badge warn"
                             >paid</span
                           >{:else if r.requirements.auth}<span class="badge">auth</span>{:else}<span
-                            class="faint">open</span
+                            class="badge-quiet">open</span
                           >{/if}
-                      {:else if c.key === 'uptime'}{#if r.uptime30d != null}<span class="uptime-cell"
-                            >{#if r.uptimeDays}<UptimeStrip days={r.uptimeDays} small />{/if}<span
-                              >{r.uptime30d.toFixed(1)}%</span
-                            ></span
-                          >{:else}<span
-                            class="faint"
-                            title="no monitor publishes history (nip-66 kind 1066) for this relay">—</span
-                          >{/if}
+                      {:else if c.key === 'uptime'}<UptimeCell pct={r.uptime30d} days={r.uptimeDays} />
                       {:else if c.key === 'seen'}{r.seenBy}/{pool}
                       {:else if c.key === 'last'}{ago(r.lastSeen)}
+                      {:else if c.fmt?.(r) != null}{c.fmt(r)}{#if c.unit && c.unit !== 'ms'}{c.unit}{/if}
+                      {:else}<span class="faint" title={c.empty}>—</span>
                       {/if}
                     </td>
                   {/each}
@@ -1089,6 +1389,7 @@
           {@const t = tint(r.url)}
           <a
             class="card"
+            data-reveal="2"
             href={relayPath(r.url)}
             data-url={r.url}
             data-key={relayKey(r.url)}
@@ -1100,18 +1401,34 @@
                 class="state {r.state}">{r.state}</span
               >
             </div>
-            <div class="desc">{r.description || r.name || 'no description in NIP-11.'}</div>
-            <div class="meta">
-              <span class="num" data-k="open" data-col="open"
-                >{r.rtt.open ? `${fmtN(r.rtt.open)} ms` : '—'}</span
-              >
-              <span>{r.software.family || 'unknown'}</span>
-              <span>{r.nips.length} nips</span>
-              <span>{(r.cc || '—').toLowerCase()}</span>
-              {#if r.requirements.payment}<span class="warn-text">paid</span>{/if}
-              <span class="spacer"></span>
-              {#if r.uptimeDays}<UptimeStrip days={r.uptimeDays} small />{/if}
-            </div>
+            {#if picked.includes('description')}<div class="desc" data-field="description">
+                {r.description || r.name || 'no description in NIP-11.'}
+              </div>{/if}
+            {#if cardList.length}
+              <dl class={['card-fields', cardList.length <= 3 && 'few']}>
+                {#each cardList as c (c.key)}
+                  {#if c.key === 'uptime'}
+                    <div class="cf wide" data-field="uptime">
+                      <dt>{c.label}</dt>
+                      <dd><UptimeCell pct={r.uptime30d} days={r.uptimeDays} /></dd>
+                    </div>
+                  {:else}
+                    {@const v = cardValue(c, r)}
+                    <div class="cf" data-field={c.key}>
+                      <dt>{c.label}</dt>
+                      <dd
+                        class={[c.num && 'num', v == null && 'faint']}
+                        data-col={c.key}
+                        data-k={c.key}
+                        title={v == null ? c.empty : v}
+                      >
+                        {v ?? '—'}
+                      </dd>
+                    </div>
+                  {/if}
+                {/each}
+              </dl>
+            {/if}
           </a>
         {/each}
       </div>
@@ -1119,7 +1436,7 @@
   {:else if st.view === 'charts' && charts}
     <div class="scrollpane pad">
       <div class="grid-2">
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head">
             <h2 class="px-label">open rtt distribution</h2>
             <span class="end">ms · median {fmtN(medianOpen)}</span>
@@ -1144,7 +1461,7 @@
               >{/each}
           </svg>
         </div>
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head"><h2 class="px-label">fastest open · per-relay colour</h2></div>
           <div class="series">
             {#each charts.fastest as f (f.row.url)}
@@ -1159,7 +1476,7 @@
             {/each}
           </div>
         </div>
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head"><h2 class="px-label">software share</h2></div>
           <div>
             <div
@@ -1185,7 +1502,7 @@
             </div>
           </div>
         </div>
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head"><h2 class="px-label">countries</h2></div>
           <div class="hbars">
             {#each charts.cc as b (b.label)}
@@ -1197,7 +1514,7 @@
             {/each}
           </div>
         </div>
-        <div class="panel">
+        <div class="panel" data-reveal="2">
           <div class="panel-head"><h2 class="px-label">nip support</h2></div>
           <div class="hbars">
             {#each charts.nips as b (b.label)}
@@ -1213,10 +1530,17 @@
     </div>
   {:else if st.view === 'map'}
     <!-- mockups js/pages/relays.js › map(vis, { monitors, tint }): the .map panel, here drawn by the real
-         monitor-map napplet (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
+         monitor-globe napplet, flat (approved amendment) in its relays layer (NAP-CONFIG, napplets/policy.ts › configFor) -->
     <div class="scrollpane pad">
-      <div class="map" data-map-panel>
-        <NappletSlot id="relays-map" initial="monitor-map" label="relays" chrome={false} look="panel" />
+      <div class="map" data-map-panel data-reveal="chart">
+        <NappletSlot
+          id="relays-map"
+          initial="flat"
+          label="relays"
+          chrome={false}
+          look={mapPlaces ? 'reach' : 'panel'}
+          places={mapPlaces}
+        />
         <div class="legend">
           <span class="state online">online</span>
           <span class="state stale">stale</span>
@@ -1224,19 +1548,10 @@
           <span class="live-text">■ monitor</span>
         </div>
       </div>
-      <p class="muted note">
+      <p class="muted note" data-reveal="2">
         {fmtN(shown.filter((r) => r.geo).length)} relays with a geohash · dots in each relay’s colour · cyan squares
         are nostr.watch monitors
       </p>
-    </div>
-  {:else if st.view === 'globe'}
-    <!-- the real monitor-globe napplet in the Kehto shell, as the mockup's globe view -->
-    <div class="napplet-pane">
-      <NappletSlot id="relays-globe" initial="monitor-globe" label="relays" chrome={false} fill />
-      <div class="napplet-cap muted">
-        monitor-globe · a NIP-5D napplet in a Kehto shell · fed this snapshot’s NIP-66 events · the same build
-        runs in any NIP-5D shell
-      </div>
     </div>
   {/if}
 </div>

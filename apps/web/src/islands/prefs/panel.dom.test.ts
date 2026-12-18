@@ -169,16 +169,6 @@ describe('PrefsPanel', () => {
     expect(prefs().get('sources.enabled')).toEqual(['nip66', 'rest', 'cvm'])
   })
 
-  it('the home monitors panel row writes the napplet slot the home page reads', async () => {
-    const { container } = render(PrefsPanel)
-    const home = row(container, 'home.napplet')
-    await fireEvent.click(home.querySelectorAll('.seg-ctl button')[1]!)
-    expect(JSON.parse(localStorage.getItem(SLOT_KEY)!)).toEqual({ home: 'monitor-globe' })
-    expect(home.querySelectorAll('.seg-ctl button')[1]!.getAttribute('aria-pressed')).toBe('true')
-    await fireEvent.click(home.querySelector('.reset')!)
-    expect(JSON.parse(localStorage.getItem(SLOT_KEY)!)).toEqual({ home: 'monitor-map' })
-  })
-
   it('monitors: auto clears a custom selection; custom with none chosen goes to the monitors page', async () => {
     prefs().set('monitors.selected', ['a'.repeat(64)])
     const { container } = render(PrefsPanel)
@@ -252,5 +242,123 @@ describe('PrefsPanel › nip-66 freshness', () => {
     expect(prefs().get('nip66.freshness')).toBe(1.1)
     expect(prefs().importJson(json).applied).toContain('nip66.freshness')
     expect(prefs().get('nip66.freshness')).toBe(1)
+  })
+
+  it('animation speed: five presets and a validated custom value in ms with its multiplier (qol #15)', async () => {
+    const { container } = render(PrefsPanel)
+    const r = row(container, 'motion.speed')
+    expect(r.querySelector('.lbl')!.textContent).toBe('animation speed')
+    const btns = [...r.querySelectorAll<HTMLButtonElement>('.seg-ctl button')]
+    expect(btns.map((b) => b.textContent)).toEqual([
+      'fastest',
+      'faster',
+      'normal',
+      'slower',
+      'slowest',
+      'custom',
+    ])
+    expect(btns.map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'true',
+      'false',
+      'false',
+      'false',
+    ])
+    expect(btns[0]!.title).toBe('0.5× the normal duration')
+    expect(r.querySelector('input')).toBeNull()
+    await fireEvent.click(btns[4]!)
+    expect(stored()['motion.speed']).toBe('slowest')
+    expect(visible(r.querySelector('.reset'))).toBe(true)
+
+    await fireEvent.click(btns[5]!)
+    const input = r.querySelector<HTMLInputElement>('input[type="number"]')!
+    const factor = () => r.querySelector('[data-speed-factor]')!.textContent
+    expect(input.value).toBe('500')
+    expect(factor()).toBe('= 1×')
+    await fireEvent.input(input, { target: { value: '800' } })
+    expect(stored()['motion.speedMs']).toBe(800)
+    expect(factor()).toBe('= 1.6×')
+    // out of bounds or not whole: shown as invalid, never saved
+    for (const bad of ['0', '1501', '12.5', '']) {
+      await fireEvent.input(input, { target: { value: bad } })
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(stored()['motion.speedMs']).toBe(800)
+    }
+    expect(r.querySelector('.sub.warn')!.textContent).toMatch(/1 to 1500 ms; still using 800 ms/)
+    await fireEvent.input(input, { target: { value: '1' } })
+    expect(factor()).toBe('= 0.002×')
+    expect(input.getAttribute('aria-invalid')).toBe('false')
+
+    const json = prefs().exportJson()
+    await fireEvent.click(r.querySelector<HTMLButtonElement>('.reset')!)
+    expect(prefs().get('motion.speed')).toBe('normal')
+    expect(prefs().get('motion.speedMs')).toBe(500)
+    expect(r.querySelector('input')).toBeNull()
+    expect(prefs().importJson(json).applied).toEqual(
+      expect.arrayContaining(['motion.speed', 'motion.speedMs']),
+    )
+    expect(prefs().get('motion.speed')).toBe('custom')
+    expect(prefs().get('motion.speedMs')).toBe(1)
+  })
+
+  it('loading graphic: on by default, its style, contrast and delay, round-tripping export/import (qol #16)', async () => {
+    const { container } = render(PrefsPanel)
+    const on = row(container, 'motion.loader').querySelector<HTMLButtonElement>('[role="switch"]')!
+    expect(on.getAttribute('aria-checked')).toBe('true')
+    const style = row(container, 'motion.loaderStyle')
+    expect([...style.querySelectorAll('.seg-ctl button')].map((b) => b.textContent)).toEqual([
+      'hairlines',
+      'fluid',
+      'minimal',
+    ])
+    await fireEvent.click(style.querySelectorAll<HTMLButtonElement>('.seg-ctl button')[1]!)
+    await fireEvent.click(
+      row(container, 'motion.loaderIntensity').querySelectorAll<HTMLButtonElement>('button')[0]!,
+    )
+    const delay = row(container, 'motion.loaderDelay')
+    const out = () => delay.querySelector('[data-delay-value]')!.textContent
+    const [less, more] = [...delay.querySelectorAll<HTMLButtonElement>('.seg-ctl button')]
+    expect(out()).toBe('200 ms')
+    await fireEvent.click(more!)
+    expect(out()).toBe('250 ms')
+    for (let i = 0; i < 30; i++) await fireEvent.click(more!)
+    expect(out()).toBe('1000 ms')
+    expect(more!.disabled).toBe(true)
+    for (let i = 0; i < 30; i++) await fireEvent.click(less!)
+    expect(out()).toBe('0 ms')
+    expect(less!.disabled).toBe(true)
+    await fireEvent.click(more!)
+    // switched off, the delay is shown as not in effect
+    await fireEvent.click(on)
+    expect(on.getAttribute('aria-checked')).toBe('false')
+    expect(delay.querySelector('.seg-ctl')!.classList.contains('inactive')).toBe(true)
+    expect(stored()).toMatchObject({
+      'motion.loader': false,
+      'motion.loaderStyle': 'fluid',
+      'motion.loaderIntensity': 'low',
+      'motion.loaderDelay': 50,
+    })
+    const json = prefs().exportJson()
+    prefs().reset()
+    expect(prefs().get('motion.loader')).toBe(true)
+    expect(prefs().importJson(json).applied).toEqual(
+      expect.arrayContaining([
+        'motion.loader',
+        'motion.loaderStyle',
+        'motion.loaderIntensity',
+        'motion.loaderDelay',
+      ]),
+    )
+    expect(prefs().get('motion.loaderDelay')).toBe(50)
+    expect(
+      prefs().importJson(
+        JSON.stringify({
+          kind: 'nostr.watch/preferences',
+          prefs: { 'motion.loaderDelay': 5000, 'motion.loaderStyle': 'lava' },
+        }),
+      ).rejected,
+    ).toContain('motion.loaderStyle')
+    expect(prefs().get('motion.loaderDelay')).toBe(1000)
   })
 })

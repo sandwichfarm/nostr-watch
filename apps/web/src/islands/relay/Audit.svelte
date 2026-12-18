@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
   import {
     cancelAudit,
     initialAudit,
@@ -15,7 +15,12 @@
 
   // relay · audit (mockups js/pages/relay-audit.js): the controls, a summary strip, one panel per suite with its
   // tests, then the log. Opt-in: nothing runs until the button is pressed; until then the suites wait.
-  let { url, supportedNips = [] }: { url: string; supportedNips?: number[] } = $props()
+  // autostart: the reader pressed "run audit" in the static page before the island mounted (relay/mount.ts)
+  let {
+    url,
+    supportedNips = [],
+    autostart = false,
+  }: { url: string; supportedNips?: number[]; autostart?: boolean } = $props()
 
   let state: AuditState = $state(initialAudit())
   let worker: Worker | null = null
@@ -43,6 +48,9 @@
     }
   }
 
+  onMount(() => {
+    if (autostart) start()
+  })
   function start(): void {
     stop()
     state = startAudit(state)

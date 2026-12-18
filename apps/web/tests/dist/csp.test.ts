@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { htmlFiles, isStub, read } from './helpers.ts'
+import { exists, htmlFiles, isStub, read } from './helpers.ts'
 
 const sha = (t: string) => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`
 
@@ -24,6 +24,19 @@ describe('csp', () => {
       ))
         expect(csp, f).toContain(sha(m[1]!))
     }
+  })
+  it('no built page allows inline scripts: the astro dev relaxation never ships (qol #9)', () => {
+    const all = [...pages, { f: 'napplets/shell/index.html', html: read('napplets/shell/index.html') }]
+    const loose = all.filter(({ html }) => {
+      const csp =
+        /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1]?.replace(/&#39;/g, "'") ?? ''
+      // redirect stubs run no script at all (their policy has no script-src 'self'); every other page does
+      return (
+        /'unsafe-(inline|eval)'/.test(csp.replace(/style-src[^;]*/, '')) ||
+        (!isStub(html) && !/script-src 'self'/.test(csp))
+      )
+    })
+    expect(loose.map((p) => p.f)).toEqual([])
   })
   it('production CSP has no loopback or plain ws: source (test builds add ws://127.0.0.1:* only)', () => {
     for (const { f, html } of pages) {
@@ -54,7 +67,7 @@ describe('napplet frame documents', () => {
     expect(scriptSrc[0]).toBe("'self'")
     expect(scriptSrc.join(' ')).not.toMatch(/unsafe-/)
     const expected = new Set<string>()
-    for (const name of ['monitor-map', 'monitor-globe']) {
+    for (const name of ['monitor-globe']) {
       const srcdoc = read(`napplets/${name}/srcdoc.txt`)
       const inline = [...srcdoc.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
         (m) => m[1]!,
@@ -66,5 +79,7 @@ describe('napplet frame documents', () => {
     expect(html).toMatch(/<meta name="robots" content="noindex"/)
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/)
     expect(htmlFiles().filter((f) => /napplets\/monitor-/.test(f))).toEqual([])
+    // monitor-map is deprecated (PR #1024): monitor-globe draws the flat map too
+    expect(exists('napplets/monitor-map')).toBe(false)
   })
 })

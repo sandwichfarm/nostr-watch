@@ -3,24 +3,85 @@
    (enter chain). Cross-document View Transitions are kept ONLY for the hand-off between the two chains:
    the root swaps instantly (the old content has already left), and two shared elements morph:
    relay-hero (the clicked row's host cell → the relay header) and nav-indicator (the active tab underline). */
-@view-transition { navigation: auto; }
-::view-transition-group(root) { animation: none; }
-::view-transition-old(root) { animation: none; display: none; }
-::view-transition-new(root) { animation: none; }
-::view-transition-group(nav-indicator) { animation-duration: 240ms; animation-timing-function: var(--ease-inout); }
-::view-transition-group(relay-hero) { animation-duration: 300ms; animation-timing-function: var(--ease-inout); }
-::view-transition-old(relay-hero), ::view-transition-new(relay-hero) { height: 100%; object-fit: none; object-position: left center; animation-duration: 300ms; }
-:root[data-vt='none']::view-transition-group(*) { animation-duration: 0s; }
-:root[data-motion='reduced']::view-transition-group(*) { animation-duration: 0s; }
-:root[data-motion='off']::view-transition-group(*), :root[data-motion='off']::view-transition-old(*), :root[data-motion='off']::view-transition-new(*) { animation: none !important; }
+@view-transition {
+  navigation: auto;
+}
+::view-transition-group(root) {
+  animation: none;
+}
+::view-transition-old(root) {
+  animation: none;
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(nav-indicator) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-inout);
+}
+::view-transition-group(relay-hero) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-inout);
+}
+::view-transition-old(relay-hero),
+::view-transition-new(relay-hero) {
+  height: 100%;
+  object-fit: none;
+  object-position: left center;
+  animation-duration: 300ms;
+}
+:root[data-vt='none']::view-transition-group(*) {
+  animation-duration: 0s;
+}
+:root[data-motion='reduced']::view-transition-group(*) {
+  animation-duration: 0s;
+}
+:root[data-motion='off']::view-transition-group(*),
+:root[data-motion='off']::view-transition-old(*),
+:root[data-motion='off']::view-transition-new(*) {
+  animation: none !important;
+}
 
 /* same-document transitions (theme wipe, view switch) */
-html.vt-theme::view-transition-old(root) { display: block; animation: none; }
-html.vt-theme::view-transition-new(root) { animation: none; }
-html.vt-view::view-transition-old(root) { display: block; animation: vt-fade-out 120ms linear both; }
-html.vt-view::view-transition-new(root) { animation: vt-fade-in 160ms var(--ease-out) both; }
-@keyframes vt-fade-out { to { opacity: 0; } }
-@keyframes vt-fade-in { from { opacity: 0; } }
+html.vt-theme::view-transition-old(root) {
+  display: block;
+  animation: none;
+}
+html.vt-theme::view-transition-new(root) {
+  animation: none;
+}
+html.vt-view::view-transition-old(root) {
+  display: block;
+  animation: vt-fade-out 120ms linear both;
+}
+html.vt-view::view-transition-new(root) {
+  animation: vt-fade-in 160ms var(--ease-out) both;
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
 
-.scanline { position: fixed; left: 0; right: 0; height: 1px; top: var(--header-h); background: var(--primary); box-shadow: var(--glow); z-index: 80; pointer-events: none; opacity: 0; }
-:root[data-motion='off'] .scanline, :root[data-motion='reduced'] .scanline { display: none; }
+.scanline {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 1px;
+  top: var(--header-h);
+  background: var(--primary);
+  box-shadow: var(--glow);
+  z-index: 80;
+  pointer-events: none;
+  opacity: 0;
+}
+:root[data-motion='off'] .scanline,
+:root[data-motion='reduced'] .scanline {
+  display: none;
+}

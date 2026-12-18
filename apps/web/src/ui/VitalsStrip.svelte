@@ -16,11 +16,12 @@
   let { items }: { items: Vital[] } = $props()
 </script>
 
-<div class="vitals" role="list" data-reveal="vitals">
+<!-- mockups js/pages/home.js › tile: each tile and its label join the enter chain -->
+<div class="vitals" role="list">
   {#each items as v (v.label)}
-    <div class="tile" class:live-edge={v.live} role="listitem">
+    <div class="tile" class:live-edge={v.live} role="listitem" data-reveal="2">
       <dl>
-        <dt class="px-label">{v.label}</dt>
+        <dt class="px-label" data-reveal="1">{v.label}</dt>
         <dd>
           <span class="px-kpi kpi-val">{v.value}</span>{#if v.unit}<span class="unit">{v.unit}</span
             >{/if}{#if v.delta}<span

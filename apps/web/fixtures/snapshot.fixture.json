@@ -30,35 +30,47 @@
    ]
   },
   "counts": {
-   "events30166": 1394,
+   "events30166": 1399,
    "events10166": 47,
    "invalidAnnouncements": 0,
    "unannouncedReports": 0,
    "unselectedReports": 0,
-   "monitorsSelected": 8,
+   "monitorsSelected": 9,
    "futureReports": 0,
    "profiles": 92,
-   "relaysObserved": 182,
+   "relaysObserved": 187,
    "relaysDead": 0,
-   "relaysInSnapshot": 182,
+   "relaysInSnapshot": 187,
    "onlineNostrwatch": 182
   },
   "degraded": [],
   "synthesized": []
  },
  "network": {
-  "relays": 182,
-  "online": 182,
+  "relays": 187,
+  "online": 187,
   "stale": 0,
   "offline": 0,
   "monitors": 47,
-  "operators": 95,
+  "operators": 97,
   "software": 51,
-  "medianOpen": 666,
+  "medianOpen": 672,
   "byNetwork": {
    "clearnet": {
     "relays": 182,
     "online": 182
+   },
+   "fips": {
+    "relays": 1,
+    "online": 1
+   },
+   "i2p": {
+    "relays": 1,
+    "online": 1
+   },
+   "tor": {
+    "relays": 3,
+    "online": 3
    }
   },
   "trends": null
@@ -172,7 +184,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501202,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.anzenkodo.workers.dev/",
@@ -283,7 +301,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503442,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://cfrelay.royalgarter.workers.dev/",
@@ -393,7 +417,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501884,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.stevennoack.de/",
@@ -496,7 +526,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503262,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.nosflare.com/",
@@ -612,7 +647,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503574,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "fees": {
+     "admission": "212121000 msats"
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://bitstack.app/",
@@ -728,7 +773,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503047,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "fees": {
+     "admission": "420000 msats"
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://cfrelay.haorendashu.workers.dev/",
@@ -838,7 +893,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502462,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://snowflare.cc/",
@@ -942,7 +1003,20 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503825,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 500,
+     "subid": 50
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://nostream.macewan.nz/",
@@ -1053,7 +1127,26 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502762,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 10,
+     "filters": 2500,
+     "limit": 5000,
+     "subid": 256,
+     "tags": 2500,
+     "content": 65536,
+     "message": 524288,
+     "pow": 0
+    },
+    "fees": {
+     "admission": "1337000 msats"
+    },
+    "geohash": "dp3wmbs5c"
+   }
   },
   {
    "url": "wss://relay.momostr.pink/",
@@ -1149,7 +1242,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503843,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://relay.mostro.network/",
@@ -1262,7 +1359,21 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503864,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": false,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 300,
+     "subid": 100,
+     "tags": 50,
+     "message": 131072
+    },
+    "geohash": "dr722fh9m"
+   }
   },
   {
    "url": "wss://relay.albylabs.com/",
@@ -1365,7 +1476,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503608,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://top.testrelay.top/",
@@ -1562,7 +1679,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503685,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://sistercharge.scuba323.com/relay",
@@ -1664,7 +1787,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797500905,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "opValid": true,
+    "limits": {
+     "limit": 500,
+     "tags": 64,
+     "content": 16384,
+     "message": 65536
+    },
+    "geohash": "dr701xs6w"
+   }
   },
   {
    "url": "wss://nostream-production-643a.up.railway.app/",
@@ -1775,7 +1910,26 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502148,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 10,
+     "filters": 2500,
+     "limit": 5000,
+     "subid": 256,
+     "tags": 2500,
+     "content": 65536,
+     "message": 524288,
+     "pow": 0
+    },
+    "fees": {
+     "admission": "1337000 msats"
+    },
+    "geohash": "dp3wmbs5c"
+   }
   },
   {
    "url": "wss://relay.argw.com/",
@@ -1875,7 +2029,16 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503650,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "tags": 100,
+     "message": 65536
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://search.nos.today/",
@@ -1979,7 +2142,16 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501828,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 16,
+     "limit": 1000
+    },
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://nostr.janx.com/",
@@ -2096,7 +2268,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501841,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay-dev.gulugulu.moe/",
@@ -2205,7 +2384,24 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503304,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 512,
+     "limit": 1024,
+     "subid": 256,
+     "tags": 256,
+     "content": 262144,
+     "message": 512000,
+     "lower": 1781951303,
+     "upper": 1797589703
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://yestr.me/",
@@ -2325,7 +2521,30 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502847,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "limits": {
+     "subs": 100,
+     "filters": 10,
+     "limit": 5000,
+     "subid": 256,
+     "tags": 2500,
+     "content": 102400,
+     "message": 524288,
+     "pow": 0,
+     "lower": 0,
+     "upper": 900
+    },
+    "fees": {
+     "admission": "199000 msats"
+    },
+    "geohash": "gcpvj0e55"
+   }
   },
   {
    "url": "wss://holyfit.scuba323.com/relay",
@@ -2427,7 +2646,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503127,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "opValid": true,
+    "limits": {
+     "limit": 500,
+     "tags": 64,
+     "content": 16384,
+     "message": 65536
+    },
+    "geohash": "dr701xs6w"
+   }
   },
   {
    "url": "wss://relay.utxo.one/",
@@ -2532,7 +2763,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502582,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://relay.bitcoindistrict.org/",
@@ -2639,7 +2877,18 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503332,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.arcanican.is/",
@@ -2747,7 +2996,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503251,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "dqbyhsm29"
+   }
   },
   {
    "url": "wss://relay.mark0st.xyz/",
@@ -2855,7 +3109,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502121,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://bunker.vanderwarker.family/",
@@ -2955,7 +3214,15 @@
    },
    "seenBy": 8,
    "lastSeen": 1797500645,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "geohash": "dr701xs6w"
+   }
   },
   {
    "url": "wss://relay.og.coop/",
@@ -3066,7 +3333,22 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503543,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 2000,
+     "limit": 500,
+     "tags": 14,
+     "message": 65536,
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://relay.nextblock.city/",
@@ -3182,7 +3464,16 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503809,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "message": 524288
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://wot.nostr.party/",
@@ -3282,7 +3573,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503944,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.gulugulu.moe/",
@@ -3390,7 +3688,24 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503585,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 512,
+     "limit": 1024,
+     "subid": 256,
+     "tags": 256,
+     "content": 262144,
+     "message": 512000,
+     "lower": 1781951584,
+     "upper": 1797589984
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://nwclay.paywithflash.com/pos",
@@ -3490,7 +3805,15 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501325,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "banner": true,
+    "opValid": false,
+    "geohash": "dr725du03"
+   }
   },
   {
    "url": "wss://relay.corvusnostr.org/",
@@ -3595,7 +3918,15 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503590,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://logen.btcforplebs.com/",
@@ -3702,7 +4033,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503878,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://nostr.frostr.xyz/",
@@ -3810,7 +4147,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502520,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "9vg5qy594"
+   }
   },
   {
    "url": "wss://knostr.neutrine.com/",
@@ -3921,7 +4264,26 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503583,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 10,
+     "filters": 2500,
+     "limit": 5000,
+     "subid": 256,
+     "tags": 2500,
+     "content": 65536,
+     "message": 524288,
+     "pow": 0
+    },
+    "fees": {
+     "admission": "4000000 msats"
+    },
+    "geohash": "u09tvmqre"
+   }
   },
   {
    "url": "wss://nostr-kyomu-haskell.onrender.com/",
@@ -4017,7 +4379,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503430,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "9q8yyv1jz"
+   }
   },
   {
    "url": "wss://public.crostr.com/",
@@ -4125,7 +4491,18 @@
    },
    "seenBy": 8,
    "lastSeen": 1797500879,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://relay.lanacoin-eternity.com/",
@@ -4232,7 +4609,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503771,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr722fh9m"
+   }
   },
   {
    "url": "wss://relay.bithome.site/",
@@ -4339,7 +4726,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501959,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://nunlock.scuba323.com/relay",
@@ -4441,7 +4840,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797500945,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "opValid": true,
+    "limits": {
+     "limit": 500,
+     "tags": 64,
+     "content": 16384,
+     "message": 65536
+    },
+    "geohash": "dr701xs6w"
+   }
   },
   {
    "url": "wss://relay2.ngengine.org/",
@@ -4548,7 +4959,18 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503183,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.libernet.app/",
@@ -4658,7 +5080,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502962,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 100,
+     "limit": 50000,
+     "message": 262144
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://ribo.us.nostria.app/",
@@ -4765,7 +5199,18 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503803,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://nostrride.io/",
@@ -4861,7 +5306,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501703,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay2.angor.io/",
@@ -4968,7 +5417,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503844,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u0tyd72pq"
+   }
   },
   {
    "url": "wss://thingstr-relay.fly.dev/",
@@ -5075,7 +5534,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502963,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "9wuhxwrdf"
+   }
   },
   {
    "url": "wss://misskey.gothloli.club/",
@@ -5171,7 +5640,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501181,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "dphgr6dns"
+   }
   },
   {
    "url": "wss://nostr.overmind.lol/",
@@ -5279,7 +5752,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501321,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://chillstr.nostr1.com/",
@@ -5391,7 +5870,29 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503774,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "limits": {
+     "subs": 80,
+     "filters": 1000,
+     "limit": 10000,
+     "tags": 10000,
+     "content": 262140,
+     "message": 262200,
+     "pow": 0,
+     "lower": 94608000,
+     "upper": 900
+    },
+    "fees": {
+     "admission": "111000 msats"
+    },
+    "geohash": "9yzgg3x3q"
+   }
   },
   {
    "url": "wss://syb.lol/",
@@ -5498,7 +5999,24 @@
    },
    "seenBy": 8,
    "lastSeen": 1797500881,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "filters": 100,
+     "limit": 1000,
+     "subid": 100,
+     "message": 4000000,
+     "pow": 0,
+     "upper": 900
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.tinfoilhash.com/",
@@ -5603,7 +6121,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501441,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "9x0rvgyp8"
+   }
   },
   {
    "url": "wss://relay.minibits.cash/",
@@ -5710,7 +6235,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503752,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 20,
+     "limit": 100,
+     "message": 131072
+    },
+    "geohash": "u0zck4dfz"
+   }
   },
   {
    "url": "wss://nostr.heavyrubberslave.com/",
@@ -5818,7 +6353,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503443,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.hivetalk.org/",
@@ -5919,7 +6460,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503081,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr722fh9m"
+   }
   },
   {
    "url": "wss://relay.nostrzh.org/",
@@ -6028,7 +6576,22 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503183,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 2000,
+     "limit": 500,
+     "tags": 14,
+     "message": 10000,
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://nostr.decentony.com/",
@@ -6139,7 +6702,26 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503706,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 10,
+     "filters": 10,
+     "limit": 5000,
+     "subid": 256,
+     "tags": 2500,
+     "content": 102400,
+     "message": 524288,
+     "pow": 0
+    },
+    "fees": {
+     "admission": "7000000 msats"
+    },
+    "geohash": "9q9k8xjyx"
+   }
   },
   {
    "url": "wss://groups.satsdisco.com/",
@@ -6244,7 +6826,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501124,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://problematic.network/",
@@ -6353,7 +6942,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502841,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dphgr6dns"
+   }
   },
   {
    "url": "wss://relay.azzamo.net/",
@@ -6461,7 +7056,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501875,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 210,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u0yjj72u1"
+   }
   },
   {
    "url": "wss://relay.nostr.info/",
@@ -6568,7 +7175,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502783,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 10,
+     "limit": 2000,
+     "message": 131072
+    },
+    "geohash": "9q9k2rjg6"
+   }
   },
   {
    "url": "wss://relay.primal.net/",
@@ -6674,7 +7291,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503463,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 1000000
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://kevinwilliam.nostr1.com/",
@@ -6786,7 +7415,26 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503738,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "limits": {
+     "subs": 80,
+     "filters": 1000,
+     "limit": 10000,
+     "tags": 10000,
+     "content": 262140,
+     "message": 262200,
+     "pow": 0,
+     "lower": 94608000,
+     "upper": 900
+    },
+    "geohash": "9yzgg3x3q"
+   }
   },
   {
    "url": "wss://haven.nostrfreedom.net/",
@@ -6891,7 +7539,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502130,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://plebchain.club/",
@@ -7009,7 +7664,26 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502110,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 50,
+     "filters": 5,
+     "limit": 1000,
+     "subid": 100,
+     "tags": 2000,
+     "content": 65536,
+     "message": 262144,
+     "pow": 0,
+     "lower": 1946080000,
+     "upper": 300
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.nostrcheck.me/",
@@ -7127,7 +7801,26 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502331,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 50,
+     "filters": 5,
+     "limit": 1000,
+     "subid": 100,
+     "tags": 2000,
+     "content": 65536,
+     "message": 262144,
+     "pow": 0,
+     "lower": 1946080000,
+     "upper": 300
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.keychat.io/",
@@ -7235,7 +7928,15 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502636,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "fees": {
+     "publication": "1 sat"
+    },
+    "geohash": "c24uu0usw"
+   }
   },
   {
    "url": "wss://adre.su/",
@@ -7342,7 +8043,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503354,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 24,
+     "limit": 300,
+     "message": 131072
+    },
+    "geohash": "udtt18nc8"
+   }
   },
   {
    "url": "wss://relay.qstr.app/",
@@ -7449,7 +8162,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503755,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u0tyd72pq"
+   }
   },
   {
    "url": "wss://relay.zapstore.dev/",
@@ -7545,7 +8268,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501099,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 3,
+    "opValid": true,
+    "geohash": "u0zck4dfz"
+   }
   },
   {
    "url": "wss://relay.wahid.my/",
@@ -7650,7 +8379,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503269,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "9vgkc7mn4"
+   }
   },
   {
    "url": "wss://comrelay.nostrdvm.com/",
@@ -7755,7 +8491,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503262,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "icon": true,
+    "opValid": false,
+    "geohash": "u33dc0cpp"
+   }
   },
   {
    "url": "wss://relay-nostr.0xti.com/",
@@ -7863,7 +8606,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503824,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://wot.yesnostr.net/",
@@ -7963,7 +8712,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503503,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "u11d03gv2"
+   }
   },
   {
    "url": "wss://nostr.thank.eu/",
@@ -8071,7 +8827,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503703,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "u0qjd2ey7"
+   }
   },
   {
    "url": "wss://relay.illuminodes.com/",
@@ -8179,7 +8941,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502102,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://pyramid.fiatjaf.com/",
@@ -8291,7 +9058,22 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502181,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 600,
+     "limit": 500,
+     "tags": 14,
+     "message": 10000,
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "u0tyd72pq"
+   }
   },
   {
    "url": "wss://nostr.21mio.space/",
@@ -8396,7 +9178,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502942,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "u0zck4dfz"
+   }
   },
   {
    "url": "wss://purplepag.es/",
@@ -8501,7 +9290,22 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502701,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 50,
+     "limit": 500,
+     "tags": 2000,
+     "content": 131072,
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "ud9wr3uys"
+   }
   },
   {
    "url": "wss://relay.andotherstuff.org/",
@@ -8608,7 +9412,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503076,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://nostr.satoshi-mall.com/",
@@ -8716,7 +9526,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503168,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "sx3xg4jbk"
+   }
   },
   {
    "url": "wss://relay.vrtmrz.net/",
@@ -8824,7 +9639,18 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503284,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.plebdevs.com/",
@@ -8935,7 +9761,21 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501746,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "icon": true,
+    "opValid": false,
+    "limits": {
+     "subs": 1024,
+     "filters": 10,
+     "limit": 1000,
+     "subid": 256,
+     "message": 524288
+    },
+    "geohash": "9z7fdxkrc"
+   }
   },
   {
    "url": "wss://nestr.nedao.ch/",
@@ -9045,7 +9885,22 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502472,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 2000,
+     "limit": 500,
+     "tags": 32,
+     "message": 511999,
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "u0ku58wpq"
+   }
   },
   {
    "url": "wss://nostr.mitchelltribe.com/",
@@ -9163,7 +10018,22 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501804,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 500,
+     "subid": 64,
+     "message": 524288,
+     "upper": 900
+    },
+    "geohash": "dpxgvp4x2"
+   }
   },
   {
    "url": "wss://misskey.social/",
@@ -9259,7 +10129,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501024,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "ud9wr3uys"
+   }
   },
   {
    "url": "wss://nostr-relay.sn-media.com/",
@@ -9367,7 +10241,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501942,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "ud9wr3uys"
+   }
   },
   {
    "url": "wss://9yo.punipoka.pink/",
@@ -9463,7 +10343,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503570,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://misskey.design/",
@@ -9559,7 +10443,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503530,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.opensourcevillage.org/",
@@ -9673,7 +10561,21 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502686,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": false,
+    "limits": {
+     "subs": 20,
+     "filters": 20,
+     "limit": 300,
+     "subid": 100,
+     "tags": 5000,
+     "message": 524288
+    },
+    "geohash": "u2bz1m5vg"
+   }
   },
   {
    "url": "wss://relay.bnos.space/",
@@ -9782,7 +10684,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501380,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.mappingbitcoin.com/",
@@ -9890,7 +10804,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502832,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://nostr.nodesmap.com/",
@@ -10003,7 +10922,21 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502983,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": false,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 300,
+     "subid": 100,
+     "tags": 5000,
+     "message": 52428800
+    },
+    "geohash": "u6sce0t4x"
+   }
   },
   {
    "url": "wss://chronicle.dtonon.com/",
@@ -10109,7 +11042,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503864,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://submarin.online/",
@@ -10205,7 +11145,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503810,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://relay.guggero.org/",
@@ -10313,7 +11257,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501580,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "u0m3vwyx7"
+   }
   },
   {
    "url": "wss://nostr.spicyz.io/",
@@ -10421,7 +11370,14 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502904,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://nostr.hifish.org/",
@@ -10528,7 +11484,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502982,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 50,
+     "limit": 500,
+     "message": 524288
+    },
+    "geohash": "u0qjejk30"
+   }
   },
   {
    "url": "wss://notemine.io/",
@@ -10629,7 +11597,16 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503786,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": false,
+    "limits": {
+     "pow": 16
+    },
+    "geohash": "u3qcnh4t0"
+   }
   },
   {
    "url": "wss://relay.chorus.community/",
@@ -10737,7 +11714,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503725,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "u0yjjee20"
+   }
   },
   {
    "url": "wss://relay.rkus.se/",
@@ -10844,7 +11826,18 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503162,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u6sce14t7"
+   }
   },
   {
    "url": "wss://vault.iris.to/",
@@ -10951,7 +11944,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503865,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.nostriches.club/",
@@ -11069,7 +12072,26 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501019,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 50,
+     "filters": 5,
+     "limit": 1000,
+     "subid": 100,
+     "tags": 2000,
+     "content": 65536,
+     "message": 262144,
+     "pow": 0,
+     "lower": 1946080000,
+     "upper": 300
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://relay.anmore.me/",
@@ -11168,7 +12190,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502042,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "opValid": false,
+    "geohash": "c2b2q7kft"
+   }
   },
   {
    "url": "wss://nostr.tagomago.me/",
@@ -11264,7 +12292,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502182,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "drt2zp2n5"
+   }
   },
   {
    "url": "wss://novoa.nagoya/",
@@ -11360,7 +12392,11 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503550,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "9g8tjc747"
+   }
   },
   {
    "url": "wss://nostr.now/",
@@ -11490,7 +12526,25 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503586,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "filters": 20,
+     "limit": 500,
+     "subid": 64,
+     "tags": 2000,
+     "content": 65536,
+     "message": 1048576,
+     "pow": 0,
+     "lower": 0,
+     "upper": 3600
+    },
+    "geohash": "xn7etuu4m"
+   }
   },
   {
    "url": "wss://relay.ziomc.com/",
@@ -11598,7 +12652,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503563,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u2fhzyqc3"
+   }
   },
   {
    "url": "wss://nostr.sgiath.dev/",
@@ -11706,7 +12772,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502943,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "u2dq7hxbq"
+   }
   },
   {
    "url": "wss://relay.decentnewsroom.com/",
@@ -11814,7 +12886,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797501139,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 200,
+     "message": 131072
+    },
+    "geohash": "u2bz1m5vg"
+   }
   },
   {
    "url": "wss://indexer.coracle.social/",
@@ -11913,7 +12997,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502511,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "c23n1gjb3"
+   }
   },
   {
    "url": "wss://relay.letsfo.com/",
@@ -12022,7 +13118,19 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503064,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u3qcnh4t0"
+   }
   },
   {
    "url": "wss://nostr.rosenbaum.se/",
@@ -12131,7 +13239,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502943,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "u67h79wns"
+   }
   },
   {
    "url": "wss://relay.braydon.com/",
@@ -12238,7 +13351,18 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502964,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "9q9k8xjyx"
+   }
   },
   {
    "url": "wss://haven.laoc.xyz/",
@@ -12343,7 +13467,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502913,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": true,
+    "geohash": "u0zck4dfz"
+   }
   },
   {
    "url": "wss://relay.ru.ac.th/",
@@ -12451,7 +13581,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502006,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "w4rw3c43g"
+   }
   },
   {
    "url": "wss://nostr.plantroon.com/",
@@ -12559,7 +13695,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503584,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "u0yjh37f1"
+   }
   },
   {
    "url": "wss://relay.unsupervised.online/",
@@ -12667,7 +13808,13 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503475,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "k3vp4fpue"
+   }
   },
   {
    "url": "wss://nostr.polyserv.xyz/",
@@ -12783,7 +13930,21 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503223,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "filters": 100,
+     "limit": 9999,
+     "subid": 100,
+     "tags": 5000,
+     "message": 524288
+    },
+    "geohash": "v9u0vds98"
+   }
   },
   {
    "url": "wss://nostr.dpinkerton.com/",
@@ -12890,7 +14051,17 @@
    },
    "seenBy": 8,
    "lastSeen": 1797502744,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "r7hg9439z"
+   }
   },
   {
    "url": "wss://nostr.wild-vibes.ts.net/",
@@ -12998,7 +14169,12 @@
    },
    "seenBy": 8,
    "lastSeen": 1797503665,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "u0yjjee20"
+   }
   },
   {
    "url": "wss://cfrelay.snowcait.workers.dev/",
@@ -13101,7 +14277,13 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503629,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://cfrelay.puhcho.workers.dev/",
@@ -13204,7 +14386,13 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503092,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://1.dreamcloud.darkbytelabs.com/nostr",
@@ -13298,7 +14486,20 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503663,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 10,
+     "limit": 100,
+     "subid": 64,
+     "tags": 10,
+     "content": 8196,
+     "message": 65536
+    },
+    "geohash": "9yuwrvfh3"
+   }
   },
   {
    "url": "wss://astro-relay.hmzzhproxy29127.workers.dev/",
@@ -13407,7 +14608,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500462,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "ws://87.106.134.247:3355/",
@@ -13504,7 +14712,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503189,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "u33dc0cpp"
+   }
   },
   {
    "url": "wss://bothy-relay.sybenx.workers.dev/",
@@ -13602,7 +14817,20 @@
    },
    "seenBy": 7,
    "lastSeen": 1797496329,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 10,
+     "limit": 500,
+     "message": 65536,
+     "upper": 3600
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "ws://nostr.overpay.com/",
@@ -13702,7 +14930,17 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501482,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "9vk1mfkz6"
+   }
   },
   {
    "url": "wss://api.tertia.io/relay",
@@ -13795,7 +15033,20 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501867,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "opValid": false,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 1000,
+     "tags": 100,
+     "message": 524288
+    },
+    "geohash": "dp3wmbs5c"
+   }
   },
   {
    "url": "wss://buzz.livingonlinux.tech/",
@@ -13900,7 +15151,20 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501372,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": false,
+    "limits": {
+     "subs": 1024,
+     "filters": 10,
+     "limit": 1000,
+     "subid": 256,
+     "message": 524288
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://explore.nextblock.city/",
@@ -13994,7 +15258,15 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502272,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "message": 524288
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://dm-test-nostr-rs-42-disabled.samt.st/",
@@ -14095,7 +15367,12 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500838,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://bridge.tagomago.me/",
@@ -14196,7 +15473,12 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501921,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "drt2zp2n5"
+   }
   },
   {
    "url": "wss://dm-test-nostr-rs-42-enabled.samt.st/",
@@ -14298,7 +15580,12 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500698,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://archive.purplerelay.com/",
@@ -14400,7 +15687,19 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502005,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://chat-relay.zap-work.com/",
@@ -14492,7 +15791,19 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503253,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://aegis.relayted.de/",
@@ -14588,7 +15899,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501340,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "u33dc0cpp"
+   }
   },
   {
    "url": "wss://dm-test-strfry-generic.samt.st/",
@@ -14689,7 +16007,17 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500410,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://armada.beyondcoast.xyz/",
@@ -14784,7 +16112,24 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502086,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "limits": {
+     "subs": 64,
+     "filters": 32,
+     "limit": 500,
+     "subid": 64,
+     "tags": 2000,
+     "content": 1048576,
+     "message": 2097152,
+     "upper": 900
+    },
+    "geohash": "dqbyhexq4"
+   }
   },
   {
    "url": "wss://api.pig.gy/nostr",
@@ -14877,7 +16222,24 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500700,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "retention": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 500,
+     "subid": 64,
+     "message": 65536,
+     "pow": 0
+    },
+    "geohash": "dq828scr0"
+   }
   },
   {
    "url": "wss://cellar.nostr.wine/",
@@ -14979,7 +16341,28 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503790,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "retention": true,
+    "opValid": true,
+    "limits": {
+     "subs": 50,
+     "limit": 1000,
+     "subid": 71,
+     "tags": 2000,
+     "message": 196608,
+     "pow": 0,
+     "lower": 0,
+     "upper": 300
+    },
+    "fees": {
+     "publication": "1000 msats"
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://data.relay.vanderwarker.family/",
@@ -15080,7 +16463,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502482,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr701xs6w"
+   }
   },
   {
    "url": "wss://armada.vasbud.fun/",
@@ -15175,7 +16565,24 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500000,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "limits": {
+     "subs": 64,
+     "filters": 32,
+     "limit": 500,
+     "subid": 64,
+     "tags": 2000,
+     "content": 1048576,
+     "message": 2097152,
+     "upper": 900
+    },
+    "geohash": "f25dvgd39"
+   }
   },
   {
    "url": "wss://dragon-orange.exe.xyz/",
@@ -15276,7 +16683,27 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503764,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 500,
+     "subid": 64,
+     "tags": 2000,
+     "content": 51200,
+     "message": 131072,
+     "pow": 0,
+     "lower": 0,
+     "upper": 172800
+    },
+    "geohash": "9q9p6k5tc"
+   }
   },
   {
    "url": "wss://blossom.circum.space/",
@@ -15372,7 +16799,15 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502409,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "geohash": "u0yjjd6jh"
+   }
   },
   {
    "url": "wss://bcast.girino.org/",
@@ -15466,7 +16901,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503666,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://carlos-cdb.top/",
@@ -15562,7 +17004,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501367,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://discovery.us.nostria.app/",
@@ -15653,7 +17102,18 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503294,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 5000,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://bcast.seutoba.com.br/",
@@ -15742,7 +17202,11 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502983,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "dpz83dffm"
+   }
   },
   {
    "url": "wss://chadf.nostr1.com/",
@@ -15847,7 +17311,24 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501714,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 80,
+     "filters": 1000,
+     "limit": 10000,
+     "tags": 10000,
+     "content": 262140,
+     "message": 262200,
+     "pow": 0,
+     "lower": 94608000,
+     "upper": 900
+    },
+    "geohash": "9yzgg3x3q"
+   }
   },
   {
    "url": "wss://discovery.eu.nostria.app/",
@@ -15938,7 +17419,18 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503688,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 5000,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://david.nostr1.com/",
@@ -16044,7 +17536,24 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503169,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 80,
+     "filters": 1000,
+     "limit": 10000,
+     "tags": 10000,
+     "content": 262140,
+     "message": 262200,
+     "pow": 0,
+     "lower": 94608000,
+     "upper": 900
+    },
+    "geohash": "9yzgg3x3q"
+   }
   },
   {
    "url": "wss://cloud9.feeds.relay.tools/",
@@ -16148,7 +17657,24 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501826,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 80,
+     "filters": 100,
+     "limit": 500,
+     "subid": 256,
+     "tags": 2000,
+     "content": 131072,
+     "message": 262144,
+     "pow": 0,
+     "lower": 1765965825,
+     "upper": 1797502725
+    },
+    "geohash": "9yzgg3x3q"
+   }
   },
   {
    "url": "wss://dm-test-strfry-discovery.samt.st/",
@@ -16249,7 +17775,17 @@
    },
    "seenBy": 7,
    "lastSeen": 1797498635,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://auth.nostr1.com/",
@@ -16355,7 +17891,26 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503811,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "limits": {
+     "subs": 80,
+     "filters": 1000,
+     "limit": 10000,
+     "tags": 10000,
+     "content": 262140,
+     "message": 262200,
+     "pow": 0,
+     "lower": 94608000,
+     "upper": 900
+    },
+    "geohash": "9yzgg3x3q"
+   }
   },
   {
    "url": "wss://bitchat.nostr1.com/",
@@ -16460,7 +18015,24 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503718,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 80,
+     "filters": 1000,
+     "limit": 10000,
+     "tags": 10000,
+     "content": 262140,
+     "message": 262200,
+     "pow": 0,
+     "lower": 94608000,
+     "upper": 900
+    },
+    "geohash": "9yzgg3x3q"
+   }
   },
   {
    "url": "wss://bitcoinmajlis.nostr1.com/",
@@ -16565,7 +18137,29 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503734,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "limits": {
+     "subs": 80,
+     "filters": 1000,
+     "limit": 10000,
+     "tags": 10000,
+     "content": 262140,
+     "message": 262200,
+     "pow": 0,
+     "lower": 94608000,
+     "upper": 900
+    },
+    "fees": {
+     "admission": "210000 msats"
+    },
+    "geohash": "9yzgg3x3q"
+   }
   },
   {
    "url": "wss://desent.xyz/",
@@ -16667,7 +18261,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501490,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "f25dvgd39"
+   }
   },
   {
    "url": "wss://bitx.press/",
@@ -16768,7 +18369,17 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500201,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "9yuwxu9zy"
+   }
   },
   {
    "url": "wss://czas.plus/",
@@ -16872,7 +18483,22 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503584,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 2000,
+     "limit": 500,
+     "tags": 14,
+     "message": 10000,
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "sxk973m6j"
+   }
   },
   {
    "url": "wss://anon.computer/",
@@ -16972,7 +18598,17 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503184,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "dp3qvwexw"
+   }
   },
   {
    "url": "wss://chat.ekou.app/",
@@ -17071,7 +18707,22 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501966,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 500,
+     "subid": 64,
+     "tags": 2000,
+     "message": 262144,
+     "pow": 0,
+     "upper": 900
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://edgeless.ie.apps.lnvps.cloud/",
@@ -17173,7 +18824,22 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501197,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 2000,
+     "limit": 500,
+     "tags": 14,
+     "message": 10000,
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "gc7x3trmj"
+   }
   },
   {
    "url": "ws://shotover.onesandzeros.nz:4848/",
@@ -17274,7 +18940,12 @@
    },
    "seenBy": 7,
    "lastSeen": 1797498898,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "rckq0uyyh"
+   }
   },
   {
    "url": "wss://dm.edufeed.org/",
@@ -17374,7 +19045,18 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503271,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "opValid": true,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u0zck4dfz"
+   }
   },
   {
    "url": "wss://directory.yabu.me/",
@@ -17463,7 +19145,11 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503905,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "xn76egv2s"
+   }
   },
   {
    "url": "wss://chat.fernandodeoliveira.me/",
@@ -17564,7 +19250,12 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502441,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://coms.x-sm.net/",
@@ -17670,7 +19361,17 @@
    },
    "seenBy": 7,
    "lastSeen": 1797497836,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 40,
+     "limit": 500,
+     "message": 1048576
+    },
+    "geohash": "dpxgvp4x2"
+   }
   },
   {
    "url": "wss://edgeless.ie.apps.lnvps.cloud/inbox",
@@ -17768,7 +19469,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501197,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "geohash": "gc7x3trmj"
+   }
   },
   {
    "url": "wss://bread.nostrsms.com/",
@@ -17872,7 +19580,20 @@
    },
    "seenBy": 7,
    "lastSeen": 1797499008,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 2,
+    "opValid": true,
+    "limits": {
+     "subs": 10,
+     "limit": 500,
+     "message": 524288,
+     "lower": 1577836800,
+     "upper": 1797499307
+    },
+    "geohash": "dr701xs6w"
+   }
   },
   {
    "url": "wss://ae3t4h2.oops.wtf/",
@@ -17972,7 +19693,24 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503714,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "banner": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "filters": 100,
+     "limit": 1000,
+     "subid": 100,
+     "message": 4000000,
+     "pow": 0,
+     "upper": 900
+    },
+    "geohash": "9qqjgby6f"
+   }
   },
   {
    "url": "wss://czas.top/",
@@ -18072,7 +19810,18 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500907,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u1hg6k8nv"
+   }
   },
   {
    "url": "wss://bitcoiner.social/",
@@ -18172,7 +19921,19 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503004,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "c2kxr0eus"
+   }
   },
   {
    "url": "wss://essayist.decentnewsroom.com/",
@@ -18273,7 +20034,19 @@
    },
    "seenBy": 7,
    "lastSeen": 1797498014,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 30,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "u2bz1m5vg"
+   }
   },
   {
    "url": "wss://bucket.coracle.social/",
@@ -18362,7 +20135,13 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503387,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true
+   }
   },
   {
    "url": "wss://2-25-5-92.sslip.io/",
@@ -18463,7 +20242,12 @@
    },
    "seenBy": 7,
    "lastSeen": 1797500576,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "u09tvmyv8"
+   }
   },
   {
    "url": "wss://burns-deposits-mandate-euro.trycloudflare.com/",
@@ -18564,7 +20348,16 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501977,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "message": 1048576,
+     "upper": 1800
+    },
+    "geohash": "dr5r8ptq9"
+   }
   },
   {
    "url": "wss://blossom.sectiontwo.org/",
@@ -18662,7 +20455,14 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502463,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true,
+    "geohash": "9q9k8xjyx"
+   }
   },
   {
    "url": "wss://all.btchushbox.com/dm",
@@ -18768,7 +20568,21 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501506,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "opValid": false,
+    "limits": {
+     "subs": 20,
+     "filters": 10,
+     "limit": 500,
+     "subid": 100,
+     "tags": 2000,
+     "message": 131072
+    },
+    "geohash": "gcquectk0"
+   }
   },
   {
    "url": "wss://axion.tailaca19.ts.net:8443/",
@@ -18857,7 +20671,11 @@
    },
    "seenBy": 7,
    "lastSeen": 1797501797,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": false,
+    "geohash": "r3gx29uuj"
+   }
   },
   {
    "url": "wss://ephemeral.mantra.press/",
@@ -18956,7 +20774,12 @@
    },
    "seenBy": 7,
    "lastSeen": 1797502492,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "geohash": "k3vngpzrs"
+   }
   },
   {
    "url": "wss://arkadeprivacy.concourse-hub.openthreads.quest/",
@@ -19058,7 +20881,22 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503454,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 2000,
+     "limit": 500,
+     "tags": 14,
+     "message": 10000,
+     "lower": 0,
+     "upper": 0
+    },
+    "geohash": "dhwfx5m3s"
+   }
   },
   {
    "url": "wss://dm.nospeak.chat/",
@@ -19158,7 +20996,335 @@
    },
    "seenBy": 7,
    "lastSeen": 1797503458,
-   "state": "online"
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 20,
+     "limit": 500,
+     "message": 131072
+    },
+    "geohash": "ud9wr3uys"
+   }
+  },
+  {
+   "url": "ws://npub1lx2m36mtzpvae7caw6tphqzhuyufg82y63p8lvd8n6nvkdkw0thq08hdpz.fips/",
+   "host": "npub1lx2m36mtzpvae7caw6tphqzhuyufg82y63p8lvd8n6nvkdkw0thq08hdpz.fips",
+   "proto": "ws",
+   "network": "fips",
+   "name": "strfry default",
+   "description": "This is a strfry instance.",
+   "contact": null,
+   "software": {
+    "url": "git+https://github.com/hoytech/strfry.git",
+    "family": "strfry",
+    "version": "1.1.3"
+   },
+   "nips": [
+    1,
+    2,
+    4,
+    9,
+    11,
+    28,
+    40,
+    45,
+    70,
+    77
+   ],
+   "rtt": {
+    "open": 982,
+    "read": 658,
+    "write": null
+   },
+   "observations": [
+    {
+     "monitor": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
+     "open": 982,
+     "read": 658,
+     "write": null,
+     "at": 1797503404
+    }
+   ],
+   "cc": null,
+   "country": null,
+   "geo": null,
+   "isp": null,
+   "asn": null,
+   "operator": null,
+   "requirements": {
+    "auth": false,
+    "payment": false,
+    "pow": false,
+    "writes": false
+   },
+   "seenBy": 1,
+   "lastSeen": 1797503404,
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "limits": {
+     "subs": 200,
+     "limit": 500,
+     "message": 131072
+    }
+   }
+  },
+  {
+   "url": "ws://joqgzsqdjecdtrwzpthhneul4purev57d3jxltl3l5zysnv3iicpeead.onion/",
+   "host": "joqgzsqdjecdtrwzpthhneul4purev57d3jxltl3l5zysnv3iicpeead.onion",
+   "proto": "ws",
+   "network": "tor",
+   "name": "Unnamed nostr-rs-relay",
+   "description": null,
+   "contact": null,
+   "software": {
+    "url": "https://git.sr.ht/~gheartsfield/nostr-rs-relay",
+    "family": "nostr-rs-relay",
+    "version": "0.10.0"
+   },
+   "nips": [
+    1,
+    2,
+    9,
+    11,
+    12,
+    15,
+    16,
+    20,
+    22,
+    33,
+    40
+   ],
+   "rtt": {
+    "open": 1688,
+    "read": 752,
+    "write": null
+   },
+   "observations": [
+    {
+     "monitor": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
+     "open": 1688,
+     "read": 752,
+     "write": null,
+     "at": 1797503524
+    }
+   ],
+   "cc": null,
+   "country": null,
+   "geo": null,
+   "isp": null,
+   "asn": null,
+   "operator": null,
+   "requirements": {
+    "auth": false,
+    "payment": false,
+    "pow": false,
+    "writes": true
+   },
+   "seenBy": 1,
+   "lastSeen": 1797503524,
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0
+   }
+  },
+  {
+   "url": "ws://7ivkg6sdw2exrvbfnezge5btgctrbq2kqfs3dw2cxcumde4goxr4h5ad.onion/",
+   "host": "7ivkg6sdw2exrvbfnezge5btgctrbq2kqfs3dw2cxcumde4goxr4h5ad.onion",
+   "proto": "ws",
+   "network": "tor",
+   "name": "Unnamed nostr-rs-relay",
+   "description": null,
+   "contact": null,
+   "software": {
+    "url": "https://git.sr.ht/~gheartsfield/nostr-rs-relay",
+    "family": "nostr-rs-relay",
+    "version": "0.9.0"
+   },
+   "nips": [
+    1,
+    2,
+    9,
+    11,
+    12,
+    15,
+    16,
+    20,
+    22,
+    33,
+    40
+   ],
+   "rtt": {
+    "open": 1799,
+    "read": 332,
+    "write": null
+   },
+   "observations": [
+    {
+     "monitor": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
+     "open": 1799,
+     "read": 332,
+     "write": null,
+     "at": 1797503584
+    }
+   ],
+   "cc": null,
+   "country": null,
+   "geo": null,
+   "isp": null,
+   "asn": null,
+   "operator": null,
+   "requirements": {
+    "auth": false,
+    "payment": false,
+    "pow": false,
+    "writes": true
+   },
+   "seenBy": 1,
+   "lastSeen": 1797503584,
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0
+   }
+  },
+  {
+   "url": "ws://nostr.jerryhome.i2p/",
+   "host": "nostr.jerryhome.i2p",
+   "proto": "ws",
+   "network": "i2p",
+   "name": "jerry's pyramid",
+   "description": "the test of pyramid",
+   "contact": null,
+   "software": {
+    "url": "https://github.com/fiatjaf/pyramid",
+    "family": "pyramid",
+    "version": "v1.3.1"
+   },
+   "nips": [
+    1,
+    9,
+    11,
+    16,
+    29,
+    34,
+    40,
+    42,
+    43,
+    45,
+    50,
+    70,
+    77,
+    86
+   ],
+   "rtt": {
+    "open": 2914,
+    "read": 2006,
+    "write": null
+   },
+   "observations": [
+    {
+     "monitor": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
+     "open": 2914,
+     "read": 2006,
+     "write": null,
+     "at": 1797503464
+    }
+   ],
+   "cc": null,
+   "country": null,
+   "geo": null,
+   "isp": null,
+   "asn": null,
+   "operator": "6cf684fc1d77b652a90cb62767c5342f8efd1eb4bf27edc5c15ae1df3b71204d",
+   "requirements": {
+    "auth": false,
+    "payment": false,
+    "pow": false,
+    "writes": true
+   },
+   "seenBy": 1,
+   "lastSeen": 1797503464,
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 0,
+    "icon": true,
+    "opValid": true,
+    "limits": {
+     "subs": 2000,
+     "limit": 500,
+     "tags": 14,
+     "message": 10000,
+     "lower": 0,
+     "upper": 0
+    }
+   }
+  },
+  {
+   "url": "ws://m3u5meobs6jsdtjswpozqyntwtexrmrnowcjyppog2bmxii6zshrzjyd.onion/",
+   "host": "m3u5meobs6jsdtjswpozqyntwtexrmrnowcjyppog2bmxii6zshrzjyd.onion",
+   "proto": "ws",
+   "network": "tor",
+   "name": "my outbox relay",
+   "description": "a relay and Blossom server for public messages and media",
+   "contact": null,
+   "software": {
+    "url": "https://github.com/barrydeen/haven",
+    "family": "haven",
+    "version": "v1.2.2+dirty"
+   },
+   "nips": [
+    1,
+    9,
+    11,
+    40,
+    42,
+    45,
+    70,
+    86
+   ],
+   "rtt": {
+    "open": 4008,
+    "read": 442,
+    "write": null
+   },
+   "observations": [
+    {
+     "monitor": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
+     "open": 4008,
+     "read": 442,
+     "write": null,
+     "at": 1797503644
+    }
+   ],
+   "cc": null,
+   "country": null,
+   "geo": null,
+   "isp": null,
+   "asn": null,
+   "operator": "f8ac5054123b5727492d80e74c9cfc5cf8943ce95e8ea3ee4c2160c6cbebb35f",
+   "requirements": {
+    "auth": false,
+    "payment": false,
+    "pow": false,
+    "writes": false
+   },
+   "seenBy": 1,
+   "lastSeen": 1797503644,
+   "state": "online",
+   "info": {
+    "nip11": true,
+    "errors": 1,
+    "icon": true,
+    "opValid": true
+   }
   }
  ],
  "monitors": [
@@ -19360,7 +21526,8 @@
    "geo": null,
    "announced": 1789401498,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "086cdebca2a38e8aeb919d0a8630e53a4bafdb5d6350ed659748d3aa1678eb42",
@@ -19378,7 +21545,8 @@
    "geo": null,
    "announced": 1786555727,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "0b01aa38c2cc9abfbe4a10d54b182793479fb80da14a91d13be38ea555b22bfd",
@@ -19399,7 +21567,8 @@
    ],
    "announced": 1770274309,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "0bcd864d30d766d47b7cef7f096deacf2c8088db488cacc3486ad15c39da658a",
@@ -19417,7 +21586,8 @@
    "geo": null,
    "announced": 1792166441,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "0bffd9b5522abc0dddf9ddf874caef3926d1f36b2380ca053802dce31a5dafa7",
@@ -19440,7 +21610,8 @@
    ],
    "announced": 1795019503,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "151c17c9d234320cf0f189af7b761f63419fd6c38c6041587a008b7682e4640f",
@@ -19465,7 +21636,8 @@
    ],
    "announced": 1710942638,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "2d92344d84df2d3758b4ee3132a23af712589b1d753c1fbb1603d1003d6eaa07",
@@ -19486,7 +21658,8 @@
    ],
    "announced": 1762768002,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "38ffac63bdb6248759d4a0f00f05a6504e1307baa6cbfc540276ebd2eb173b43",
@@ -19504,7 +21677,8 @@
    "geo": null,
    "announced": 1792176850,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "3e3cf4f932be5f84f3d2ba04b79ae10ffbaf5155a04c6de8497bedab610232b7",
@@ -19525,7 +21699,8 @@
    "geo": null,
    "announced": 1797503625,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "45df0580711f37c547270480d7aed2c7fc03ba5a4f8fef5a8787db0b19343de0",
@@ -19542,7 +21717,8 @@
    "geo": null,
    "announced": 1786076965,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "50ca89805b271741fa2e92a74f5b844d8da8882686817d33b6b16eb97a5fce41",
@@ -19563,7 +21739,8 @@
    ],
    "announced": 1772275978,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "52f69cd506060d23d22f05937aea065799a52da06e22b4ffbd228b5d4e9b43ec",
@@ -19581,7 +21758,8 @@
    "geo": null,
    "announced": 1795274392,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
@@ -19601,8 +21779,8 @@
    ],
    "geo": null,
    "announced": 1797496509,
-   "relaysSeen": 0,
-   "lastReport": null
+   "relaysSeen": 5,
+   "lastReport": 1797503644
   },
   {
    "pubkey": "599f67a3c5ec783423633161a26bea9cf03fab3bfd834532d52b2099568ef724",
@@ -19622,7 +21800,8 @@
    ],
    "announced": 1772243855,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "599f67fc4805615d3fcf80b57a61fad01370bbeaafc37fe3abfabf98d33935ae",
@@ -19642,7 +21821,8 @@
    ],
    "announced": 1740675425,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "5c0b10190044b0a959edd06ebed7b52b19b95a9ac5451ccfdc9ec581c3f87e4b",
@@ -19660,7 +21840,8 @@
    "geo": null,
    "announced": 1792213129,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "63019a1fc7c441c523b6be977c43ecebab474f7d541b77d0e45232f1c2279fbc",
@@ -19678,7 +21859,8 @@
    "geo": null,
    "announced": 1772395866,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "6d9717bc8758ddf99bc1b0e325d60bf5c41418dc122d81de6cd1a35138e51fe3",
@@ -19695,7 +21877,8 @@
    "geo": null,
    "announced": 1790828094,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "6e1a40cf272d94dac84e5d977635dc65cc853034458e4566d9c46fc2573b0554",
@@ -19716,7 +21899,8 @@
    "geo": null,
    "announced": 1797445964,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
@@ -19733,7 +21917,8 @@
    "geo": null,
    "announced": 1795881490,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "7cdc8613cd2ad16f816a99d045ad54af2ff23f164ab1e95f232daa716180604c",
@@ -19751,7 +21936,8 @@
    "geo": null,
    "announced": 1792104412,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "813fda1ed75e838f056a5960cffc1efeaf47e037d149bee00b2bb16769ef59f9",
@@ -19769,7 +21955,8 @@
    "geo": null,
    "announced": 1787758285,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "8bdd1affd985394a23736d8a0af459accaa386038655bae624aa15180d4b1543",
@@ -19788,7 +21975,8 @@
    "geo": null,
    "announced": 1793160469,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "93ae72855597185b1bae599b4a5cee49c32cef30d9b62f0b0cb3e6c78cb68e4b",
@@ -19806,7 +21994,8 @@
    "geo": null,
    "announced": 1794615868,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "9e81fadfe8c07351d806b47bc6c0d0dfb189343656e400e207a2be9b37411e79",
@@ -19827,7 +22016,8 @@
    ],
    "announced": 1762769554,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "a4257d790e4c7b4fa05c5f15d486962b9027ce12ae8ba02e095670bb775f80a8",
@@ -19846,7 +22036,8 @@
    "geo": null,
    "announced": 1797480849,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "a53e1e5efc3f275f16e9e184b442d074d3a49ca6d89cfe7194f451c08a57cd88",
@@ -19864,7 +22055,8 @@
    "geo": null,
    "announced": 1787729220,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "aafeeb2657fd68f64843d59960f0991bae74011b0bcef48bd68b36f75c2d7928",
@@ -19882,7 +22074,8 @@
    "geo": null,
    "announced": 1797503431,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "abcde937081142db0d50d29bf92792d4ee9b3d79a83c483453171a6004711832",
@@ -19904,7 +22097,8 @@
    "geo": null,
    "announced": 1721459327,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "b038084bd61db6563a5da36b4dc747794d0d8b68341ce7ec67e9fdf81393d775",
@@ -19922,7 +22116,8 @@
    "geo": null,
    "announced": 1795976224,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "b2c949c0fb79eaa2837d38e3ef4fe7d57fede6cfc3c00f2cf75c8ccbdad2c8a1",
@@ -19942,7 +22137,8 @@
    ],
    "announced": 1797033779,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "b81c7bb901b60dc51a1f0d6d294835ec92a8bf4c365b8772aded0eaedfa088fd",
@@ -19963,7 +22159,8 @@
    "geo": null,
    "announced": 1769369893,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "cb9b5ea05872c772f542901eb25a8b744a69659eeebc4feaa8634ee31a0f8ce0",
@@ -19983,7 +22180,8 @@
    ],
    "announced": 1797261468,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "d8524a3134781e302283dab267330abea87323b9828c3c19587ba5aa70629b89",
@@ -19999,7 +22197,8 @@
    "geo": null,
    "announced": 1793794462,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "db57acaa893ea49b059b2e72e36f3c219ff10e5a14f135af18d52d7a2a43a2cb",
@@ -20017,7 +22216,8 @@
    "geo": null,
    "announced": 1794700842,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "de61a370a506bcb95f5395aa2538d71fc1981613219ffbc93dd7452d17113ea8",
@@ -20037,7 +22237,8 @@
    ],
    "announced": 1759639403,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "e4a5fab234b564db7220a524a942c02acfb455165ddadf32880153a64c5f212b",
@@ -20055,7 +22256,8 @@
    "geo": null,
    "announced": 1790614178,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "f23df4dc9d0f3807e163e92325dd8cea6f1e1be85aa63e58be6a224e342231e7",
@@ -20076,7 +22278,8 @@
    "geo": null,
    "announced": 1797208460,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   },
   {
    "pubkey": "fef7242bf1129ab75b67a3513d77ea74b40a45b036c63387d1580b17da197df8",
@@ -20094,7 +22297,8 @@
    "geo": null,
    "announced": 1791129965,
    "relaysSeen": 0,
-   "lastReport": null
+   "lastReport": null,
+   "relaysReported": null
   }
  ],
  "operators": [
@@ -20607,6 +22811,15 @@
    ]
   },
   {
+   "pubkey": "6cf684fc1d77b652a90cb62767c5342f8efd1eb4bf27edc5c15ae1df3b71204d",
+   "name": null,
+   "nip05": null,
+   "about": null,
+   "relays": [
+    "ws://nostr.jerryhome.i2p/"
+   ]
+  },
+  {
    "pubkey": "6e0992eb75153ae60efde439e4a23224221893322e7108ec15c70335f0032adf",
    "name": "Zahir · Real Estate Network",
    "nip05": "zahir@zahir.website",
@@ -20949,6 +23162,15 @@
    ]
   },
   {
+   "pubkey": "f8ac5054123b5727492d80e74c9cfc5cf8943ce95e8ea3ee4c2160c6cbebb35f",
+   "name": null,
+   "nip05": null,
+   "about": null,
+   "relays": [
+    "ws://m3u5meobs6jsdtjswpozqyntwtexrmrnowcjyppog2bmxii6zshrzjyd.onion/"
+   ]
+  },
+  {
    "pubkey": "f9f64238b262b1bcc39356b377acc9b17ede1d57ad949ee7f9dd1ef6b74f892d",
    "name": null,
    "nip05": null,
@@ -20980,7 +23202,7 @@
   {
    "family": "strfry",
    "url": "git+https://github.com/hoytech/strfry.git",
-   "relays": 47,
+   "relays": 48,
    "versions": {
     "1.0.2": 1,
     "1.0.4": 6,
@@ -20995,7 +23217,7 @@
     "1.1.2-147-g9d342d6": 1,
     "1.1.2-148-g4cd3cf6": 1,
     "1.1.2-150-ge96f967": 1,
-    "1.1.3": 13,
+    "1.1.3": 14,
     "master": 1,
     "strfry v315-3cff8c9": 7,
     "v1-e96f967": 1
@@ -21004,33 +23226,35 @@
   {
    "family": "nostr-rs-relay",
    "url": "https://github.com/satwise/nostr-rs-relay",
-   "relays": 30,
+   "relays": 32,
    "versions": {
-    "0.10.0": 17,
+    "0.10.0": 18,
     "0.8.13": 1,
-    "0.9.0": 12
+    "0.9.0": 13
    }
   },
   {
    "family": "haven",
    "url": "https://github.com/bitvora/haven",
-   "relays": 9,
+   "relays": 10,
    "versions": {
     "(devel)": 1,
     "v1.0.3": 1,
     "v1.0.5": 1,
     "v1.2.2": 5,
+    "v1.2.2+dirty": 1,
     "v1.2.3-0.20260618152815-8d26f9e6dfe4+dirty": 1
    }
   },
   {
    "family": "pyramid",
    "url": "https://github.com/fiatjaf/pyramid",
-   "relays": 8,
+   "relays": 9,
    "versions": {
     "-": 1,
     "n/a": 1,
     "v1.2.10-cfedce23": 1,
+    "v1.3.1": 1,
     "v1.5.0": 2,
     "v1.5.0-nostr-zh.3ef8a9a3": 1,
     "v1.5.1": 2

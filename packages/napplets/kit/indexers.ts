@@ -5,9 +5,9 @@
 // wss:// URL. A change asks the new relays at once.
 
 import { h } from './dom.ts';
-import { loadPrefs, savePrefs } from './prefs.ts';
+import { loadStored, savePrefs } from './prefs.ts';
 import { setProfileRelays } from './profiles.ts';
-import { followConfig } from './settings.ts';
+import { followConfig, type Push } from './settings.ts';
 import './identity.css';
 
 export const DEFAULT_INDEXERS = ['wss://purplepag.es', 'wss://relay.primal.net', 'wss://relay.damus.io'];
@@ -62,7 +62,7 @@ export interface Indexers {
   reset(): void;
   onChange(listener: (list: string[]) => void): () => void;
   /** For a napplet that registers its own NAP-CONFIG schema: the property to merge, and what to do with a push. */
-  config: { properties: Record<string, unknown>; onValues(values: Record<string, unknown>): void };
+  config: { properties: Record<string, unknown>; onPush(push: Push): void };
 }
 
 let current: Promise<Indexers> | null = null;
@@ -74,24 +74,24 @@ let current: Promise<Indexers> | null = null;
  */
 export function startIndexers(options: { config?: boolean } = {}): Promise<Indexers> {
   current ??= (async () => {
-    const stored = await loadPrefs(PREFS, { relays: DEFAULT_INDEXERS });
-    let list = cleanIndexers(stored.relays) ?? [...DEFAULT_INDEXERS];
+    const stored = cleanIndexers((await loadStored(PREFS))?.relays);
+    let list = stored ?? [...DEFAULT_INDEXERS];
+    let picked = stored !== null;
     const listeners = new Set<(list: string[]) => void>();
     const apply = (next: string[], remember: boolean) => {
+      if (remember) {
+        picked = true;
+        savePrefs(PREFS, { relays: next }, 0);
+      }
       if (same(next, list)) return;
       list = next;
-      if (remember) savePrefs(PREFS, { relays: list }, 0);
       setProfileRelays(list);
       for (const listener of listeners) listener([...list]);
     };
-    // A push carries every key. Take it only when it differs from the last push
-    // (by value): otherwise the shell's untouched default would undo the user's edit here.
-    let lastPush: string[] = [...DEFAULT_INDEXERS];
-    const onValues = (values: Record<string, unknown>) => {
+    // The shell's first list is where the user's own has not been set; a later change is the user's.
+    const onPush = ({ initial, values }: Push) => {
       const pushed = cleanIndexers(values.indexers);
-      if (!pushed || same(pushed, lastPush)) return;
-      lastPush = pushed;
-      apply(pushed, true);
+      if (pushed && !(initial && picked)) apply(pushed, !initial);
     };
     const api: Indexers = {
       list: () => [...list],
@@ -101,10 +101,10 @@ export function startIndexers(options: { config?: boolean } = {}): Promise<Index
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
-      config: { properties: { indexers: INDEXERS_PROPERTY }, onValues },
+      config: { properties: { indexers: INDEXERS_PROPERTY }, onPush },
     };
     setProfileRelays(list);
-    if (options.config !== false) await followConfig({ type: 'object', properties: api.config.properties }, onValues);
+    if (options.config !== false) await followConfig({ type: 'object', properties: api.config.properties }, onPush);
     return api;
   })();
   return current;

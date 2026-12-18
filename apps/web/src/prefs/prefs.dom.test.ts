@@ -169,6 +169,12 @@ describe('head script', () => {
     expect(root.classList.contains('nw-pre-enter')).toBe(true)
     vi.advanceTimersByTime(900)
     expect(root.classList.contains('nw-pre-enter')).toBe(false)
+    // a soft navigation inside the first 800 ms: the router's hold (nw-held) outlives the hard load's timer
+    bootPrefs(BOOT_CONFIG, document, s, '', null)
+    root.classList.add('nw-held')
+    vi.advanceTimersByTime(900)
+    expect(root.classList.contains('nw-pre-enter')).toBe(true)
+    root.classList.remove('nw-pre-enter', 'nw-held')
     bootPrefs(BOOT_CONFIG, document, s, '', null) // idempotent links
     expect(document.querySelectorAll('link[data-skin-css]').length).toBe(1)
     vi.useRealTimers()

@@ -18,6 +18,7 @@ import {
   freqLabel,
   monitorState,
   monitorStats,
+  relaysSeenBy,
   scheduleCells,
   shortKey,
 } from '../../domain/monitor-view.ts'
@@ -34,7 +35,8 @@ const now = snap.meta.snapshotAt
 const key = npub(m.pubkey)
 const name = text(m.name ?? shortKey(key), 80)
 const st = monitorState(m, now, config.nip66.freshnessMultiplier)
-const stats = monitorStats(snap.relays, m.pubkey)
+const stats = monitorStats(snap.relays, m.pubkey, m.reports)
+const relaysSeen = relaysSeenBy(m)
 const defaults = new Set(config.monitors.defaults)
 const nw = snap.monitors.filter((x) => defaults.has(x.pubkey))
 const pool = (nw.length ? nw : snap.monitors).length
@@ -54,16 +56,16 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
     value: m.lastReport ? ago(m.lastReport * 1000, now * 1000) : '—',
     ...(m.lastReport ? { at: m.lastReport } : {}),
   },
-  { label: 'relays seen', value: fmtN(m.relaysSeen) },
+  { label: 'relays seen', value: fmtN(relaysSeen) },
   { label: 'relays listed', value: fmtN(stats.seen.length) },
   { label: 'median open', value: fmtN(stats.median), unit: 'ms' },
-  { label: 'agreement', value: (stats.agreement ?? 0).toFixed(2) },
+  { label: 'agreement', value: stats.agreement === null ? '—' : stats.agreement.toFixed(2) },
 ]
 ---
 
 <App
   title={`${name} · monitors`}
-  description={`NIP-66 monitor ${name}: every ${freqLabel(m.frequency)}, ${m.relaysSeen} relays seen.`}
+  description={`NIP-66 monitor ${name}: every ${freqLabel(m.frequency)}${relaysSeen === null ? '' : `, ${relaysSeen} relays seen`}.`}
   path={monitorPath(m)}
   section="monitors"
 >
@@ -197,7 +199,10 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
               <span class="px-label">location</span>
               <span class="muted">
                 {' '}
-                · none of the {stats.seen.length} {noun} could be geolocated
+                ·{' '}
+                {stats.seen.length
+                  ? `none of the ${stats.seen.length} ${noun} could be geolocated`
+                  : 'no relays found'}
               </span>
             </summary>
           </details>

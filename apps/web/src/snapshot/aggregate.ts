@@ -138,6 +138,9 @@ export function relayUrlKey(u: string): string | null {
   }
 }
 
+/** The URL a relay is listed under, from its key: a bare host gets its trailing slash back. */
+const listedUrl = (key: string): string => (/^wss?:\/\/[^/?]+$/.test(key) ? `${key}/` : key)
+
 /** The network from the URL, as relaymon's nocap parseRelayNetwork does (findings §2), for reports without `n`. */
 export function networkOf(url: string): string {
   const host = url
@@ -221,24 +224,30 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     now,
     reports.reduce((m, e) => Math.max(m, e.created_at), 0),
   )
-  // the other announced monitors' reports (fetch step 2b): only their newest report time and how many relays they
-  // currently report (current = within that monitor's own frequency × the multiplier); never relay rows
+  // the other announced monitors' reports (fetch step 2b): their newest report time and the relays they currently
+  // report (current = within that monitor's own frequency × the multiplier), kept on the monitor; never relay rows
   const uncounted = new Set(opts.uncounted ?? [])
-  const otherCurrent = new Map<string, Set<string>>()
+  const otherCurrent = new Map<string, Map<string, RawEvent>>()
   for (const e of all30166) {
     const m = monitors.get(e.pubkey)
     if (!m || selected(e.pubkey) || ageOf(e.created_at, now) === null) continue
     m.lastReport = Math.max(m.lastReport ?? 0, e.created_at)
     if (verdict(e.created_at, m.frequency, multiplier, now) !== 'current') continue
-    const set = otherCurrent.get(e.pubkey) ?? new Set<string>()
-    set.add(relayUrlKey(tagValues(e, 'd')[0]!)!)
-    otherCurrent.set(e.pubkey, set)
+    const current = otherCurrent.get(e.pubkey) ?? new Map<string, RawEvent>()
+    const key = relayUrlKey(tagValues(e, 'd')[0]!)!
+    if ((current.get(key)?.created_at ?? -1) < e.created_at) current.set(key, e)
+    otherCurrent.set(e.pubkey, current)
   }
   if (allow.size)
     for (const m of monitors.values())
-      if (!selected(m.pubkey))
-        m.relaysReported =
-          otherCurrent.has(m.pubkey) && !uncounted.has(m.pubkey) ? otherCurrent.get(m.pubkey)!.size : null
+      if (!selected(m.pubkey)) {
+        const current = otherCurrent.get(m.pubkey)
+        m.relaysReported = current && !uncounted.has(m.pubkey) ? current.size : null
+        if (current)
+          m.reports = [...current]
+            .map(([key, e]): [string, number | null] => [listedUrl(key), int(tagValues(e, 'rtt-open')[0])])
+            .sort(([a], [b]) => cmp(a, b))
+      }
 
   // one report per (monitor, relay): the newest
   const perPair = latestBy(reports, (e) => `${e.pubkey} ${relayUrlKey(tagValues(e, 'd')[0]!)}`)
@@ -261,7 +270,7 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       continue
     }
     reportedAt.set(key, new Map(es.map((e) => [e.pubkey, e.created_at])))
-    const url = /^wss?:\/\/[^/?]+$/.test(key) ? `${key}/` : key
+    const url = listedUrl(key)
     let info: Record<string, unknown> = {}
     let hasInfo = false
     try {

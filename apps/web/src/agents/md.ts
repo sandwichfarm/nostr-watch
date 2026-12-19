@@ -7,6 +7,7 @@ import type {
 } from '../snapshot/schema.ts'
 import { monitorPath, operatorPath, softwarePath } from '../seo/routes.ts'
 import { relayPath } from '../domain/relay-path.ts'
+import { relaysSeenBy } from '../domain/monitor-view.ts'
 
 /** Markdown-escape untrusted text (relay-provided names, descriptions) and clamp it to one line. */
 export function mdText(v: unknown, max = 300): string {
@@ -57,12 +58,12 @@ export function relaysMd(snap: Snapshot, relays: SnapshotRelay[]): string {
 export function monitorsMd(snap: Snapshot): string {
   const rows = snap.monitors.map(
     (m) =>
-      `| [${mdText(m.name) || m.pubkey.slice(0, 12)}](${monitorPath(m)}) | ${m.frequency}s | ${m.relaysSeen} |`,
+      `| [${mdText(m.name) || m.pubkey.slice(0, 12)}](${monitorPath(m)}) | ${m.frequency}s | ${relaysSeenBy(m) ?? '—'} |`,
   )
   return `${header('Monitors', snap)}\n| monitor | frequency | relays seen |\n|---|---|---|\n${rows.join('\n')}\n`
 }
 export const monitorMd = (m: SnapshotMonitor, snap: Snapshot) =>
-  `${header(`Monitor ${mdText(m.name) || m.pubkey}`, snap)}\n- pubkey: ${m.pubkey}\n- frequency: ${m.frequency}s\n- checks: ${m.checks.join(', ')}\n- relays seen: ${m.relaysSeen}\n`
+  `${header(`Monitor ${mdText(m.name) || m.pubkey}`, snap)}\n- pubkey: ${m.pubkey}\n- frequency: ${m.frequency}s\n- checks: ${m.checks.join(', ')}\n- relays seen: ${relaysSeenBy(m) ?? '—'}\n`
 
 export function operatorsMd(snap: Snapshot): string {
   const rows = snap.operators.map(

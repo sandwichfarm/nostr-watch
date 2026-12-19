@@ -36,6 +36,8 @@ export function mountSlots(root: ParentNode = document): number {
             ...(el.dataset.relaysList === 'hide' ? { 'relays-list': 'hide' } : {}),
             // how it starts: one monitor, many, or each in turn (its own toolbar changes it)
             ...(el.dataset.mode === 'cycle' || el.dataset.mode === 'many' ? { mode: el.dataset.mode } : {}),
+            // how a report travels: along the fibre network, not as an arc through the air
+            ...(el.dataset.animation === 'fibre' ? { animation: 'fibre' } : {}),
           },
         },
       }),

@@ -64,6 +64,12 @@ test('home monitors slot hosts monitor-globe in a sandboxed frame; its own selec
   await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 15_000 })
   // and shows each monitor in turn (NAP-CONFIG mode)
   await expect(napplet.locator('#app')).toHaveAttribute('data-mode', 'cycle')
+  // and its reports travel along the fibre network (NAP-CONFIG animation)
+  await expect(async () => {
+    await napplet.getByTestId('gear').click()
+    await expect(napplet.locator('[data-param="animation"]')).toHaveValue('fibre', { timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
+  await napplet.getByTestId('gear').click()
   // a click in the frame's first moments can miss the nested frames (the button never hears it), so click until it takes
   await expect(async () => {
     await napplet.getByTestId('projections').getByText('3D').click()

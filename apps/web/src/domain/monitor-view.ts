@@ -70,15 +70,12 @@ export interface MonitorRelay {
 
 /**
  * How many relays a monitor reports: the build's own count for a monitor outside its set (`relaysReported`), else the
- * relays it was read reporting. Null is unknown, shown as —, never 0.
+ * relays it was read reporting. Null is unknown, shown as —, never 0: a monitor whose reports were read has at least
+ * one relay, and a snapshot from the API alone has last report times but no counts.
  */
-export function relaysSeenBy(m: {
-  relaysSeen: number
-  lastReport: number | null
-  relaysReported?: number | null
-}): number | null {
+export function relaysSeenBy(m: { relaysSeen: number; relaysReported?: number | null }): number | null {
   if (m.relaysReported !== undefined) return m.relaysReported
-  return m.relaysSeen > 0 || m.lastReport != null ? m.relaysSeen : null
+  return m.relaysSeen > 0 ? m.relaysSeen : null
 }
 
 export interface MonitorStats<R> {

@@ -52,8 +52,8 @@ test('home monitors slot hosts monitor-globe in a sandboxed frame; its own selec
   const csp = cspViolations(page)
   await page.goto('/')
   const iframe = page.locator('[data-napplet-slot="home"] iframe')
-  // monitor-map is deprecated (PR #1024): monitor-globe starts in 3D (NAP-CONFIG projection)
-  await expect(iframe).toHaveAttribute('src', /[?&]napplet=monitor-globe&projection=globe/)
+  // monitor-map is deprecated (PR #1024): monitor-globe starts flat (NAP-CONFIG projection)
+  await expect(iframe).toHaveAttribute('src', /[?&]napplet=monitor-globe&projection=flat/)
   // no web-side map/globe switch: the napplet's toolbar is the only one
   await expect(page.locator('#home-napplet-switch, .slot-switch [role="tab"]')).toHaveCount(0)
   const shell = page.frameLocator('[data-napplet-slot="home"] iframe')
@@ -61,16 +61,16 @@ test('home monitors slot hosts monitor-globe in a sandboxed frame; its own selec
   await expect(shell.locator('#frame iframe')).toHaveAttribute('sandbox', 'allow-scripts')
   const napplet = shell.frameLocator('#frame iframe')
   const canvas = napplet.locator('canvas[data-projection]')
-  await expect(canvas).toHaveAttribute('data-projection', 'globe', { timeout: 15_000 })
+  await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 15_000 })
   // and shows each monitor in turn (NAP-CONFIG mode)
   await expect(napplet.locator('#app')).toHaveAttribute('data-mode', 'cycle')
   // a click in the frame's first moments can miss the nested frames (the button never hears it), so click until it takes
   await expect(async () => {
-    await napplet.getByTestId('projections').getByText('flat').click()
-    await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 2_000 })
+    await napplet.getByTestId('projections').getByText('3D').click()
+    await expect(canvas).toHaveAttribute('data-projection', 'globe', { timeout: 2_000 })
   }).toPass({ timeout: 15_000 })
-  await napplet.getByTestId('projections').getByText('3D').click()
-  await expect(canvas).toHaveAttribute('data-projection', 'globe', { timeout: 15_000 })
+  await napplet.getByTestId('projections').getByText('flat').click()
+  await expect(canvas).toHaveAttribute('data-projection', 'flat', { timeout: 15_000 })
   // its list of relays starts closed here (NAP-CONFIG relays-list); its own button opens it
   const list = napplet.getByTestId('list-toggle')
   await expect(list).toHaveAttribute('aria-pressed', 'false')
@@ -96,14 +96,14 @@ for (const projection of ['flat', 'globe'] as const) {
     const shell = page.frameLocator('[data-napplet-slot="home"] iframe')
     await expectRendered(shell)
     const napplet = shell.frameLocator('#frame iframe')
-    // the napplet is up (its first NAP-CONFIG push says globe) before its own selector is used
-    await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'globe', {
+    // the napplet is up (its first NAP-CONFIG push says flat) before its own selector is used
+    await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'flat', {
       timeout: 15_000,
     })
-    if (projection === 'flat')
+    if (projection === 'globe')
       await expect(async () => {
-        await napplet.getByTestId('projections').getByText('flat').click()
-        await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'flat', {
+        await napplet.getByTestId('projections').getByText('3D').click()
+        await expect(napplet.locator('canvas[data-projection]')).toHaveAttribute('data-projection', 'globe', {
           timeout: 2_000,
         })
       }).toPass({ timeout: 15_000 })
@@ -131,6 +131,27 @@ for (const projection of ['flat', 'globe'] as const) {
     expect(csp).toEqual([])
   })
 }
+
+test('NAP-INTENT: opening a relay in the home map opens its page on this site', async ({ page }) => {
+  await page.goto('/')
+  const napplet = page.frameLocator('[data-napplet-slot="home"] iframe').frameLocator('#frame iframe')
+  await expect(napplet.locator('canvas[data-projection]')).toBeVisible({ timeout: 15_000 })
+  const list = napplet.getByTestId('list-toggle')
+  await expect(async () => {
+    if ((await list.getAttribute('aria-pressed')) !== 'true') await list.click()
+    await expect(list).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
+  // one monitor, so the list keeps its rows while one is clicked
+  await napplet.getByTestId('modes').getByText('one', { exact: true }).click()
+  const relayLink = napplet.locator('.side-row [data-link="relay"]').first()
+  const url = (await relayLink.getAttribute('title'))!
+  expect(url).toMatch(/^wss?:\/\//)
+  await relayLink.click()
+  const { protocol, host, pathname } = new URL(url)
+  const path = `/relays/${protocol.slice(0, -1)}/${host}${pathname.replace(/\/$/, '')}/`
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).toBe(path)
+  await expect(page.locator('h1')).toContainText(host)
+})
 
 test('home map napplet shows the snapshot’s monitors, judged as of the snapshot, not as of now', async ({
   page,

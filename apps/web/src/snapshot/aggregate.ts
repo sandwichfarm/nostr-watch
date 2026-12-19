@@ -10,7 +10,9 @@ import {
   type SnapshotSoftware,
 } from './schema.ts'
 import { MULTIPLIER, ageOf, parseFrequency, relayLiveness, verdict } from '../domain/freshness.ts'
+import { deriveChanges } from './changes.ts'
 import { deriveHistory } from './history.ts'
+import { RANGE } from './nip66/fetch.ts'
 import { relayInfo } from './relay-info.ts'
 
 const HEX64 = /^[0-9a-f]{64}$/
@@ -462,6 +464,18 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       monitors: hist.trendMonitors.length,
     }
 
+  // only the range every 1066 was asked for: the older ones are up/down transitions alone (nip66/fetch.ts)
+  const changes = hist
+    ? deriveChanges({
+        events,
+        monitors: frequency,
+        since: now - RANGE.rttHours * 3600,
+        now,
+        key: relayUrlKey,
+        urls: new Map(kept.map((r) => [relayUrlKey(r.url)!, r.url])),
+      })
+    : null
+
   return parseSnapshot({
     snapshotVersion: SNAPSHOT_VERSION,
     meta: {
@@ -512,6 +526,7 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     monitors: monitorList,
     operators,
     software,
+    ...(changes ? { changes } : {}),
   })
 }
 

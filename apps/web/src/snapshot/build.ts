@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, resolve } from 'node:path'
 import { aggregate, relayUrlKey, type AggregateOptions } from './aggregate.ts'
 import { ApiError, apiSnapshot, fetchApiMonitors, fetchApiRelays, type ApiOptions } from './api.ts'
+import { deriveChanges } from './changes.ts'
 import { deriveHistory } from './history.ts'
 import { parseFrequency } from '../domain/freshness.ts'
-import { fetchNip66, type FetchOptions, type FetchResult } from './nip66/fetch.ts'
+import { fetchNip66, RANGE, type FetchOptions, type FetchResult } from './nip66/fetch.ts'
 import { parseSnapshot, SnapshotError, type Snapshot } from './schema.ts'
 
 export type SnapshotMode = 'auto' | 'api' | 'nip66' | 'fixture'
@@ -233,6 +234,14 @@ async function viaApi(o: BuildSnapshotOptions, now: number, t0: number, notes: s
     provenance.history = { source: h.source, note: null, monitors: h.monitors.length }
     provenance.trends = { source: h.trendSource, note: null, monitors: h.trendMonitors.length }
     base.network.trends = h.trends
+    base.changes = deriveChanges({
+      events: r.events,
+      monitors: frequency,
+      since: now - RANGE.rttHours * 3600,
+      now,
+      key: relayUrlKey,
+      urls: new Map(base.relays.map((rel) => [relayUrlKey(rel.url)!, rel.url])),
+    })
   } catch (err) {
     provenance.history = { source: 'none', note: `history unavailable: ${reasonOf(err)}`, monitors: 0 }
   }

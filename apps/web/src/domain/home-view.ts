@@ -214,3 +214,92 @@ export function trendOf(
   const tone = d === 0 ? 'muted' : d > 0 === (up === 'good') ? 'ok' : 'bad'
   return { spark: xs, delta: { text: d === 0 ? '±0' : `${d > 0 ? '+' : '−'}${Math.abs(d)}`, tone, title } }
 }
+
+// ---- recent changes (snapshot/changes.ts: what monitors saw change on a relay, rtt left out) ----
+
+export interface ChangeLike {
+  url: string
+  field: 'software' | 'version' | 'pubkey' | 'self' | 'nips' | 'name'
+  at: number
+  from?: string | null
+  to?: string | null
+  added?: readonly number[]
+  removed?: readonly number[]
+}
+/** One field's change: its label, what to read, and the full values for the tooltip. */
+export interface ChangePart {
+  label: string
+  text: string
+  title: string
+}
+export interface ChangeRow {
+  url: string
+  host: string
+  /** the relay's newest change */
+  at: number
+  parts: ChangePart[]
+}
+
+const CHANGE_LABEL: Record<ChangeLike['field'], string> = {
+  software: 'software',
+  version: 'version',
+  pubkey: 'owner key',
+  self: 'self key',
+  nips: 'nips',
+  name: 'name',
+}
+/** What matters most first; a version follows the software it belongs to */
+const CHANGE_ORDER: ChangeLike['field'][] = ['pubkey', 'self', 'software', 'version', 'nips', 'name']
+
+const arrow = (
+  from: string | null | undefined,
+  to: string | null | undefined,
+  show: (v: string) => string,
+) => {
+  if (to == null) return from ? `${show(from)} removed` : 'removed'
+  if (from === null) return `${show(to)} added`
+  return from === undefined ? `now ${show(to)}` : `${show(from)} → ${show(to)}`
+}
+
+function changePart(c: ChangeLike, family: (url: string) => string | null): ChangePart | null {
+  const label = CHANGE_LABEL[c.field]
+  if (c.field === 'nips') {
+    const bits = [...(c.added ?? []).map((n) => `+${n}`), ...(c.removed ?? []).map((n) => `−${n}`)]
+    if (!bits.length) return null
+    const says = [
+      c.added?.length ? `now supports nip ${c.added.join(', ')}` : '',
+      c.removed?.length ? `no longer supports nip ${c.removed.join(', ')}` : '',
+    ]
+    return { label, text: bits.join(' '), title: says.filter(Boolean).join('; ') }
+  }
+  let show = (v: string) => v
+  if (c.field === 'pubkey' || c.field === 'self') show = shortHex
+  // a software url reads as its family, unless only the url changed
+  if (c.field === 'software' && !(c.from && c.to && family(c.from) === family(c.to)))
+    show = (v) => family(v) ?? v
+  return { label, text: arrow(c.from, c.to, show), title: `${label}: ${arrow(c.from, c.to, (v) => v)}` }
+}
+
+const shortHex = (k: string) => `${k.slice(0, 8)}…${k.slice(-4)}`
+
+/** Recent changes, one row per relay with everything that changed on it, the newest first. */
+export function recentChanges(
+  changes: readonly ChangeLike[] | undefined,
+  family: (url: string) => string | null,
+  n = 16,
+): ChangeRow[] {
+  const rows = new Map<string, ChangeLike[]>()
+  for (const c of changes ?? []) rows.set(c.url, [...(rows.get(c.url) ?? []), c])
+  return [...rows]
+    .map(([url, cs]) => ({
+      url,
+      host: hostOf(url),
+      at: Math.max(...cs.map((c) => c.at)),
+      parts: [...cs]
+        .sort((a, b) => CHANGE_ORDER.indexOf(a.field) - CHANGE_ORDER.indexOf(b.field))
+        .flatMap((c) => changePart(c, family) ?? []),
+    }))
+    .filter((r) => r.parts.length > 0)
+    .sort((a, b) => b.at - a.at || (a.url < b.url ? -1 : 1))
+    .slice(0, n)
+}

@@ -23,6 +23,7 @@ import {
   homeCounts,
   historyNote,
   moverText,
+  noChanges,
   topMovers,
   trendOf,
   monitorNames,
@@ -170,7 +171,7 @@ const ENTRIES: [Section, string, string, string][] = [
                     <span class="ellipsis rc grow" style={tint(c.url)}>
                       {text(c.host, 200)}
                     </span>
-                    <span class="ellipsis what">
+                    <span class="ellipsis what" data-raw>
                       {c.parts.map((p, i) => (
                         <span title={p.title}>
                           {i > 0 && ' · '}
@@ -178,7 +179,13 @@ const ENTRIES: [Section, string, string, string][] = [
                         </span>
                       ))}
                     </span>
-                    <span class="num muted when">{agoS(at - c.at)}</span>
+                    <time
+                      class="num muted when nowrap"
+                      datetime={new Date(c.at * 1000).toISOString()}
+                      data-ago
+                    >
+                      {agoS(at - c.at)}
+                    </time>
                   </a>
                   <AddButton url={c.url} />
                 </>
@@ -187,7 +194,7 @@ const ENTRIES: [Section, string, string, string][] = [
           ) : (
             <div class="mover none">
               <span class="faint">—</span>
-              <span class="muted ellipsis grow">no changes reported in the last 24 hours</span>
+              <span class="muted ellipsis grow">{noChanges(snap.changes)}</span>
             </div>
           )
         }

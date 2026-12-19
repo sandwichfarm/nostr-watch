@@ -282,6 +282,10 @@ function changePart(c: ChangeLike, family: (url: string) => string | null): Chan
 
 const shortHex = (k: string) => `${k.slice(0, 8)}…${k.slice(-4)}`
 
+/** What the panel says when it has no rows: nothing changed, or nobody could say. */
+export const noChanges = (changes: readonly ChangeLike[] | undefined): string =>
+  changes ? 'no changes reported in the last 24 hours' : 'recent changes are not available right now'
+
 /** Recent changes, one row per relay with everything that changed on it, the newest first. */
 export function recentChanges(
   changes: readonly ChangeLike[] | undefined,

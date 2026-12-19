@@ -465,16 +465,18 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     }
 
   // only the range every 1066 was asked for: the older ones are up/down transitions alone (nip66/fetch.ts)
-  const changes = hist
-    ? deriveChanges({
-        events,
-        monitors: frequency,
-        since: now - RANGE.rttHours * 3600,
-        now,
-        key: relayUrlKey,
-        urls: new Map(kept.map((r) => [relayUrlKey(r.url)!, r.url])),
-      })
-    : null
+  // absent when there was no history to read: that isn't "nothing changed"
+  const changes =
+    hist && hist.source !== 'none'
+      ? deriveChanges({
+          events,
+          monitors: frequency,
+          since: now - RANGE.rttHours * 3600,
+          now,
+          key: relayUrlKey,
+          urls: new Map(kept.map((r) => [relayUrlKey(r.url)!, r.url])),
+        })
+      : null
 
   return parseSnapshot({
     snapshotVersion: SNAPSHOT_VERSION,

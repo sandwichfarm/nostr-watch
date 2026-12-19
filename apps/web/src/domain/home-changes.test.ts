@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentChanges, type ChangeLike } from './home-view.ts'
+import { noChanges, recentChanges, type ChangeLike } from './home-view.ts'
 
 const K1 = `${'1'.repeat(60)}abcd`
 const K2 = '2'.repeat(64)
@@ -45,6 +45,10 @@ describe('recent changes', () => {
     expect(parts({ field: 'software', from: 'https://x/strfry', to: 'https://y/strfry' })).toEqual([
       'software https://x/strfry → https://y/strfry',
     ])
+  })
+  it('an empty list says nothing changed only when there was history to read', () => {
+    expect(noChanges([])).toBe('no changes reported in the last 24 hours')
+    expect(noChanges(undefined)).toBe('recent changes are not available right now')
   })
   it('the tooltip has the full values', () => {
     const [row] = recentChanges([c({ field: 'pubkey', from: K1, to: K2 })], family)

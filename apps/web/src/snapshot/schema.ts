@@ -210,7 +210,7 @@ export const snapshotSchema = z
     monitors: z.array(monitorSchema),
     operators: z.array(operatorSchema),
     software: z.array(softwareSchema),
-    /** what changed on the relays in the last 24 h, newest first (optional: older snapshots have none) */
+    /** what changed on the relays in the last 24 h, newest first; absent when no history could be read */
     changes: z.array(changeSchema).optional(),
   })
   .strict()

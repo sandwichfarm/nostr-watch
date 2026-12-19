@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exists, htmlFiles, isFrameDoc, isNoindex, isStub, metaContent, read } from './helpers.ts'
+import { htmlFiles, isFrameDoc, isNoindex, isStub, metaContent, read } from './helpers.ts'
 
 describe('seo', () => {
   const pages = htmlFiles()
@@ -25,13 +25,18 @@ describe('seo', () => {
     expect(isNoindex(read('relays/_/index.html'))).toBe(true)
     expect(isNoindex(read('preferences/index.html'))).toBe(true)
   })
-  it('the comparison page is noindex and not in the sitemap', () => {
+  it('the comparison page is noindex', () => {
     expect(isNoindex(read('compare/index.html'))).toBe(true)
-    const map = read('sitemap-0.xml')
-    expect(map).toContain('/relays/</loc>')
-    expect(map).not.toContain('/compare/')
   })
-  it('sitemap exists', () => {
-    expect(exists('sitemap-index.xml')).toBe(true)
+  it('the sitemap lists exactly the indexable pages, by canonical URL', () => {
+    const locs = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!)
+    const canonicals = pages
+      .filter(({ html }) => !isNoindex(html))
+      .map(({ html }) => metaContent(html, /<link rel="canonical" href="([^"]+)"/)!)
+    expect(locs.length).toBeGreaterThan(100)
+    expect(locs.toSorted()).toEqual(canonicals.toSorted())
+  })
+  it('robots.txt points at the sitemap', () => {
+    expect(read('robots.txt')).toMatch(/^Sitemap: https?:\/\/[^/]+\/sitemap\.xml$/m)
   })
 })

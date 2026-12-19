@@ -1,0 +1,46 @@
+/* nostr.watch · skin: instrument (r3). Loaded on demand: the head script preloads it when it is the stored skin,
+   core.js ensureSkinCss() injects it when chosen. Every rule is scoped to [data-skin='instrument'], so a loaded file is inert until
+   its skin is selected; :is(:root, .skin-scope) lets preference swatches render it in place. */
+/* ---- instrument: flat slate, square corners, a header bar on every panel, engraved labels, and corner
+   brackets instead of a full outline. reads like a rack of meters. ------------------------------------ */
+:is(:root, .skin-scope)[data-skin='instrument'] {
+  --blk-r: 0; --nest-r: 0; --ctl-r: 1px; --chip-r: 1px; --radius: 0; --radius-s: 1px;
+  --brk-len: 9px;
+  --blk-img:
+    linear-gradient(var(--brk), var(--brk)) left top / var(--brk-len) 1px no-repeat,
+    linear-gradient(var(--brk), var(--brk)) left top / 1px var(--brk-len) no-repeat,
+    linear-gradient(var(--brk), var(--brk)) right top / var(--brk-len) 1px no-repeat,
+    linear-gradient(var(--brk), var(--brk)) right top / 1px var(--brk-len) no-repeat,
+    linear-gradient(var(--brk), var(--brk)) left bottom / var(--brk-len) 1px no-repeat,
+    linear-gradient(var(--brk), var(--brk)) left bottom / 1px var(--brk-len) no-repeat,
+    linear-gradient(var(--brk), var(--brk)) right bottom / var(--brk-len) 1px no-repeat,
+    linear-gradient(var(--brk), var(--brk)) right bottom / 1px var(--brk-len) no-repeat;
+}
+:is(:root, .skin-scope)[data-skin='instrument'][data-scheme='dark'] {
+  --bg: #0d1115; --fg: #d9e0e6; --surface: #141a1f; --surface-2: #1a2128;
+  --border: rgb(217 224 230 / .07); --rule: rgb(217 224 230 / .06);
+  --muted: #8b98a3; --faint: #5b6771;
+  --primary: #39e68a; --primary-text: #4fea98; --live: #3ee8ff; --live-text: #3ee8ff;
+  --glow: none; --glow-filter: none; --scan-opacity: 0;
+  --brk: #6f7e8a; --blk-bc: rgb(217 224 230 / .05); --nest-bg: #0f1418; --nest-bw: 1px; --nest-bc: rgb(0 0 0 / .45);
+  --head-bar: #1a2127; --div: #0d1115; --ctl-bg: #1a2127; --ctl-bc: rgb(217 224 230 / .1);
+  --engrave: 0 1px 0 rgb(0 0 0 / .8), 0 -1px 0 rgb(255 255 255 / .04);
+}
+:is(:root, .skin-scope)[data-skin='instrument'][data-scheme='light'] {
+  --bg: #eceff2; --fg: #11171c; --surface: #f2f4f6; --surface-2: #e9ecef;
+  --border: rgb(17 23 28 / .1); --rule: rgb(17 23 28 / .08);
+  --muted: #4f5b65; --faint: #89939c;
+  --primary: #0b7d43; --primary-text: #0a6d3a; --live: #00739f; --live-text: #00678f;
+  --brk: #5b6771; --blk-bc: rgb(17 23 28 / .06); --nest-bg: #eceff2; --nest-bw: 1px; --nest-bc: rgb(17 23 28 / .1);
+  --head-bar: #e1e5e9; --div: #eceff2; --ctl-bg: #f7f8f9; --ctl-bc: rgb(17 23 28 / .16);
+  --engrave: 0 1px 0 rgb(255 255 255 / .9);
+}
+:is(:root, .skin-scope)[data-skin='instrument'] .panel:not(.flush) > .panel-head {
+  margin: calc(var(--card-pad) * -1) calc(var(--card-pad) * -1) var(--sp-3); padding: 6px var(--card-pad);
+  background: var(--head-bar); border-bottom: 1px solid var(--rule); min-height: 32px;
+}
+:is(:root, .skin-scope)[data-skin='instrument'] .panel.flush > .panel-head { background: var(--head-bar); }
+:is(:root, .skin-scope)[data-skin='instrument'] .section:has(> .section-head + :is(.table-wrap, .panel, .raw, .map, .flow-box)) > .section-head { background: var(--head-bar); }
+:is(:root, .skin-scope)[data-skin='instrument'] .px-label { text-shadow: var(--engrave); letter-spacing: .1em; }
+:is(:root, .skin-scope)[data-skin='instrument'] .vitals > .tile { box-shadow: inset 0 2px 0 var(--head-bar); }
+:is(:root, .skin-scope)[data-skin='instrument'] .nav a[aria-current='page']::after { box-shadow: none; height: 3px; }

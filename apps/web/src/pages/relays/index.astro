@@ -1,0 +1,151 @@
+---
+import { monitorFill, monitorFreqs } from '../../sources/monitors.ts'
+import App from '../../layouts/App.astro'
+import RelayTable from '../../layouts/RelayTable.astro'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { browserCvm, config } from '../../config/index.ts'
+import { defaultRows } from '../../table/fields.ts'
+import { datasetLd } from '../../seo/meta.ts'
+const snap = getSnapshot()
+const title = 'Relays'
+const description = `${snap.network.online} online of ${snap.network.relays} nostr relays observed by NIP-66 monitors: latency, software, NIPs and uptime.`
+// "seen n/8": the nostr.watch monitor pool, as in the status bar's monitors segment
+const nw = snap.monitors.filter((m) => m.nostrwatch)
+const pool = (nw.length ? nw : snap.monitors).length
+---
+
+<App
+  {title}
+  {description}
+  path="/relays/"
+  section="relays"
+  fixed
+  bleed
+  shown={{ n: snap.relays.length, total: snap.network.relays, noun: 'relays' }}
+  jsonld={datasetLd(config.site.url, 'nostr relays', description, '/relays/', snap.meta.snapshotAt)}
+>
+  <div
+    class="relays-host"
+    data-relays-island
+    data-src="data.json"
+    data-pool={pool}
+    data-total={snap.network.relays}
+    data-live={config.sources.enabled.includes('nip66') ? config.sources.nip66.relays.join(',') : ''}
+    data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-freqs={monitorFreqs(snap.monitors)}
+    data-snapshot-at={snap.meta.snapshotAt}
+    data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
+    data-cvm={browserCvm}
+    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
+  >
+    <!-- the complete no-JS page; the island replaces it with the same chrome plus the live, virtualised table -->
+    <div class="app-head" data-static-relays>
+      <div class="app-row"><h1 class="px-h1 app-title">relays</h1></div>
+    </div>
+    <div class="viewhost" data-view="table" data-static-relays>
+      <RelayTable
+        relays={defaultRows(snap.relays)}
+        limit={config.ui.tablePageSize > 100 ? 100 : config.ui.tablePageSize}
+      />
+    </div>
+  </div>
+</App>
+
+<script>
+  import { deferIslands } from '../../layouts/idle.ts'
+  deferIslands('[data-relays-island]', () =>
+    import('../../islands/relays/mount.ts').then((m) => m.installRelaysIslands()),
+  )
+</script>
+
+<style is:global>
+  /* the relays page (mockups relays.html): the island's nodes are the host's children, so the host is the
+     fixed viewport's flex column that the shell's .app-head / .viewhost rules expect */
+  .app-main > .relays-host {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* mockups pages.css, the rules this page uses. Wrapped in :where() so they keep pages.css's place in the
+     cascade (before the shell's .search-field.sm and the skin layer), whatever order the bundler emits them in. */
+  :where(.relays-host .search-field) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--control-h);
+    min-width: 240px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .relays-host .search-field input {
+    all: unset;
+    flex: 1;
+    min-width: 0;
+    color: var(--fg);
+    font-size: 12.5px;
+  }
+  .relays-host .search-field svg {
+    width: 14px;
+    height: 14px;
+  }
+  @media (max-width: 559px) {
+    :where(.relays-host .search-field) {
+      min-width: 0;
+      flex: 1 1 100%;
+    }
+  }
+  :where(.relays-host .viewhost) {
+    min-height: 0;
+  }
+  .dt tr.vspacer td {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  :where(.relays-host .compare-bar) {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0 0;
+  }
+  .relays-host .compare-bar .btn:disabled {
+    color: var(--muted);
+    border-style: dashed;
+    border-color: var(--border);
+    background: none;
+    cursor: not-allowed;
+  }
+  .relays-host .compare-bar[hidden] {
+    display: none;
+  }
+  :where(.relays-host .grid-2 > *) {
+    min-width: 0;
+  }
+  /* js/table.js sets these inline: the checkbox column's width, and the operator cell's 150 px ellipsis */
+  .relay-card-wrap {
+    position: relative;
+    min-width: 0;
+    display: grid;
+  }
+  .relay-card-wrap .top {
+    padding-inline-end: 24px;
+  }
+  .relay-card-wrap .list-add {
+    position: absolute;
+    top: 7px;
+    right: 6px;
+  }
+  .relays-host .dt col.chk-col {
+    width: 34px;
+  }
+  .relays-host .dt .op-name {
+    max-width: 150px;
+    display: inline-block;
+    vertical-align: bottom;
+  }
+</style>

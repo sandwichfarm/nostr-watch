@@ -1,0 +1,5 @@
+/* hard loads with full motion: hide <main> until the enter chain has applied its hidden state (the head
+   script adds the class and removes it after 800 ms whatever happens; no-JS never gets it) */
+html.nw-pre-enter main:not(.choreo-ghost) {
+  opacity: 0;
+}

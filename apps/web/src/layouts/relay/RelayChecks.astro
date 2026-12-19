@@ -1,0 +1,184 @@
+---
+// relay · checks (mockups js/pages/relay-checks.js): one tile per NIP-66 check, a panel per check, then the
+// per-monitor reports. The snapshot keeps each monitor's open/read/write RTT and report time; it keeps no
+// NIP-11 hashes, DNS answers, geohashes or rtt history per monitor, so those say so (state `na`) instead of
+// claiming that no monitor ran them.
+import { relayPath } from '../../domain/relay-path.ts'
+import { text } from '../../domain/format.ts'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { config } from '../../config/index.ts'
+import { monitorPath } from '../../seo/routes.ts'
+import LocalLatency from '../../islands/relay/LocalLatency.svelte'
+import Checks from '../../islands/relay/Checks.svelte'
+import { checkStrip, fmtN, monitorName, monRows, outlier, spread, upperMedian } from '../relay-view.ts'
+import type { SnapshotRelay } from '../../snapshot/schema.ts'
+
+const { relay: r } = Astro.props as { relay: SnapshotRelay }
+const snap = getSnapshot()
+const byPk = new Map(snap.monitors.map((m) => [m.pubkey, m]))
+const strip = checkStrip(r)
+const rtt = <T extends 'open' | 'read' | 'write'>(k: T, what: string) => {
+  const vals = r.observations.map((o) => o[k])
+  const med = upperMedian(vals)
+  return {
+    k,
+    title: `${k} · ${what}`,
+    end: med != null ? `median ${fmtN(med)} ms · spread ${fmtN(spread(vals))} ms` : null,
+    med,
+    rows: monRows(r, snap, k, false),
+  }
+}
+const panels = [rtt('open', 'connect'), rtt('read', 'first EOSE')]
+const write = rtt('write', 'OK')
+// newest report first, as the mockup lists them; a header click re-sorts
+const rows = r.observations
+  .map((o) => ({
+    ...o,
+    name: monitorName(byPk.get(o.monitor), o.monitor),
+    href: monitorPath(o.monitor),
+    spark: (r.rttSeries ?? [])
+      .find((x) => x.monitor === o.monitor)
+      ?.points.filter((p): p is number => p != null),
+  }))
+  .sort((a, b) => b.at - a.at || (a.monitor < b.monitor ? -1 : 1))
+const info = relayPath(r.url, 'info')!
+const geo = relayPath(r.url, 'geo')!
+---
+
+<div class="vitals check-strip" data-reveal="vitals">
+  {
+    strip.map((t) => (
+      <a class={`tile check ${t.state}`} href={`#check-${t.k}`}>
+        <span class="px-label">{t.k}</span>
+        <span class="px-kpi">{t.kpi}</span>
+        <span class="tile-note">{t.note}</span>
+      </a>
+    ))
+  }
+</div>
+
+<div class="grid-2 section">
+  {
+    panels.map((p) => (
+      <section class="panel section" id={`check-${p.k}`} data-reveal="card">
+        <div class="panel-head">
+          <h2 class="px-label">{p.title}</h2>
+          {p.end && <span class="end">nip-66 {p.end}</span>}
+        </div>
+        <div class="mon-rows">
+          <LocalLatency metric={p.k} max={Math.max(1, ...p.rows.map((row) => row.value ?? 0))} />
+          {p.rows.map((x) => (
+            <div class="mon-row">
+              <a href={x.href} class="ellipsis">
+                {text(x.name, 60)}
+              </a>
+              <span class="bar">
+                <i style={`width: ${x.pct.toFixed(2)}%`} />
+              </span>
+              <span class="num">{fmtN(x.value)} ms</span>
+              {outlier(x.value!, p.med) ? (
+                <span class="warn-text">outlier</span>
+              ) : (
+                <span class="muted">agrees</span>
+              )}
+            </div>
+          ))}
+        </div>
+        {!p.rows.length && <p class="muted">No NIP-66 monitor reported this check.</p>}
+      </section>
+    ))
+  }
+</div>
+<div class="grid-2 section">
+  <section class="panel section" id="check-write" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">{write.title}</h2>
+      {write.end && <span class="end">{write.end}</span>}
+    </div>
+    {
+      write.rows.length ? (
+        <div class="mon-rows">
+          {write.rows.map((x) => (
+            <div class="mon-row">
+              <a href={x.href} class="ellipsis">
+                {text(x.name, 60)}
+              </a>
+              <span class="bar">
+                <i style={`width: ${x.pct.toFixed(2)}%`} />
+              </span>
+              <span class="num">{fmtN(x.value)} ms</span>
+              {outlier(x.value!, write.med) ? (
+                <span class="warn-text">outlier</span>
+              ) : (
+                <span class="muted">agrees</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p class="muted">
+          None of the monitors that report this relay test writes. Write checks need a monitor that publishes
+          a test event; most skip it to avoid writing to relays they do not run.
+        </p>
+      )
+    }
+  </section>
+  <section class="panel section" id="check-info" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">info · nip-11 fetch</h2>
+      <span class="end"><a href={info}>the document →</a></span>
+    </div>
+    <p class="muted">
+      This page doesn't compare the documents each monitor received. The info page fetches the document live
+      and validates it.
+    </p>
+  </section>
+</div>
+<div class="grid-2 section">
+  <section class="panel section" id="check-dns" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">dns · ipv4</h2>
+      <span class="end">not shown per monitor</span>
+    </div>
+    <div class="sum-row">
+      <span class="px-label">host</span><span>{text(r.isp ?? '—', 80)}</span><span class="muted"
+        >{text(r.asn ?? '', 80)}</span
+      >
+    </div>
+    <p class="muted note">DNS answers aren't shown here yet.</p>
+  </section>
+  <section class="panel section" id="check-geo" data-reveal="card">
+    <div class="panel-head">
+      <h2 class="px-label">geo · geohash</h2>
+      <span class="end"><a href={geo}>map →</a></span>
+    </div>
+    <p class="muted">Where monitors place this relay is on the geo page.</p>
+  </section>
+</div>
+<section class="panel section" id="check-ssl" data-reveal="card">
+  <div class="panel-head">
+    <h2 class="px-label">ssl · certificate</h2>
+  </div>
+  <p class="muted">
+    NIP-66 has no certificate fields yet, so no monitor reports them. The old site checked certificates from
+    its own server; the static site cannot. Proposed: a monitor-side ssl check with expiry and issuer as
+    labels (tracked in open questions).
+  </p>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="px-label">reports · one per monitor</h2>
+    <span class="end">click a row for the report's details</span>
+  </div>
+  <div
+    class="table-wrap"
+    data-checks-island
+    data-relay={r.url}
+    data-network={r.network}
+    data-live={config.sources.nip66.relays.join(',')}
+    data-checks={JSON.stringify(rows)}
+  >
+    <Checks url={r.url} network={r.network} initial={rows} relays={[]} now={snap.meta.snapshotAt * 1000} />
+  </div>
+</section>

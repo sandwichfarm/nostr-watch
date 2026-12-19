@@ -1,0 +1,101 @@
+name: web CI
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/napplets/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/web-ci.yml'
+  push:
+    branches: [main, next]
+    paths:
+      - 'apps/web/**'
+      - 'packages/napplets/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/web-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/web
+    # CI builds and tests from the committed fixture: the test profile is the only way to use it, so a production
+    # build can never ship it silently (apps/web/src/config/profiles.ts).
+    env:
+      NW_PROFILE: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # Only the site, the napplets and their workspace dependencies. An unfiltered install also
+      # builds better-sqlite3 for @nostrwatch/seed, which has no Node 24 prebuild and fails to
+      # compile against Node 24 headers (C++20 required). The web job never uses it.
+      - name: Install
+        working-directory: .
+        run: pnpm install --frozen-lockfile --filter "@nostrwatch/web..." --filter "@nostrwatch/napplets..."
+
+      - name: Build workspace dependencies and napplets
+        run: |
+          pnpm --filter "@nostrwatch/web^..." build
+          pnpm --filter @nostrwatch/napplets build
+
+      - name: Check (types, svelte, module boundaries)
+        run: pnpm check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests with coverage
+        run: pnpm test:cov
+
+      - name: Build (static files only)
+        run: pnpm build
+
+      - name: Static-only guard and build output tests
+        run: |
+          node scripts/static-guard.mjs
+          pnpm test:dist
+
+      - name: Build for e2e (test overrides on, dist-e2e/)
+        run: pnpm build:e2e
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium firefox
+
+      - name: Contrast gate (10 skins × 2 schemes)
+        run: pnpm contrast
+
+      - name: e2e (chromium, firefox, static host)
+        run: pnpm e2e
+
+      # Last, so a budget overrun doesn't hide the other gates. The table also lands in the job summary.
+      - name: Size budgets (fails on overrun)
+        run: |
+          set -o pipefail
+          pnpm budget | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          path: apps/web/coverage/
+          if-no-files-found: ignore

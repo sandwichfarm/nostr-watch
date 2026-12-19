@@ -1,0 +1,195 @@
+---
+import UptimeCell from '../ui/UptimeCell.svelte'
+// The compact relay table (mockups js/table.js › relayTable({ compact: true })): the `online` preset, sorted by
+// open ascending, at most `limit` rows, in the mockup's table.dt. Server-rendered, so it is complete without
+// JavaScript; relay-dt.ts adds header sorting, row selection and row navigation (the page's own bundled script
+// installs it: a component script this small would be inlined, which the CSP refuses). The three widths are CSS:
+// every column from 840 px, the mockup's four mobile columns below, and stacked rows (td.mrow) below 560 px.
+import AddButton from '../islands/personal/AddButton.svelte'
+import RelayAvatar from '../ui/RelayAvatar.astro'
+import { relayTint } from '../domain/pastel.ts'
+import { relayPath } from '../domain/relay-path.ts'
+import { text } from '../domain/format.ts'
+import { fmtN } from '../domain/monitor-view.ts'
+import type { SnapshotRelay } from '../snapshot/schema.ts'
+
+interface Props {
+  relays: SnapshotRelay[]
+  /** the nostr.watch monitor pool, for "seen n/pool" */
+  pool: number
+  caption: string
+  limit?: number
+  /** the table's id, for a control that filters its rows (the software page's version bar) */
+  id?: string
+}
+const { relays, pool, caption, limit = 50, id } = Astro.props
+const STATE_ORDER = { online: 0, stale: 1, offline: 2 } as const
+const rows = relays
+  .filter((r) => r.state === 'online')
+  .sort((a, b) => (a.rtt.open ?? 1e9) - (b.rtt.open ?? 1e9))
+  .slice(0, limit)
+const COLS = [
+  { key: 'host', label: 'relay' },
+  { key: 'state', label: 'state' },
+  { key: 'open', label: 'open', unit: 'ms', num: true },
+  { key: 'read', label: 'read', unit: 'ms', num: true },
+  { key: 'software', label: 'software' },
+  { key: 'nips', label: 'nips', num: true },
+  { key: 'cc', label: 'cc' },
+  { key: 'uptime', label: 'uptime 30d', num: true },
+  { key: 'seen', label: 'seen', num: true },
+] as const
+const sortKey = 'open'
+---
+
+<div class="table-wrap relay-dt" data-reveal="board" data-relay-dt>
+  <table class="dt" aria-label={caption} aria-rowcount={rows.length} id={id}>
+    <colgroup><col class="chk-col" />{COLS.map((c) => <col data-col={c.key} />)}</colgroup>
+    <thead>
+      <tr>
+        <th class="chk" scope="col"><span class="sr-only">select</span></th>
+        {
+          COLS.map((c) => (
+            <th
+              scope="col"
+              class:list={[{ num: 'num' in c && c.num }]}
+              data-col={c.key}
+              tabindex="0"
+              aria-sort={c.key === sortKey ? 'ascending' : undefined}
+            >
+              {c.label}
+              {'unit' in c && <span class="th-unit"> {c.unit}</span>}
+              {c.key === sortKey && (
+                <span class="arr" aria-hidden="true">
+                  ↑
+                </span>
+              )}
+            </th>
+          ))
+        }
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((r, i) => {
+          const t = relayTint(r.url)
+          const tint = `--rc-h: ${t.h}; --rc-j: ${t.j.toFixed(3)}`
+          const href = relayPath(r.url)
+          return (
+            <tr
+              class:list={[{ offline: r.state === 'offline' }]}
+              tabindex="-1"
+              data-url={r.url}
+              data-version={r.software.version ?? 'unknown'}
+              aria-rowindex={i + 2}
+              style={tint}
+            >
+              <td class="chk">
+                <input type="checkbox" aria-label={`select ${text(r.host, 200)}`} />
+              </td>
+              <td class="host" data-col="host" data-v={r.host}>
+                <span class="row relay-name-actions">
+                  <>
+                    <a href={href} class="host-link rc" style={tint}>
+                      <RelayAvatar url={r.url} class="ident" />
+                      <span class="ellipsis host-name">{text(r.host, 200)}</span>
+                    </a>
+                    <AddButton url={r.url} />
+                  </>
+                </span>
+              </td>
+              <td data-col="state" data-v={STATE_ORDER[r.state]}>
+                <span class={`state ${r.state}`}>{r.state}</span>
+              </td>
+              <td class="num" data-col="open" data-v={r.rtt.open ?? 1e9}>
+                {fmtN(r.rtt.open)}
+              </td>
+              <td class="num" data-col="read" data-v={r.rtt.read ?? 1e9}>
+                {fmtN(r.rtt.read)}
+              </td>
+              <td data-col="software" data-v={r.software.family ?? 'zzz'}>
+                {r.software.family ? (
+                  <span>
+                    {text(r.software.family, 60)}{' '}
+                    <span class="sub">{text((r.software.version ?? '').slice(0, 10), 10)}</span>
+                  </span>
+                ) : (
+                  <span class="faint">—</span>
+                )}
+              </td>
+              <td class="num" data-col="nips" data-v={r.nips.length}>
+                {r.nips.length}
+              </td>
+              <td data-col="cc" data-v={(r.cc ?? 'zz').toLowerCase()}>
+                {(r.cc ?? '—').toLowerCase()}
+              </td>
+              <td class="num" data-col="uptime" data-v={r.uptime30d ?? -1}>
+                <UptimeCell pct={r.uptime30d} days={r.uptimeDays} />
+              </td>
+              <td class="num" data-col="seen" data-v={r.seenBy}>
+                {r.seenBy}/{pool}
+              </td>
+              <td class="mrow">
+                <a href={href} class="host-link m1 rc" style={tint}>
+                  <RelayAvatar url={r.url} class="ident" />
+                  <span class="ellipsis grow">{text(r.host, 200)}</span>
+                  <span class={`state ${r.state}`}>{r.state}</span>
+                </a>
+                <div class="m2">
+                  <span data-col="open">{fmtN(r.rtt.open)}</span> ms ·{' '}
+                  {text(r.software.family ?? 'unknown', 60)} · {(r.cc ?? '—').toLowerCase()} · {r.seenBy}/
+                  {pool}
+                  <AddButton url={r.url} />
+                </div>
+              </td>
+            </tr>
+          )
+        })
+      }
+      {
+        rows.length === 0 && (
+          <tr>
+            <td colspan={COLS.length + 1}>
+              <div class="empty">
+                <div>no online relays found.</div>
+              </div>
+            </td>
+          </tr>
+        )
+      }
+    </tbody>
+  </table>
+</div>
+
+<style is:global>
+  /* js/table.js sets these inline: the checkbox column's width */
+  .relay-dt .dt col.chk-col {
+    width: 34px;
+  }
+  /* the stacked row is the narrow layout's only cell (js/table.js › stacked) */
+  .relay-dt .dt td.mrow {
+    display: none;
+  }
+  /* below 840 px the mockup shows four columns: relay, state, open and software */
+  @media (max-width: 839px) {
+    .relay-dt
+      .dt
+      :is(col, th, td)[data-col]:not(
+        [data-col='host'],
+        [data-col='state'],
+        [data-col='open'],
+        [data-col='software']
+      ) {
+      display: none;
+    }
+  }
+  /* below 560 px: no header, one stacked cell per row */
+  @media (max-width: 559px) {
+    .relay-dt .dt :is(thead, colgroup, td:not(.mrow)) {
+      display: none;
+    }
+    .relay-dt .dt td.mrow {
+      display: table-cell;
+    }
+  }
+</style>

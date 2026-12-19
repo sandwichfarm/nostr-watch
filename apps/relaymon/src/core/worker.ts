@@ -45,7 +45,11 @@ import { isHostnameBlocked } from "../utils/blocklists.ts";
 import { createInfoHash } from "../utils/hostnames.ts";
 import { deleteRelayCheckEvent } from "../utils/deletion.ts";
 import type { Config } from "../config/config.ts";
-import type { NocapCheckResult, RelayCheckResult } from "../types/relay.ts";
+import type {
+  NocapCheckResult,
+  RelayCheckResult,
+  RelayInfo,
+} from "../types/relay.ts";
 import type { IgnoreListSync } from "../utils/IgnoreListSync.ts";
 import { getErrorMessage } from "../types/errors.ts";
 import { detectDeltas } from "../delta/detector.ts";
@@ -61,6 +65,19 @@ import {
 } from "../tra/kind30385.ts";
 
 chalk.level = 1;
+
+// Inline media stays in the local NIP-11 cache. Publishing it in reports or
+// deltas can make relays reject otherwise valid monitoring events.
+function relayInfoForPublication(info: RelayInfo): RelayInfo {
+  const published = { ...info };
+  for (const field of ["icon", "banner"]) {
+    const value = published[field];
+    if (typeof value === "string" && /^\s*data:/i.test(value)) {
+      delete published[field];
+    }
+  }
+  return published;
+}
 
 export class Worker {
   private relayRetries: Map<string, number> = new Map();
@@ -543,7 +560,12 @@ export class Worker {
         try {
           const event = new Kind30166(this.pubkey);
           const privkey = getPrivateKey();
-          const generated = event.generateEvent(result);
+          const info = result.info?.data ? {
+            ...result.info,
+            // Kind30166 adjusts some metadata arrays while building tags.
+            data: structuredClone(relayInfoForPublication(result.info.data)),
+          } : result.info;
+          const generated = event.generateEvent({ ...result, info });
           generated.tags.push(["client", "@nostrwatch/relaymon"]);
           const signedEvent = await event.signEvent(privkey);
           await this.publisher.publishEvent(signedEvent);
@@ -634,10 +656,10 @@ export class Worker {
       const currentDns = result.dns?.data;
       const currentGeo = result.geo?.data;
 
-      // Create composite state objects for delta detection
+      // Project both snapshots so a removed inline image cannot become a delta.
       const lastCompositeState = lastState
         ? {
-          ...lastState.state,
+          ...relayInfoForPublication(lastState.state),
           ...(lastState.dns
             ? Object.fromEntries(
               Object.entries(lastState.dns).map(([k, v]) => [`dns.${k}`, v]),
@@ -652,7 +674,7 @@ export class Worker {
         : null;
 
       const currentCompositeState = {
-        ...currentInfo,
+        ...relayInfoForPublication(currentInfo),
         ...(currentDns
           ? Object.fromEntries(
             Object.entries(currentDns).map(([k, v]) => [`dns.${k}`, v]),

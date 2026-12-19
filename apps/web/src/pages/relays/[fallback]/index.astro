@@ -1,0 +1,11 @@
+---
+// A relay given by its address (`?url=wss://…`), looked up live. Astro ignores files under `_` directories, so
+// /relays/_/ is emitted through a one-path dynamic route.
+import App from '../../../layouts/App.astro'
+import LiveRelay from '../../../layouts/LiveRelay.astro'
+export const getStaticPaths = () => [{ params: { fallback: '_' } }]
+---
+
+<App title="Relay" description="A nostr relay, looked up live." path="/relays/_/" section="relays" noindex>
+  <LiveRelay lookup />
+</App>

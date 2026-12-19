@@ -1,0 +1,294 @@
+---
+import { monitorFill } from '../../sources/monitors.ts'
+// Sources (mockups sources.html, js/pages/sources.js): a card per live source with its state, the snapshot line,
+// the capability matrix in the visitor's order, their order with a way to change it, and the source events. The
+// build renders the defaults; layouts/sources-page.ts repaints states, order and matrix from the visitor's prefs,
+// and "last ok", "p50", the states and the events from the runtime health record (sources/health-log.ts).
+import App from '../../layouts/App.astro'
+import Icon from '../../ui/Icon.astro'
+import { config } from '../../config/index.ts'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { fmtN } from '../../domain/monitor-view.ts'
+import {
+  cadenceSeconds,
+  clockUtc,
+  matrixCells,
+  matrixRows,
+  sourceStates,
+  srcName,
+} from '../../sources/view.ts'
+import { CAPABILITIES } from '../../sources/matrix.ts'
+import { CVM_TOOLS } from '../../sources/cvm.ts'
+
+const snap = getSnapshot()
+const at = snap.meta.snapshotAt
+const order = config.sources.defaultOrder.filter((s) => config.sources.enabled.includes(s))
+const { states, primary } = sourceStates(order, order)
+const rows = matrixRows(config.sources.order)
+const host = (u: string) => u.replace(/^wss?:\/\/|^https?:\/\//, '').replace(/\/$/, '')
+const cvm = config.sources.cvm
+const provides = (s: 'rest' | 'cvm' | 'nip66') => CAPABILITIES[s].join(' · ')
+const curl = `curl ${config.sources.rest.base}/relays/state?relayUrl=wss://nos.lol`
+type Card = { id: string; lines: [string, string][] }
+const CARDS = (
+  [
+    {
+      id: 'rest',
+      lines: [
+        ['endpoint', host(config.sources.rest.base)],
+        ['last ok', '—'],
+        ['p50', '—'],
+        ['provides', provides('rest')],
+        ['price', 'free'],
+      ],
+    },
+    {
+      id: 'cvm',
+      lines: [
+        ['server', `contextvm · ${cvm.pubkey.slice(0, 8)}…${cvm.pubkey.slice(-4)}`],
+        ['relays', `${cvm.relays.length} · ${host(cvm.relays[0] ?? '')}${cvm.relays.length > 1 ? ' …' : ''}`],
+        ['last ok', '—'],
+        ['p50', '—'],
+        ['provides', 'same tools as the api'],
+        ['price', 'as the api'],
+      ],
+    },
+    {
+      id: 'nip66',
+      lines: [
+        ['monitor relays', config.sources.nip66.relays.map(host).join(' · ')],
+        ['monitors', ''],
+        ['last event', ''],
+        ['provides', 'observations · per-monitor rtt · uptime'],
+        ['kinds', '10166 · 30166'],
+      ],
+    },
+  ] satisfies Card[]
+).filter((c) => config.sources.enabled.includes(c.id as 'rest'))
+const WORD: Record<string, string> = { live: 'live', off: 'disabled', down: 'down' }
+const inUse = `${fmtN(snap.monitors.length)} announced · <n> in use (auto)`.split('<n>')
+---
+
+<App
+  title="Sources"
+  description="Where nostr.watch data comes from: NIP-66, the REST API and ContextVM, with failover."
+  path="/sources/"
+>
+  <div class="sources-page" data-sources-page>
+    <nav class="crumb" aria-label="breadcrumb" data-reveal="0"><span aria-current="page">sources</span></nav>
+    <div class="page-head">
+      <h1 class="px-h1" data-reveal="title">sources</h1>
+      <span class="sub" data-reveal="1"
+        >where nostr.watch gets its data, and how you can use the same sources</span
+      >
+    </div>
+    <p class="muted" data-reveal="1">
+      If the remote sources fail, your browser can run <a href="/monitors/local/">local tests</a> with your permission.
+      To check relays alongside monitors, choose a mode under <strong>probes</strong> in the bottom bar.
+    </p>
+    <div class="grid-3">
+      {
+        CARDS.map((c) => (
+          <div
+            class={`panel src-card ${states[c.id]}`}
+            data-src={c.id}
+            data-reveal="2"
+            data-relays={c.id === 'nip66' ? config.sources.nip66.relays.join(',') : undefined}
+            data-monitors={c.id === 'nip66' ? config.monitors.defaults.join(',') : undefined}
+            data-monitor-fill={
+              c.id === 'nip66'
+                ? monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)
+                : undefined
+            }
+          >
+            <div class="panel-head">
+              <span class="src">
+                <i class={`dot ${states[c.id]}`} />
+              </span>
+              <h2 class="px-h2">{srcName(c.id)}</h2>
+              <span class="end" data-src-state>
+                {c.id === primary ? (
+                  <span class="badge live">serving</span>
+                ) : (
+                  <span class="muted">{WORD[states[c.id] ?? 'live']}</span>
+                )}
+              </span>
+            </div>
+            <dl class="kv">
+              {c.lines.map(([a, b]) => (
+                <Fragment>
+                  <dt>{a}</dt>
+                  {a === 'monitors' ? (
+                    <dd>
+                      {inUse[0]}
+                      <span data-in-use>{fmtN(config.monitors.defaults.length)}</span>
+                      {inUse[1]}
+                    </dd>
+                  ) : a === 'last event' ? (
+                    <dd>
+                      <time datetime={new Date(at * 1000).toISOString()} data-ago data-last-event>
+                        {clockUtc(at)} utc
+                      </time>
+                    </dd>
+                  ) : (
+                    <dd data-health={a === 'last ok' ? 'last' : a === 'p50' ? 'p50' : undefined}>{b}</dd>
+                  )}
+                </Fragment>
+              ))}
+            </dl>
+            <div class="row wrap src-actions">
+              {c.id === 'rest' && (
+                <Fragment>
+                  <button type="button" class="btn" data-copy={curl}>
+                    <Icon name="copy" />
+                    copy curl
+                  </button>
+                  <a class="btn ghost" href="/about/#agents">
+                    docs
+                  </a>
+                </Fragment>
+              )}
+              {c.id === 'cvm' && (
+                <Fragment>
+                  <button type="button" class="btn ghost" popovertarget="cvm-tools">
+                    tool list
+                  </button>
+                  <div class="popover cvm-tools" id="cvm-tools" popover>
+                    <h3 class="px-label">cvm tools</h3>
+                    <p class="muted">the same paths as the api, over nostr</p>
+                    <ul>
+                      {Object.values(CVM_TOOLS).map((t) => (
+                        <li>
+                          <code>{t}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </Fragment>
+              )}
+              {c.id === 'nip66' && (
+                <a class="btn ghost" href="/monitors/">
+                  monitors
+                </a>
+              )}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+    <div class="panel section" data-reveal="2">
+      <div class="row wrap">
+        <span class="src"><i class="dot snap"></i></span>
+        <span
+          >snapshot: built {clockUtc(at)} utc from public nip-66 events · {fmtN(snap.network.relays)} relays ·
+          next build ≈ {clockUtc(at + cadenceSeconds(config.site.snapshotCadence))} utc</span
+        >
+        <span class="spacer"></span>
+        <span class="muted">always available · never disabled</span>
+      </div>
+    </div>
+    <section class="section">
+      <div class="section-head">
+        <h2 class="px-label" data-reveal="1">capability matrix · who serves what right now</h2>
+        <span class="end">✓ = serving · › = next in line</span>
+      </div>
+      <div class="table-wrap" data-reveal="2">
+        <table class="dt" aria-label="capability matrix" data-matrix>
+          <thead>
+            <tr>
+              <th scope="col">capability</th>
+              {
+                order.map((s) => (
+                  <th scope="col" data-col>
+                    {srcName(s)}
+                  </th>
+                ))
+              }
+              <th scope="col">snapshot</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((r) => {
+                const { cells, snapshot } = matrixCells(r, order, states)
+                return (
+                  <tr data-cap={r.cap} data-can={r.can.join(',')} data-snapshot={String(r.snapshot)}>
+                    <td>
+                      <code>{r.cap}</code>
+                    </td>
+                    {cells.map((c) => (
+                      <td class={c.cls} data-cell>
+                        {c.text}
+                      </td>
+                    ))}
+                    <td class={snapshot.cls} data-snap>
+                      {snapshot.text}
+                    </td>
+                  </tr>
+                )
+              })
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <div class="panel section" data-reveal="2">
+      <div class="row wrap">
+        <span
+          >your order: <b class="src-order" data-order>{order.map(srcName).join(' › ')}</b> › snapshot</span
+        >
+        <span class="spacer"></span>
+        <a class="btn" href="/preferences/#group-data" data-open-prefs>change in preferences</a>
+      </div>
+    </div>
+    <section class="section">
+      <div class="section-head"><h2 class="px-label" data-reveal="1">events · last 10 minutes</h2></div>
+      <div class="panel src-events" data-reveal="2">
+        <div class="livefeed" data-src-events>
+          <div class="ev">
+            <span class="muted">—</span><span class="faint">—</span><span class="muted"
+              >no source events yet</span
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+    import { deferIslands } from '../../layouts/idle.ts'
+    deferIslands('[data-sources-page]', () => import('../../layouts/sources-page.ts'), 'now')
+  </script>
+</App>
+
+<style is:global>
+  /* mockups pages.css › sources, and the inline styles of js/pages/sources.js */
+  .src-card.down {
+    border-color: color-mix(in srgb, var(--bad) 45%, var(--border));
+  }
+  .grid-3 > * {
+    min-width: 0;
+  }
+  .sources-page .src-actions {
+    margin-top: 12px;
+  }
+  /* a link here, a <button> in the mockup: buttons don't inherit the body's tracking */
+  .sources-page [data-open-prefs] {
+    letter-spacing: normal;
+  }
+  .sources-page .src-order {
+    font-weight: 400;
+  }
+  .sources-page .src-events {
+    padding: 0;
+  }
+  .sources-page .src-events .ev {
+    grid-template-columns: 64px 80px 1fr;
+  }
+  .cvm-tools ul {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 4px;
+  }
+</style>

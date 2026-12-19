@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    branches: [next]
+    branches: [main]
   workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
@@ -32,7 +32,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        run: pnpm -r --filter '!@nostrwatch/gui' build
+        run: pnpm -r --filter '!@nostrwatch/web' build
 
       - name: Create Release Pull Request or Publish
         id: changesets
@@ -98,12 +98,3 @@ jobs:
 
       - name: Publish to JSR
         run: node scripts/jsr/publish.mjs
-
-  deploy-gui:
-    name: Deploy GUI
-    needs: release
-    if: always()
-    permissions:
-      contents: read
-    uses: ./.github/workflows/gui-deploy.yml
-    secrets: inherit

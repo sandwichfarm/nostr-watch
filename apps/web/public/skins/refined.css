@@ -1,0 +1,23 @@
+/* nostr.watch · skin: refined (r3). Loaded on demand: the head script preloads it when it is the stored skin,
+   core.js ensureSkinCss() injects it when chosen. Every rule is scoped to [data-skin='refined'], so a loaded file is inert until
+   its skin is selected; :is(:root, .skin-scope) lets preference swatches render it in place. */
+/* ---- refined: the phosphor direction done with restraint. neutral greys carry the structure, green is
+   only data and state, glow only on live. nested blocks are a darker well, no second hairline. ---------- */
+:is(:root, .skin-scope)[data-skin='refined'][data-scheme='dark'] {
+  --bg: #080a0a; --fg: #e2e8e4; --surface: #0f1312; --surface-2: #161b19;
+  --border: rgb(226 232 228 / .09); --rule: rgb(226 232 228 / .06);
+  --muted: #8e9993; --faint: #5c6660;
+  --primary: #4fd98a; --primary-text: #66e39d; --live: #45d6ee; --live-text: #5fdcf0;
+  --accent: #4fd98a;
+  --glow: none; --glow-filter: none; --scan-opacity: 0;
+  --blk-r: 8px; --nest-bg: #0a0d0c; --nest-bw: 0; --nest-r: 6px; --div: rgb(226 232 228 / .07);
+  --ctl-bg: #141917; --ctl-bc: rgb(226 232 228 / .1);
+}
+:is(:root, .skin-scope)[data-skin='refined'][data-scheme='light'] {
+  --bg: #f3f5f4; --fg: #14201a; --surface: #ffffff; --surface-2: #eef1ef;
+  --border: rgb(20 32 26 / .1); --rule: rgb(20 32 26 / .07);
+  --muted: #56625c; --faint: #8a948f;
+  --primary: #0b8043; --primary-text: #0a703b; --live: #00739f; --live-text: #006890;
+  --blk-r: 8px; --nest-bg: #f5f7f6; --nest-bw: 0; --nest-r: 6px; --div: rgb(20 32 26 / .08);
+  --ctl-bg: #ffffff; --ctl-bc: rgb(20 32 26 / .14);
+}

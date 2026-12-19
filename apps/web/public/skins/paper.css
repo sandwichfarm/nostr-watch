@@ -1,0 +1,41 @@
+/* nostr.watch · skin: paper (r3). Loaded on demand: the head script preloads it when it is the stored skin,
+   core.js ensureSkinCss() injects it when chosen. Every rule is scoped to [data-skin='paper'], so a loaded file is inert until
+   its skin is selected; :is(:root, .skin-scope) lets preference swatches render it in place. */
+/* ---- paper: light first. warm paper, ink, no boxes: a block is a heavy rule above and air around it,
+   tables are hairlines, the accent is an editorial vermilion. dark is warm charcoal and cream. ------- */
+:is(:root, .skin-scope)[data-skin='paper'] { --blk-r: 0; --nest-r: 0; --ctl-r: 2px; --chip-r: 2px; --radius: 0; --radius-s: 2px; --blk-bw: 0; --nest-bw: 0; }
+:is(:root, .skin-scope)[data-skin='paper'][data-scheme='light'] {
+  --bg: #f5f1e8; --fg: #1d1b17; --surface: #f5f1e8; --surface-2: #ebe5d8;
+  --border: rgb(29 27 23 / .18); --rule: rgb(29 27 23 / .12);
+  --muted: #5f5a50; --faint: #9a9384;
+  --primary: #c2410c; --primary-text: #a8370a; --live: #1d4ed8; --live-text: #1d44c0;
+  --state-online: #16803c; --state-stale: #a16207; --state-offline: #b91c1c; --state-dead: #8a8478;
+  --blk-bg: transparent; --nest-bg: transparent; --nest-head-bg: var(--bg); --div: rgb(29 27 23 / .12); --ink: #1d1b17;
+  --ctl-bg: transparent; --ctl-bc: rgb(29 27 23 / .28); --ovl-bg: #fbf8f1; --ovl-shadow: 0 14px 40px rgb(29 27 23 / .16);
+  --mark-lit: #1d1b17; --mark-live: #c2410c; --mark-dim: #cfc6b4; --mark-off: #e3dccd; --mark-word: #1d1b17;
+}
+:is(:root, .skin-scope)[data-skin='paper'][data-scheme='dark'] {
+  --bg: #171511; --fg: #ece6d8; --surface: #171511; --surface-2: #221f19;
+  --border: rgb(236 230 216 / .2); --rule: rgb(236 230 216 / .1);
+  --muted: #a89f8e; --faint: #6f685b;
+  --primary: #f0875a; --primary-text: #f39a72; --live: #8fb0ff; --live-text: #9db9ff;
+  --state-online: #6fcf8f; --state-stale: #e0a94a; --state-offline: #f07a6a; --state-dead: #7a7365;
+  --glow: none; --glow-live: none; --glow-filter: none; --scan-opacity: 0;
+  --blk-bg: transparent; --nest-bg: transparent; --nest-head-bg: var(--bg); --div: rgb(236 230 216 / .12); --ink: #ece6d8;
+  --ctl-bg: transparent; --ctl-bc: rgb(236 230 216 / .3); --ovl-bg: #211e18; --ovl-shadow: 0 18px 48px rgb(0 0 0 / .5);
+  --mark-lit: #ece6d8; --mark-live: #f0875a; --mark-dim: #3d382f; --mark-off: #26231d; --mark-word: #ece6d8;
+}
+:is(:root, .skin-scope)[data-skin='paper'] :is(.panel, .table-wrap, .card, .entry, .map, .raw, .flow-box, .flow-step, .geo-empty, .geo-missing, .vitals, .napplet-slot, .specimen) { border-top: 2px solid var(--ink); }
+:is(:root, .skin-scope)[data-skin='paper'] :is(.panel, .flow-box, .section) :is(.napplet-slot, .table-wrap, .map, .raw, .card, .panel, .srcrow, .specimen, .geo-empty, .geo-missing) { border-top: 1px solid var(--rule); }
+:is(:root, .skin-scope)[data-skin='paper'] :is(.panel, .flow-box):not(.flush) { padding-left: 0; padding-right: 0; }
+:is(:root, .skin-scope)[data-skin='paper'] .panel.flush > .panel-head { padding-left: 0; padding-right: 0; }
+:is(:root, .skin-scope)[data-skin='paper'] .section:has(> .section-head + :is(.table-wrap, .panel, .raw, .map, .flow-box)) > .section-head { background: transparent; border: 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); padding-left: 0; }
+:is(:root, .skin-scope)[data-skin='paper'] .vitals { background: transparent; gap: 0; }
+:is(:root, .skin-scope)[data-skin='paper'] .vitals > .tile { background: transparent; border-left: 1px solid var(--rule); padding-top: 10px; }
+:is(:root, .skin-scope)[data-skin='paper'] .vitals > .tile:first-child { border-left: 0; padding-left: 0; }
+:is(:root, .skin-scope)[data-skin='paper'] .cards, :is(:root, .skin-scope)[data-skin='paper'] .entries { column-gap: 20px; row-gap: 16px; }
+:is(:root, .skin-scope)[data-skin='paper'] :is(.card, .entry) { padding-left: 0; padding-right: 0; }
+:is(:root, .skin-scope)[data-skin='paper'] .px-label { color: var(--fg); letter-spacing: .12em; font-weight: 600; }
+:is(:root, .skin-scope)[data-skin='paper'] .shell-header { background: color-mix(in srgb, var(--bg) 92%, transparent); border-bottom: 1px solid var(--ink); }
+:is(:root, .skin-scope)[data-skin='paper'] .chip[aria-pressed='true'] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+:is(:root, .skin-scope)[data-skin='paper'] .dt thead th { border-bottom: 1px solid var(--ink); }

@@ -1,0 +1,47 @@
+/* nostr.watch · skin: hud (r3). Loaded on demand: the head script preloads it when it is the stored skin,
+   core.js ensureSkinCss() injects it when chosen. Every rule is scoped to [data-skin='hud'], so a loaded file is inert until
+   its skin is selected; :is(:root, .skin-scope) lets preference swatches render it in place. */
+/* ---- hud: glass over a faint survey grid. translucent panels, blur, thin cyan frames with amber
+   corner brackets. the most "sci-fi"; the backdrop grid makes the blur visible. -------------------- */
+:is(:root, .skin-scope)[data-skin='hud'] { --blk-r: 3px; --nest-r: 2px; --ctl-r: 2px; --chip-r: 2px; --radius: 3px; --radius-s: 2px; --brk-len: 8px;
+  --blk-img:
+    linear-gradient(var(--brk), var(--brk)) left top / var(--brk-len) 1px no-repeat,
+    linear-gradient(var(--brk), var(--brk)) left top / 1px var(--brk-len) no-repeat,
+    linear-gradient(var(--brk), var(--brk)) right bottom / var(--brk-len) 1px no-repeat,
+    linear-gradient(var(--brk), var(--brk)) right bottom / 1px var(--brk-len) no-repeat,
+    linear-gradient(180deg, rgb(255 255 255 / .03), transparent 60%);
+}
+:is(:root, .skin-scope)[data-skin='hud'][data-scheme='dark'] {
+  --bg: #050a10; --fg: #d8f1fa; --surface: #0b1620; --surface-2: #0f1e2a;
+  --border: rgb(62 232 255 / .2); --rule: rgb(62 232 255 / .1);
+  --muted: #86a5b3; --faint: #4f6b78;
+  --primary: #3ee8ff; --primary-text: #5beeff; --live: #ffb347; --live-text: #ffbf62;
+  --accent: #ffb347;
+  --glow: 0 0 6px rgb(62 232 255 / .5); --glow-live: 0 0 8px rgb(255 179 71 / .55); --scan-opacity: .03;
+  --blk-bg: rgb(11 22 32 / .62); --blk-bc: rgb(62 232 255 / .22); --blk-blur: blur(10px) saturate(1.2); --brk: #ffb347;
+  --nest-bg: rgb(5 10 16 / .55); --nest-bc: rgb(62 232 255 / .12);
+  --div: rgb(62 232 255 / .16); --ctl-bg: rgb(11 22 32 / .7); --ctl-bc: rgb(62 232 255 / .28);
+  --ovl-bg: rgb(9 18 27 / .86); --ovl-shadow: 0 0 0 1px rgb(62 232 255 / .18), 0 20px 60px rgb(0 0 0 / .6);
+  --hud-grid: rgb(62 232 255 / .06); --hud-glow: rgb(62 232 255 / .1);
+}
+:is(:root, .skin-scope)[data-skin='hud'][data-scheme='light'] {
+  --bg: #e9f1f5; --fg: #0d2230; --surface: #f4f9fb; --surface-2: #e3eef3;
+  --border: rgb(0 104 140 / .22); --rule: rgb(0 104 140 / .12);
+  --muted: #47606e; --faint: #87a0ad;
+  --primary: #006f96; --primary-text: #00658a; --live: #a85a00; --live-text: #955000;
+  --blk-bg: rgb(255 255 255 / .62); --blk-bc: rgb(0 104 140 / .25); --blk-blur: blur(10px) saturate(1.1); --brk: #b86400;
+  --nest-bg: rgb(233 241 245 / .7); --nest-bc: rgb(0 104 140 / .14);
+  --div: rgb(0 104 140 / .16); --ctl-bg: rgb(255 255 255 / .7); --ctl-bc: rgb(0 104 140 / .3);
+  --ovl-bg: rgb(250 253 254 / .9); --ovl-shadow: 0 0 0 1px rgb(0 104 140 / .16), 0 20px 60px rgb(13 34 48 / .18);
+  --hud-grid: rgb(0 104 140 / .07); --hud-glow: rgb(0 140 190 / .1);
+}
+:is(:root, .skin-scope)[data-skin='hud'] body {
+  background:
+    radial-gradient(ellipse at 70% -10%, var(--hud-glow), transparent 60%),
+    linear-gradient(var(--hud-grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--hud-grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--bg);
+  background-attachment: fixed;
+}
+:is(:root, .skin-scope)[data-skin='hud'] .px-label { color: var(--primary-text); letter-spacing: .14em; }
+:is(:root, .skin-scope)[data-skin='hud'] .dt th:first-child, :is(:root, .skin-scope)[data-skin='hud'] .dt td:first-child { background-color: var(--surface); }

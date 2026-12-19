@@ -1,0 +1,63 @@
+---
+import type { GetStaticPaths } from 'astro'
+import RelaySection from '../../../layouts/RelaySection.astro'
+import RelayOverview from '../../../layouts/relay/RelayOverview.astro'
+import RelayChecks from '../../../layouts/relay/RelayChecks.astro'
+import RelayGeo from '../../../layouts/relay/RelayGeo.astro'
+import Nip11Live from '../../../islands/relay/Nip11Live.svelte'
+import Audit from '../../../islands/relay/Audit.svelte'
+import { getSnapshot } from '../../../data/snapshot.ts'
+import { config } from '../../../config/index.ts'
+import { RELAY_TABS, pagedRelays, relayParams, type RelayTab } from '../../../seo/routes.ts'
+import type { SnapshotRelay } from '../../../snapshot/schema.ts'
+
+export const getStaticPaths: GetStaticPaths = () => {
+  const snap = getSnapshot()
+  return pagedRelays(snap, config.snapshot.maxRelayPages).flatMap((relay) =>
+    RELAY_TABS.map((t) => ({ params: relayParams(relay, t.sub), props: { relay, sub: t.sub } })),
+  )
+}
+const { relay: r, sub } = Astro.props as { relay: SnapshotRelay; sub: RelayTab }
+const known = {
+  name: r.name,
+  description: r.description,
+  contact: r.contact,
+  software: r.software.url,
+  version: r.software.version,
+  nips: r.nips,
+}
+const requirements = { auth: r.requirements.auth, payment: r.requirements.payment, pow: r.requirements.pow }
+---
+
+<RelaySection relay={r} sub={sub}>
+  {sub === '' && <RelayOverview relay={r} />}
+  {sub === 'checks' && <RelayChecks relay={r} />}
+  {
+    sub === 'info' && (
+      <div data-nip11-island data-relay={r.url} data-known={JSON.stringify({ ...known, requirements })}>
+        <Nip11Live url={r.url} {known} {requirements} phase="static" />
+      </div>
+    )
+  }
+  {
+    sub === 'audit' && (
+      <div data-audit-island data-relay={r.url} data-nips={r.nips.join(',')}>
+        <Audit url={r.url} supportedNips={r.nips} />
+      </div>
+    )
+  }
+  {sub === 'geo' && <RelayGeo relay={r} />}
+</RelaySection>
+
+<script>
+  import { deferIslands } from '../../../layouts/idle.ts'
+  import { queuePresses } from '../../../layouts/press-queue.ts'
+  deferIslands(
+    '[data-audit-island],[data-nip11-island],[data-checks-island],[data-history-part]',
+    () => import('../../../islands/relay/mount').then((m) => m.installRelayIslands()),
+    'idle',
+    document,
+    queuePresses, // "run audit" pressed before the island mounts loads it at once and starts the audit
+  )
+  deferIslands('[data-slot-mount]', () => import('../../../napplets/mount.ts'), 'visible')
+</script>

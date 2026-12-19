@@ -1,0 +1,77 @@
+---
+// The napplet slot shell document (see src/napplets/host.ts). Not a content page: noindex, no twins.
+// Its own CSP: no inline script of its own, connect to self and the profile relays only (common.ts; the
+// napplet's document has its own `connect-src 'none'`), and frame-src 'none' (Kehto's
+// navigation lock for the napplet's srcdoc frame). The srcdoc frame inherits this policy, so the
+// napplets' prepared inline scripts are allowed by hash, never by 'unsafe-inline'.
+import { config } from '../../../config/index.ts'
+import { profileRelays, shellConnectSrc } from '../../../napplets/common.ts'
+import { preparedNapplets } from '../../../napplets/srcdoc-build.ts'
+import { TEST_CONNECT_SRC } from '../../../security/csp.ts'
+
+// monitors publish their kind 0 to indexers and to the NIP-66 relays; neither set has all of them
+const relays = profileRelays([...config.sources.nip66.indexers, ...config.sources.nip66.relays].join(','))
+const testBuild = import.meta.env.DEV || import.meta.env.PUBLIC_NW_TEST_OVERRIDES === '1'
+
+const hashes = [...new Set(preparedNapplets().flatMap((p) => p.hashes))]
+const csp = [
+  "default-src 'self'",
+  // `astro dev` only: Vite's injected inline scripts (no hash then, or 'unsafe-inline' would be ignored)
+  import.meta.env.DEV ? "script-src 'self' 'unsafe-inline'" : `script-src 'self' ${hashes.join(' ')}`.trim(),
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  shellConnectSrc(relays, testBuild ? [TEST_CONNECT_SRC] : []),
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+---
+
+<!doctype html>
+<html lang="en" data-profile-relays={relays.join(',')}>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content={csp} />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>napplet slot · nostr.watch</title>
+    <style is:global>
+      /* Global, not scoped: host.ts creates the napplet iframe at runtime, without Astro's scope attribute. */
+      html {
+        color-scheme: dark;
+      }
+      html[data-scheme='light'] {
+        color-scheme: light;
+      }
+      html,
+      body,
+      #frame {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+      }
+      #frame iframe {
+        border: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #refused {
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        padding: 12px;
+        opacity: 0.75;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="frame"></div>
+    <p id="refused" hidden></p>
+    <script>
+      import '../../../napplets/host.ts'
+    </script>
+  </body>
+</html>

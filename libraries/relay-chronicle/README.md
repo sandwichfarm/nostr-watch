@@ -246,7 +246,7 @@ No agent skills defined yet for this package.
 - [`@nostrwatch/relay-charts`](../relay-charts/README.md) — visualization layer; consumes `UptimePeriod[]` and `ChangeInfo[]` from relay-chronicle to render charts
 - [`@nostrwatch/route66`](../route66/README.md) — persistent relay state management; `ChronicleService` wraps relay-chronicle for use in the monitoring pipeline
 - [`@nostrwatch/nip66`](../nip66/README.md) — NIP-66 event kind definitions and type helpers; relay-chronicle consumes kind 1066 events
-- [`apps/gui`](../../apps/gui/README.md) — primary consumer; displays relay history and uptime charts sourced from relay-chronicle
+- The previous nostr.watch GUI (branch `archive/gui`) — primary consumer; displays relay history and uptime charts sourced from relay-chronicle
 
 ## License
 

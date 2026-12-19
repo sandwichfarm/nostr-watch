@@ -1,0 +1,40 @@
+---
+import Base from './Base.astro'
+import Header from '../islands/shell/Header.astro'
+import StatusBar from '../islands/shell/StatusBar.astro'
+import CommandPalette from '../islands/shell/CommandPalette.astro'
+import type { PageMeta } from '../seo/meta.ts'
+
+interface Props extends PageMeta {
+  section?: 'relays' | 'monitors' | 'operators' | 'software' | null
+  /** App-like fixed viewport (note #14): the document doesn't scroll; the view scrolls inside. */
+  fixed?: boolean
+  /** full-bleed main (mockups shell.js › mountShell({ bleed })) */
+  bleed?: boolean
+  shown?: { n: number; total: number; noun: string }
+}
+const { section = null, fixed = false, bleed = false, shown, ...meta } = Astro.props
+---
+
+<Base {...meta} fixed={fixed}>
+  <div class="app">
+    <a class="skip" href="#main">skip to content</a>
+    <Header section={section} />
+    <main
+      id="main"
+      class:list={['page', { bleed, 'app-main': fixed }]}
+      tabindex="-1"
+      transition:animate="none"
+    >
+      <slot />
+    </main>
+    <StatusBar path={meta.path} shown={shown} />
+    <CommandPalette />
+    <div id="runtime-host" transition:persist="runtime" hidden></div>
+    <script>
+      import { installShell, scheduleRuntime } from './shell-boot.ts'
+      installShell()
+      scheduleRuntime()
+    </script>
+  </div>
+</Base>

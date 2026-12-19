@@ -1,0 +1,412 @@
+/* nostr.watch · surfaces + the default skin, refined graphite (r3). Critical: production inlines this file in <head>.
+   1. surface tokens: every block-level surface reads these (TOKENS.md documents the schema)
+   2. the block layer: one rule per role. Two block roles: SECTION (content you read: tables, lists, text, kv, raw;
+      .panel .table-wrap .raw .flow-box .flow-step .geo-empty .geo-missing .specimen) and SURFACE (instruments and
+      things you operate: vitals strips, napplet frames, cards, entries, source rows, maps; overlays and controls).
+      Sections read --sec-*, surfaces read --blk-*; by default --sec-* = --blk-*, so every older skin is unchanged.
+   3. refined graphite: the default skin (owner decision, r3). Other skins are css/skins/<name>.css, loaded on demand.
+   Skin effects (glow, scanlines, brackets, header bars) are CSS under [data-skin], never JS branches. */
+/* ---- 1. surface tokens (defaults reproduce r2 exactly) --------------------------------------------- */
+/* re-declared on .skin-scope so a preference swatch resolves them against its own skin */
+:root,
+.skin-scope {
+  --blk-bg: var(--surface); /* top-level block background */
+  --blk-img: none; /* optional background-image layer (brackets, gradients) */
+  --blk-bw: 1px;
+  --blk-bs: solid;
+  --blk-bc: var(--border);
+  --blk-r: var(--radius);
+  --blk-shadow: none;
+  --blk-blur: none;
+  --sec-bg: var(--blk-bg);
+  --sec-img: var(--blk-img);
+  --sec-bw: var(--blk-bw);
+  --sec-bc: var(--blk-bc);
+  --sec-r: var(--blk-r);
+  --sec-shadow: var(--blk-shadow);
+  --sec-pad-x: var(--card-pad);
+  --sec-head-bg: var(--surface); /* sticky table headers and frozen first columns in a section */
+  --nest-head-bg: var(
+    --nest-bg
+  ); /* the same inside a nested table (skins with a transparent nest set var(--bg)) */
+  --nest-bg: var(--bg); /* a block inside a block: r2 nests a hairline box (the owner's complaint) */
+  --nest-bw: 1px;
+  --nest-bc: var(--border);
+  --nest-r: var(--radius);
+  --nest-shadow: none;
+  --div: var(--border); /* divider between joined tiles (vitals strip) */
+  --ovl-bg: var(--surface);
+  --ovl-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+  --ctl-bg: var(--surface);
+  --ctl-bc: var(--border);
+  --ctl-r: var(--radius-s);
+  --chip-r: 999px;
+  --brk: transparent; /* corner-bracket colour (instrument, hud) */
+}
+
+/* ---- 2. the block layer: one rule for every block-level surface -------------------------------------- */
+/* SURFACE: instruments and operable blocks */
+.tile,
+.card,
+.entry,
+.map,
+.srcrow,
+.napplet-slot,
+.vitals {
+  background-color: var(--blk-bg);
+  background-image: var(--blk-img);
+  border: var(--blk-bw) var(--blk-bs) var(--blk-bc);
+  border-radius: var(--blk-r);
+  box-shadow: var(--blk-shadow);
+  -webkit-backdrop-filter: var(--blk-blur);
+  backdrop-filter: var(--blk-blur);
+}
+/* the update flash (components.css) is a card's top layer, over the skin's own image */
+.card {
+  background-image: linear-gradient(var(--flash-bg), var(--flash-bg)), var(--blk-img);
+}
+/* SECTION: content blocks; a skin may leave them unboxed (--sec-bg transparent, --sec-bw 0, --sec-pad-x 0) */
+.panel,
+.table-wrap,
+.raw,
+.flow-box,
+.flow-step,
+.geo-empty,
+.geo-missing,
+.specimen {
+  background-color: var(--sec-bg);
+  background-image: var(--sec-img);
+  border: var(--sec-bw) var(--blk-bs) var(--sec-bc);
+  border-radius: var(--sec-r);
+  box-shadow: var(--sec-shadow);
+  -webkit-backdrop-filter: var(--blk-blur);
+  backdrop-filter: var(--blk-blur);
+}
+.panel:not(.flush),
+.flow-box {
+  padding-left: var(--sec-pad-x);
+  padding-right: var(--sec-pad-x);
+}
+.panel.flush > .panel-head {
+  padding-left: var(--sec-pad-x);
+  padding-right: var(--sec-pad-x);
+}
+/* nesting rule: a block inside a block uses the nest tokens (a skin decides: inset well, step, or nothing) */
+:is(.panel, .flow-box, .section)
+  :is(.napplet-slot, .table-wrap, .map, .raw, .card, .panel, .srcrow, .specimen, .geo-empty, .geo-missing) {
+  background-color: var(--nest-bg);
+  background-image: none;
+  border: var(--nest-bw) solid var(--nest-bc);
+  border-radius: var(--nest-r);
+  box-shadow: var(--nest-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* a section-head joined to its block keeps the r2 join (#18) */
+.section > .section-head + :is(.table-wrap, .panel, .raw, .map, .flow-box) {
+  border-top-width: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.section:has(> .section-head + :is(.table-wrap, .panel, .raw, .map, .flow-box)) > .section-head {
+  background: var(--blk-bg);
+  border: var(--blk-bw) var(--blk-bs) var(--blk-bc);
+  border-bottom: 1px solid var(--rule);
+  border-radius: var(--blk-r) var(--blk-r) 0 0;
+}
+.vitals {
+  background-color: var(--div);
+  background-image: none;
+}
+.vitals > .tile {
+  background-color: var(--blk-bg);
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.popover,
+.menu-pop,
+.palette,
+.toast {
+  background: var(--ovl-bg);
+  border-color: var(--blk-bc);
+  box-shadow: var(--ovl-shadow);
+}
+.popover,
+.menu-pop,
+.toast {
+  border-radius: var(--blk-r);
+}
+.btn,
+.seg-ctl,
+.search,
+.search-field,
+.in {
+  border-radius: var(--ctl-r);
+  border-color: var(--ctl-bc);
+}
+.btn:not(.ghost):not(.primary):not(.live),
+.search,
+.search-field {
+  background: var(--ctl-bg);
+}
+.chip {
+  border-radius: var(--chip-r);
+}
+.dt thead th,
+.dt th:first-child,
+.dt td:first-child {
+  background-color: var(--sec-head-bg);
+}
+:is(.panel, .flow-box) .table-wrap .dt :is(thead th, th:first-child, td:first-child) {
+  background-color: var(--nest-head-bg);
+}
+
+/* ---- 3. refined graphite (default, owner decision r3) ------------------------------------------------
+   graphite's neutral near-black and borderless surfaces + refined phosphor's unboxed sections.
+   SECTIONS (tables, lists, live feed, text, kv, raw) sit directly on the page: no background, no border, no side
+   padding; they are separated by spacing and type (a 600-weight label in --fg), never by lines.
+   SURFACES (vitals strips, napplet frames, cards, entry cards, source rows, maps) and OVERLAYS (popovers, drawer,
+   palette, toasts) get one surface step, no border, 10 px corners.
+   Colour is only data, state and live: nav, chips, sort, buttons are neutral. Glow: live only. ------------- */
+:is(:root, .skin-scope)[data-skin='refined-graphite'] {
+  --blk-bw: 0;
+  --blk-r: 10px;
+  --nest-bw: 0;
+  --nest-r: 8px;
+  --ctl-bc: transparent;
+  --chip-r: 999px;
+  --sec-bg: transparent;
+  --sec-img: none;
+  --sec-bw: 0;
+  --sec-shadow: none;
+  --sec-pad-x: 0;
+  --sec-head-bg: var(--bg);
+  --nest-head-bg: var(--blk-bg);
+  --section-gap: 20px;
+  --glow: none;
+  --glow-filter: none;
+  --scan-opacity: 0;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'][data-scheme='dark'] {
+  --bg: #0b0c0e;
+  --fg: #e6e7e9;
+  --surface: #141518;
+  --surface-2: #1c1e22;
+  --border: rgb(255 255 255 / 0.08);
+  --rule: rgb(255 255 255 / 0.055);
+  --muted: #8d9198;
+  --faint: #5f636a;
+  --primary: #5cd68e;
+  --primary-text: #6fdd9c;
+  --live: #56c8e8;
+  --live-text: #6cd0ec;
+  --accent: #5cd68e;
+  --glow-live: 0 0 8px rgb(86 200 232 / 0.5);
+  --blk-bg: #141518;
+  --nest-bg: #141518;
+  --div: #0b0c0e;
+  --ctl-bg: #17191c;
+  --ovl-bg: #1a1c20;
+  --ovl-shadow: 0 16px 48px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'][data-scheme='light'] {
+  --bg: #f7f7f8;
+  --fg: #16181b;
+  --surface: #eceef1;
+  --surface-2: #e2e5e9;
+  --border: rgb(0 0 0 / 0.09);
+  --rule: rgb(0 0 0 / 0.065);
+  --muted: #575c64;
+  --faint: #8b9098;
+  --primary: #0d7f45;
+  --primary-text: #0b6f3c;
+  --live: #00739f;
+  --live-text: #006890;
+  --accent: #0d7f45;
+  --glow-live: none;
+  --blk-bg: #eceef1;
+  --nest-bg: #eceef1;
+  --div: #f7f7f8;
+  --ctl-bg: #eceef1;
+  --ovl-bg: #ffffff;
+  --ovl-shadow: 0 16px 48px rgb(0 0 0 / 0.14), 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+/* a section inside a section stays unboxed; a surface inside a section is a surface */
+:is(:root, .skin-scope)[data-skin='refined-graphite']
+  :is(.panel, .flow-box, .section)
+  :is(.table-wrap, .raw, .panel, .specimen, .geo-empty, .geo-missing) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite']
+  :is(.panel, .flow-box, .section)
+  :is(.table-wrap, .raw)
+  .dt
+  :is(thead th, th:first-child, td:first-child) {
+  background-color: var(--bg);
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .raw {
+  padding: 0;
+}
+/* type hierarchy instead of lines */
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .panel > .panel-head .px-label,
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .section > .section-head .px-label {
+  color: var(--fg);
+  font-weight: 600;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .panel.flush > .panel-head {
+  border-bottom: 0;
+  padding-top: 0;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite']
+  .section:has(> .section-head + :is(.table-wrap, .panel, .raw, .map, .flow-box))
+  > .section-head {
+  background: transparent;
+  border: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .dt thead th {
+  border-bottom-color: var(--border);
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .dt tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--fg) 4%, var(--bg));
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .grid-2 {
+  gap: var(--sp-5);
+}
+/* surfaces: joined vitals strip seams are the page colour */
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .vitals {
+  gap: 2px;
+}
+/* neutral chrome: the accent is data, state and live only */
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .shell-header {
+  border-bottom-color: transparent;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .nav a[aria-current='page'] {
+  color: var(--fg);
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .nav a[aria-current='page']::after {
+  background: var(--fg);
+  box-shadow: none;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .chip {
+  border-color: transparent;
+  background: var(--surface);
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite']
+  :is(.chip[aria-pressed='true'], .seg-ctl [aria-pressed='true'], .seg-ctl [aria-current='true']) {
+  color: var(--fg);
+  background: var(--surface-2);
+  border-color: transparent;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .seg-ctl {
+  border: 0;
+  background: var(--surface);
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .seg-ctl :is(button, a) + :is(button, a) {
+  border-left: 0;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite']
+  .seg-ctl
+  :is([aria-pressed='true'], [aria-current='true']) {
+  border-radius: 6px;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .btn {
+  border-color: transparent;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .btn.ghost:hover {
+  background: var(--surface);
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .btn.primary {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: transparent;
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] :is(.dt thead th[aria-sort], .dt thead th .arr) {
+  color: var(--fg);
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] .badge {
+  border-color: transparent;
+  background: var(--surface);
+}
+:is(:root, .skin-scope)[data-skin='refined-graphite'] :is(.card, .entry):hover {
+  background-color: var(--surface-2);
+}
+
+/* ---- preference swatches: a skin rendered in place (prefs.js skinPicker) ------------------------------ */
+.skin-swatch {
+  display: grid;
+  gap: 4px;
+  width: 92px;
+  padding: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 6px;
+  font: 400 10px/12px var(--font-ui);
+}
+.skin-swatch .sw-blk {
+  height: 26px;
+  padding: 4px 5px;
+  display: grid;
+  gap: 3px;
+  background-color: var(--blk-bg);
+  background-image: var(--blk-img);
+  border: var(--blk-bw) var(--blk-bs) var(--blk-bc);
+  border-radius: min(var(--blk-r), 6px);
+  box-shadow: var(--blk-shadow);
+}
+.skin-swatch .sw-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.skin-swatch .sw-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--state-online);
+}
+.skin-swatch .sw-bar {
+  height: 3px;
+  flex: 1;
+  background: var(--primary);
+  opacity: 0.9;
+}
+.skin-swatch .sw-txt {
+  height: 3px;
+  width: 60%;
+  background: var(--muted);
+}
+.skin-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.skin-pick button {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  outline: 1px solid transparent;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.skin-pick button[aria-pressed='true'] {
+  outline-color: var(--fg);
+  color: var(--fg);
+}
+.skin-pick button:focus-visible {
+  outline: 2px solid var(--live);
+}

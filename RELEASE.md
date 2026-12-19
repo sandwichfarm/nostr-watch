@@ -57,9 +57,18 @@ pnpm release                # Version bump + commit + push
 pnpm release:publish        # Version bump + commit + push + publish to npm
 ```
 
-## GUI deployment
+## Website deployment
 
-The GUI (`apps/gui`) is deployed to CDN (Bunny + nsite) on every push to `next`. It is marked `private` and is not published to npm.
+The website is `apps/web`. It is marked `private` and is not published to npm. Releasing packages does not deploy it.
+
+| Trigger | Workflow | Site |
+|---|---|---|
+| Push to `main` that touches the site, every day at 00:00 UTC, or by hand | `web-deploy-production.yml` | https://nostr.watch |
+| Push to `next` that touches the site, or by hand | `web-deploy-next.yml` | https://next.nostr.watch |
+
+Both call `web-deploy.yml`. The storage settings belong to the GitHub environment with the site's name.
+
+The previous GUI (`apps/gui`) is kept on the `archive/gui` branch.
 
 ## Docker images
 

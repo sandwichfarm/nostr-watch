@@ -1,0 +1,9 @@
+---
+// Any address the site has no page for. A relay's address is looked up live, in place (layouts/LiveRelay.astro).
+import App from '../layouts/App.astro'
+import LiveRelay from '../layouts/LiveRelay.astro'
+---
+
+<App title="Not found" description="Page not found." path="/404/" noindex>
+  <LiveRelay />
+</App>

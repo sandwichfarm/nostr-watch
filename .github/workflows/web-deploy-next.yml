@@ -1,0 +1,25 @@
+name: web deploy (next)
+
+# Publishes the next branch to https://next.nostr.watch. Production is web-deploy-production.yml.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [next]
+    paths:
+      - 'apps/web/**'
+      - 'packages/napplets/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/web-deploy.yml'
+      - '.github/workflows/web-deploy-next.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    uses: ./.github/workflows/web-deploy.yml
+    with:
+      environment: next.nostr.watch
+      url: https://next.nostr.watch
+    secrets: inherit

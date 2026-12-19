@@ -268,7 +268,7 @@ No agent skills defined yet for this package.
 
 - [`@nostrwatch/worker-relay`](../worker-relay/README.md) — persistent web worker relay using sqlite-wasm and OPFS; use this when you need durability across page reloads
 - [`@nostrwatch/websocket`](../websocket/README.md) — cross-platform WebSocket client; pairs with memory-relay in integration tests that simulate a real relay connection
-- [`apps/gui`](../../apps/gui/README.md) — SvelteKit app that uses `SvelteMemoryRelay` for local event caching and reactive UI updates
+- The previous nostr.watch GUI (branch `archive/gui`) — SvelteKit app that uses `SvelteMemoryRelay` for local event caching and reactive UI updates
 
 ## License
 

@@ -1,0 +1,42 @@
+/* nostr.watch · skin: tui (r3). Loaded on demand: the head script preloads it when it is the stored skin,
+   core.js ensureSkinCss() injects it when chosen. Every rule is scoped to [data-skin='tui'], so a loaded file is inert until
+   its skin is selected; :is(:root, .skin-scope) lets preference swatches render it in place. */
+/* ---- tui: a terminal UI (btop, lazygit). square frames, titles set into the top border, monochrome
+   with one accent, the interface in the mono face. nested blocks lose their frame and sit on a rule. ---- */
+:is(:root, .skin-scope)[data-skin='tui'] { --font-ui: var(--font-num); --fs-ui: 12.5px; --blk-r: 0; --nest-r: 0; --ctl-r: 0; --chip-r: 0; --radius: 0; --radius-s: 0; --nest-bw: 0; }
+:is(:root, .skin-scope)[data-skin='tui'][data-scheme='dark'] {
+  --bg: #0a0b0b; --fg: #d6d9d6; --surface: #0a0b0b; --surface-2: #151716;
+  --border: #3b403d; --rule: rgb(214 217 214 / .08);
+  --muted: #8f958f; --faint: #5f645f;
+  --primary: #7fe0a0; --primary-text: #8fe6ad; --live: #7fe0a0; --live-text: #8fe6ad;
+  --glow: none; --glow-filter: none; --scan-opacity: 0;
+  --blk-bc: #3b403d; --nest-bg: transparent; --nest-head-bg: var(--bg); --div: #3b403d; --ctl-bg: transparent; --ctl-bc: #3b403d; --ovl-bg: #0f1110; --ovl-shadow: none;
+  --tui-title: #d6d9d6;
+}
+:is(:root, .skin-scope)[data-skin='tui'][data-scheme='light'] {
+  --bg: #f4f4f0; --fg: #1a1c1a; --surface: #f4f4f0; --surface-2: #e7e8e3;
+  --border: #9da39d; --rule: rgb(26 28 26 / .1);
+  --muted: #555b55; --faint: #8b908b;
+  --primary: #0b7a3e; --primary-text: #0a6c37; --live: #0b7a3e; --live-text: #0a6c37;
+  --blk-bc: #9da39d; --nest-bg: transparent; --nest-head-bg: var(--bg); --div: #9da39d; --ctl-bg: transparent; --ctl-bc: #9da39d; --ovl-bg: #fbfbf8; --ovl-shadow: none;
+  --tui-title: #1a1c1a;
+}
+/* titles inset in the top border: the head is pulled up onto the frame line and its items get a knockout */
+:is(:root, .skin-scope)[data-skin='tui'] .panel:not(.flush) > .panel-head:first-child { margin-top: calc(var(--card-pad) * -1 - 11px); margin-bottom: 4px; }
+:is(:root, .skin-scope)[data-skin='tui'] .panel.flush > .panel-head:first-child { margin-top: -11px; border-bottom: 0; padding-top: 0; padding-bottom: 2px; }
+:is(:root, .skin-scope)[data-skin='tui'] .panel > .panel-head:first-child > * { background: var(--bg); padding: 0 5px; }
+:is(:root, .skin-scope)[data-skin='tui'] .panel > .panel-head:first-child > .px-label { color: var(--tui-title); margin-left: -5px; }
+:is(:root, .skin-scope)[data-skin='tui'] .panel > .panel-head:first-child > .px-label::before { content: '┤ '; color: var(--blk-bc); }
+:is(:root, .skin-scope)[data-skin='tui'] .panel > .panel-head:first-child > .px-label::after { content: ' ├'; color: var(--blk-bc); }
+:is(:root, .skin-scope)[data-skin='tui'] .panel { margin-top: 6px; }
+:is(:root, .skin-scope)[data-skin='tui'] .px-label { text-transform: none; letter-spacing: 0; font-size: 12px; }
+:is(:root, .skin-scope)[data-skin='tui'] .vitals { gap: 0; }
+:is(:root, .skin-scope)[data-skin='tui'] :is(.panel, .section) .napplet-slot { border-top: 1px solid var(--rule); }
+:is(:root, .skin-scope)[data-skin='tui'] .nav a[aria-current='page'] { background: var(--fg); color: var(--bg); }
+:is(:root, .skin-scope)[data-skin='tui'] .nav a[aria-current='page']::after { display: none; }
+:is(:root, .skin-scope)[data-skin='tui'] .chip[aria-pressed='true'], :is(:root, .skin-scope)[data-skin='tui'] .seg-ctl :is([aria-pressed='true'], [aria-current='true']) { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+/* mobile: the knockout padding on every head item made the napplet panel's head overflow at 390 px */
+@media (max-width: 559px) {
+  :is(:root, .skin-scope)[data-skin='tui'] .panel > .panel-head:first-child > :not(.px-label, .end) { display: none; }
+  :is(:root, .skin-scope)[data-skin='tui'] .panel > .panel-head:first-child > .end { padding: 0 2px; }
+}

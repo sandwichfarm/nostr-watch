@@ -1,0 +1,3391 @@
+{
+  "limit": 25,
+  "offset": 0,
+  "relays": [
+    {
+      "geo": {
+        "geohash": "ws1078q10",
+        "lat": 22.545511722564697,
+        "lon": 114.06831979751587,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "CN",
+          "CHN",
+          "156"
+        ],
+        "countryName": [
+          "China"
+        ],
+        "dns.ipv4": [
+          "ws://47.120.69.102:6969/"
+        ],
+        "host.as": [
+          "AS37963 Hangzhou Alibaba Advertising Co.,Ltd."
+        ],
+        "host.asn": [
+          "ALIBABA-CN-NET"
+        ],
+        "host.isp": [
+          "Hangzhou Alibaba Advertising Co., Ltd."
+        ],
+        "nip11.version": [
+          "1.14"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515853,
+      "lastSeenAt": 1797515853,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "julian@47.120.69.102",
+        "description": "julian 给暖暖搭的 Nostr relay (国内, ws 不带 SSL)",
+        "name": "julian-暖",
+        "pubkey": "4fe442b25f237b21d14db20ede51652f559dcf4e33829e706b185fdf19ac28d5",
+        "software": "https://code.pobblelabs.org/fossil/nostr_relay",
+        "supported_nips": [
+          1,
+          2,
+          5,
+          9,
+          11,
+          12,
+          15,
+          20,
+          26,
+          33,
+          40
+        ],
+        "version": "1.14"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          5,
+          9,
+          11,
+          12,
+          15,
+          20,
+          26,
+          33,
+          40
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "5": 1,
+          "9": 1,
+          "11": 1,
+          "12": 1,
+          "15": 1,
+          "20": 1,
+          "26": 1,
+          "33": 1,
+          "40": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "ws://47.120.69.102:6969",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 2029
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 255
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "https://code.pobblelabs.org/fossil/nostr_relay"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "u0qj2zwjh",
+        "lat": 47.371180057525635,
+        "lon": 8.478891849517822,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "CH",
+          "CHE",
+          "756"
+        ],
+        "countryName": [
+          "Switzerland"
+        ],
+        "dns.ipv4": [
+          "ws://51.154.60.99:4848/"
+        ],
+        "host.as": [
+          "AS15796 Salt Mobile SA"
+        ],
+        "host.asn": [
+          "SALT-CH"
+        ],
+        "host.isp": [
+          "Salt Mobile SA"
+        ],
+        "nip11.version": [
+          "0.10.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516208,
+      "lastSeenAt": 1797516208,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 2,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "description": "A Nostr Relay running on Umbrel",
+        "limitation": {
+          "payment_required": false,
+          "restricted_writes": false
+        },
+        "name": "Umbrel Nostr Relay",
+        "software": "https://git.sr.ht/~gheartsfield/nostr-rs-relay",
+        "supported_nips": [
+          1,
+          2,
+          9,
+          11,
+          12,
+          15,
+          16,
+          20,
+          22,
+          33,
+          40
+        ],
+        "version": "0.10.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          9,
+          11,
+          12,
+          15,
+          16,
+          20,
+          22,
+          33,
+          40
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "9": 1,
+          "11": 1,
+          "12": 1,
+          "15": 1,
+          "16": 1,
+          "20": 1,
+          "22": 1,
+          "33": 1,
+          "40": 1
+        }
+      },
+      "observationCount": 2,
+      "relayUrl": "ws://51.154.60.99:4848",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 193,
+          "sampleSize": 2,
+          "support": 1,
+          "value": 250
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 323,
+          "sampleSize": 2,
+          "support": 1,
+          "value": 124
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 1,
+          "value": "https://git.sr.ht/~gheartsfield/nostr-rs-relay"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "u33dc0cpp",
+        "lat": 52.519991397857666,
+        "lon": 13.405015468597412,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "DE",
+          "DEU",
+          "276"
+        ],
+        "countryName": [
+          "Germany"
+        ],
+        "dns.ipv4": [
+          "ws://87.106.134.247:3355/"
+        ],
+        "host.as": [
+          "AS8560 IONOS SE"
+        ],
+        "host.asn": [
+          "IONOS-AS"
+        ],
+        "host.isp": [
+          "IONOS SE"
+        ],
+        "nip11.version": [
+          "v1.0.3"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515487,
+      "lastSeenAt": 1797515487,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "",
+        "description": "a relay for public messages",
+        "icon": "\nhttps://pfp.nostr.build/e1c313be9a28dd4e206de2fe5772f0e49c0f1a097b325ecc88568dcae112ebe2.png",
+        "name": "AverageJoe's outbox relay",
+        "pubkey": "a39d19ec238af1b14b8cf36185a933b141f994e2ff7a1323a4cbb65f3d88f61e",
+        "software": "https://github.com/bitvora/haven",
+        "supported_nips": [
+          1,
+          11,
+          42,
+          70,
+          86,
+          9,
+          45
+        ],
+        "version": "v1.0.3"
+      },
+      "nips": {
+        "list": [
+          1,
+          9,
+          11,
+          42,
+          45,
+          70,
+          86
+        ],
+        "support": {
+          "1": 1,
+          "9": 1,
+          "11": 1,
+          "42": 1,
+          "45": 1,
+          "70": 1,
+          "86": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "ws://87.106.134.247:3355",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 228
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 114
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "https://github.com/bitvora/haven"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "u0xxkthxn",
+        "lat": 49.11560297012329,
+        "lon": 10.751087665557861,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "DE",
+          "DEU",
+          "276"
+        ],
+        "countryName": [
+          "Germany"
+        ],
+        "dns.ipv4": [
+          "ws://89.167.52.249:7000/"
+        ],
+        "host.as": [
+          "AS24940 Hetzner Online GmbH"
+        ],
+        "host.asn": [
+          "HETZNER-AS"
+        ],
+        "host.isp": [
+          "Hetzner Online GmbH"
+        ],
+        "nip11.version": [
+          "0.9.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515919,
+      "lastSeenAt": 1797515919,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 3,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "cocoa007@cocoa007.github.io",
+        "description": "Private Nostr relay for cocoa007 (FastPool CEO)",
+        "id": "wss://relay.cocoa007.com",
+        "limitation": {
+          "payment_required": false,
+          "restricted_writes": true
+        },
+        "name": "cocoa007-relay",
+        "pubkey": "c9e30a01be5de6144dd5199a7b5798357c552d438c6091edcf9a15e4475dde6b",
+        "software": "https://git.sr.ht/~gheartsfield/nostr-rs-relay",
+        "supported_nips": [
+          1,
+          2,
+          9,
+          11,
+          12,
+          15,
+          16,
+          20,
+          22,
+          33,
+          40
+        ],
+        "version": "0.9.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          9,
+          11,
+          12,
+          15,
+          16,
+          20,
+          22,
+          33,
+          40
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "9": 1,
+          "11": 1,
+          "12": 1,
+          "15": 1,
+          "16": 1,
+          "20": 1,
+          "22": 1,
+          "33": 1,
+          "40": 1
+        }
+      },
+      "observationCount": 3,
+      "relayUrl": "ws://89.167.52.249:7000",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 3,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 3,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 3,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 11,
+          "sampleSize": 2,
+          "support": 0.6666666666666666,
+          "value": 421
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 12,
+          "sampleSize": 2,
+          "support": 0.6666666666666666,
+          "value": 459
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 3,
+          "support": 1,
+          "value": "https://git.sr.ht/~gheartsfield/nostr-rs-relay"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "9vk1mfkz6",
+        "lat": 29.764602184295654,
+        "lon": -95.36568403244019,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "216.230.225.42",
+          "216.230.225.43"
+        ],
+        "host.as": [
+          "AS40156 The Optimal Link Corporation"
+        ],
+        "host.asn": [
+          "THEOPT-HOU"
+        ],
+        "host.isp": [
+          "The Optimal Link Corporation"
+        ],
+        "nip11.version": [
+          "1.1.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515899,
+      "lastSeenAt": 1797515899,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "admin@overpay.com",
+        "description": "Public Nostr relay operated by overpay.com",
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 131072,
+          "max_subscriptions": 200
+        },
+        "name": "overpay.com Nostr relay",
+        "negentropy": 1,
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "supported_nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70,
+          77
+        ],
+        "version": "1.1.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70,
+          77
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "4": 1,
+          "9": 1,
+          "11": 1,
+          "28": 1,
+          "40": 1,
+          "45": 1,
+          "70": 1,
+          "77": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "ws://nostr.overpay.com",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 540
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 264
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "git+https://github.com/hoytech/strfry.git"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "labels": {
+        "nip11.version": [
+          "0.9.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515732,
+      "lastSeenAt": 1797515732,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "tor"
+      },
+      "nip11": {
+        "id": "ws://nyd52ox2pctfk52nhpaiu24pyuvgua2yt2ljbaafgccvzo2wz5x2ywyd.onion",
+        "limitation": {
+          "payment_required": false,
+          "restricted_writes": true
+        },
+        "name": "Unnamed nostr-rs-relay",
+        "software": "https://git.sr.ht/~gheartsfield/nostr-rs-relay",
+        "supported_nips": [
+          1,
+          2,
+          9,
+          11,
+          12,
+          15,
+          16,
+          20,
+          22,
+          33,
+          40
+        ],
+        "version": "0.9.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          9,
+          11,
+          12,
+          15,
+          16,
+          20,
+          22,
+          33,
+          40
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "9": 1,
+          "11": 1,
+          "12": 1,
+          "15": 1,
+          "16": 1,
+          "20": 1,
+          "22": 1,
+          "33": 1,
+          "40": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "ws://nyd52ox2pctfk52nhpaiu24pyuvgua2yt2ljbaafgccvzo2wz5x2ywyd.onion",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 3757
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 555
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "https://git.sr.ht/~gheartsfield/nostr-rs-relay"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "gc7x3trmj",
+        "lat": 53.33538293838501,
+        "lon": -6.252014636993408,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "IE",
+          "IRL",
+          "372"
+        ],
+        "countryName": [
+          "Ireland"
+        ],
+        "dns.ipv4": [
+          "185.18.221.135"
+        ],
+        "host.as": [
+          "AS214973 Apex Strata Ltd"
+        ],
+        "host.asn": [
+          "axst-io"
+        ],
+        "host.isp": [
+          "Apex Strata Ltd"
+        ],
+        "nip11.version": [
+          "0.2.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516490,
+      "lastSeenAt": 1797516490,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 4,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "description": "High-performance in-memory Nostr relay",
+        "limitation": {
+          "idle_timeout": 10,
+          "max_limit": 5000,
+          "max_message_length": 524288,
+          "max_subscriptions": 300
+        },
+        "name": "memlay",
+        "software": "https://github.com/v0l/memlay",
+        "supported_nips": [
+          1,
+          9,
+          11
+        ],
+        "version": "0.2.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          9,
+          11
+        ],
+        "support": {
+          "1": 1,
+          "9": 1,
+          "11": 1
+        }
+      },
+      "observationCount": 4,
+      "relayUrl": "ws://relay.snort.social",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 4,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 4,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 4,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 146,
+          "sampleSize": 4,
+          "support": 1,
+          "value": 218
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 52,
+          "sampleSize": 4,
+          "support": 1,
+          "value": 107
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 4,
+          "support": 1,
+          "value": "https://github.com/v0l/memlay"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "9yuwrvfh3",
+        "lat": 39.099719524383545,
+        "lon": -94.57848787307739,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "34.149.248.124"
+        ],
+        "host.as": [
+          "AS396982 Google LLC"
+        ],
+        "host.asn": [
+          "GOOGLE-CLOUD-PLATFORM"
+        ],
+        "host.isp": [
+          "Google LLC"
+        ],
+        "nip11.version": [
+          "1279b52"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515978,
+      "lastSeenAt": 1797515978,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "description": "private nostr relay",
+        "limitation": {
+          "default_limit": 100,
+          "max_content_length": 8196,
+          "max_event_tags": 10,
+          "max_limit": 100,
+          "max_message_length": 65536,
+          "max_subid_length": 64,
+          "max_subscriptions": 10,
+          "restricted_writes": true
+        },
+        "name": "Private 1",
+        "supported_nips": [
+          1,
+          2,
+          9,
+          11
+        ],
+        "version": "1279b52"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          9,
+          11
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "9": 1,
+          "11": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://1.dreamcloud.darkbytelabs.com/nostr",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 38
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 128
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "ud9wr3uys",
+        "lat": 60.17188310623169,
+        "lon": 24.93469476699829,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "FI",
+          "FIN",
+          "246"
+        ],
+        "countryName": [
+          "Finland"
+        ],
+        "dns.ipv4": [
+          "157.180.102.242"
+        ],
+        "host.as": [
+          "AS24940 Hetzner Online GmbH"
+        ],
+        "host.asn": [
+          "HETZNER-AS"
+        ],
+        "host.isp": [
+          "Hetzner Online GmbH"
+        ],
+        "nip11.version": [
+          "1.0.4"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516522,
+      "lastSeenAt": 1797516522,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 2,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "description": "Make twitter short again",
+        "icon": "https://24242.io/037584886e7e3c653ab7a29f6891bc57937dac5ff03cad0025220e3710694aa0.png",
+        "limitation": {
+          "max_limit": 5000,
+          "max_message_length": 131072,
+          "max_subscriptions": 50
+        },
+        "name": "140.f7z.io",
+        "negentropy": 1,
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "supported_nips": 1,
+        "version": "1.0.4"
+      },
+      "nips": {
+        "list": [
+          1
+        ],
+        "support": {
+          "1": 1
+        }
+      },
+      "observationCount": 2,
+      "relayUrl": "wss://140.f7z.io",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 667,
+          "sampleSize": 2,
+          "support": 1,
+          "value": 176
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 169,
+          "sampleSize": 2,
+          "support": 1,
+          "value": 30
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 1,
+          "value": "git+https://github.com/hoytech/strfry.git"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "u0yjjee20",
+        "lat": 50.11690378189087,
+        "lon": 8.6836838722229,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "DE",
+          "DEU",
+          "276"
+        ],
+        "countryName": [
+          "Germany"
+        ],
+        "dns.ipv4": [
+          "165.227.246.189"
+        ],
+        "host.as": [
+          "AS14061 DigitalOcean, LLC"
+        ],
+        "host.asn": [
+          "DIGITALOCEAN-ASN"
+        ],
+        "host.isp": [
+          "DigitalOcean, LLC"
+        ],
+        "nip11.version": [
+          "1.1.3"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516529,
+      "lastSeenAt": 1797516529,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 3,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "description": "PeepsWire operator Nostr relay",
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 262144,
+          "max_subscriptions": 200
+        },
+        "name": "peepswire-operator",
+        "negentropy": 1,
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "supported_nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70,
+          77
+        ],
+        "version": "1.1.3"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70,
+          77
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "4": 1,
+          "9": 1,
+          "11": 1,
+          "28": 1,
+          "40": 1,
+          "45": 1,
+          "70": 1,
+          "77": 1
+        }
+      },
+      "observationCount": 3,
+      "relayUrl": "wss://165-227-246-189.sslip.io",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 3,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 3,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 3,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 137,
+          "sampleSize": 3,
+          "support": 1,
+          "value": 725
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 29,
+          "sampleSize": 3,
+          "support": 1,
+          "value": 135
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 3,
+          "support": 1,
+          "value": "git+https://github.com/hoytech/strfry.git"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "dr5r8ptq9",
+        "lat": 40.735695362091064,
+        "lon": -74.17241334915161,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "172.67.185.197",
+          "104.21.0.108"
+        ],
+        "host.as": [
+          "AS13335 Cloudflare, Inc."
+        ],
+        "host.asn": [
+          "CLOUDFLARENET"
+        ],
+        "host.isp": [
+          "Cloudflare, Inc."
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516204,
+      "lastSeenAt": 1797516204,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 4,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {},
+      "observationCount": 4,
+      "relayUrl": "wss://9yo.punipoka.pink",
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 201,
+          "sampleSize": 3,
+          "support": 0.75,
+          "value": 587
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "udtt18nc8",
+        "lat": 59.94168519973755,
+        "lon": 30.309584140777588,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "RU",
+          "RUS",
+          "643"
+        ],
+        "countryName": [
+          "Russian Federation"
+        ],
+        "dns.ipv4": [
+          "91.210.169.236"
+        ],
+        "host.as": [
+          "AS9123 JSC \"TIMEWEB\""
+        ],
+        "host.asn": [
+          "TimeWeb-AS"
+        ],
+        "host.isp": [
+          "JSC \"TIMEWEB\""
+        ],
+        "nip11.version": [
+          "1.1.2-148-g4cd3cf6"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516742,
+      "lastSeenAt": 1797516742,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "adm@po.adre.su",
+        "description": "Русский Nostr-релей.",
+        "icon": "https://adre.su/icon-192.png",
+        "limitation": {
+          "max_limit": 300,
+          "max_message_length": 131072,
+          "max_subscriptions": 24
+        },
+        "name": "adre.su",
+        "negentropy": 1,
+        "privacy_policy": "https://adre.su/policy.md",
+        "pubkey": "cac0e43235806da094f0787a5b04e29ad04cb1a3c7ea5cf61edc1c338734082b",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "supported_nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          59,
+          70
+        ],
+        "terms_of_service": "https://adre.su/tos.md",
+        "version": "1.1.2-148-g4cd3cf6"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          59,
+          70
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "4": 1,
+          "9": 1,
+          "11": 1,
+          "28": 1,
+          "40": 1,
+          "45": 1,
+          "59": 1,
+          "70": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://adre.su",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 577
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 141
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "git+https://github.com/hoytech/strfry.git"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "9qqjgby6f",
+        "lat": 36.171605587005615,
+        "lon": -115.13901472091675,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "162.222.206.108"
+        ],
+        "host.as": [
+          "AS8560 IONOS SE"
+        ],
+        "host.asn": [
+          "IONOS-AS"
+        ],
+        "host.isp": [
+          "IONOS SE"
+        ],
+        "nip11.version": [
+          "2.5.2"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516002,
+      "lastSeenAt": 1797516002,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "banner": "https://ae3t4h2.oops.wtf/banner.jpg",
+        "description": "Nostr relay",
+        "icon": "https://ae3t4h2.oops.wtf/icon.png",
+        "limitation": {
+          "auth_required": false,
+          "created_at_upper_limit": 900,
+          "default_limit": 100,
+          "max_filter_values": 20000,
+          "max_filters": 100,
+          "max_limit": 1000,
+          "max_message_length": 4000000,
+          "max_subid_length": 100,
+          "max_subscriptions": 20,
+          "min_pow_difficulty": 0,
+          "payment_required": false
+        },
+        "name": "Relay",
+        "pubkey": "56e2613abec15c3f9b07ceaaa301eaa6a0af5500546a1715b83be86a20245741",
+        "self": "59361463dd63ca74fad6d2bcadd9607106e22b6334a2b029a04f278210286dc0",
+        "software": "https://gitworkshop.dev/soapbox.pub/ditto-relay",
+        "supported_nips": [
+          1,
+          9,
+          11,
+          40,
+          42,
+          45,
+          50,
+          62,
+          70,
+          77
+        ],
+        "version": "2.5.2"
+      },
+      "nips": {
+        "list": [
+          1,
+          9,
+          11,
+          40,
+          42,
+          45,
+          50,
+          62,
+          70,
+          77
+        ],
+        "support": {
+          "1": 1,
+          "9": 1,
+          "11": 1,
+          "40": 1,
+          "42": 1,
+          "45": 1,
+          "50": 1,
+          "62": 1,
+          "70": 1,
+          "77": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://ae3t4h2.oops.wtf",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 663
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 103
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "https://gitworkshop.dev/soapbox.pub/ditto-relay"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "u33dc0cpp",
+        "lat": 52.519991397857666,
+        "lon": 13.405015468597412,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "DE",
+          "DEU",
+          "276"
+        ],
+        "countryName": [
+          "Germany"
+        ],
+        "dns.ipv4": [
+          "87.106.216.189"
+        ],
+        "host.as": [
+          "AS8560 IONOS SE"
+        ],
+        "host.asn": [
+          "IONOS-AS"
+        ],
+        "host.isp": [
+          "IONOS SE"
+        ],
+        "nip11.version": [
+          "0.1.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515759,
+      "lastSeenAt": 1797515759,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "https://aegis.relayted.de",
+        "description": "Relayted Premium Relay und Blossom Server",
+        "icon": "https://relayted.de/icon.png",
+        "name": "Relayted.de Premium Relay",
+        "pubkey": "e46307904f32f8a05b468e4ce54121f0bc30aaa6b2927590fb5c430ca62fb6d2",
+        "software": "https://github.com/bitvora/sw2",
+        "supported_nips": [
+          1,
+          11,
+          42,
+          70,
+          86,
+          9
+        ],
+        "version": "0.1.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          9,
+          11,
+          42,
+          70,
+          86
+        ],
+        "support": {
+          "1": 1,
+          "9": 1,
+          "11": 1,
+          "42": 1,
+          "70": 1,
+          "86": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://aegis.relayted.de",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 78
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 15
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "https://github.com/bitvora/sw2"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "ud9wr3uys",
+        "lat": 60.17188310623169,
+        "lon": 24.93469476699829,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "FI",
+          "FIN",
+          "246"
+        ],
+        "countryName": [
+          "Finland"
+        ],
+        "dns.ipv4": [
+          "37.27.135.135"
+        ],
+        "host.as": [
+          "AS24940 Hetzner Online GmbH"
+        ],
+        "host.asn": [
+          "HETZNER-AS"
+        ],
+        "host.isp": [
+          "Hetzner Online GmbH"
+        ],
+        "nip11.version": [
+          "2.0 γ5"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516125,
+      "lastSeenAt": 1797516125,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "canonical_url": "wss://aggr.nostr.land",
+        "description": "✨ the leading nostr aggregator\n🌐 connected to fi-transitory-01",
+        "icon": "https://i.nostr.build/j6xguiCQRrdk6MsL.jpg",
+        "limitation": {
+          "auth_required": false,
+          "max_event_tags": 2000,
+          "max_message_length": 65535,
+          "max_subscriptions": 200,
+          "payment_required": true
+        },
+        "name": "✨ nostr.land aggregator",
+        "payments_url": "https://nostr.land",
+        "pubkey": "52b4a076bcbbbdc3a1aefa3735816cf74993b1b8db202b01c883c58be7fad8bd",
+        "software": "NFDB",
+        "supported_nips": [],
+        "terms_of_service": "https://nostr.land/terms",
+        "version": "2.0 γ5"
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://aggr.nostr.land",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": true
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 299
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "NFDB"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "gcquectk0",
+        "lat": 52.83121347427368,
+        "lon": -1.5857863426208496,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "GB",
+          "GBR",
+          "826"
+        ],
+        "countryName": [
+          "United Kingdom of Great Britain and Northern Ireland"
+        ],
+        "dns.ipv4": [
+          "195.224.109.6"
+        ],
+        "host.as": [
+          "AS5413 Wavenet Limited"
+        ],
+        "host.asn": [
+          "Wavenet-AS5413"
+        ],
+        "host.isp": [
+          "Wavenet Limited"
+        ],
+        "nip11.version": [
+          "0.4.9"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515923,
+      "lastSeenAt": 1797515923,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 2,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "whisper@btchushbox.com",
+        "description": "Encrypted NIP-17 DM inbox for the BuzzAgents. Gift-wraps only; the relay stores ciphertext it cannot read.",
+        "limitation": {
+          "max_event_tags": 2000,
+          "max_event_time_newer_than_now": 900,
+          "max_event_time_older_than_now": 200000,
+          "max_filters": 10,
+          "max_limit": 500,
+          "max_message_length": 131072,
+          "max_subid_length": 100,
+          "max_subscriptions": 20,
+          "min_prefix": 10
+        },
+        "name": "BTCHushBox Agents DM",
+        "pubkey": null,
+        "software": "https://github.com/rnostr/rnostr",
+        "supported_nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          12,
+          15,
+          16,
+          20,
+          22,
+          25,
+          26,
+          28,
+          33,
+          40,
+          70
+        ],
+        "version": "0.4.9"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          12,
+          15,
+          16,
+          20,
+          22,
+          25,
+          26,
+          28,
+          33,
+          40,
+          70
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "4": 1,
+          "9": 1,
+          "11": 1,
+          "12": 1,
+          "15": 1,
+          "16": 1,
+          "20": 1,
+          "22": 1,
+          "25": 1,
+          "26": 1,
+          "28": 1,
+          "33": 1,
+          "40": 1,
+          "70": 1
+        }
+      },
+      "observationCount": 2,
+      "relayUrl": "wss://all.btchushbox.com/dm",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 1155,
+          "sampleSize": 2,
+          "support": 1,
+          "value": 239
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 179,
+          "sampleSize": 2,
+          "support": 1,
+          "value": 37
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 1,
+          "value": "https://github.com/rnostr/rnostr"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "dp3qvwexw",
+        "lat": 42.00478792190552,
+        "lon": -87.99540281295776,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "45.76.22.217"
+        ],
+        "host.as": [
+          "AS20473 The Constant Company, LLC"
+        ],
+        "host.asn": [
+          "AS-VULTR"
+        ],
+        "host.isp": [
+          "The Constant Company"
+        ],
+        "nip11.version": [
+          "n/a"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515581,
+      "lastSeenAt": 1797515581,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "description": "personal relay for anon.computer members",
+        "limitation": {
+          "auth_required": false,
+          "created_at_lower_limit": 0,
+          "created_at_upper_limit": 0,
+          "payment_required": false,
+          "restricted_writes": true
+        },
+        "name": "anon.computer",
+        "pubkey": "727b05b5b744353dcfbc19b620ec3b5a35f2904d0f16aeb53652bd25225168a9",
+        "software": "https://pkg.go.dev/fiatjaf.com/nostr/khatru",
+        "supported_nips": [
+          1,
+          11,
+          42,
+          70,
+          86,
+          3,
+          5,
+          40,
+          9,
+          45
+        ],
+        "version": "n/a"
+      },
+      "nips": {
+        "list": [
+          1,
+          3,
+          5,
+          9,
+          11,
+          40,
+          42,
+          45,
+          70,
+          86
+        ],
+        "support": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "9": 1,
+          "11": 1,
+          "40": 1,
+          "42": 1,
+          "45": 1,
+          "70": 1,
+          "86": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://anon.computer",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 1455
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 524
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "https://pkg.go.dev/fiatjaf.com/nostr/khatru"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "dp3wmbs5c",
+        "lat": 41.88329458236694,
+        "lon": -87.63238191604614,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "153.52.255.113"
+        ],
+        "host.as": [
+          "AS400940 Railway"
+        ],
+        "host.asn": [
+          "RAILWAY"
+        ],
+        "host.isp": [
+          "Railway"
+        ],
+        "nip11.version": [
+          "0.2.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516283,
+      "lastSeenAt": 1797516283,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "description": "Triple-entry accounting event relay — read-only, never-delete retention with full version history",
+        "limitation": {
+          "auth_required": false,
+          "max_event_tags": 100,
+          "max_filters": 10,
+          "max_limit": 1000,
+          "max_message_length": 524288,
+          "max_subscriptions": 20,
+          "payment_required": false,
+          "restricted_writes": true
+        },
+        "name": "Tertia Relay",
+        "pubkey": "",
+        "software": "tertia-relay",
+        "supported_nips": [
+          1,
+          11,
+          33
+        ],
+        "version": "0.2.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          11,
+          33
+        ],
+        "support": {
+          "1": 1,
+          "11": 1,
+          "33": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://api.tertia.io/relay",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 1215
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 319
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "tertia-relay"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "9yzgg3x3q",
+        "lat": 38.63640546798706,
+        "lon": -90.19850492477417,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "154.38.160.61"
+        ],
+        "host.as": [
+          "AS40021 Contabo Inc."
+        ],
+        "host.asn": [
+          "CONTABO-40021"
+        ],
+        "host.isp": [
+          "Contabo Inc."
+        ],
+        "nip11.version": [
+          "strfry v315-3cff8c9"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516001,
+      "lastSeenAt": 1797516001,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "banner": "https://s.yimg.com/ny/api/res/1.2/E3PhNWZxd623fgrqeUKONw--/YXBwaWQ9aGlnaGxhbmRlcjt3PTI0MDA7aD0xNjAwO2NmPXdlYnA-/https://media.zenfs.com/en/pethelpful_915/f14a40cd459090402111f04f698a3039",
+        "description": "A friendly content discovery relay of 27 popular topics from 52,000+ allowed authors. Cats, dogs, food, gardens, travel, health, photography, science, and more...",
+        "fees": {
+          "admission": [
+            {
+              "amount": 300000,
+              "unit": "msats"
+            }
+          ]
+        },
+        "icon": "https://people.com/thmb/XHNhw_6LAz_L_clN9Ht2ohv88Uw=/4000x0/filters:no_upscale():max_bytes(150000):strip_icc():focal(802x0:804x2)/sammi-beach-chicken-7-1-3209e41d110e444e93def52a9cac2776.jpg",
+        "limitation": {
+          "auth_required": false,
+          "created_at_lower_limit": 94608000,
+          "created_at_upper_limit": 900,
+          "max_content_length": 262140,
+          "max_event_tags": 10000,
+          "max_filters": 1000,
+          "max_limit": 10000,
+          "max_message_length": 262200,
+          "max_subscriptions": 80,
+          "min_pow_difficulty": 0,
+          "payment_required": true
+        },
+        "name": "Aquatic Chicken Theory",
+        "payments_url": "https://aquaticchickentheory.nostr1.com",
+        "posting_policy": "https://aquaticchickentheory.nostr1.com#policy",
+        "pubkey": "c230edd34ca5c8318bf4592ac056cde37519d395c0904c37ea1c650b8ad4a712",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "supported_nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          12,
+          16,
+          20,
+          22,
+          28,
+          33,
+          40,
+          17,
+          86,
+          77
+        ],
+        "terms_of_service": "https://aquaticchickentheory.nostr1.com#policy",
+        "version": "strfry v315-3cff8c9"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          12,
+          16,
+          17,
+          20,
+          22,
+          28,
+          33,
+          40,
+          77,
+          86
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "4": 1,
+          "9": 1,
+          "11": 1,
+          "12": 1,
+          "16": 1,
+          "17": 1,
+          "20": 1,
+          "22": 1,
+          "28": 1,
+          "33": 1,
+          "40": 1,
+          "77": 1,
+          "86": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://aquaticchickentheory.nostr1.com",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": true
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 735
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 101
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "git+https://github.com/hoytech/strfry.git"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "dr5r8ptq9",
+        "lat": 40.735695362091064,
+        "lon": -74.17241334915161,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "104.21.16.1",
+          "104.21.32.1"
+        ],
+        "host.as": [
+          "AS13335 Cloudflare, Inc."
+        ],
+        "host.asn": [
+          "CLOUDFLARENET"
+        ],
+        "host.isp": [
+          "Cloudflare, Inc."
+        ],
+        "nip11.version": [
+          "master"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516421,
+      "lastSeenAt": 1797516421,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 7,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "admin@purplerelay.com",
+        "description": "PurpleRelay - A high-performance Nostr relay powered by strfry. This server also keeps the full archive.",
+        "icon": "https://www.purplerelay.com/logo.png",
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 131072,
+          "max_subscriptions": 200
+        },
+        "name": "PurpleRelay",
+        "negentropy": 1,
+        "privacy_policy": "https://www.purplerelay.com/privacy",
+        "pubkey": "3d99feac152027ede63326aa4f43d4ca88e4cd27296b96fe18c55d496a8f6340",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "supported_nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          42,
+          45,
+          59,
+          70,
+          77
+        ],
+        "terms_of_service": "https://www.purplerelay.com/terms",
+        "version": "master"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          42,
+          45,
+          59,
+          70,
+          77
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "4": 1,
+          "9": 1,
+          "11": 1,
+          "28": 1,
+          "40": 1,
+          "42": 1,
+          "45": 1,
+          "59": 1,
+          "70": 1,
+          "77": 1
+        }
+      },
+      "observationCount": 7,
+      "relayUrl": "wss://archive.purplerelay.com",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 7,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 7,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 7,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 367,
+          "sampleSize": 7,
+          "support": 1,
+          "value": 487
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 117,
+          "sampleSize": 7,
+          "support": 1,
+          "value": 124
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 7,
+          "support": 1,
+          "value": "git+https://github.com/hoytech/strfry.git"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "dqbyhexq4",
+        "lat": 39.04371500015259,
+        "lon": -77.48749494552612,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "13.219.66.43"
+        ],
+        "host.as": [
+          "AS14618 Amazon.com, Inc."
+        ],
+        "host.asn": [
+          "AMAZON-AES"
+        ],
+        "host.isp": [
+          "Amazon.com, Inc."
+        ],
+        "nip11.version": [
+          "0.8.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516503,
+      "lastSeenAt": 1797516503,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 7,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "banner": "https://armada.beyondcoast.xyz/_armada/banner.png",
+        "description": "The relay of a self-hosted Armada.",
+        "icon": "https://armada.beyondcoast.xyz/_armada/icon.png",
+        "limitation": {
+          "auth_required": false,
+          "created_at_upper_limit": 900,
+          "default_limit": 500,
+          "max_content_length": 1048576,
+          "max_event_tags": 2000,
+          "max_filters": 32,
+          "max_limit": 500,
+          "max_message_length": 2097152,
+          "max_subid_length": 64,
+          "max_subscriptions": 64,
+          "payment_required": false,
+          "restricted_writes": true
+        },
+        "name": "Armada",
+        "software": "armada-stack",
+        "supported_nips": [
+          1,
+          9,
+          11,
+          40,
+          62
+        ],
+        "version": "0.8.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          9,
+          11,
+          40,
+          62
+        ],
+        "support": {
+          "1": 1,
+          "9": 1,
+          "11": 1,
+          "40": 1,
+          "62": 1
+        }
+      },
+      "observationCount": 7,
+      "relayUrl": "wss://armada.beyondcoast.xyz",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 7,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 7,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 7,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 415,
+          "sampleSize": 7,
+          "support": 1,
+          "value": 501
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 106,
+          "sampleSize": 7,
+          "support": 1,
+          "value": 122
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 7,
+          "support": 1,
+          "value": "armada-stack"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "9q9k6jqv9",
+        "lat": 37.339375019073486,
+        "lon": -121.89496278762817,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "US",
+          "USA",
+          "840"
+        ],
+        "countryName": [
+          "United States of America"
+        ],
+        "dns.ipv4": [
+          "52.8.67.190",
+          "50.18.121.32"
+        ],
+        "host.as": [
+          "AS16509 Amazon.com, Inc."
+        ],
+        "host.asn": [
+          "AMAZON-02"
+        ],
+        "host.isp": [
+          "Amazon.com, Inc."
+        ],
+        "nip11.version": [
+          "1.1.3"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515933,
+      "lastSeenAt": 1797515933,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 2,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "https://layer3.news/",
+        "description": "Layer3.news generic relay",
+        "icon": "https://pub-238dbe5dbaad42f89540a272cca1ecac.r2.dev/512x512.png",
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 131072,
+          "max_subscriptions": 1000
+        },
+        "name": "Layer3.news Relay",
+        "negentropy": 1,
+        "pubkey": "admin@layer3.news",
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "supported_nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70,
+          77
+        ],
+        "version": "1.1.3"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          45,
+          70,
+          77
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "4": 1,
+          "9": 1,
+          "11": 1,
+          "28": 1,
+          "40": 1,
+          "45": 1,
+          "70": 1,
+          "77": 1
+        }
+      },
+      "observationCount": 2,
+      "relayUrl": "wss://articles.layer3.news",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 199,
+          "sampleSize": 2,
+          "support": 1,
+          "value": 1038
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 217,
+          "sampleSize": 2,
+          "support": 1,
+          "value": 248
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 2,
+          "support": 1,
+          "value": "git+https://github.com/hoytech/strfry.git"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "w283cgubk",
+        "lat": 3.1407809257507324,
+        "lon": 101.68518304824829,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "MY",
+          "MYS",
+          "458"
+        ],
+        "countryName": [
+          "Malaysia"
+        ],
+        "dns.ipv4": [
+          "187.53.136.73"
+        ],
+        "host.as": [
+          "AS47583 Hostinger Operations UAB"
+        ],
+        "host.asn": [
+          "AS-HOSTINGER"
+        ],
+        "host.isp": [
+          "Hostinger International Limited"
+        ],
+        "nip11.version": [
+          "0.1.0"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516012,
+      "lastSeenAt": 1797516012,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "contact": "https://vectorapp.io",
+        "description": "An Official Vector Relay based in Asia",
+        "icon": "https://asia.vectorapp.io/relay-icon.png",
+        "limitation": {
+          "auth_required": false,
+          "default_limit": 500,
+          "max_event_tags": 2000,
+          "max_limit": 5000,
+          "max_message_length": 131072,
+          "max_subscriptions": 200,
+          "restricted_writes": true
+        },
+        "name": "Vector Asia Relay",
+        "privacy_addresses": [
+          "ws://asiawyhvqt5cn3orhwogcxviob4pjkeipjpeznkf4neyyuisgzplllad.onion/nostr",
+          "ws://jsctxliao4jvgyqmojuvn52cnicbuum6nocb23i53b2zha2vfpca.b32.i2p/nostr"
+        ],
+        "pubkey": "d133ecb09963a7f7a705bf250324a226fcacbf51eba6f0b1b97df8c09338a4c8",
+        "software": "https://github.com/VectorPrivacy/magnitude-relay",
+        "supported_nips": [
+          1,
+          9,
+          11,
+          17,
+          24,
+          30,
+          38,
+          40,
+          45,
+          46,
+          58,
+          59,
+          62,
+          65,
+          70,
+          77,
+          78
+        ],
+        "version": "0.1.0"
+      },
+      "nips": {
+        "list": [
+          1,
+          9,
+          11,
+          17,
+          24,
+          30,
+          38,
+          40,
+          45,
+          46,
+          58,
+          59,
+          62,
+          65,
+          70,
+          77,
+          78
+        ],
+        "support": {
+          "1": 1,
+          "9": 1,
+          "11": 1,
+          "17": 1,
+          "24": 1,
+          "30": 1,
+          "38": 1,
+          "40": 1,
+          "45": 1,
+          "46": 1,
+          "58": 1,
+          "59": 1,
+          "62": 1,
+          "65": 1,
+          "70": 1,
+          "77": 1,
+          "78": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://asia.vectorapp.io/nostr",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 329
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 67
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "https://github.com/VectorPrivacy/magnitude-relay"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "ud9wr3uys",
+        "lat": 60.17188310623169,
+        "lon": 24.93469476699829,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "FI",
+          "FIN",
+          "246"
+        ],
+        "countryName": [
+          "Finland"
+        ],
+        "dns.ipv4": [
+          "37.27.135.135"
+        ],
+        "host.as": [
+          "AS24940 Hetzner Online GmbH"
+        ],
+        "host.asn": [
+          "HETZNER-AS"
+        ],
+        "host.isp": [
+          "Hetzner Online GmbH"
+        ],
+        "nip11.version": [
+          "2.0 γ5"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797515960,
+      "lastSeenAt": 1797515960,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "canonical_url": "wss://nostr.land",
+        "description": "✨ the leading Nostr relay powered by NFDB\n🌐 connected to fi-transitory-01",
+        "icon": "https://i.nostr.build/j6xguiCQRrdk6MsL.jpg",
+        "limitation": {
+          "auth_required": false,
+          "max_event_tags": 2000,
+          "max_message_length": 65535,
+          "max_subscriptions": 200,
+          "payment_required": true
+        },
+        "name": "✨ nostr.land",
+        "payments_url": "https://nostr.land",
+        "pubkey": "52b4a076bcbbbdc3a1aefa3735816cf74993b1b8db202b01c883c58be7fad8bd",
+        "software": "NFDB",
+        "supported_nips": [],
+        "terms_of_service": "https://nostr.land/terms",
+        "version": "2.0 γ5"
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://atlas.nostr.land",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": true
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 325
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 28
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "NFDB"
+        }
+      },
+      "updated_at": 0
+    },
+    {
+      "geo": {
+        "geohash": "r3gx29uuj",
+        "lat": -33.87151479721069,
+        "lon": 151.20060682296753,
+        "precision": 9,
+        "support": 1
+      },
+      "labels": {
+        "countryCode": [
+          "AU",
+          "AUS",
+          "036"
+        ],
+        "countryName": [
+          "Australia"
+        ],
+        "dns.ipv4": [
+          "43.245.48.174",
+          "43.245.48.235"
+        ],
+        "host.as": [
+          "AS36236 NetActuate, Inc"
+        ],
+        "host.asn": [
+          "NETACTUATE"
+        ],
+        "host.isp": [
+          "NetActuate, Inc"
+        ],
+        "nip11.version": [
+          "1.1.3"
+        ],
+        "nip66.draft": [
+          "draft7"
+        ]
+      },
+      "lastOpenAt": 1797516204,
+      "lastSeenAt": 1797516204,
+      "network": {
+        "lastUpdated": 0,
+        "sampleSize": 1,
+        "support": 1,
+        "value": "clearnet"
+      },
+      "nip11": {
+        "limitation": {
+          "max_limit": 500,
+          "max_message_length": 131072,
+          "max_subscriptions": 50
+        },
+        "name": "relay",
+        "negentropy": 1,
+        "software": "git+https://github.com/hoytech/strfry.git",
+        "supported_nips": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          42,
+          45,
+          70,
+          77
+        ],
+        "version": "1.1.3"
+      },
+      "nips": {
+        "list": [
+          1,
+          2,
+          4,
+          9,
+          11,
+          28,
+          40,
+          42,
+          45,
+          70,
+          77
+        ],
+        "support": {
+          "1": 1,
+          "2": 1,
+          "4": 1,
+          "9": 1,
+          "11": 1,
+          "28": 1,
+          "40": 1,
+          "42": 1,
+          "45": 1,
+          "70": 1,
+          "77": 1
+        }
+      },
+      "observationCount": 1,
+      "relayUrl": "wss://axion.tailaca19.ts.net:8443",
+      "requirements": {
+        "auth": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "payment": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        },
+        "pow": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 0,
+          "value": false
+        }
+      },
+      "rtt": {
+        "open": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 2587
+        },
+        "read": {
+          "lastUpdated": 0,
+          "mad": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": 431
+        }
+      },
+      "software": {
+        "family": {
+          "lastUpdated": 0,
+          "sampleSize": 1,
+          "support": 1,
+          "value": "git+https://github.com/hoytech/strfry.git"
+        }
+      },
+      "updated_at": 0
+    }
+  ],
+  "total": 729
+}

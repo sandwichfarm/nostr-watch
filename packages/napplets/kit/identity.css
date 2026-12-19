@@ -1,7 +1,7 @@
 /* Monitor identity (identity.ts): avatar + name in the pubkey's hue; the
    lightness follows the scheme, so a theme change needs no repaint. */
 .who { --who: hsl(var(--who-h, 140) 85% 66%); display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; vertical-align: middle; }
-:root[data-scheme='light'] .who, :root[data-scheme='light'] .who-icon { --who: hsl(var(--who-h, 140) 70% 32%); }
+:root[data-scheme='light'] .who, :root[data-scheme='light'] .who-icon { --who: hsl(var(--who-h, 140) 70% 25%); }
 .who-icon { --who: hsl(var(--who-h, 140) 85% 66%); }
 .who-av { width: 16px; height: 16px; border-radius: 3px; flex: none; display: block; object-fit: cover; }
 .who-icon { shape-rendering: crispEdges; }
@@ -9,6 +9,7 @@
 .who-icon .on { fill: var(--who); }
 .who-name { color: var(--who); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .who[data-named='false'] .who-name { opacity: .85; }
+:root[data-scheme='light'] .who[data-named='false'] .who-name { opacity: 1; } /* keep names at 4.5:1 on light surfaces */
 .who.lg { gap: 8px; }
 .who.lg .who-av { width: 40px; height: 40px; border-radius: 6px; }
 .who.lg .who-name { font-size: 15px; }

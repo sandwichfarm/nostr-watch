@@ -1,0 +1,24 @@
+# Local rstate (REST + CVM) for developing apps/web without the production service.
+#   NW_RSTATE_NSEC=<hex key for a throwaway server identity> docker compose -f apps/web/dev/rstate.compose.yml up --build
+# Everything binds to 127.0.0.1. Payments stay off (no CVM_PAYMENTS_ENABLED, no pricing file).
+# rstate refuses well-known production relays as its CVM transport, so a local relay is included.
+services:
+  relay:
+    image: ghcr.io/fiatjaf/nak:latest
+    command: ["serve", "--hostname", "0.0.0.0", "--port", "6969"]
+    ports: ["127.0.0.1:6969:6969"]
+  rstate:
+    build:
+      context: ../..
+      dockerfile: apps/rstate/Dockerfile
+    depends_on: [relay]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      REST_HOST: 0.0.0.0
+      REST_PORT: "3000"
+      NODE_ENV: development
+      CVM_SERVER_NSEC: ${NW_RSTATE_NSEC:?set NW_RSTATE_NSEC to a throwaway hex key}
+      CVM_RELAYS: ws://relay:6969
+      CVM_AUTH_ALLOW_ANY: "true"
+      CVM_ENCRYPTION_MODE: OPTIONAL
+      INGEST_RELAYS: ${NW_RSTATE_INGEST_RELAYS:-wss://relaypag.es,wss://monitorlizard.nostr1.com}

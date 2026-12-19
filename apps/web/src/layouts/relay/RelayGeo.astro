@@ -1,0 +1,143 @@
+---
+// relay · geo (mockups js/pages/relay-geo.js · note #22): where the relay is, how far each monitor is from it and
+// what that means for its RTT, then the monitor network. Both maps are the monitor-globe napplet, flat, (the approved
+// amendment): the location map in its `relay` look (this relay and the monitors that reported it, fitted, bare in
+// the mockup's .map panel), the network in its own compact slot. No location: the neutral collapsible.
+import GeoEmpty from '../../islands/relay/GeoEmpty.svelte'
+import { text } from '../../domain/format.ts'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { distanceRows, fmtN } from '../relay-view.ts'
+import type { SnapshotRelay } from '../../snapshot/schema.ts'
+
+const { relay: r } = Astro.props as { relay: SnapshotRelay }
+const snap = getSnapshot()
+const rows = distanceRows(r, snap)
+const facts: [string, string | null][] = [
+  ['country', r.country ? `${r.country}${r.cc ? ` (${r.cc})` : ''}` : null],
+  ['coordinates', r.geo ? `${r.geo[0].toFixed(3)}, ${r.geo[1].toFixed(3)}` : null],
+  ['geohash', null],
+  ['isp', r.isp],
+  ['as', r.asn],
+  ['network', r.network],
+  ['nip-11 countries', null],
+]
+---
+
+<div class="grid-2 pair section">
+  <section class="panel" data-reveal="card">
+    <div class="panel-head"><h2 class="px-label">location</h2></div>
+    <dl class="kv">
+      {
+        facts.map(([k, v]) => (
+          <>
+            <dt>{k}</dt>
+            <dd>
+              {v ? (
+                text(v, 160)
+              ) : k === 'nip-11 countries' ? (
+                <span class="faint" title="relay_countries is not shown here">
+                  not published
+                </span>
+              ) : (
+                <span class="faint">—</span>
+              )}
+            </dd>
+          </>
+        ))
+      }
+    </dl>
+  </section>
+  {
+    r.geo ? (
+      <section class="panel" data-reveal="card">
+        <div class="panel-head">
+          <h2 class="px-label">map</h2>
+          <span class="end">relay ■ in its colour · monitors that reported it ■</span>
+        </div>
+        <div class="geo-block">
+          <div class="map fit">
+            <div
+              data-slot-mount="relay-geo"
+              data-initial="flat"
+              data-label={`${r.host} and its monitors`}
+              data-chrome="off"
+              data-look="relay"
+              data-relay={r.url}
+              data-monitors={[...new Set(r.observations.map((o) => o.monitor))].join(',')}
+            />
+            <div class="legend">
+              <span class="state online">online</span>
+              <span class="state stale">stale</span>
+              <span class="state offline">offline</span>
+              <span class="live-text">■ monitor</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    ) : (
+      <div data-geo-island data-relay={r.url}>
+        <GeoEmpty points={[null]} noun="relays" />
+      </div>
+    )
+  }
+</div>
+
+{
+  rows.length > 0 && (
+    <section class="section">
+      <div class="section-head">
+        <h2 class="px-label">distance and latency</h2>
+        <span class="end muted">light floor: round trip at 2/3 c in fibre · overhead = open ÷ floor</span>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="distance per monitor">
+        <table class="dt">
+          <thead>
+            <tr>
+              {['monitor', 'distance', 'open', 'light floor', 'overhead'].map((c, i) => (
+                <th class={i ? 'num' : ''} scope="col">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((x) => (
+              <tr>
+                <td>
+                  <a href={x.href}>{text(x.name, 60)}</a>
+                </td>
+                <td class="num">{fmtN(x.km)} km</td>
+                <td class="num">{x.open ? `${fmtN(x.open)} ms` : '—'}</td>
+                <td class="num muted">{fmtN(x.floor)} ms</td>
+                <td class="num">{x.open ? `${(x.open / Math.max(1, x.floor)).toFixed(1)}×` : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+<section class="panel section" data-reveal="card">
+  <div class="panel-head">
+    <h2 class="px-label">monitor network</h2>
+    <span class="badge">napplet · nip-5d</span>
+  </div>
+  <div
+    data-slot-mount="relay-network"
+    data-initial="flat"
+    data-label="monitor map napplet"
+    data-chrome="off"
+    data-compact="on"
+  >
+    <div class="napplet-slot compact"></div>
+  </div>
+</section>
+
+<style is:global>
+  .relay-body .napplet-slot.compact {
+    height: 300px;
+    min-height: 0;
+  }
+</style>

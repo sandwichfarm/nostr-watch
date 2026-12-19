@@ -5,21 +5,25 @@ on:
     paths:
       - internal/publisher/**
       - internal/logger/**
+      - apps/relaymon/tests/unit/seeder.test.ts
       - apps/relaymon/src/**
       - apps/relaymon/tests/unit/deletion*.test.ts
       - apps/relaymon/tests/unit/remediation-startup.test.ts
       - apps/relaymon/tests/unit/check-transport*.test.ts
+      - apps/relaymon/tests/unit/publication-context.test.ts
       - apps/relaymon/deno.json
       - .github/workflows/relaymon-publisher.yml
   push:
-    branches: [next]
+    branches: [main]
     paths:
       - internal/publisher/**
       - internal/logger/**
+      - apps/relaymon/tests/unit/seeder.test.ts
       - apps/relaymon/src/**
       - apps/relaymon/tests/unit/deletion*.test.ts
       - apps/relaymon/tests/unit/remediation-startup.test.ts
       - apps/relaymon/tests/unit/check-transport*.test.ts
+      - apps/relaymon/tests/unit/publication-context.test.ts
       - apps/relaymon/deno.json
       - .github/workflows/relaymon-publisher.yml
 
@@ -42,6 +46,8 @@ jobs:
           deno-version: v2.9.8
       - name: Check Publisher types
         run: deno check --no-lock --unstable-sloppy-imports ../../internal/publisher/src/Publisher.ts
+      - name: Verify event and API discovery with local fixtures
+        run: deno test --no-lock --no-check --unstable-sloppy-imports -A --deny-net tests/unit/seeder.test.ts
       - name: Verify startup scheduling, ACK durability and connection cleanup
         run: >-
           deno test --no-lock --no-check --unstable-sloppy-imports -A
@@ -52,3 +58,5 @@ jobs:
         run: |
           deno cache --no-lock --unstable-sloppy-imports tests/unit/check-transport.test.ts tests/unit/check-transport-nocap.test.ts
           deno test --cached-only --no-lock --no-check --unstable-sloppy-imports -A --deny-net tests/unit/check-transport.test.ts tests/unit/check-transport-nocap.test.ts
+      - name: Verify signed reports and deltas with local publishers
+        run: deno test --no-lock --no-check --unstable-sloppy-imports -A --deny-net tests/unit/publication-context.test.ts

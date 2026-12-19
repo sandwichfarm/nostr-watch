@@ -1,0 +1,123 @@
+# motion/
+
+## Markup (the reveal API)
+
+- `data-reveal="crumb|title|rule|toolbar|head|row|card|board|chart|number"` sets a block's role.
+  `data-reveal-order="n"` overrides its group. In islands, use `use:reveal={{ role, order }}`.
+- `data-persist` marks shell chrome (header, nav, status bar). It's never animated; pair it with `transition:persist`.
+- Untagged visible blocks are auto-tagged, so nothing pops in (#20).
+- `<a data-nav-dir="lateral">` marks a sideways move, for tab sub-navs.
+- Import `motion/motion.css` once, globally. It holds the pre-enter rule.
+
+## Page transitions (ClientRouter)
+
+In the persistent shell island (once):
+
+```ts
+const r = installChoreoRouter({
+  mode: () => document.documentElement.dataset.motion as Mode,
+  concept: () => prefs().get('motion.transitions') as Concept,
+  loadG: () => loadGsap(),
+})
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('e2e'))
+  (window as any).__nwChoreo = { current: r.current, audit: (root: Element) => audit(root, r.current()!) }
+```
+
+How it works:
+
+- The exit starts while the next page is fetched (`before-preparation` loader).
+- The exit plays on an inert copy of the old `<main>` (`snapshot()`): it takes the live page's place at once, so the
+  live islands can unmount on `before-swap` without tearing content out of the leaving page. The copy survives the
+  swap as the ghost, and the native view-transition animation is skipped. The stylesheets only the leaving page had
+  stay until the ghost is gone, so the ghost never re-flows mid-exit: its `<link>`s are never taken out of `<head>`
+  (`pinLinks()` gives the incoming document a twin with the same href, which Astro's head swap takes for "already on
+  the page"; a link taken out and put back is fetched and parsed again, a frame or more unstyled), and its
+  `<style>`s, which Astro does drop, are put back first in `<head>` (`keepStyles()`; parsed at once). Island mounts and page scripts skip anything inside
+  `.choreo-ghost`.
+- From the swap until its enter is built, the new `<main>` is held hidden (`nw-pre-enter`; a lateral move holds only
+  the sliding body), so it never paints before its turn, also when the exit has already ended (a next page slower
+  than the exit). The hold is marked `nw-held`, so the hard load's 800 ms safety timer (prefs/head-script) never
+  lifts it when the first soft navigation comes that soon. Reduced motion holds it too: its short fade starts from
+  hidden, never from a painted page.
+- The enter starts at 50% of the exit (in real seconds: a reversed timeline reports a negative time scale), so the
+  two overlap.
+- A block that contains other blocks (a table frame and its rows) joins the group of its earliest child, so it never
+  holds them hidden and reveals them as one.
+- Focus moves to the new `<h1>`.
+- Reduced motion is a 140 ms fade; off is instant.
+- Keep `<ClientRouter />` with `transition:animate="none"` on `<main>`.
+
+## Speed (qol #15)
+
+`speed.ts`: the preference `motion.speed` (fastest 0.5×, faster 0.75×, normal 1×, slower 1.5×, slowest 2×, or
+custom: `motion.speedMs`, one block's arrival in ms, 500 = 1×, bounded 1–1500) is one duration multiplier.
+`installChoreoRouter({ speed })` reads it at each navigation, so a change applies without a reload.
+
+- Every timeline the router builds (enter, exit, lateral, a late island's sub-timeline through its parent) gets
+  the inverse as its GSAP time scale, so durations, staggers and overlaps scale together. A mirrored exit plays
+  at `TIME.exitScale × rate`; `exitSeconds` stays in real seconds.
+- The ghost's and the hold's hard caps (`TIME.ghostMax`) stretch with a slower setting, never shrink.
+- Not scaled: the reduced-motion fade, the interrupt fade and the live row flash (1 s, its own setting).
+  Reduced motion and "none" win.
+- The 1500 ms cap (not 3000): see the comment on `SPEED_MS`.
+
+## Loading graphic (qol #16)
+
+`loader/`: a full-screen, heavily muted backdrop for a navigation whose next page is late. It is the napplets'
+loader's sibling (packages/napplets/kit/loader.ts): a scene drawn from the theme and skin tokens, a still frame
+under reduced motion, deaf to the pointer, faded out and torn down when done.
+
+- Styles: `hairlines` (fibre routed through relay nodes drawn as the 3×3 mark, with pings riding it), `fluid` (a
+  domain-warped flow seen through the pixel grid, one canvas pixel per cell) and `minimal` (the mark alone, its
+  cells sweeping). The first two are three.js; `minimal` is plain DOM and the Web Animations API.
+- Preferences: `motion.loader` (on), `motion.loaderStyle`, `motion.loaderIntensity` (low/medium/high, all muted)
+  and `motion.loaderDelay` (0–1000 ms, default 200).
+- Lifecycle (`createLoaderGate`, passed to the router as `loader`): armed at the click; after the delay, if the
+  page hasn't arrived, the scene is fetched by dynamic import and mounted behind the leaving page (z-index 0, the
+  ghost is 1); once Astro's loader resolves it fades out over the enter, is put back after the swap (which replaces
+  `<body>`) and removed, the renderer disposed, its context lost and its rAF stopped. A page that arrives while the
+  scene is still downloading never mounts it; an interrupting navigation drops it at once. Off or "none": no
+  loader (the old page stays until the swap, so there is no gap to fill).
+- Lazy: `index.ts` and `config.ts` are tiny and three-free. The scene chunks (`loader-*.js`) and three.js
+  (`loader-gl.js`) are fetched only when a loader is actually shown; `scripts/budget.mjs` asserts they are on no
+  page's initial graph. A failed WebGL context falls back to `minimal`.
+
+## Live flash (#13)
+
+```ts
+const flasher = createFlasher({
+  mode: () => document.documentElement.dataset.motion as FlashMode,
+  enabled: () => prefs().get('motion.flash') !== 'off',
+})
+flasher.flash(rowEl, changedCellEls) // same frame, rAF-batched
+flasher.isFlashing(rowEl) // hold sort position while true
+```
+
+The row gets `animate-flash` and the changed cells `changed` for 1 s (`styles/components.css`). Every `.dt` cell,
+`.card`, `.ev` and `.flashable` paints the animated `--flash-bg` above its own background. Reduced motion holds the
+same colours still for the same second.
+
+`changedKeys(prev, next, keys)` applies the old trigger rule (flash only on a real change).
+
+## Tokens
+
+`EASE`, `TIME` (exitScale 1.8, overlap 0.45, enterAfterExit 0.5) and `PRIM` (role primitives). Only
+compositor properties animate (#19).
+
+## Late-mounting islands
+
+Islands that mount after the page's enter timeline was built (they fetch data first)
+call `flushSync()` and then `adoptLate(el)` from `motion/router` right after mounting.
+
+- Before the enter has started, it is rebuilt on the live DOM, island included.
+- A static stand-in that an island replaces with something else (the relays table, when the URL names cards, map,
+  globe or charts) holds the enter: `awaitIslands` (`[data-static-relays]`) keeps it from starting until the stand-in
+  is gone, at most `TIME.islandWait` (1.5 s), so the enter never runs on blocks that are about to be swapped out.
+- While it plays, the island's own blocks chain in with the page's concept, in the slot of the
+  static content they replaced: the island's blocks start at least as far along as the share of the
+  replaced content that was already showing, so what had arrived stays shown and the rest arrives on time.
+- With no enter running (or motion off) it's a no-op.
+
+`tests/e2e/page-transitions.spec.ts` checks every page type in and out (scrubbed exits and enters,
+no survivors, no pop-in, pop-out or flash, no re-flow of the leaving page, nothing un-shown, chained, not
+whole-page), plus island data that arrives mid-enter (a delayed `data.json`).

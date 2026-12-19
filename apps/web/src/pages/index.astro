@@ -1,0 +1,350 @@
+---
+import { monitorFill } from '../sources/monitors.ts'
+// Home (mockups home.html, js/pages/home.js): vitals, the monitors napplet beside top movers, the live strip, the
+// section entries and the relay presets. Everything renders from the build snapshot; the live strip takes new
+// NIP-66 reports at idle (layouts/home-live.ts) and the napplet mounts when visible (napplets/mount.ts).
+import AddButton from '../islands/personal/AddButton.svelte'
+import App from '../layouts/App.astro'
+import VitalsStrip from '../ui/VitalsStrip.svelte'
+import Sparkline from '../ui/Sparkline.svelte'
+import Glyph from '../ui/Glyph.astro'
+import { sectionGrid, type Section } from '../ui/glyphs.ts'
+import { getSnapshot } from '../data/snapshot.ts'
+import { config } from '../config/index.ts'
+import { datasetLd } from '../seo/meta.ts'
+import { relayPath } from '../domain/relay-path.ts'
+import { relayTint } from '../domain/pastel.ts'
+import { text } from '../domain/format.ts'
+import { fmtN } from '../domain/monitor-view.ts'
+import {
+  clock,
+  homeCounts,
+  historyNote,
+  moverText,
+  topMovers,
+  trendOf,
+  monitorNames,
+  offlineRelays,
+  recentReports,
+  scheduleCounts,
+} from '../domain/home-view.ts'
+import { RELAY_FILTERS } from '../table/presets.ts'
+const snap = getSnapshot()
+const n = snap.network
+const at = snap.meta.snapshotAt
+const description = `Live nostr relay monitoring: ${n.online} of ${n.relays} relays online, measured by ${n.monitors} NIP-66 monitors.`
+const inUse = new Set(config.monitors.defaults)
+const counts = homeCounts(snap, inUse)
+const sched = scheduleCounts(snap, at, inUse, config.nip66.freshnessMultiplier)
+const feed = recentReports(snap, 6)
+const offline = offlineRelays(snap, 4)
+const names = JSON.stringify(Object.fromEntries([...monitorNames(snap)].map(([k, v]) => [k, text(v, 60)])))
+const tint = (url: string) => {
+  const t = relayTint(url)
+  return `--rc-h: ${t.h}; --rc-j: ${t.j.toFixed(3)}`
+}
+const hrefOf = (url: string) => relayPath(url) ?? `/relays/_/?url=${encodeURIComponent(url)}`
+// history and trends are derived from NIP-66 history events per monitor cadence (snapshot/history.ts); where there
+// is none the tile keeps its place with a titled "—"
+const prov = snap.meta.provenance ?? {}
+const trendsFrom = historyNote(n.trends ? prov.trends : null)
+const moversFrom = historyNote(prov.history)
+const NO_DELTA = { text: '—', tone: 'muted' as const, title: `no 24 h series: ${trendsFrom}` }
+const NO_SPARK = `no 24 h series: ${trendsFrom}`
+const onlineTrend = trendOf(n.trends?.online, 'good', `24 h change in relays online, ${trendsFrom}`)
+const openTrend = trendOf(n.trends?.medianOpen, 'bad', `24 h change in median open rtt (ms), ${trendsFrom}`)
+const movers = topMovers(snap.relays, 16)
+const ENTRIES: [Section, string, string, string][] = [
+  ['relays', 'find a relay', '/relays/', `${fmtN(n.relays)} observed`],
+  ['monitors', 'monitors', '/monitors/', `${n.monitors} announced`],
+  ['operators', 'operators', '/operators/', `${fmtN(n.operators)} known`],
+  ['software', 'software', '/software/', `${n.software} families`],
+]
+---
+
+<App
+  title="nostr.watch"
+  {description}
+  path="/"
+  jsonld={datasetLd(config.site.url, 'nostr relay network', description, '/', snap.meta.snapshotAt)}
+>
+  <h1 class="sr-only">nostr.watch · relay network status</h1>
+  <VitalsStrip
+    items={[
+      {
+        label: 'online',
+        value: fmtN(n.online),
+        delta: onlineTrend?.delta ?? NO_DELTA,
+        ...(onlineTrend ? { spark: onlineTrend.spark } : { noSpark: NO_SPARK }),
+        live: true,
+      },
+      { label: 'stale', value: fmtN(n.stale), delta: NO_DELTA, noSpark: NO_SPARK },
+      { label: 'offline', value: fmtN(n.offline), delta: NO_DELTA, noSpark: NO_SPARK },
+      {
+        label: 'median open',
+        value: fmtN(n.medianOpen),
+        unit: 'ms',
+        ...(openTrend ? { spark: openTrend.spark } : { noSpark: NO_SPARK }),
+      },
+      { label: 'countries', value: fmtN(counts.countries) },
+      { label: 'monitors', value: fmtN(counts.nostrwatch), unit: `of ${counts.announced} announced` },
+    ]}
+  />
+  <div class="grid-2 pair section">
+    <div class="panel napplet-panel" data-reveal="2">
+      <div class="panel-head">
+        <h2 class="px-label">monitors</h2>
+        <span
+          class="badge"
+          title="a NIP-5D napplet, sandboxed in a Kehto shell; the same build loads in any NIP-5D shell"
+          >napplet · nip-5d</span
+        >
+        <span class="muted"
+          ><span class="ok-text">{sched.on} on schedule</span> · <span class="warn-text"
+            >{sched.behind} behind</span
+          >{
+            sched.overdue > 0 && (
+              <>
+                {' · '}
+                <span class="bad-text">{sched.overdue} overdue</span>
+              </>
+            )
+          }</span
+        >
+        <span class="end row">
+          <a href="/monitors/">all →</a>
+        </span>
+      </div>
+      <div
+        class="napplet-host"
+        data-slot-mount="home"
+        data-initial="globe"
+        data-mode="cycle"
+        data-label="monitors"
+        data-chrome="off"
+        data-fill="on"
+        data-relays-list="hide"
+      >
+        <noscript><p class="muted note">the monitors map is a napplet and needs javascript.</p></noscript>
+      </div>
+    </div>
+    <div class="panel fill" data-reveal="2">
+      <div class="panel-head">
+        <h2 class="px-label">top movers · 24h</h2>
+        <span class="end" title={moversFrom} data-provenance={prov.history?.source ?? 'none'}>open rtt</span>
+      </div>
+      <div class="movers">
+        {
+          movers.length ? (
+            movers.map((m) => {
+              const t = moverText(m.delta)
+              return (
+                <div class="mover-line">
+                  <>
+                    <a class="mover" href={hrefOf(m.url)}>
+                      <span class={t.tone === 'ok' ? 'ok-text' : 'bad-text'}>{m.delta < 0 ? '↑' : '↓'}</span>
+                      <span class="ellipsis grow rc" style={tint(m.url)}>
+                        {text(m.host, 200)}
+                      </span>
+                      <Sparkline values={m.spark} width={80} height={16} />
+                      <span class={`num mv-num ${t.tone === 'ok' ? 'ok-text' : 'bad-text'}`}>{t.text}</span>
+                    </a>
+                    <AddButton url={m.url} />
+                  </>
+                </div>
+              )
+            })
+          ) : (
+            <div class="mover none">
+              <span class="faint">—</span>
+              <span class="muted ellipsis grow">{moversFrom}</span>
+            </div>
+          )
+        }
+        {
+          offline.map((r) => (
+            <div class="mover-line">
+              <>
+                <a class="mover" href={hrefOf(r.url)}>
+                  <span class="bad-text">↓</span>
+                  <span class="ellipsis grow">{text(r.host, 200)}</span>
+                  <span class="state offline">offline</span>
+                  <span class="num muted mv-num">{r.ago}</span>
+                </a>
+                <AddButton url={r.url} />
+              </>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+  <section
+    class="panel flush section"
+    data-reveal="2"
+    data-home-live
+    data-live={config.sources.nip66.relays.join(',')}
+    data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
+    data-names={names}
+  >
+    <div class="panel-head">
+      <h2 class="px-label"><span class="live-text">● </span>live</h2>
+      <span class="muted">reports as monitors publish them</span>
+      <span class="end"
+        ><button type="button" class="btn ghost sm" aria-pressed="false" data-live-pause>pause</button></span
+      >
+    </div>
+    <div class="livefeed" aria-live="off">
+      {
+        feed.map((e) => (
+          <div class="ev" data-reveal="2" data-url={e.url} data-at={e.at}>
+            <span class="muted num">{clock(e.at)}</span>
+            <a class="ellipsis rc host" href={hrefOf(e.url)} style={tint(e.url)}>
+              {text(e.host, 200)}
+            </a>
+            <span class={`state ${e.state}`}>{e.state}</span>
+            <span class="num">{e.open != null ? `${fmtN(e.open)} ms` : '—'}</span>
+            <span class="muted ellipsis hide-sm">
+              {e.seenBy.length ? `seen by ${e.seenBy.join(', ')}` : ''}
+            </span>
+            <AddButton url={e.url} />
+          </div>
+        ))
+      }
+    </div>
+  </section>
+  <section class="section">
+    <div class="entries">
+      {
+        ENTRIES.map(([k, label, href, sub]) => (
+          <a class="entry" href={href} data-reveal="2">
+            <Glyph rows={sectionGrid(k)} scale={2} class={`sec-${k}`} />
+            <span>
+              <span class="px-h2 entry-title">{label}</span>
+              <span class="muted">{sub}</span>
+            </span>
+            <span class="spacer" />
+            <span class="muted">→</span>
+          </a>
+        ))
+      }
+    </div>
+    <div class="preset-block" data-reveal="2">
+      <span class="px-label">relay presets</span>
+      <div class="chips">
+        {
+          RELAY_FILTERS.map((p) => (
+            <a class="chip" href={`/relays/?preset=${p.id}`}>
+              {p.name}
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+  <script>
+    import { deferIslands } from '../layouts/idle.ts'
+    deferIslands('[data-slot-mount]', () => import('../napplets/mount.ts'), 'visible')
+    deferIslands(
+      '[data-home-live]',
+      () => import('../layouts/home-live.ts').then((m) => m.installHomeLive()),
+      'idle',
+    )
+  </script>
+</App>
+
+<style is:global>
+  /* mockups pages.css › home and the inline styles of js/pages/home.js, for this page only. Only the .entry box
+     (border, radius, background) is wrapped in :where(), so the skin's block layer still draws it, as it follows
+     pages.css in the mockup; the rest must beat base.css' link colour, as pages.css does. */
+  .movers {
+    display: grid;
+  }
+  .mover-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border-bottom: 1px solid var(--rule);
+    gap: 8px;
+  }
+  .mover-line:last-child {
+    border-bottom: 0;
+  }
+  .mover {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    text-decoration: none;
+    color: var(--fg);
+    min-width: 0;
+  }
+  .mover .spark {
+    width: 80px;
+    height: 16px;
+    flex: none;
+  }
+  .mover .mv-num {
+    min-width: 60px;
+  }
+  @media (max-width: 559px) {
+    .mover .spark {
+      display: none;
+    }
+  }
+  .entries {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
+  @media (max-width: 1023px) {
+    .entries {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 559px) {
+    .entries {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .entry {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--card-pad);
+    text-decoration: none;
+    color: var(--fg);
+    min-width: 0;
+  }
+  :where(.entry) {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .entry:hover {
+    border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+  }
+  .entry:hover .glyph .h {
+    fill: var(--mark-live);
+    filter: var(--glow-filter);
+  }
+  .entry .entry-title {
+    display: block;
+  }
+  /* a report's numbers never wrap: a wide value (an open RTT over 999 ms in the 56 px phone column) would make its
+     row taller, and the rows are rewritten as reports arrive, so the strip below would move */
+  .livefeed .ev > .num {
+    white-space: nowrap;
+  }
+  /* the napplet fills its host (300 px, 240 px on phones), not the slot's own 320 px minimum; with no chrome row the
+     slot is the mockup's plain block around the frame */
+  :root .napplet-host .napplet-slot {
+    display: block;
+    min-height: 0;
+  }
+  :root .napplet-host .napplet-frame {
+    min-height: 0;
+  }
+</style>

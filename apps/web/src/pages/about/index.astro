@@ -1,0 +1,165 @@
+---
+// About (mockups about.html, js/pages/about.js): crumb, the prose intro beside the methodology, how monitoring
+// works (2× section glyphs and arrows), then the machine-readable access table with its copy buttons. Static
+// markup and page CSS only: the copy buttons use the shell's delegated `button[data-copy]` listener (layouts/copy.ts),
+// so this page adds no script of its own (scripts/budget.mjs › Prose).
+import App from '../../layouts/App.astro'
+import Glyph from '../../ui/Glyph.astro'
+import Icon from '../../ui/Icon.astro'
+import { sectionGrid, type Section } from '../../ui/glyphs.ts'
+import { config } from '../../config/index.ts'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { fmtN } from '../../domain/monitor-view.ts'
+
+const snap = getSnapshot()
+const { meta, network } = snap
+const cadence = config.site.snapshotCadence.replace(/^(\d+)h$/, '$1 hours').replace(/^(\d+)m$/, '$1 minutes')
+const dead = config.liveness.deadThreshold.replace(/^(\d+)d$/, '$1 days')
+const rest = config.sources.rest.base.replace(/^https?:\/\//, '')
+const cvm = config.sources.cvm.pubkey
+// a real relay page's twins: the mockup's nos.lol, else another well-known relay the snapshot has, else its first
+const hosts = new Set(snap.relays.map((r) => r.url.replace(/^wss?:\/\//, '').replace(/\/$/, '')))
+const host = ['nos.lol', 'relay.damus.io', 'relay.primal.net'].find((h) => hosts.has(h)) ?? [...hosts][0]
+const twin = host ? `/relays/wss/${host}/` : '/relays/'
+const FLOW: [Section, string][] = [
+  ['monitors', 'probe relays on a schedule'],
+  ['relays', 'nip-66 events: 10166 · 30166'],
+  ['software', 'nostr.watch reads, routes, fails over'],
+  ['relays', 'you: html · md · json'],
+]
+const ROWS: [string, string, string][] = [
+  ['every page has twins', `${twin}index.md`, 'markdown'],
+  ['', `${twin}data.json`, 'json'],
+  ['entry points', '/llms.txt', 'index for agents'],
+  ['', '/data.json', 'the network in one document'],
+  ['', '/relays/data.json', `${fmtN(network.relays)} relays`],
+  ['', '/monitors/data.json', `${fmtN(network.monitors)} monitors`],
+  ['live access', `GET ${rest}/…`, 'rest'],
+  ['', `cvm ${cvm.slice(0, 8)}…${cvm.slice(-4)}`, 'contextvm tools'],
+  ['', 'kinds 10166 · 30166', 'nip-66 on monitor relays'],
+]
+const fetched = meta.fetchedAt.slice(0, 16).replace('T', ' ')
+---
+
+<App
+  title="About"
+  description="About nostr.watch: open-source nostr relay monitoring, and how agents can read it."
+  path="/about/"
+>
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0"><span aria-current="page">about</span></nav>
+  <div class="page-head"><h1 class="px-h1" data-reveal="title">about</h1></div>
+  <div class="grid-2">
+    <div class="prose" data-reveal="2">
+      <p>
+        nostr.watch watches the nostr relay network. monitors around the world connect to every relay they
+        know on a schedule, measure how long it takes to open, read and write, read its NIP-11 document, and
+        publish what they saw as NIP-66 events. this site reads those events, plus the nostr.watch api and
+        cvm, and shows you the network as it is right now.
+      </p>
+      <p>
+        every page is static html built every {cadence}, then a live layer keeps it current in your browser.
+        if every live source fails, the page still works from the snapshot.
+      </p>
+    </div>
+    <div class="panel" data-reveal="2">
+      <div class="panel-head"><h2 class="px-label">methodology</h2></div>
+      <dl class="kv">
+        <dt>online</dt><dd>
+          a selected monitor's report is younger than that monitor's own frequency × {
+            config.nip66.freshnessMultiplier
+          } (nip-66; a preference)
+        </dd>
+        <dt>stale</dt><dd>no monitor is current, but one missed its window by less than one more</dd>
+        <dt>offline</dt><dd>not seen for longer</dd>
+        <dt>dead</dt><dd>offline for {dead}</dd>
+        <dt>rtt</dt><dd>median across the monitors you use</dd>
+        <dt>monitors</dt><dd>nostr.watch monitors by default (build parameter); yours if you choose</dd>
+      </dl>
+    </div>
+  </div>
+  <section class="section">
+    <div class="section-head"><h2 class="px-label" data-reveal="1">how monitoring works</h2></div>
+    <div class="flow flow-box" data-reveal="2">
+      {
+        FLOW.map(([k, t], i) => (
+          <Fragment>
+            {i > 0 && (
+              <span class="flow-arrow" aria-hidden="true">
+                →
+              </span>
+            )}
+            <div class="flow-step">
+              <Glyph rows={sectionGrid(k)} scale={2} class={`sec-${k}`} />
+              <span>{t}</span>
+            </div>
+          </Fragment>
+        ))
+      }
+    </div>
+  </section>
+  <section class="section" id="agents">
+    <div class="section-head"><h2 class="px-label" data-reveal="1">for agents &amp; developers</h2></div>
+    <div class="table-wrap" data-reveal="2">
+      <table class="dt" aria-label="machine-readable access">
+        <tbody>
+          {
+            ROWS.map(([a, b, c]) => (
+              <tr>
+                <td class="muted">{a}</td>
+                <td>
+                  <code>{b}</code>
+                </td>
+                <td>{c}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="row wrap about-actions" data-reveal="2">
+      <button type="button" class="btn" data-copy={`${config.site.url}/llms.txt`}
+        ><Icon name="copy" />copy llms.txt url</button
+      >
+      <button type="button" class="btn" data-copy={`curl ${config.sources.rest.base}/relays`}
+        ><Icon name="copy" />copy curl</button
+      >
+      <a class="btn ghost" href="/sources/">live source status</a>
+    </div>
+  </section>
+  <p class="muted section about-data">
+    this snapshot: {fmtN(meta.counts.events30166)} public nip-66 events from {meta.sources.relays.length} monitor
+    relays, fetched {fetched} utc.
+  </p>
+</App>
+
+<style is:global>
+  /* mockups pages.css › about flow, and the inline styles of js/pages/about.js. The boxes are in :where() so the
+     skin's block layer (skin.css › .flow-step) still draws them, as pages.css loads before it in the mockup. */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  :where(.flow-step) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .flow-arrow {
+    color: var(--faint);
+  }
+  .grid-2 > * {
+    min-width: 0;
+  }
+  .about-actions {
+    margin-top: 12px;
+  }
+  .about-data {
+    font-size: 12px;
+  }
+</style>

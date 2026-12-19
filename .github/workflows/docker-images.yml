@@ -6,7 +6,7 @@ name: Docker Images
 # Two paths, both publishing to Docker Hub (nostrwatch/<app>) AND GHCR
 # (ghcr.io/sandwichfarm/<app>):
 #
-#   dev     — on every push to the integration branch (`next`): rolling
+#   dev     — on every push to the default branch (`main`): rolling
 #             :dev and :dev-<sha> images for ALL matrix packages.
 #   tagged  — on a release tag `<package>@v<version>` (the format produced by
 #             the changesets release in publish-package.yml): :<version> for
@@ -19,7 +19,7 @@ name: Docker Images
 
 on:
   push:
-    branches: [next]
+    branches: [main]
     tags:
       - '*@v*'
       - '**@v*'

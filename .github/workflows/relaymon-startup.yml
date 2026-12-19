@@ -7,7 +7,7 @@ on:
       - apps/relaymon/tests/test_entrypoint.py
       - .github/workflows/relaymon-startup.yml
   push:
-    branches: [next]
+    branches: [main]
     paths:
       - apps/relaymon/.docker/scripts/entrypoint.sh
       - apps/relaymon/tests/test_entrypoint.py

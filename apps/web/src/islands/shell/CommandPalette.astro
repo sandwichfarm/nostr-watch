@@ -1,0 +1,16 @@
+---
+/* Static shell for the command palette; the island (wave 4) wires search and keyboard. */
+---
+
+<dialog class="palette" data-palette aria-label="command palette" transition:persist="palette">
+  <form method="dialog">
+    <input
+      type="search"
+      name="q"
+      placeholder="search relays, monitors, operators, software"
+      autocomplete="off"
+    />
+    <ul role="listbox" aria-label="results"></ul>
+    <button type="submit" class="btn ghost">close</button>
+  </form>
+</dialog>

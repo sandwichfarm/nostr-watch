@@ -1,0 +1,343 @@
+// Filter and column presets (#4, #5): built-ins plus user presets with save, rename, delete,
+// reorder, pin and export/import as a URL. Versioned local storage; every input is sanitized.
+import { emptyFilter, sanitizeNode, type FieldLike, type Group } from './query.ts'
+import { DEFAULT_COLUMNS } from './fields.ts'
+import { filterHash, setHash } from './preset-hash.ts'
+
+export type FilterPreset = { id: string; name: string; filter: Group; pinned: boolean; builtin?: boolean }
+/** A column set (the table's columns) or, with `view: 'cards'`, a card field set: the views keep separate sets,
+    because a card has fixed identity slots (identicon, host, state) and wants few fields, a table many columns. */
+export type ColumnPreset = { id: string; name: string; cols: string[]; builtin?: boolean; view?: 'cards' }
+export type SetView = 'table' | 'cards'
+const viewOf = (p: { view?: string }): SetView => (p.view === 'cards' ? 'cards' : 'table')
+/** A save or import that matched an existing preset: that preset, flagged, and nothing stored. */
+export type Saved<T> = T & { duplicate?: true }
+const hashOfSet = (p: ColumnPreset) => setHash(p.cols, viewOf(p))
+type Section = { filters: FilterPreset[]; columns: ColumnPreset[] }
+type Doc = Section & { v: 1 }
+/** Stored document: relays presets at the top level (the v1 layout), other tables under `tables[ns]`. */
+type RawDoc = { v: 1; filters?: unknown; columns?: unknown; tables?: Record<string, unknown> }
+export const PRESETS_KEY = 'nw.presets.v1'
+export const DEFAULT_NS = 'relays'
+const NS_RE = /^[a-z]{1,24}$/
+
+export const RELAY_FILTERS: FilterPreset[] = [
+  {
+    id: 'online',
+    name: 'online',
+    pinned: true,
+    builtin: true,
+    filter: { mode: 'and', items: [{ f: 'state', op: 'in', v: ['online'] }] },
+  },
+  { id: 'all', name: 'all', pinned: true, builtin: true, filter: emptyFilter() },
+  {
+    id: 'fast',
+    name: 'fast',
+    pinned: true,
+    builtin: true,
+    filter: {
+      mode: 'and',
+      items: [
+        { f: 'state', op: 'in', v: ['online'] },
+        { f: 'open', op: 'lt', v: 400 },
+      ],
+    },
+  },
+  {
+    id: 'community',
+    name: 'community · nip-29',
+    pinned: true,
+    builtin: true,
+    filter: { mode: 'and', items: [{ f: 'nips', op: 'all', v: [29] }] },
+  },
+  {
+    id: 'paid',
+    name: 'paid',
+    pinned: true,
+    builtin: true,
+    filter: { mode: 'and', items: [{ f: 'paid', op: 'is', v: true }] },
+  },
+  {
+    id: 'auth',
+    name: 'auth · nip-42',
+    pinned: true,
+    builtin: true,
+    filter: { mode: 'and', items: [{ f: 'nips', op: 'all', v: [42] }] },
+  },
+  {
+    id: 'search',
+    name: 'search · nip-50',
+    pinned: true,
+    builtin: true,
+    filter: { mode: 'and', items: [{ f: 'nips', op: 'all', v: [50] }] },
+  },
+]
+export const RELAY_COLUMNS: ColumnPreset[] = [
+  {
+    id: 'default',
+    name: 'default',
+    builtin: true,
+    cols: [...DEFAULT_COLUMNS],
+  },
+  {
+    id: 'latency',
+    name: 'latency',
+    builtin: true,
+    cols: ['host', 'state', 'open', 'read', 'cc', 'seen', 'last'],
+  },
+  { id: 'who', name: 'who runs it', builtin: true, cols: ['host', 'operator', 'software', 'cc', 'access'] },
+  // card field sets (the cards' identity slots, host and state, are always there)
+  {
+    id: 'cards-default',
+    name: 'default',
+    builtin: true,
+    view: 'cards',
+    cols: ['description', 'open', 'software', 'nips', 'cc', 'access', 'uptime'],
+  },
+  {
+    id: 'cards-compact',
+    name: 'compact',
+    builtin: true,
+    view: 'cards',
+    cols: ['open', 'software', 'uptime'],
+  },
+  {
+    id: 'cards-policy',
+    name: 'policy',
+    builtin: true,
+    view: 'cards',
+    cols: ['access', 'pow', 'writes', 'maxSubs', 'maxMessage', 'feeAdmission', 'retention'],
+  },
+]
+/** The cards view's default fields (the `cards-default` set). */
+export const DEFAULT_CARD_FIELDS = RELAY_COLUMNS.find((p) => p.id === 'cards-default')!.cols
+
+type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void }
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40) || 'preset'
+const name = (s: string) => String(s).trim().slice(0, 48) || 'untitled'
+
+export type PresetOptions = {
+  /** table namespace; 'relays' keeps the original top-level layout */
+  ns?: string
+  filters?: FilterPreset[]
+  columns?: ColumnPreset[]
+}
+
+const readRaw = (storage: KV | null): RawDoc => {
+  try {
+    const d = JSON.parse(storage?.getItem(PRESETS_KEY) ?? 'null') as RawDoc | null
+    return d && typeof d === 'object' && d.v === 1 ? d : { v: 1 }
+  } catch {
+    return { v: 1 }
+  }
+}
+
+/** Sanitize one table's section against its fields and column keys. */
+export function sanitizeSection<R>(
+  raw: unknown,
+  fields: Record<string, FieldLike<R>>,
+  columns: readonly string[],
+  /** ids already taken (built-ins); duplicates get a numeric suffix so keys stay unique */
+  reserved: readonly string[] = [],
+  /** built-ins: an entry whose content hash matches one of these, or an earlier entry, is dropped (import dedupe) */
+  builtins: Section = { filters: [], columns: [] },
+): Section {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { filters?: unknown; columns?: unknown }
+  const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 200) : []) as Record<string, unknown>[]
+  const taken = new Set(reserved)
+  const unique = (base: string) => {
+    let id = base
+    for (let i = 2; taken.has(id); i++) id = `${base}-${i}`
+    taken.add(id)
+    return id
+  }
+  const sec: Section = {
+    filters: list(o.filters).flatMap((p) => {
+      const f = p && sanitizeNode(p.filter, fields)
+      return f && 'items' in f
+        ? [
+            {
+              id: slug(String(p.id ?? p.name ?? '')),
+              name: name(String(p.name ?? '')),
+              filter: f,
+              pinned: !!p.pinned,
+            },
+          ]
+        : []
+    }),
+    columns: list(o.columns).flatMap((p) => {
+      const cols = (Array.isArray(p?.cols) ? p.cols : []).filter(
+        (c): c is string => typeof c === 'string' && columns.includes(c),
+      )
+      return cols.length
+        ? [
+            {
+              id: slug(String(p.id ?? p.name ?? '')),
+              name: name(String(p.name ?? '')),
+              cols: [...new Set(cols)],
+              ...(viewOf(p) === 'cards' ? { view: 'cards' as const } : {}),
+            },
+          ]
+        : []
+    }),
+  }
+  const seen = new Set([
+    ...builtins.filters.map((p) => filterHash(p.filter)),
+    ...builtins.columns.map(hashOfSet),
+  ])
+  const fresh = (h: string) => !seen.has(h) && !!seen.add(h)
+  sec.filters = sec.filters.filter((p) => fresh(filterHash(p.filter)))
+  sec.columns = sec.columns.filter((p) => fresh(hashOfSet(p)))
+  for (const p of [...sec.filters, ...sec.columns]) p.id = unique(p.id)
+  return sec
+}
+
+export function createPresets<R>(
+  storage: KV | null,
+  fields: Record<string, FieldLike<R>>,
+  columns: readonly string[],
+  opts: PresetOptions = {},
+) {
+  const ns = opts.ns && NS_RE.test(opts.ns) ? opts.ns : DEFAULT_NS
+  const BUILTIN_FILTERS = opts.filters ?? (ns === DEFAULT_NS ? RELAY_FILTERS : [])
+  const BUILTIN_COLUMNS = opts.columns ?? (ns === DEFAULT_NS ? RELAY_COLUMNS : [])
+  const load = (): Doc => {
+    const raw = readRaw(storage)
+    const sec = ns === DEFAULT_NS ? raw : raw.tables?.[ns]
+    return {
+      v: 1,
+      ...sanitizeSection(
+        sec,
+        fields,
+        columns,
+        [...BUILTIN_FILTERS, ...BUILTIN_COLUMNS].map((p) => p.id),
+        { filters: BUILTIN_FILTERS, columns: BUILTIN_COLUMNS },
+      ),
+    }
+  }
+  let doc = load()
+  const save = () => {
+    // re-read so other tables' sections (possibly written by another island) survive
+    const raw = readRaw(storage)
+    const mine = { filters: doc.filters, columns: doc.columns }
+    const next: RawDoc =
+      ns === DEFAULT_NS ? { ...raw, ...mine } : { ...raw, tables: { ...(raw.tables ?? {}), [ns]: mine } }
+    try {
+      storage?.setItem(PRESETS_KEY, JSON.stringify(next))
+    } catch {
+      /* quota or privacy mode */
+    }
+  }
+  const uniq = (base: string, taken: string[]) => {
+    let id = slug(base)
+    for (let i = 2; taken.includes(id); i++) id = `${slug(base)}-${i}`
+    return id
+  }
+  const allFilterIds = () => [...BUILTIN_FILTERS, ...doc.filters].map((p) => p.id)
+
+  return {
+    filters: (): FilterPreset[] => [...BUILTIN_FILTERS, ...doc.filters],
+    pinned: () => [...BUILTIN_FILTERS, ...doc.filters].filter((p) => p.pinned),
+    /** the sets for one view: table column sets (the default) or card field sets */
+    columnSets: (view: SetView = 'table'): ColumnPreset[] =>
+      [...BUILTIN_COLUMNS, ...doc.columns].filter((p) => viewOf(p) === view),
+    /** The preset (built-in or yours) whose content matches this filter, whatever its name. */
+    duplicateOf(filter: Group): FilterPreset | undefined {
+      const f = sanitizeNode(filter, fields)
+      const h = filterHash(f && 'items' in f ? f : emptyFilter())
+      return [...BUILTIN_FILTERS, ...doc.filters].find((p) => filterHash(p.filter) === h)
+    },
+    /** The column or card field set whose content matches, whatever its name. */
+    duplicateSetOf(cols: string[], view: SetView = 'table'): ColumnPreset | undefined {
+      const h = setHash(cols, view)
+      return [...BUILTIN_COLUMNS, ...doc.columns].find((p) => hashOfSet(p) === h)
+    },
+    /** Saves a filter preset; a copy of an existing one is refused: that one comes back, flagged `duplicate`. */
+    saveFilter(n: string, filter: Group): Saved<FilterPreset> {
+      const f = sanitizeNode(filter, fields)
+      const dup = this.duplicateOf(filter)
+      if (dup) return { ...dup, duplicate: true }
+      const p = {
+        id: uniq(n, allFilterIds()),
+        name: name(n),
+        filter: f && 'items' in f ? f : emptyFilter(),
+        pinned: true,
+      }
+      doc.filters.push(p)
+      save()
+      return p
+    },
+    rename(id: string, n: string) {
+      const p = doc.filters.find((x) => x.id === id) ?? doc.columns.find((x) => x.id === id)
+      if (p) p.name = name(n)
+      save()
+    },
+    remove(id: string) {
+      doc.filters = doc.filters.filter((p) => p.id !== id)
+      doc.columns = doc.columns.filter((p) => p.id !== id)
+      save()
+    },
+    move(id: string, by: number) {
+      const i = doc.filters.findIndex((p) => p.id === id)
+      const j = i + by
+      if (i < 0 || j < 0 || j >= doc.filters.length) return
+      const [p] = doc.filters.splice(i, 1)
+      doc.filters.splice(j, 0, p!)
+      save()
+    },
+    pin(id: string, on: boolean) {
+      const p = doc.filters.find((x) => x.id === id)
+      if (p) p.pinned = on
+      save()
+    },
+    saveColumns(n: string, cols: string[], view: SetView = 'table'): Saved<ColumnPreset> | null {
+      const ok = cols.filter((c) => columns.includes(c))
+      if (!ok.length) return null
+      const dup = this.duplicateSetOf(ok, view)
+      if (dup) return { ...dup, duplicate: true }
+      const p = {
+        id: uniq(
+          n,
+          [...BUILTIN_COLUMNS, ...doc.columns].map((x) => x.id),
+        ),
+        name: name(n),
+        cols: ok,
+        ...(view === 'cards' ? { view: 'cards' as const } : {}),
+      }
+      doc.columns.push(p)
+      save()
+      return p
+    },
+    /** Shareable link: the preset travels in the query, so a static page can import it. */
+    exportUrl(id: string, base: string): string | null {
+      const p = [...BUILTIN_FILTERS, ...doc.filters].find((x) => x.id === id)
+      if (!p) return null
+      const u = new URL(base)
+      u.searchParams.set('import', JSON.stringify({ name: p.name, filter: p.filter }))
+      return u.toString()
+    },
+    importParam(raw: string | null): Saved<FilterPreset> | null {
+      if (!raw || raw.length > 2048) return null
+      try {
+        const o = JSON.parse(raw) as { name?: string; filter?: unknown }
+        const f = sanitizeNode(o.filter, fields)
+        if (!f || !('items' in f)) return null
+        return this.saveFilter(String(o.name ?? 'imported'), f)
+      } catch {
+        return null
+      }
+    },
+    _reload() {
+      doc = load()
+    },
+  }
+}
+
+/** Back-compat names for the relays built-ins. */
+export const BUILTIN_FILTERS = RELAY_FILTERS
+export const BUILTIN_COLUMNS = RELAY_COLUMNS

@@ -60,7 +60,7 @@ export default defineConfig({
           text: 'Apps',
           items: [
             { text: 'docker-stacks', link: '/apps/docker-stacks/' },
-            { text: 'gui', link: '/apps/gui/' },
+            { text: 'web', link: '/apps/web/' },
             { text: 'nocapd', link: '/apps/nocapd/' },
             { text: 'purist', link: '/apps/purist/' },
             { text: 'relaymon', link: '/apps/relaymon/' },

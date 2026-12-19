@@ -1,0 +1,288 @@
+---
+// operator (mockups js/pages/operator.js): crumb, the entity hero (avatar, name, relays; nip-05 and npub), the
+// profile's about text, five vitals, the operator's relays (the compact relay table), software beside hosting,
+// then where the relays are. Everything comes from the snapshot: the kind-0 profile's name, nip-05 and about, and
+// the relays it runs. The nip-05 is a claim, shown only once the page has checked it live (ui/Nip05Check.astro).
+import type { GetStaticPaths } from 'astro'
+import App from '../../layouts/App.astro'
+import RelayDt from '../../layouts/RelayDt.astro'
+import Glyph from '../../ui/Glyph.astro'
+import Icon from '../../ui/Icon.astro'
+import Nip05Check from '../../ui/Nip05Check.astro'
+import OperatorAvatar from '../../ui/OperatorAvatar.svelte'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { npub, operatorPath, softwarePath } from '../../seo/routes.ts'
+import { sectionGrid } from '../../ui/glyphs.ts'
+import { text } from '../../domain/format.ts'
+import { fmtN, shortKey } from '../../domain/monitor-view.ts'
+import { operatorRelays, operatorSummary } from '../../domain/operator-view.ts'
+import { placeOf } from '../../napplets/policy.ts'
+import type { SnapshotOperator } from '../../snapshot/schema.ts'
+import '../../layouts/hero.css'
+
+export const getStaticPaths: GetStaticPaths = () =>
+  getSnapshot().operators.map((o) => ({ params: { npub: npub(o.pubkey) }, props: { o } }))
+const { o } = Astro.props as { o: SnapshotOperator }
+const snap = getSnapshot()
+const key = npub(o.pubkey)
+const name = text(o.name ?? shortKey(key), 80)
+const nip05 = o.nip05 ? text(o.nip05, 120) : null
+const about = o.about ? text(o.about, 600) : null
+const rows = operatorRelays(snap.relays, o.relays)
+const sum = operatorSummary(rows)
+const nw = snap.monitors.filter((x) => x.nostrwatch)
+const pool = (nw.length ? nw : snap.monitors).length
+const located = rows.filter((r) => r.geo)
+const noun = 'relays'
+// the location map plots the snapshot's places for these relays (monitor-globe's reach layer (flat), no monitors)
+const places = located
+  .map((r) => placeOf(r.geo, r.url, r.state))
+  .filter(Boolean)
+  .join(' ')
+const hbarMax = (xs: [string, number][]) => Math.max(1, ...xs.map(([, n]) => n))
+const swMax = hbarMax(sum.software)
+const hostMax = hbarMax(sum.hosting)
+const vitals: { label: string; value: string; unit?: string }[] = [
+  { label: 'relays', value: fmtN(o.relays.length) },
+  { label: 'online', value: fmtN(sum.online) },
+  { label: 'software', value: fmtN(sum.software.length) },
+  { label: 'countries', value: fmtN(sum.countries.length) },
+  { label: 'median open', value: sum.medianOpen === null ? '—' : fmtN(sum.medianOpen), unit: 'ms' },
+]
+---
+
+<App
+  title={`${name} · operators`}
+  description={`Nostr relay operator ${name}: ${o.relays.length} relays.`}
+  path={operatorPath(o)}
+  section="operators"
+>
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
+    <a href="/operators/">operators</a><span class="sep" aria-hidden="true">/</span><span aria-current="page"
+      >{name}</span
+    >
+  </nav>
+  <div class="relay-hero" data-reveal="title">
+    <div class="hero-line">
+      <OperatorAvatar pubkey={o.pubkey} cls="avatar lg" />
+      <h1 class="px-h1 ellipsis">{name}</h1>
+      <span class="hero-facts">
+        <Glyph rows={sectionGrid('operators')} scale={3} class="sec-operators" />
+        <span class="muted">{o.relays.length} relays</span>
+      </span>
+    </div>
+    <div class="hero-sub" data-reveal="toolbar">
+      {nip05 ? <Nip05Check nip05={nip05} pubkey={o.pubkey} /> : <span class="badge">no nip-05</span>}
+      <span class="faint">·</span>
+      <code title={key}>{shortKey(key)}</code>
+      <button type="button" class="copy" data-copy={key} aria-label="copy npub"
+        ><Icon name="copy" />copy npub</button
+      >
+    </div>
+  </div>
+  <p class="prose muted clamp op-about" id="op-about" data-reveal="toolbar">
+    {about ?? 'no about text in this operator’s profile.'}
+  </p>
+  {
+    about && about.length > 160 && (
+      <button
+        type="button"
+        class="btn ghost"
+        data-clamp="op-about"
+        aria-controls="op-about"
+        aria-expanded="false"
+      >
+        more
+      </button>
+    )
+  }
+  <hr class="rule" data-reveal="0" />
+  <div class="vitals" data-reveal="vitals">
+    {
+      vitals.map((v) => (
+        <div class="tile">
+          <div class="px-label">{v.label}</div>
+          <span class="px-kpi">{v.value}</span>
+          {v.unit && <span class="unit muted"> {v.unit}</span>}
+        </div>
+      ))
+    }
+  </div>
+  <section class="section">
+    <div class="section-head">
+      <h2 class="px-label" data-reveal="1">relays</h2>
+    </div>
+    {
+      rows.length ? (
+        <RelayDt relays={rows} {pool} caption={`relays run by ${name}`} />
+      ) : (
+        <div class="panel" data-reveal="card">
+          <p class="muted">
+            None of this operator’s {o.relays.length} relays are in this build’s snapshot (seen by a monitor
+            in the last 30 days). They render on demand from live sources.
+          </p>
+        </div>
+      )
+    }
+  </section>
+  <div class="grid-2 pair section">
+    <div class="panel" data-reveal="card">
+      <div class="panel-head"><h2 class="px-label">software</h2></div>
+      <div>
+        <div class="hbars">
+          {
+            sum.software.map(([label, n]) => (
+              <div class="hbar">
+                <a class="lbl" href={softwarePath(label)}>
+                  {text(label, 64)}
+                </a>
+                <div class="track">
+                  <div class="fill" style={`width: ${(n / swMax) * 100}%`} />
+                </div>
+                <span class="num muted">{fmtN(n)}</span>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+    <div class="panel" data-reveal="card">
+      <div class="panel-head"><h2 class="px-label">hosting</h2></div>
+      <div>
+        <div class="hbars">
+          {
+            sum.hosting.map(([label, n]) => (
+              <div class="hbar">
+                <span class="lbl">{text(label, 64)}</span>
+                <div class="track">
+                  <div class="fill alt" style={`width: ${(n / hostMax) * 100}%`} />
+                </div>
+                <span class="num muted">{fmtN(n)}</span>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+  {
+    located.length ? (
+      <section class="panel section" data-reveal="card">
+        <div class="panel-head">
+          <h2 class="px-label">location</h2>
+          {located.length < rows.length && (
+            <span class="end" title={`${rows.length - located.length} without location`}>
+              {located.length} of {rows.length} located
+            </span>
+          )}
+        </div>
+        <div class="geo-block">
+          <div class="map fit">
+            <div
+              data-slot-mount="operator-places"
+              data-initial="flat"
+              data-label="where this operator’s relays are"
+              data-chrome="off"
+              data-look="reach"
+              data-places={places}
+            />
+            <div class="legend">
+              <span class="state online">online</span>
+              <span class="state stale">stale</span>
+              <span class="state offline">offline</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    ) : (
+      <section class="section">
+        <details class="geo-empty" data-reveal="card">
+          <summary>
+            <span class="px-label">location</span>
+            <span class="muted">
+              {' '}
+              ·{' '}
+              {o.relays.length === 1
+                ? 'this relay could not be geolocated'
+                : `none of this operator’s ${o.relays.length} ${noun} could be geolocated`}
+            </span>
+          </summary>
+          <div class="geo-why">
+            <p>
+              Locations come from the geohash (g tag) that NIP-66 monitors attach to their reports. A relay
+              has no location when:
+            </p>
+            <ul>
+              <li>no monitor has published a geohash for it yet;</li>
+              <li>
+                it is only reachable over tor, i2p or another overlay network, which has no physical location
+                to report;
+              </li>
+              <li>
+                it sits behind a CDN or anycast address (one IP, many places), so monitors decline to guess;
+              </li>
+              <li>its IP is not in the monitors’ geolocation databases.</li>
+            </ul>
+            <p>
+              Operators can help: publish relay_countries in the relay’s NIP-11 document, or run a NIP-66
+              monitor that reports geohashes. Nothing on nostr.watch ranks relays lower for having no
+              location.
+            </p>
+          </div>
+        </details>
+      </section>
+    )
+  }
+</App>
+
+<script>
+  import { installRelayHead } from '../../layouts/relay-head.ts'
+  import { installRelayDt } from '../../layouts/relay-dt.ts'
+  import { installOperatorHead } from '../../layouts/operator-head.ts'
+  import { deferIslands } from '../../layouts/idle.ts'
+  installRelayHead()
+  installRelayDt()
+  installOperatorHead()
+  deferIslands('[data-slot-mount]', () => import('../../napplets/mount.ts'), 'visible')
+</script>
+
+<style is:global>
+  /* mockups pages.css and components.css rules this page uses, for this page only */
+  /* pages.css › .vitals .tile comes after components.css' space-between: :root keeps it ahead of that rule
+     whatever order the bundler emits the sheets in */
+  :root .vitals > .tile {
+    justify-content: flex-start;
+  }
+  .clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .geo-block .map.fit {
+    aspect-ratio: auto;
+    height: clamp(160px, 28vh, 260px);
+  }
+  .section > .geo-empty {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px var(--card-pad);
+    background: var(--surface);
+  }
+  .section > .geo-empty summary {
+    cursor: pointer;
+    font-size: 12.5px;
+  }
+  .geo-why {
+    font-size: 12.5px;
+    color: var(--muted);
+    max-width: 72ch;
+  }
+  .geo-why ul {
+    margin: 4px 0;
+    padding-left: 18px;
+  }
+  .grid-2 > * {
+    min-width: 0;
+  }
+</style>

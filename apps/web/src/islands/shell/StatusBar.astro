@@ -1,0 +1,195 @@
+---
+import { getSnapshot } from '../../data/snapshot.ts'
+import { config } from '../../config/index.ts'
+import { isActiveMonitor } from '../../domain/monitor-view.ts'
+import { monitorFill } from '../../sources/monitors.ts'
+interface Props {
+  path: string
+  /** rows shown / total (mockups shell.js › setStatusCount); an island keeps `[data-shown-n]` current */
+  shown?: { n: number; total: number; noun: string }
+}
+const { path, shown } = Astro.props
+const snap = getSnapshot()
+const hideTwins = ['/monitors/local/', '/for-you/', '/lists/'].includes(path)
+const twin = path.endsWith('/') ? path : `${path}/`
+const at = new Date(snap.meta.snapshotAt * 1000).toISOString().replace('T', ' ').slice(0, 16)
+// how the build snapshot was made (snapshot/build.ts › meta.mode, meta.source) and where each capability came from
+const MODE: Record<string, string> = { api: 'api', nip66: 'nip-66', fixture: 'test fixture' }
+const mode = MODE[snap.meta.mode ?? ''] ?? snap.meta.source
+const via = snap.meta.source === 'last-good' ? `last good snapshot via ${mode}` : `snapshot via ${mode}`
+const provTitle = Object.entries(snap.meta.provenance ?? {})
+  .map(
+    ([k, p]) =>
+      `${k}: ${p.source === 'none' ? 'none' : (MODE[p.source] ?? p.source)}${p.monitors ? ` (${p.monitors} monitor${p.monitors === 1 ? '' : 's'})` : ''}${p.note ? ` · ${p.note}` : ''}`,
+  )
+  .join('\n')
+const LABEL: Record<string, string> = { rest: 'api', cvm: 'cvm', nip66: 'nip-66' }
+// monitors in use (mockups shell.js › monSeg): on schedule / in use. At build, the configured default set; in the
+// browser, shell/monitors-in-use.ts repaints it from the visitor's choice (preference `monitors.selected`). On schedule
+// is the one activity rule (domain/monitor-view.ts › isActiveMonitor: frequency × the freshness multiplier).
+const mult = config.nip66.freshnessMultiplier
+const at0 = snap.meta.snapshotAt
+const defaults = new Set(config.monitors.defaults)
+const inSet = snap.monitors.filter((m) => defaults.has(m.pubkey))
+const pool = inSet.length ? inSet : snap.monitors
+const onSchedule = pool.filter((m) => isActiveMonitor(m, at0, mult)).length
+const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).map((m) => m.pubkey.slice(0, 8))
+---
+
+<footer class="statusbar" transition:persist="statusbar" data-persist aria-label="data status">
+  <button
+    type="button"
+    class="seg src-seg"
+    data-source-popover
+    aria-haspopup="dialog"
+    title="data sources (change here or in preferences)"
+  >
+    {
+      config.sources.defaultOrder.map((s) => (
+        <i class:list={['dot', s === 'nip66' ? 'live' : 'off']} data-src={s} title={LABEL[s] ?? s} />
+      ))
+    }
+    <span class="src-name" data-snapshot-via={via} title={provTitle}>{via}</span>
+  </button>
+  <div data-probe-menu>
+    <button type="button" class="seg probe-switch" popovertarget="probe-options" aria-haspopup="dialog">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <path d="M0 8h4l2-5 4 10 2-5h4" stroke-linejoin="round"></path>
+      </svg>
+      <span><span class="sr-only">supplemental local </span>probes</span>
+      <b>off</b>
+      <svg
+        width="10"
+        height="10"
+        viewBox="0 0 10 10"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+        aria-hidden="true"
+      >
+        <path d="m1.5 6.5 3.5-3.5 3.5 3.5"></path>
+      </svg>
+    </button>
+    <div id="probe-options" popover="auto" role="dialog" aria-label="supplemental local probes">
+      <a class="menu-row" href="/monitors/local/">local tests</a>
+    </div>
+  </div>
+  {
+    shown && (
+      <span class="seg hide-sm" data-shown title="rows shown / total">
+        <span>
+          <b data-shown-n>{shown.n.toLocaleString('en-US')}</b> / {shown.total.toLocaleString('en-US')}{' '}
+          {shown.noun}
+        </span>
+      </span>
+    )
+  }
+  <span
+    class="seg hide-sm"
+    title={`monitors in use: ${pool.length}, ${onSchedule} on schedule`}
+    data-mon-seg
+    data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, at0, 20, mult)}
+    data-mon-active={activeKeys.join(',')}
+    ><i class:list={['dot', onSchedule === pool.length ? 'live' : 'half']}></i><span data-mon-n
+      >{onSchedule}/{pool.length}</span
+    > mon</span
+  >
+  <span class="seg" title="data age"
+    ><span class="fresh" data-live-age
+      >snapshot <b><time datetime={new Date(snap.meta.snapshotAt * 1000).toISOString()}>{at} utc</time></b
+      ></span
+    ></span
+  >
+  <button type="button" class="seg hide-sm motion" title="motion: full › reduced › off">motion</button>
+  <button type="button" class="seg hide-sm skin" title="skin (how blocks look)">skin</button>
+  <span class="seg hide-sm storage" title="local cache">storage …</span>
+  <span class="seg twins hide-sm" data-twin-links hidden={hideTwins}>
+    <a href={`${twin}index.md`} rel="alternate" type="text/markdown" title="this page as Markdown">md</a><span
+      class="faint">·</span
+    ><a href={`${twin}data.json`} rel="alternate" type="application/json" title="this page as JSON">json</a>
+  </span>
+  <details class="seg menu end">
+    <summary aria-label="more" title="sources, about, llms.txt, github">⋯</summary>
+    <div class="menu-pop">
+      <div class="only-sm" data-twin-links hidden={hideTwins}>
+        <a class="menu-row" href={`${twin}index.md`}>md</a>
+        <a class="menu-row" href={`${twin}data.json`}>json</a>
+        <hr />
+      </div>
+      <a class="menu-row" href="/sources/">sources</a>
+      <a class="menu-row" href="/about/">about</a>
+      <a class="menu-row" href="/llms.txt">llms.txt</a>
+      <a
+        class="menu-row"
+        href="https://github.com/sandwichfarm/nostr-watch"
+        rel="noopener noreferrer"
+        target="_blank">github ↗</a
+      >
+      <a class="menu-row" href="/preferences/">preferences</a>
+    </div>
+  </details>
+  <script>
+    // morph must see the click that starts a navigation; the rest of the status bar installs at idle
+    import './morph.ts'
+    import { whenIdle } from '../../layouts/idle.ts'
+    whenIdle(() => void import('./statusbar.ts').catch(() => {}), 1000)
+  </script>
+</footer>
+<style is:global>
+  /* overlays clear the status bar, and the tab bar where there is one (shell.css › .popover) */
+  .statusbar-pop,
+  #probe-options {
+    position: fixed;
+    bottom: calc(var(--status-h) + 8px);
+    left: 8px;
+    z-index: 50;
+  }
+  @media (max-width: 839px) {
+    .app:has(> .tabbar) :is(.statusbar-pop, #probe-options) {
+      bottom: calc(var(--status-h) + var(--tabbar-h) + 8px);
+    }
+  }
+  #probe-options {
+    inset-block-start: auto;
+    right: auto;
+    left: clamp(8px, var(--probe-x, 8px), 100vw - 284px);
+    margin: 0;
+    padding: 0;
+    width: min(276px, 100vw - 16px);
+    overflow: visible;
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 40px #0004;
+    white-space: normal;
+  }
+  @media (min-width: 540px) {
+    #probe-options {
+      left: clamp(8px, var(--probe-x, 8px), 100vw - 518px);
+    }
+  }
+  @supports not selector(:popover-open) {
+    .statusbar .probe-switch {
+      display: none;
+    }
+    #probe-options {
+      all: unset;
+      display: flex;
+      height: 100%;
+      align-items: center;
+    }
+  }
+  .statusbar .dot.down {
+    background: var(--bad, #ff4d6d);
+  }
+</style>

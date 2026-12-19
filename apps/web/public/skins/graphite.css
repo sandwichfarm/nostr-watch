@@ -1,0 +1,33 @@
+/* nostr.watch · skin: graphite (r3). Loaded on demand: the head script preloads it when it is the stored skin,
+   core.js ensureSkinCss() injects it when chosen. Every rule is scoped to [data-skin='graphite'], so a loaded file is inert
+   until its skin is selected; :is(:root, .skin-scope) lets preference swatches render it in place. */
+/* ---- graphite: neutral near-black, no borders at all; separation is surface steps. colour is reserved for
+   data and state, so the chrome (nav, pressed chips, sorted header, primary buttons) goes neutral. ------- */
+:is(:root, .skin-scope)[data-skin='graphite'][data-scheme='dark'] {
+  --bg: #0b0c0e; --fg: #e6e7e9; --surface: #141518; --surface-2: #1c1e22;
+  --border: rgb(255 255 255 / .07); --rule: rgb(255 255 255 / .05);
+  --muted: #8d9198; --faint: #5d6168;
+  --primary: #5cd68e; --primary-text: #6fdd9c; --live: #56c8e8; --live-text: #6cd0ec;
+  --glow: none; --glow-filter: none; --scan-opacity: 0;
+  --blk-bw: 0; --blk-r: 10px; --nest-bg: #101114; --nest-bw: 0; --nest-r: 8px; --div: #0b0c0e;
+  --ctl-bg: #1c1e22; --ctl-bc: transparent; --ovl-bg: #1c1e22; --ovl-shadow: 0 16px 48px rgb(0 0 0 / .55);
+}
+:is(:root, .skin-scope)[data-skin='graphite'][data-scheme='light'] {
+  --bg: #eef0f2; --fg: #16181b; --surface: #ffffff; --surface-2: #e6e8eb;
+  --border: rgb(0 0 0 / .08); --rule: rgb(0 0 0 / .06);
+  --muted: #5a5f67; --faint: #8f949b;
+  --primary: #0d7f45; --primary-text: #0b6f3c; --live: #00739f; --live-text: #006890;
+  --blk-bw: 0; --blk-r: 10px; --nest-bg: #f4f5f6; --nest-bw: 0; --nest-r: 8px; --div: #eef0f2;
+  --ctl-bg: #ffffff; --ctl-bc: transparent; --ovl-bg: #ffffff; --ovl-shadow: 0 16px 48px rgb(0 0 0 / .14);
+}
+:is(:root, .skin-scope)[data-skin='graphite'] .nav a[aria-current='page'] { color: var(--fg); }
+:is(:root, .skin-scope)[data-skin='graphite'] .nav a[aria-current='page']::after { background: var(--fg); box-shadow: none; }
+:is(:root, .skin-scope)[data-skin='graphite'] :is(.chip[aria-pressed='true'], .seg-ctl [aria-pressed='true'], .seg-ctl [aria-current='true']) { color: var(--fg); background: var(--surface-2); border-color: transparent; }
+:is(:root, .skin-scope)[data-skin='graphite'] .seg-ctl { border: 0; background: var(--nest-bg); padding: 2px; gap: 2px; }
+:is(:root, .skin-scope)[data-skin='graphite'] .seg-ctl button + button, :is(:root, .skin-scope)[data-skin='graphite'] .seg-ctl a + a { border-left: 0; }
+:is(:root, .skin-scope)[data-skin='graphite'] .seg-ctl [aria-pressed='true'], :is(:root, .skin-scope)[data-skin='graphite'] .seg-ctl [aria-current='true'] { border-radius: 4px; background: var(--surface-2); }
+:is(:root, .skin-scope)[data-skin='graphite'] .chip { border-color: transparent; background: var(--surface); }
+:is(:root, .skin-scope)[data-skin='graphite'] .btn.primary { background: var(--fg); color: var(--bg); border-color: transparent; }
+:is(:root, .skin-scope)[data-skin='graphite'] .dt thead th[aria-sort], :is(:root, .skin-scope)[data-skin='graphite'] .dt thead th .arr { color: var(--fg); }
+:is(:root, .skin-scope)[data-skin='graphite'] .badge { border-color: transparent; background: var(--surface-2); }
+:is(:root, .skin-scope)[data-skin='graphite'] .shell-header { border-bottom-color: transparent; }

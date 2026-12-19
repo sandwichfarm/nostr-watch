@@ -1,0 +1,74 @@
+---
+// The shell header (mockups js/shell.js › header): compact lockup, section nav with the brand glyphs,
+// search, preferences and the theme toggle. Glyphs and icons are inline SVG so they take the token colours.
+import { browserCvm, config } from '../../config/index.ts'
+import Lockup from '../../ui/Lockup.svelte'
+import Glyph from '../../ui/Glyph.astro'
+import Icon from '../../ui/Icon.astro'
+import { sectionGrid, type Section } from '../../ui/glyphs.ts'
+interface Props {
+  section?: Section | null
+}
+const { section = null } = Astro.props
+const items: { id: Section; href: string; label: string }[] = [
+  { id: 'relays', href: '/relays/', label: 'relays' },
+  { id: 'monitors', href: '/monitors/', label: 'monitors' },
+  { id: 'operators', href: '/operators/', label: 'operators' },
+  { id: 'software', href: '/software/', label: 'software' },
+]
+---
+
+<header class="shell-header" transition:persist="header" data-persist>
+  <Lockup href="/" />
+  <nav class="nav" aria-label="primary" data-persist>
+    {
+      items.map((i) => (
+        <a href={i.href} aria-current={section === i.id ? 'page' : undefined}>
+          <Glyph rows={sectionGrid(i.id)} mono={section !== i.id} class={`sec-${i.id}`} />
+          {i.label}
+        </a>
+      ))
+    }
+  </nav>
+  <div class="hdr-right">
+    <form class="search" role="search" action="/relays/" method="get" title="search (/)" data-palette-open>
+      <Icon name="search" />
+      <input type="search" name="q" placeholder="search relays, operators, software…" aria-label="search" />
+      <kbd>⌘K</kbd>
+    </form>
+    <a class="iconbtn" href="/preferences/" aria-label="preferences" title="preferences (,)"
+      ><Icon name="gear" /></a
+    >
+    <button
+      type="button"
+      class="iconbtn theme-toggle"
+      data-theme-toggle
+      aria-label="toggle theme"
+      title="theme (t)"
+    >
+      <Icon name="sun" class="if-dark" /><Icon name="moon" class="if-light" />
+    </button>
+    <div
+      data-account-slot
+      data-indexers={config.sources.nip66.indexers.join(',')}
+      data-live={config.sources.enabled.includes('nip66') ? config.sources.nip66.relays.join(',') : ''}
+      data-cvm={browserCvm}
+      data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
+    >
+      <button class="btn sm" type="button" aria-haspopup="dialog" popovertarget="account-loading"
+        >sign in</button
+      >
+      <div id="account-loading" popover="auto" class="panel" role="status">opening sign-in…</div>
+    </div>
+  </div>
+</header>
+<nav class="tabbar" aria-label="sections" transition:persist="tabbar" data-persist>
+  {
+    items.map((i) => (
+      <a href={i.href} aria-current={section === i.id ? 'page' : undefined}>
+        <Glyph rows={sectionGrid(i.id)} scale={2} mono={section !== i.id} class={`sec-${i.id}`} />
+        {i.label}
+      </a>
+    ))
+  }
+</nav>

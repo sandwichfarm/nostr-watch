@@ -1,0 +1,27 @@
+name: web deploy (production)
+
+# Publishes the main branch to https://nostr.watch, and once a day again so the relay pages follow the network.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/napplets/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/web-deploy.yml'
+      - '.github/workflows/web-deploy-production.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    uses: ./.github/workflows/web-deploy.yml
+    with:
+      environment: nostr.watch
+      url: https://nostr.watch
+    secrets: inherit

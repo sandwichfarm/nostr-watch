@@ -1,0 +1,28 @@
+---
+import { safeInternalHref } from '../security/urls.ts'
+import { canonical } from '../seo/meta.ts'
+import { config } from '../config/index.ts'
+/** Static redirect stub (no server redirects). Only on-site targets are allowed here. */
+interface Props {
+  to: string
+}
+const to = safeInternalHref(Astro.props.to) || '/'
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0; url=${to}`} />
+    <link rel="canonical" href={canonical(config.site.url, to)} />
+    <title>moved · {config.site.name}</title>
+  </head>
+  <body>
+    <p>This page moved to <a href={to}>{to}</a>.</p>
+  </body>
+</html>

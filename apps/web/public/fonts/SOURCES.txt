@@ -1,0 +1,17 @@
+Vendored fonts for nostr.watch web. All SIL OFL 1.1 except NW Matrix (the project's own pixel face).
+Each family's licence file sits next to it. IBM Plex ("Plex" reserved name) is used unmodified.
+file                                     role      source
+geist-latin-wght-normal.woff2            UI        npm @fontsource-variable/geist 5.3.1
+geist-mono-latin-wght-normal.woff2       NUM       npm @fontsource-variable/geist-mono 5.3.1
+ibm-plex-sans-latin-wght-normal.woff2    UI        npm @fontsource-variable/ibm-plex-sans 5.3.1
+ibm-plex-mono-latin-400/500-normal.woff2 NUM       npm @fontsource/ibm-plex-mono 5.3.2
+jetbrains-mono-latin-wght.woff2          UI+NUM    npm @fontsource-variable/jetbrains-mono 5.3.1
+inter-latin-wght-normal.woff2            UI        npm @fontsource-variable/inter 5.3.2
+NWMatrix-Pixel.woff2                     WORDMARK  nostr.watch brand (5x7 pixel matrix), generated in the brand work
+commit-mono-latin-400/500-normal.woff2   UI+NUM    npm @fontsource/commit-mono 5.3.1
+martian-mono-latin-wght-normal.woff2     UI+NUM    npm @fontsource-variable/martian-mono 5.3.1
+fragment-mono-latin-400-normal.woff2     NUM       npm @fontsource/fragment-mono 5.3.1 (paired with Inter as UI)
+DepartureMono-Regular.woff2              HEADINGS  github.com/rektdeckard/departure-mono v1.500, unmodified
+GeistPixel-Square.woff2                  HEADINGS  github.com/vercel/geist-font v1.10.0, unmodified
+Silkscreen-Regular.woff2                 HEADINGS  github.com/google/fonts ofl/silkscreen, subset to Latin-1 + UI symbols (no Reserved Font Name)
+The faces past geist load only when chosen (preferences › type / headings): /fonts/css/<name>.css.

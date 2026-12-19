@@ -1,0 +1,35 @@
+{
+  "_note": "Shape of rstate GET /relays/detailed (apps/rstate/src/types/response-formats.ts:28-62). The live endpoint answers 402, so this page is hand-written to that schema, not recorded.",
+  "relays": [
+    {
+      "relayUrl": "wss://relay.damus.io/",
+      "updated_at": 1797503000,
+      "observationCount": 9,
+      "lastSeenAt": 1797503900,
+      "lastOpenAt": 1797503900,
+      "network": { "value": "clearnet", "support": 1, "sampleSize": 9 },
+      "software": { "family": { "value": "https://github.com/damus-io/strfry", "support": 1, "sampleSize": 9 }, "version": { "value": "1.0.4", "support": 1, "sampleSize": 9 } },
+      "rtt": { "open": { "value": 120.4, "support": 1, "sampleSize": 9, "mad": 10 }, "read": { "value": 210, "support": 1, "sampleSize": 9 } },
+      "nips": { "list": [1, 11, 42], "support": { "1": 1, "11": 1, "42": 1 } },
+      "requirements": { "auth": { "value": false, "support": 1, "sampleSize": 9 }, "payment": { "value": false, "support": 1, "sampleSize": 9 } },
+      "country": { "value": "US", "support": 1, "sampleSize": 9 },
+      "geo": { "lat": 37.7, "lon": -122.4, "precision": 5, "geohash": "9q8yy", "support": 1 }
+    },
+    {
+      "relayUrl": "ws://abcdefghij.onion",
+      "updated_at": 1797400000,
+      "observationCount": 1,
+      "lastSeenAt": 1797400000,
+      "network": { "value": "tor", "support": 1, "sampleSize": 1 }
+    },
+    {
+      "relayUrl": "wss://gone.example",
+      "updated_at": 1790000000,
+      "observationCount": 2,
+      "lastSeenAt": 1790000000
+    }
+  ],
+  "total": 3,
+  "limit": 200,
+  "offset": 0
+}

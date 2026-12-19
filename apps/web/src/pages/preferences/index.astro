@@ -1,0 +1,102 @@
+---
+// Preferences (mockups preferences.html, js/pages/preferences.js): crumb, the head with settings search, export and
+// import, the notice, then the group rail beside the rows. The rows are the shared preferences panel (also in the
+// drawer), mounted into the rail's column; islands/prefs/mount.ts wires the head and the rail.
+import App from '../../layouts/App.astro'
+import Icon from '../../ui/Icon.astro'
+import { PANEL } from '../../islands/prefs/logic.ts'
+---
+
+<App
+  title="Preferences"
+  description="nostr.watch preferences: data sources, monitors, skin, fonts, motion and table defaults."
+  path="/preferences/"
+  noindex
+>
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
+    <span aria-current="page">preferences</span>
+  </nav>
+  <div class="page-head">
+    <h1 class="px-h1" data-reveal="title">preferences</h1>
+    <div class="end" data-reveal="1">
+      <label class="search-field"
+        ><Icon name="search" /><input
+          type="search"
+          placeholder="search settings…"
+          aria-label="search settings"
+          data-prefs-search
+        /></label
+      >
+      <button type="button" class="btn" data-prefs-export>export</button>
+      <button type="button" class="btn ghost" data-prefs-import>import</button>
+      <input type="file" accept="application/json,.json" hidden data-prefs-file />
+      <span class="muted prefs-note" role="status" data-prefs-note></span>
+    </div>
+  </div>
+  <div class="notice info" data-reveal="1">
+    <div>
+      <div class="t">every setting applies live and is stored only in this browser</div>
+      <div class="d">
+        links can carry overrides (?motion=off) for that visit; choosing a value here keeps it. the same rows
+        appear in the drawer (press ,).
+      </div>
+    </div>
+  </div>
+  <div class="with-rail">
+    <nav class="groups rail" aria-label="groups" data-reveal="1" data-prefs-rail>
+      {
+        PANEL.map((g, i) => (
+          <a href={`#group-${g.id}`} aria-current={i === 0 ? 'true' : 'false'}>
+            {g.label}
+          </a>
+        ))
+      }
+    </nav>
+    <div class="prefs-host" data-prefs-island>
+      <p class="muted">preferences need javascript; they're stored only in this browser.</p>
+    </div>
+  </div>
+  <script>
+    import { deferIslands } from '../../layouts/idle.ts'
+    deferIslands('[data-prefs-island]', () => import('../../islands/prefs/mount.ts'), 'now')
+  </script>
+</App>
+
+<style is:global>
+  /* mockups pages.css › .search-field, kept in pages.css's place in the cascade (before the skin's) by :where() */
+  :where(.page-head .search-field) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--control-h);
+    min-width: 240px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .page-head .search-field input {
+    all: unset;
+    flex: 1;
+    min-width: 0;
+    color: var(--fg);
+    font-size: 12.5px;
+  }
+  .page-head .search-field svg {
+    width: 14px;
+    height: 14px;
+  }
+  @media (max-width: 559px) {
+    :where(.page-head .search-field) {
+      min-width: 0;
+      flex: 1 1 100%;
+    }
+  }
+  .prefs-note:empty {
+    display: none;
+  }
+  .prefs-host {
+    min-width: 0;
+  }
+</style>

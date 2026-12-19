@@ -1,0 +1,125 @@
+---
+// The relay section (mockups js/relaysec.js): a crumb, one compact hero shared by every sub-page, and the sub-nav.
+// The hero, crumb and tabs are <main>'s direct children so a lateral tab move holds them still and slides only
+// .relay-body (motion/lateral.ts).
+import App from './App.astro'
+import RelayAvatar from '../ui/RelayAvatar.astro'
+import Icon from '../ui/Icon.astro'
+import Tabs from '../ui/Tabs.svelte'
+import { relayTint } from '../domain/pastel.ts'
+import LocalAction from '../islands/personal/LocalAction.svelte'
+import './hero.css'
+import './relay-section.css'
+import { relayPath } from '../domain/relay-path.ts'
+import { text } from '../domain/format.ts'
+import { RELAY_TABS, type RelayTab } from '../seo/routes.ts'
+import { metaText } from '../seo/meta.ts'
+import { getSnapshot } from '../data/snapshot.ts'
+import { fmtN, heroOf } from './relay-view.ts'
+import type { SnapshotRelay } from '../snapshot/schema.ts'
+
+interface Props {
+  relay: SnapshotRelay
+  sub: RelayTab
+}
+const { relay: r, sub } = Astro.props
+const snap = getSnapshot()
+const path = relayPath(r.url, sub)!
+const overview = relayPath(r.url, '')!
+const label = RELAY_TABS.find((t) => t.sub === sub)!.label
+const hero = heroOf(r, snap)
+const tint = relayTint(r.url)
+const ms = (v: number | null) => (v == null ? '—' : String(v))
+const description =
+  metaText(r.description) ||
+  `${r.url}: ${r.state}, open ${ms(r.rtt.open)} ms, ${r.nips.length} NIPs, seen by ${r.seenBy} NIP-66 monitors.`
+---
+
+<App title={`${r.url}${sub ? ` · ${label}` : ''}`} {description} path={path} section="relays">
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
+    <a href="/relays/">relays</a><span class="sep" aria-hidden="true">/</span>
+    {
+      sub ? (
+        <>
+          <a href={overview}>{text(r.host, 200)}</a>
+          <span class="sep" aria-hidden="true">
+            /
+          </span>
+          <span aria-current="page">{label}</span>
+        </>
+      ) : (
+        <span aria-current="page">{text(r.host, 200)}</span>
+      )
+    }
+  </nav>
+  <header class="relay-hero" data-reveal="title">
+    <div class="hero-line" data-morph="relay-hero">
+      <RelayAvatar url={r.url} />
+      <h1
+        class:list={[r.host.length > 22 ? 'px-h2' : 'px-h1', 'ellipsis', 'rc']}
+        title={r.host}
+        style={`--rc-h: ${tint.h}; --rc-j: ${tint.j.toFixed(3)}`}
+      >
+        {text(r.host, 200)}
+      </h1>
+      <span class="hero-facts">
+        <span class={`state ${r.state} big`}>{r.state}</span>
+        <span class="px-h2"><span id="hero-open">{fmtN(r.rtt.open)}</span><span class="unit"> ms</span></span>
+        {
+          hero.software && (
+            <a class="muted" href={hero.software.href}>
+              {text(hero.software.label, 80)}
+            </a>
+          )
+        }
+      </span>
+    </div>
+    <div class="hero-sub" data-reveal="toolbar">
+      <code class="relay-url">{text(r.url, 200)}</code>
+      <button type="button" class="copy" data-copy={r.url} aria-label="copy relay url"
+        ><Icon name="copy" />copy</button
+      >
+      <span class="faint">·</span>
+      <span>{text(hero.place, 160)}</span>
+      <span class="faint">·</span>
+      <span
+        >op: {
+          hero.operator ? (
+            <a href={hero.operator.href}>{text(hero.operator.label, 80)}</a>
+          ) : (
+            <span class="muted">unknown</span>
+          )
+        }</span
+      >
+      <span class="faint">·</span>
+      <span>reported by {hero.reported} of {hero.monitors} monitors</span>
+    </div>
+    <div data-local-relay={r.url}><LocalAction url={r.url} /></div>
+  </header>
+  <Tabs
+    tabs={RELAY_TABS.map((t) => ({
+      href: relayPath(r.url, t.sub)!,
+      label: t.label,
+      ...(t.sub === 'audit' ? { badge: 'opt-in', badgeTitle: 'on demand, in your browser' } : {}),
+    }))}
+    current={path}
+    label="relay sections"
+    end={hero.operator
+      ? { href: hero.operator.href, label: 'operator' }
+      : { label: 'operator unknown', title: 'no operator pubkey in NIP-11 or NIP-66' }}
+  />
+  <section class="relay-body" data-relay-tab={sub || 'overview'}>
+    <slot />
+  </section>
+</App>
+
+<script>
+  import { installRelayHead } from './relay-head.ts'
+  import { queuePresses } from './press-queue.ts'
+  installRelayHead()
+  queuePresses('[data-probe-now]', () => {
+    // The persistent header loads the worker controls after first paint.
+    const button = document.querySelector<HTMLButtonElement>('[data-probe-now][data-queued-click]')
+    if (button) button.textContent = 'loading…'
+  })
+</script>

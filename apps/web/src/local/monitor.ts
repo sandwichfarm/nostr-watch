@@ -134,6 +134,16 @@ function readCache(account: string, blocked: ReadonlySet<string>): Map<string, P
   return rows
 }
 
+/** A tab that was still open after a sign-out may have saved that account's results again. */
+function dropOtherAccounts(account: string) {
+  try {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(`${CACHE}:`) && key !== cacheKey(account)) localStorage.removeItem(key)
+  } catch {
+    /* memory only */
+  }
+}
+
 function browserWorker(): ProbeWorker {
   return new Worker(new URL('../workers/local-probe.worker.ts', import.meta.url), { type: 'module' })
 }
@@ -298,6 +308,7 @@ export class LocalMonitor {
   start() {
     if (this.started || typeof window === 'undefined') return
     this.started = true
+    dropOtherAccounts(this.account)
     this.merge()
     this.notify({ remembered: remembered() })
     const update = () => this.configure(prefs().get('local.mode') as Mode)

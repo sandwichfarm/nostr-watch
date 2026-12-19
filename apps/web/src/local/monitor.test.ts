@@ -693,6 +693,17 @@ describe('check frequency', () => {
     m.stop()
   })
 
+  it('removes results another tab saved for a signed-out account', () => {
+    browser()
+    const removeItem = vi.fn()
+    const key = 'nw.local-tests.v2'
+    vi.stubGlobal('localStorage', { [key]: '', [`${key}:me`]: '', [`${key}:old`]: '', removeItem })
+    const { monitor } = harness()
+    monitor.setNetwork('me', [], new Set(), true)
+    monitor.start()
+    expect(removeItem.mock.calls).toEqual([[`${key}:old`]])
+  })
+
   it('shares results between open tabs, and clears them in both', () => {
     const { data, events } = browser()
     const key = 'nw.local-tests.v2'

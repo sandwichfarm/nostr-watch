@@ -24,6 +24,7 @@ import {
   themeFor,
   toHex,
   writeSlot,
+  type IntentRequest,
 } from './policy.ts'
 
 const manifest = {
@@ -81,16 +82,34 @@ describe('napplet policy', () => {
     expect(toHex('')).toBeUndefined()
     expect(toHex(null)).toBeUndefined()
   })
-  it('maps intents to our own paths only', () => {
-    expect(
-      intentToPath({ archetype: 'relay', uri: 'napplet:relay/open?url=wss%3A%2F%2Frelay.damus.io' }),
-    ).toBe('/relays/wss/relay.damus.io/')
-    expect(intentToPath({ archetype: 'relay', params: { url: 'javascript:alert(1)' } })).toBeNull()
-    expect(intentToPath({ archetype: 'monitor', params: { monitor: 'a'.repeat(64) } })).toMatch(
-      /^\/monitors\/npub1[0-9a-z]+\/$/,
-    )
-    expect(intentToPath({ archetype: 'monitor', params: { monitor: 'zz' } })).toBeNull()
-    expect(intentToPath({ archetype: 'other', uri: 'x?url=wss://a.b' })).toBeNull()
+  it('maps a relay or monitor open to our own page: the relay is in the payload (NAP-INTENT)', () => {
+    const open = (archetype: string, payload: unknown) =>
+      intentToPath({
+        archetype,
+        action: 'open',
+        convention: `napplet:${archetype}/open`,
+        payload,
+        // names the napplet suggested to handle it, not the relay
+        handlerHint: { address: `35129:${'9b'.repeat(32)}:relay` },
+      } as IntentRequest)
+    expect(open('relay', { url: 'wss://relay.damus.io/' })).toBe('/relays/wss/relay.damus.io/')
+    expect(open('relay', { url: 'wss://example.com/inbox' })).toBe('/relays/wss/example.com/inbox/')
+    for (const junk of [undefined, null, 'wss://a.b', [], {}, { url: 7 }, { url: 'javascript:alert(1)' }])
+      expect(open('relay', junk)).toBeNull()
+    expect(open('monitor', { pubkey: 'a'.repeat(64) })).toMatch(/^\/monitors\/npub1[0-9a-z]+\/$/)
+    expect(open('monitor', { pubkey: 'zz' })).toBeNull()
+    expect(open('other', { url: 'wss://a.b' })).toBeNull()
+  })
+  it('answers only the open action, under its own convention', () => {
+    const ok = {
+      archetype: 'relay',
+      action: 'open',
+      convention: 'napplet:relay/open',
+      payload: { url: 'wss://a.b' },
+    }
+    expect(intentToPath(ok)).toBe('/relays/wss/a.b/')
+    expect(intentToPath({ ...ok, action: 'edit', convention: 'napplet:relay/edit' })).toBeNull()
+    expect(intentToPath({ ...ok, convention: 'napplet:monitor/open' })).toBeNull()
     expect(intentToPath({})).toBeNull()
   })
   it('accepts only same-origin section paths', () => {

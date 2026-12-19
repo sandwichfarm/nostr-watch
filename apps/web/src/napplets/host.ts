@@ -152,7 +152,14 @@ async function start(): Promise<void> {
       send({
         type: 'intent.invoke.result',
         id: (message as { id?: string }).id,
-        result: { ok: true, handler: 'nostr.watch' },
+        // NAP-INTENT: an accepted result names what was accepted; the napplet's binding rejects one that doesn't
+        result: {
+          ok: true,
+          archetype: req.archetype,
+          action: req.action,
+          convention: req.convention,
+          handler: 'nostr.watch',
+        },
       } as Message)
     }
     services.intent = wrapped

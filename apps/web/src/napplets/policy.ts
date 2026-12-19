@@ -127,30 +127,33 @@ export function overPage(
     .join('')}`
 }
 
+/** NAP-INTENT's `IntentRequest`, as the napplet's binding normalises it from `napplet:<archetype>/open?…`. */
 export interface IntentRequest {
   archetype?: unknown
-  uri?: unknown
+  action?: unknown
   convention?: unknown
-  params?: unknown
+  /** the URI's query parameters */
+  payload?: unknown
 }
 
 /**
- * Map a napplet intent to one of our own pages. Only two archetypes are answered, and only with
- * same-origin absolute paths built from validated values; everything else returns null (refused).
+ * Map a napplet intent to one of our own pages: `napplet:relay/open?url=wss://…` and `napplet:monitor/open?pubkey=<hex>`.
+ * Only those are answered, and only with same-origin absolute paths built from validated values; everything else
+ * returns null (refused). The request's `handlerHint` names the napplet suggested to handle it, never the relay.
  */
 export function intentToPath(req: IntentRequest): string | null {
-  const uri = String(req.uri ?? req.convention ?? '')
-  const q = uri.includes('?') ? uri.slice(uri.indexOf('?') + 1) : ''
-  const params: Record<string, string> = {}
-  if (req.params && typeof req.params === 'object')
-    for (const [k, v] of Object.entries(req.params as Record<string, unknown>))
-      if (typeof v === 'string') params[k] = v
-  for (const [k, v] of new URLSearchParams(q)) params[k] = v
-  if (req.archetype === 'relay' && params.url) return relayPath(params.url)
-  if (req.archetype === 'monitor') {
-    const hex = params.monitor ?? params.pubkey ?? ''
-    if (/^[0-9a-f]{64}$/.test(hex)) return `/monitors/${npubEncode(hex)}/`
-  }
+  if (req.action !== 'open' || req.convention !== `napplet:${req.archetype}/open`) return null
+  const payload = (req.payload && typeof req.payload === 'object' ? req.payload : {}) as Record<
+    string,
+    unknown
+  >
+  if (req.archetype === 'relay') return relayPath(payload.url)
+  if (
+    req.archetype === 'monitor' &&
+    typeof payload.pubkey === 'string' &&
+    /^[0-9a-f]{64}$/.test(payload.pubkey)
+  )
+    return `/monitors/${npubEncode(payload.pubkey)}/`
   return null
 }
 

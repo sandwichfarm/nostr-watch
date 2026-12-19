@@ -119,11 +119,11 @@ describe('monitorStats', () => {
     expect(s.agreement).toBe(0.5)
   })
   it('counts relays from the build’s tally when there is one; unknown is null, never 0', () => {
-    expect(relaysSeenBy({ relaysSeen: 0, lastReport: 1, relaysReported: 1324 })).toBe(1324)
-    expect(relaysSeenBy({ relaysSeen: 0, lastReport: 1, relaysReported: null })).toBeNull()
-    expect(relaysSeenBy({ relaysSeen: 5, lastReport: 1 })).toBe(5)
-    expect(relaysSeenBy({ relaysSeen: 0, lastReport: 1 })).toBe(0)
-    expect(relaysSeenBy({ relaysSeen: 0, lastReport: null })).toBeNull()
+    expect(relaysSeenBy({ relaysSeen: 0, relaysReported: 1324 })).toBe(1324)
+    expect(relaysSeenBy({ relaysSeen: 0, relaysReported: null })).toBeNull()
+    expect(relaysSeenBy({ relaysSeen: 5 })).toBe(5)
+    // no report was read (a snapshot from the API alone has a last report time, but no counts)
+    expect(relaysSeenBy({ relaysSeen: 0 })).toBeNull()
   })
   it('has no median or agreement without relays', () => {
     expect(monitorStats([], pk)).toEqual({ seen: [], opens: [], median: null, agreement: null })

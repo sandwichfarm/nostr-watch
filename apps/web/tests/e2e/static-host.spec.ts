@@ -14,8 +14,9 @@ test.describe('plain static host', () => {
   })
 
   test('sitemap is a static file', async ({ request }) => {
-    const res = await request.get('/sitemap-index.xml')
+    const res = await request.get('/sitemap.xml')
     expect(res.status()).toBe(200)
+    expect(res.headers()['content-type']).toContain('xml')
   })
 })
 

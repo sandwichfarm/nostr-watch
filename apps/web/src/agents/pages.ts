@@ -20,7 +20,7 @@ export interface AgentPage {
   json: () => unknown
 }
 
-/** Every HTML route that has md/json twins. One source of truth for twins, sitemap tests and llms.txt. */
+/** Every HTML route that has md/json twins. One source of truth for twins, the sitemap and llms.txt. */
 export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
   const relays = pagedRelays(snap, maxRelayPages)
   // the relays table's operator column: the operator's name, else a short npub (mockups js/core.js › opName)

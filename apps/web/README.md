@@ -233,6 +233,16 @@ The prose limit is the transition floor: Astro's ClientRouter (about 5.7 KB, nee
 2.9 KB of navigation glue that has to run synchronously. Going lower would mean dropping client-side transitions on
 prose pages.
 
+## Sitemap
+
+`/sitemap.xml` is generated at build time from the snapshot (`src/seo/sitemap.ts`), so it lists the relays,
+monitors, operators and software families of that build. Redirects and noindex pages are left out.
+
+- **Order and priority:** home, section lists, then detail pages. Online relays rank by how many monitors see them,
+  above stale and offline ones. A relay's sub-pages rank below its overview.
+- **`lastmod`:** the time of the newest report behind the page. Pages the dataset can't date have none.
+- **Size:** past 50,000 URLs, `/sitemap.xml` becomes an index of `/sitemap-1.xml`, `/sitemap-2.xml` and so on.
+
 ## Static only
 
 `scripts/static-guard.mjs` (also run by `pnpm test:dist` and CI) fails if the build is

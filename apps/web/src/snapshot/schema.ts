@@ -117,6 +117,9 @@ export const monitorSchema = z
     /** a monitor outside the build's set: how many relays it currently reports (counted at build from its own
         reports), null when unknown. Absent for the build's monitors (relaysSeen) and in older snapshots. */
     relaysReported: z.number().int().nonnegative().nullable().optional(),
+    /** a monitor outside the build's set: the relays it currently reports, as [url, its open RTT]. They're kept here
+        and not in the relays' observations, so they never count towards a relay's state, RTT or seenBy. */
+    reports: z.array(z.tuple([z.string(), ms])).optional(),
   })
   .strict()
 

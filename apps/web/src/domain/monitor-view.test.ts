@@ -5,6 +5,7 @@ import {
   monitorState,
   monitorStats,
   monitorTitle,
+  relaysSeenBy,
   scheduleCells,
   SCHED_TITLE,
   shortKey,
@@ -101,6 +102,28 @@ describe('monitorStats', () => {
     expect(s.opens).toEqual([90, 120, 300])
     expect(s.median).toBe(120)
     expect(s.agreement).toBe(0.75)
+  })
+  it('reads a monitor outside the build’s set from its own reports, not from the relays’ observations', () => {
+    const relays = [
+      relay('wss://a/', 100, undefined),
+      relay('wss://b/', 100, undefined),
+      relay('wss://c/', 100, undefined),
+    ]
+    const s = monitorStats(relays, pk, [
+      ['wss://a/', 120], // agrees
+      ['wss://b/', 300], // off by 200%
+      ['wss://unlisted/', 50], // a relay the snapshot doesn't list
+    ])
+    expect(s.seen.map((r) => r.url)).toEqual(['wss://a/', 'wss://b/'])
+    expect(s.opens).toEqual([120, 300])
+    expect(s.agreement).toBe(0.5)
+  })
+  it('counts relays from the build’s tally when there is one; unknown is null, never 0', () => {
+    expect(relaysSeenBy({ relaysSeen: 0, lastReport: 1, relaysReported: 1324 })).toBe(1324)
+    expect(relaysSeenBy({ relaysSeen: 0, lastReport: 1, relaysReported: null })).toBeNull()
+    expect(relaysSeenBy({ relaysSeen: 5, lastReport: 1 })).toBe(5)
+    expect(relaysSeenBy({ relaysSeen: 0, lastReport: 1 })).toBe(0)
+    expect(relaysSeenBy({ relaysSeen: 0, lastReport: null })).toBeNull()
   })
   it('has no median or agreement without relays', () => {
     expect(monitorStats([], pk)).toEqual({ seen: [], opens: [], median: null, agreement: null })

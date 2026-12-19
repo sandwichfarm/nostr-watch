@@ -13,6 +13,9 @@ import { familyRelays, softwareListFields } from '../domain/software-view.ts'
 import * as md from './md.ts'
 import { envelope } from './json.ts'
 
+/** A monitor as its twins carry it: without `reports`, which only its HTML page needs (thousands of entries). */
+const monitorFacts = ({ reports: _, ...m }: Snapshot['monitors'][number]) => m
+
 export interface AgentPage {
   path: string
   title: string
@@ -97,7 +100,7 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
           'monitors',
           '/monitors/',
           snap,
-          snap.monitors.map((m) => ({ ...m, path: monitorPath(m) })),
+          snap.monitors.map((m) => ({ ...monitorFacts(m), path: monitorPath(m) })),
         ),
     },
     {
@@ -165,7 +168,7 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
       path,
       title: `Monitor ${m.name ?? m.pubkey}`,
       md: () => md.monitorMd(m, snap),
-      json: () => envelope('monitor', path, snap, m),
+      json: () => envelope('monitor', path, snap, monitorFacts(m)),
     })
   }
   for (const o of snap.operators) {

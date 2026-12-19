@@ -223,8 +223,28 @@ describe('aggregate (synthetic)', () => {
     expect(d.relaysSeen).toBe(0)
     // the lapsed report is not counted as a relay it currently reports
     expect(d.relaysReported).toBe(dReports.length)
+    // and which relays those are, under the URLs the relay rows use, with its own open RTT
+    expect(d.reports).toHaveLength(dReports.length)
+    expect(d.reports!.map(([url]) => url)).not.toContain('wss://late.example/')
+    const again = (open: string, at: number, d: string) =>
+      ev({
+        kind: 30166,
+        pubkey: D,
+        created_at: at,
+        tags: [
+          ['d', d],
+          ['rtt-open', open],
+        ],
+      })
+    const twice = aggregate(
+      [...events, again('90', t0 - 20, 'wss://Twice.example'), again('70', t0 - 10, 'wss://twice.example/')],
+      { ...opts, monitors: [A] },
+    ).monitors.find((m) => m.pubkey === D)!
+    expect(twice.reports!.filter(([url]) => url.includes('twice'))).toEqual([['wss://twice.example/', 70]])
+    expect(twice.relaysReported).toBe(dReports.length + 1)
     expect(onlyA.relays.some((r) => r.url === 'wss://late.example/')).toBe(false)
     expect(onlyA.monitors.find((m) => m.pubkey === A)!.relaysReported).toBeUndefined()
+    expect(onlyA.monitors.find((m) => m.pubkey === A)!.reports).toBeUndefined()
     // reports that couldn't all be read: unknown, not a partial count
     const partial = aggregate(events, { ...opts, monitors: [A], uncounted: [D] })
     expect(partial.monitors.find((m) => m.pubkey === D)!.relaysReported).toBeNull()

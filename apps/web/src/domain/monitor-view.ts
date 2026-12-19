@@ -68,6 +68,19 @@ export interface MonitorRelay {
   observations: { monitor: string; open: number | null }[]
 }
 
+/**
+ * How many relays a monitor reports: the build's own count for a monitor outside its set (`relaysReported`), else the
+ * relays it was read reporting. Null is unknown, shown as —, never 0.
+ */
+export function relaysSeenBy(m: {
+  relaysSeen: number
+  lastReport: number | null
+  relaysReported?: number | null
+}): number | null {
+  if (m.relaysReported !== undefined) return m.relaysReported
+  return m.relaysSeen > 0 || m.lastReport != null ? m.relaysSeen : null
+}
+
 export interface MonitorStats<R> {
   /** the snapshot's relays this monitor reported */
   seen: R[]
@@ -78,10 +91,18 @@ export interface MonitorStats<R> {
   agreement: number | null
 }
 
-/** What one monitor saw in the snapshot (mockups js/pages/monitor.js: seen, opens, med, agree). */
-export function monitorStats<R extends MonitorRelay>(relays: readonly R[], pubkey: string): MonitorStats<R> {
-  const seen = relays.filter((r) => r.observations.some((o) => o.monitor === pubkey))
-  const own = (r: R) => r.observations.find((o) => o.monitor === pubkey)
+/**
+ * What one monitor saw in the snapshot (mockups js/pages/monitor.js: seen, opens, med, agree). `reports` are the
+ * [url, open RTT] pairs of a monitor outside the build's set, whose reports aren't among the relays' observations.
+ */
+export function monitorStats<R extends MonitorRelay>(
+  relays: readonly R[],
+  pubkey: string,
+  reports: readonly (readonly [url: string, open: number | null])[] = [],
+): MonitorStats<R> {
+  const reported = new Map(reports.map(([url, open]) => [url, { open }]))
+  const own = (r: R) => r.observations.find((o) => o.monitor === pubkey) ?? reported.get(r.url)
+  const seen = relays.filter((r) => own(r) !== undefined)
   const opens = seen
     .map((r) => own(r)?.open)
     .filter((v): v is number => typeof v === 'number' && v > 0)

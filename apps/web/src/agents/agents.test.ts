@@ -29,6 +29,23 @@ describe('agent twins', () => {
       expect(j.snapshotAt).toBe(snap.meta.snapshotAt)
     }
   })
+  it('gives a monitor outside the build’s set its reported count, and leaves its report list out', () => {
+    const m = {
+      ...snap.monitors[0]!,
+      relaysSeen: 0,
+      relaysReported: 1324,
+      reports: [['wss://a/', 5]] as [string, number][],
+    }
+    const pages = agentPages({ ...snap, monitors: [m] }, 1)
+    const list = pages.find((p) => p.path === '/monitors/')!
+    const page = pages.find((p) => p.path.startsWith('/monitors/npub1'))!
+    expect(list.md()).toContain('| 1324 |')
+    expect(page.md()).toContain('relays seen: 1324')
+    for (const p of [list, page]) {
+      expect(toJson(p.json())).toContain('"relaysReported": 1324')
+      expect(toJson(p.json())).not.toContain('"reports"')
+    }
+  })
   it('envelope shape', () => {
     expect(envelope('k', '/', snap, 1)).toMatchObject({
       kind: 'k',

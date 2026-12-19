@@ -92,7 +92,9 @@ const sortKey = 'open'
                   <>
                     <a href={href} class="host-link rc" style={tint}>
                       <RelayAvatar url={r.url} class="ident" />
-                      <span class="ellipsis host-name">{text(r.host, 200)}</span>
+                      <span class="ellipsis host-name" title={text(r.host, 200)}>
+                        {text(r.host, 200)}
+                      </span>
                     </a>
                     <AddButton url={r.url} />
                   </>
@@ -165,6 +167,10 @@ const sortKey = 'open'
   /* js/table.js sets these inline: the checkbox column's width */
   .relay-dt .dt col.chk-col {
     width: 34px;
+  }
+  /* a relay with a long path is cut short (its title has the whole name) instead of widening the table */
+  .relay-dt .dt .host-name {
+    max-width: 42ch;
   }
   /* the stacked row is the narrow layout's only cell (js/table.js › stacked) */
   .relay-dt .dt td.mrow {

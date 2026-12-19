@@ -86,7 +86,7 @@ test('keyboard and hover explain the modes without changing them', async ({ page
   await expect(mode('off')).toBeFocused()
   await expect(mode('off')).toHaveAccessibleName('off default')
   await page.keyboard.press('End')
-  await expect(mode('opportunistic')).toBeFocused()
+  await expect(mode('lists')).toBeFocused()
   await page.keyboard.press('Home')
   await page.keyboard.press('Tab')
   await expect(info('off')).toBeFocused()

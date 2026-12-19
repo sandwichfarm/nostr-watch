@@ -12,7 +12,7 @@ import { matchFilter, type Filter } from 'nostr-tools/filter'
 import { v2 as nip44 } from 'nostr-tools/nip44'
 
 /** Disposable account and signed responses. Every relay, including the publication targets, is in-process. */
-export async function accountFixture(page: Page) {
+export async function accountFixture(page: Page, extraSets = 0) {
   const secret = generateSecretKey()
   const pubkey = getPublicKey(secret)
   const events: Event[] = []
@@ -63,6 +63,13 @@ export async function accountFixture(page: Page) {
     ['title', 'Community'],
     ['relay', relays[2]!],
   ])
+  for (let i = 1; i <= extraSets; i++)
+    record(secret, 30002, [
+      ['d', `set-${i}`],
+      ['title', `Reading group ${i}`],
+      ['relay', relays[i % 10]!],
+      ['relay', relays[(i + 3) % 10]!],
+    ])
   peers.forEach((peer, i) => {
     record(peer, 10002, [
       ['r', relays[i % 4]!],

@@ -2,7 +2,8 @@ import { writable } from 'svelte/store'
 import { prefs } from '../prefs/store.ts'
 import { LIMITS, ProbePool, type ProbeWorker } from './pool.ts'
 import type { Mode } from './modes.ts'
-import { probeTarget, probeTargets, type Candidate } from './targets.ts'
+import { listTargets, probeTarget, probeTargets, type Candidate } from './targets.ts'
+import { EVERY } from './every.ts'
 import { reachable, type Probe } from './protocol.ts'
 import { FEE_KEYS, LIMIT_KEYS, type RelayRow } from '../table/row.ts'
 
@@ -12,13 +13,26 @@ export const MODES: Record<Mode, string> = {
   opportunistic: 'check relays as you visit their pages',
   passive: 'check every relay over time, starting one every two seconds',
   exhaustive: `check every relay now, up to ${LIMITS.exhaustive.workers * LIMITS.exhaustive.sockets} connections at once`,
+  lists: 'check only the relays in the lists you choose',
 }
-const HISTORY_MS = 60 * 60_000
-const FRESH_MS = 10 * 60_000
-const CACHE = 'nw.local-tests.v1'
+const MINUTE = 60_000
+/** Results last a day, or until their next check when that is further away. */
+const keepMs = () => Math.max(EVERY.default, everyMinutes()) * MINUTE
+/** Local tests that stand in for live sources have to stay current, whatever the chosen frequency. */
+const FALLBACK_MS = 10 * MINUTE
+const CACHE = 'nw.local-tests.v2'
+/** One cache for anonymous visits and one per account, so neither shows the other's relays. */
+const cacheKey = (account: string) => (account ? `${CACHE}:${account}` : CACHE)
+const everyMinutes = () => prefs().get('local.every') as number
+const chosenLists = () => prefs().get('local.lists') as string[]
 
 const PERMISSION = 'nw.local-probes.permission.v1'
-type Consent = { reason: Mode | 'manual' | 'network' | 'sweep'; url?: string; count?: number }
+type Consent = {
+  reason: Mode | 'manual' | 'network' | 'sweep'
+  url?: string
+  count?: number
+  lists?: boolean
+}
 
 function remembered() {
   try {
@@ -31,13 +45,16 @@ function remembered() {
 const fallbackEnabled = () => prefs().get('sources.failover') !== false && prefs().get('table.live') !== false
 
 const isSupplemental = (reason: Consent['reason']) =>
-  reason === 'opportunistic' || reason === 'passive' || reason === 'exhaustive'
+  reason === 'opportunistic' || reason === 'passive' || reason === 'exhaustive' || reason === 'lists'
 
 export type LocalState = {
   consent: Consent | null
   remembered: boolean
   outage: boolean
   mode: Mode
+  /** The approved lists, and their relays. Both are empty outside lists mode. */
+  lists: readonly string[]
+  listed: ReadonlySet<string>
   fallback: boolean
   stopped: boolean
   error: string
@@ -54,6 +71,8 @@ function initial(): LocalState {
     remembered: false,
     outage: false,
     mode: 'fallback',
+    lists: [],
+    listed: new Set(),
     fallback: false,
     stopped: false,
     error: '',
@@ -88,18 +107,20 @@ export function snapshotCandidates(rows: RelayRow[]): Candidate[] {
   }))
 }
 
-function readCache(): Map<string, Probe> {
+function readCache(account: string, blocked: ReadonlySet<string>): Map<string, Probe> {
   const rows = new Map<string, Probe>()
+  const keep = keepMs()
   try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(CACHE) ?? '[]')
+    const saved: unknown = JSON.parse(localStorage.getItem(cacheKey(account)) ?? '[]')
     if (Array.isArray(saved))
       for (const p of saved.slice(-10000)) {
         if (
           !p ||
           !probeTarget(p.url) ||
           p.url !== probeTarget(p.url) ||
+          blocked.has(p.url) ||
           !Number.isFinite(p.at) ||
-          Date.now() - p.at > HISTORY_MS ||
+          Date.now() - p.at > keep ||
           Date.now() < p.at ||
           !['online', 'restricted', 'timeout', 'failed'].includes(p.outcome) ||
           ![p.open, p.read, p.events].every((n) => n === null || (Number.isSafeInteger(n) && n >= 0))
@@ -125,6 +146,7 @@ export class LocalMonitor {
   private checks = new Map<string, Probe>()
   private catalog: Candidate[] = []
   private network: Candidate[] = []
+  private lists: ReadonlyMap<string, readonly string[]> = new Map()
   private targets: string[] = []
   private pool: ProbePool
   private notifyTimer?: ReturnType<typeof setTimeout>
@@ -160,7 +182,7 @@ export class LocalMonitor {
         this.saveTimer ??= setTimeout(() => this.save(), 1500)
       },
       () => this.notify({ error: 'could not start the local worker. retry to resume checks.' }),
-      mode === 'opportunistic' ? 'fallback' : mode,
+      mode === 'opportunistic' || mode === 'lists' ? 'fallback' : mode,
     )
     pool.onProgress = progress
     return pool
@@ -169,12 +191,30 @@ export class LocalMonitor {
   private save() {
     clearTimeout(this.saveTimer)
     this.saveTimer = undefined
+    if (!this.started) return
+    this.merge()
     try {
-      // A signed-in network must never outlive sign-out or appear in a later anonymous session.
-      if (!this.account)
-        sessionStorage.setItem(CACHE, JSON.stringify([...this.checks.values()].slice(-10000)))
+      const rows = [...this.checks.values()]
+      if (rows.length) localStorage.setItem(cacheKey(this.account), JSON.stringify(rows.slice(-10000)))
     } catch {
       /* quota or private browsing */
+    }
+  }
+
+  /** Keep the newest result per relay, so two open tabs add to one cache. */
+  private merge() {
+    for (const [url, p] of readCache(this.account, this.state.blocked))
+      if (p.at > (this.checks.get(url)?.at ?? 0)) this.checks.set(url, p)
+  }
+
+  private forget(account: string) {
+    clearTimeout(this.saveTimer)
+    this.saveTimer = undefined
+    this.checks.clear()
+    try {
+      localStorage.removeItem(cacheKey(account))
+    } catch {
+      /* memory only */
     }
   }
 
@@ -223,8 +263,11 @@ export class LocalMonitor {
     this.notify({ consent: null, error })
     // Both the preferences drawer and imports can request a mode. Restore the last active
     // choice if the visitor cancels. A cancelled resume keeps the selected mode paused.
-    if (this.started && isSupplemental(request.reason) && prefs().get('local.mode') === request.reason)
+    if (this.started && isSupplemental(request.reason) && prefs().get('local.mode') === request.reason) {
       prefs().set('local.mode', this.state.mode)
+      // Keep running with the lists that were approved. Outside lists mode the choice can wait in the menu.
+      if (this.state.mode === 'lists') prefs().set('local.lists', [...this.state.lists])
+    }
   }
 
   forgetPermission() {
@@ -245,6 +288,8 @@ export class LocalMonitor {
     if (!this.ready) return
     const early = this.early
     this.early = undefined
+    if (this.started && this.state.mode !== 'lists' && prefs().get('local.mode') === 'lists')
+      this.configure('lists')
     if (early) this.check(early.url, early.manual, early.onStart)
     if (this.state.outage && !this.state.fallback && !this.state.stopped) this.requestFallback()
     if (this.current) this.visit(this.current)
@@ -253,7 +298,7 @@ export class LocalMonitor {
   start() {
     if (this.started || typeof window === 'undefined') return
     this.started = true
-    if (!this.account) this.checks = readCache()
+    this.merge()
     this.notify({ remembered: remembered() })
     const update = () => this.configure(prefs().get('local.mode') as Mode)
     prefs().subscribe((values, keys) => {
@@ -266,9 +311,19 @@ export class LocalMonitor {
         )
       )
         this.useFallback(false)
-      if (keys.includes('local.mode')) update()
+      if (keys.includes('local.mode') || keys.includes('local.lists')) update()
+      if (keys.includes('local.every')) {
+        this.schedule()
+        this.notify()
+      }
     })
     window.addEventListener('storage', (event) => {
+      if (event.key === cacheKey(this.account)) {
+        // Another tab finished some checks, or cleared them all.
+        if (event.newValue === null) this.checks.clear()
+        else this.merge()
+        this.notify()
+      }
       if (event.key !== PERMISSION && event.key !== null) return
       const allowed = remembered()
       if (!allowed && this.state.remembered) this.stop()
@@ -276,8 +331,11 @@ export class LocalMonitor {
     })
     window.addEventListener('pagehide', () => this.save())
     setInterval(() => {
-      for (const [url, p] of this.checks) if (Date.now() - p.at > HISTORY_MS) this.checks.delete(url)
-      if (!document.hidden && !this.pool.pending) this.schedule()
+      if (!document.hidden) this.schedule()
+      // A result that is due stays on screen until its new check finishes.
+      const keep = keepMs()
+      for (const [url, p] of this.checks)
+        if (Date.now() - p.at > keep && !this.pool.has(url)) this.checks.delete(url)
       this.notify()
     }, 60_000)
     update()
@@ -286,15 +344,42 @@ export class LocalMonitor {
 
   configure(mode: Mode) {
     if (this.state.consent && this.state.consent.reason !== mode) this.declineProbes()
+    if (mode === 'lists') return this.configureLists()
     if (mode === this.state.mode) return
     if (mode === 'fallback') this.activate(mode)
     else this.permit({ reason: mode }, () => this.activate(mode))
   }
 
+  private configureLists() {
+    // The lists belong to an account. Wait until it is restored, without giving up the choice.
+    if (!this.account || this.loadingNetwork) return
+    const chosen = chosenLists()
+    const { mode, lists, stopped } = this.state
+    const active = mode === 'lists'
+    if (!chosen.length) {
+      if (this.started) prefs().set('local.mode', active ? 'fallback' : mode)
+      return
+    }
+    const added = chosen.some((key) => !lists.includes(key))
+    if (active && !added && chosen.length === lists.length) return
+    if (active && !added && !stopped) this.activate('lists')
+    else this.permit({ reason: 'lists' }, () => this.activate('lists'))
+  }
+
+  /** Monitor exactly these lists. Choosing the paused ones again resumes them. */
+  useLists(keys: string[]) {
+    const same = keys.length === this.state.lists.length && keys.every((k) => this.state.lists.includes(k))
+    if (this.state.mode === 'lists' && same) return this.resume()
+    prefs().set('local.lists', keys)
+    prefs().set('local.mode', 'lists')
+  }
+
   private activate(mode: Mode) {
     this.generation++
     this.pool.stop()
-    this.state = { ...this.state, mode, stopped: false, error: '' }
+    const lists = mode === 'lists' ? chosenLists() : []
+    const listed = listTargets(this.lists, lists, this.state.blocked)
+    this.state = { ...this.state, mode, lists, listed, stopped: false, error: '' }
     this.pool = this.newPool()
     this.schedule()
     if (this.current && mode !== 'fallback') this.visit(this.current)
@@ -322,14 +407,22 @@ export class LocalMonitor {
   }
 
   /** Cancel pending work and forget the previous network on sign-out or account switch. */
-  setNetwork(account: string, urls: string[], blocked: ReadonlySet<string>, loading = false) {
+  setNetwork(
+    account: string,
+    urls: string[],
+    blocked: ReadonlySet<string>,
+    loading = false,
+    lists: ReadonlyMap<string, readonly string[]> = new Map(),
+  ) {
     const switched = this.account !== account
+    const sameLists = JSON.stringify([...lists]) === JSON.stringify([...this.lists])
     const wasLoading = this.loadingNetwork
     this.loadingNetwork = loading
     const newlyBlocked = [...blocked].some((url) => !this.state.blocked.has(url))
     if (
       !switched &&
       !newlyBlocked &&
+      sameLists &&
       wasLoading === loading &&
       this.state.blocked.size === blocked.size &&
       urls.length === this.network.length &&
@@ -347,7 +440,10 @@ export class LocalMonitor {
     )
       this.declineProbes()
     const next = new Set(urls)
-    const removed = this.network.some((item) => !next.has(item.url) && this.pool.has(item.url))
+    const listed = listTargets(lists, this.state.lists, blocked)
+    const removed =
+      this.network.some((item) => !next.has(item.url) && this.pool.has(item.url)) ||
+      [...this.state.listed].some((url) => !listed.has(url) && this.pool.has(url))
     if (switched || newlyBlocked || removed) {
       this.generation++
       this.pool.stop()
@@ -356,20 +452,32 @@ export class LocalMonitor {
         this.singleFallback = undefined
         if (!this.state.remembered && (this.state.mode !== 'fallback' || this.state.fallback))
           this.state = { ...this.state, stopped: true, fallback: false }
-        this.checks.clear()
-        try {
-          sessionStorage.removeItem(CACHE)
-        } catch {
-          /* memory only */
+        // Signing in keeps the anonymous results for later. Signing out leaves nothing of the account.
+        const previous = this.account
+        if (previous) this.forget(previous)
+        else {
+          this.save()
+          this.checks.clear()
         }
+        this.account = account
+        if (previous) this.forgetLists()
       }
     }
-    this.account = account
     for (const url of blocked) this.checks.delete(url)
-    this.state = { ...this.state, blocked }
+    this.lists = lists
+    this.state = { ...this.state, blocked, listed }
+    if (switched && this.started) this.merge()
     this.network = urls.map((url) => ({ url }))
     this.rebuild()
     if (wasLoading && !loading) this.afterRestore()
+  }
+
+  /** Another account's lists share the same keys, so a choice never carries over. */
+  private forgetLists() {
+    if (this.state.mode === 'lists')
+      this.state = { ...this.state, mode: 'fallback', lists: [], listed: new Set(), stopped: false }
+    if (prefs().get('local.mode') === 'lists') prefs().set('local.mode', 'fallback')
+    prefs().set('local.lists', [])
   }
 
   private rebuild() {
@@ -380,6 +488,7 @@ export class LocalMonitor {
 
   private schedule() {
     if (this.state.stopped || this.state.error || !this.ready) return
+    if (this.state.mode === 'lists') return this.queue([...this.state.listed])
     const full = this.state.mode === 'exhaustive' || this.state.mode === 'passive'
     if (!full && !this.state.fallback) return
     if (!this.catalog.length && this.started) void this.ensureCatalog()
@@ -414,13 +523,16 @@ export class LocalMonitor {
 
   requestFallback() {
     if (!this.ready || !this.state.outage || this.state.fallback || !fallbackEnabled()) return
-    this.permit({ reason: 'fallback' }, () => {
+    const run = () => {
       if (!this.state.outage || !fallbackEnabled()) return
       this.onFallback?.()
       this.onFallback = undefined
       this.notify({ fallback: true, stopped: false, error: '' })
       this.schedule()
-    })
+    }
+    // The chosen lists are approved already, and an outage never widens them.
+    if (this.state.mode === 'lists' && !this.state.stopped) run()
+    else this.permit({ reason: 'fallback', lists: this.state.mode === 'lists' }, run)
   }
 
   visit(value?: string) {
@@ -432,19 +544,28 @@ export class LocalMonitor {
     }
     // A directory outage says nothing about the next address. Only its own
     // source chain may request fallback for a visit outside the directory.
-    if (url && this.ready && !this.state.stopped && this.state.mode !== 'fallback') this.queue([url], true)
+    const { mode, listed, stopped } = this.state
+    if (url && this.ready && !stopped && (mode === 'lists' ? listed.has(url) : mode !== 'fallback'))
+      this.queue([url], true)
   }
 
-  private fresh(url: string, now = Date.now()) {
-    return now - (this.checks.get(url)?.at ?? -Infinity) < FRESH_MS
+  private fresh(url: string, within: number, now = Date.now()) {
+    return now - (this.checks.get(url)?.at ?? -Infinity) < within
   }
 
-  private queue(urls: string[], priority = false, force = false) {
+  private queue(
+    urls: string[],
+    priority = false,
+    force = false,
+    within = this.state.fallback ? FALLBACK_MS : everyMinutes() * MINUTE,
+  ) {
     if (!this.ready) return
     const now = Date.now()
     const ready = urls.filter(
       (url) =>
-        !this.state.blocked.has(url) && (priority || !this.pool.has(url)) && (force || !this.fresh(url, now)),
+        !this.state.blocked.has(url) &&
+        (priority || !this.pool.has(url)) &&
+        (force || !this.fresh(url, within, now)),
     )
     if (ready.length) {
       this.pool.enqueue(ready, priority)
@@ -455,7 +576,11 @@ export class LocalMonitor {
   check(value: string, manual = true, onStart?: () => void) {
     const url = probeTarget(value)
     if (!url || this.state.blocked.has(url)) return
-    if (!manual && (!fallbackEnabled() || this.state.stopped || this.pool.has(url) || this.fresh(url))) return
+    if (
+      !manual &&
+      (!fallbackEnabled() || this.state.stopped || this.pool.has(url) || this.fresh(url, FALLBACK_MS))
+    )
+      return
     if (!this.ready) {
       // A server-rendered button can be pressed before the active account's blocklist arrives.
       if (manual || !this.early) this.early = { url, manual, onStart }
@@ -463,7 +588,7 @@ export class LocalMonitor {
     }
     if (!manual) {
       if (this.singleFallback?.url === url) {
-        if (this.singleFallback.allowed) this.queue([url], true)
+        if (this.singleFallback.allowed) this.queue([url], true, false, FALLBACK_MS)
         return
       }
       if (this.state.consent) return
@@ -477,7 +602,7 @@ export class LocalMonitor {
       if (this.state.blocked.has(url)) return
       onStart?.()
       this.notify({ error: '' })
-      this.queue([url], true, manual)
+      this.queue([url], true, manual, FALLBACK_MS)
     })
   }
 
@@ -503,9 +628,9 @@ export class LocalMonitor {
   async sweep() {
     if (!this.ready) return
     const generation = this.generation
-    await this.ensureCatalog()
-    if (generation !== this.generation || !this.targets.length) return
-    const targets = this.targets
+    if (this.state.mode !== 'lists') await this.ensureCatalog()
+    const targets = this.state.mode === 'lists' ? [...this.state.listed] : this.targets
+    if (generation !== this.generation || !targets.length) return
     this.permit({ reason: 'sweep', count: targets.length }, () => {
       this.notify({ error: '' })
       this.queue(targets, false, true)
@@ -527,8 +652,7 @@ export class LocalMonitor {
 
   clear() {
     this.stop()
-    this.checks.clear()
-    this.save()
+    this.forget(this.account)
     this.notify()
   }
 

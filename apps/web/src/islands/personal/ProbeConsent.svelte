@@ -44,13 +44,19 @@
         <p id="probe-reason">
           {#if request.reason === 'fallback'}
             Live sources are unavailable. Your browser can connect directly to
-            {request.url ? 'this relay' : 'all current and newly discovered relays'} until live data returns.
+            {request.url
+              ? 'this relay'
+              : request.lists
+                ? 'the relays in your chosen lists'
+                : 'all current and newly discovered relays'} until live data returns.
           {:else if request.reason === 'exhaustive'}
             Exhaustive mode checks all known relays in parallel and repeats while this tab is open.
           {:else if request.reason === 'passive'}
             Passive mode checks all known relays in the background, starting one every two seconds.
           {:else if request.reason === 'opportunistic'}
             Opportunistic mode checks each relay when you visit its page.
+          {:else if request.reason === 'lists'}
+            Lists mode checks only the relays in the lists you chose, including relays you add to them later.
           {:else if request.reason === 'network'}
             Your browser will check {relays} in your network once.
           {:else if request.reason === 'sweep'}
@@ -64,7 +70,7 @@
       <p id="probe-privacy">
         <strong>Each relay you check can see your IP address.</strong>
         Probes request one note and a count of events in the past hour. They never sign in, sign events or publish
-        anything. Results stay in this tab.
+        anything. Results stay in this browser.
       </p>
       <div>
         <label>

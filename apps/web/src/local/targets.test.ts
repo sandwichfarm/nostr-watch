@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { probeTarget, probeTargets } from './targets.ts'
+import { listTargets, probeTarget, probeTargets } from './targets.ts'
 import { snapshotCandidates } from './monitor.ts'
 import { toRow } from '../table/row.ts'
 
@@ -102,4 +102,17 @@ describe('the browser relay directory', () => {
     ])
     expect(probeTargets(candidates)).toEqual([root, root + '/other', root + '/uncertain'])
   })
+})
+
+it('checks listed addresses as they are, without blocked, unreachable or repeated ones', () => {
+  const lists = new Map([
+    ['a', ['wss://one.example', 'wss://one.example/team', 'wss://blocked.example', 'ws://plain.example']],
+    ['b', ['wss://one.example/', 'wss://two.example']],
+    ['c', ['wss://never.example']],
+  ])
+  expect([...listTargets(lists, ['a', 'b', 'gone'], new Set(['wss://blocked.example']))]).toEqual([
+    'wss://one.example',
+    'wss://one.example/team',
+    'wss://two.example',
+  ])
 })

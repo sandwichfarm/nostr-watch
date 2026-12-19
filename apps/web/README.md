@@ -144,16 +144,27 @@ With supplemental checks off, the bar shows **fallback** during an approved outa
 | Exhaustive | Sweep the directory with two workers, up to eight simultaneous handshakes and 64 sockets |
 | Passive | Sweep the directory gradually, starting one check every two seconds with at most two sockets |
 | Opportunistic | When visiting a relay, or pressing a probe button |
+| Lists | Only the relays in the relay lists you choose, with at most eight sockets |
 
-Automatic checks reuse results for ten minutes. The directory combines network relays and
+**Lists** needs an account. It offers the lists from `/lists/` except blocked and private relays,
+and follows later edits to the chosen ones. Choosing another list asks for permission again unless
+it is remembered. Visited relays outside the lists are not checked, and neither does an outage widen
+the selection. Signing out clears the choice.
+
+**Check each relay every** sets how long a result counts before an automatic check repeats:
+1, 4, 12 or 24 hours (default), or a custom time such as `90m`, `6h` or `1d 12h`, from ten minutes
+to 30 days. While local tests stand in for live sources, results are reused for ten minutes instead.
+
+The directory combines network relays and
 the site snapshot. It prioritizes the account's relays, canonicalizes addresses, skips blocked
 and local-network targets, and collapses duplicate paths using available NIP-11 metadata.
 Inbox, outbox and independent language endpoints stay separate.
 
 Each destination sees the visitor's IP address. Workers measure the handshake and first reply
 to a small NIP-01 read and request an optional one-hour count. They never authenticate, sign,
-or publish events. Results expire after one hour. Anonymous results can survive a reload in
-session storage. Account results stay in memory and clear on sign-out or account change.
+or publish events. Results are kept in local storage between visits for 24 hours, or until the next
+check when that is further away. Anonymous visits and each account have separate results. An
+account's results are removed on sign-out or account change.
 
 ## Accounts and relay lists
 

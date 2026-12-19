@@ -126,8 +126,8 @@ test('a late live overview includes a cached local observation without changing 
   const { workers } = await probeFixture(page)
   await stubRelays(page, reported(), 250)
   await page.addInitScript((url) => {
-    sessionStorage.setItem(
-      'nw.local-tests.v1',
+    localStorage.setItem(
+      'nw.local-tests.v2',
       JSON.stringify([{ url, at: Date.now(), outcome: 'online', open: 17, read: 31, events: 89 }]),
     )
   }, `wss://${HOST}`)

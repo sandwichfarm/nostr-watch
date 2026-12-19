@@ -8,6 +8,8 @@
   import { readSlot, writeSlot, isProjection, type Projection } from '../../napplets/policy.ts'
   import { SPEEDS, SPEED_MS, factorLabel, speedFactor } from '../../motion/speed.ts'
   import { LOADER_DELAY } from '../../motion/loader/config.ts'
+  import CheckEvery from '../personal/CheckEvery.svelte'
+  import ListPicker from '../personal/ListPicker.svelte'
   import {
     NAPPLET_ROW,
     SOURCE_ROW,
@@ -71,6 +73,7 @@
   let storageNow = $state(document.documentElement.dataset.storage ?? '')
   let root: HTMLElement
   let query = $state('')
+  let picking = $state(false)
 
   onMount(() => {
     for (const s of SKINS) ensureSkinCss(s) // each swatch renders its skin in place (.skin-scope)
@@ -129,6 +132,10 @@
       if (v === 'auto') return set(r.key, [])
       if (!list(r.key).length) location.assign('/monitors/') // custom monitors are chosen on the monitors page
       return
+    }
+    if (r.kind === 'probes') {
+      picking = v === 'lists' && !picking
+      if (v === 'lists') return // the mode starts once its lists are chosen
     }
     set(r.key, v)
   }
@@ -256,6 +263,8 @@
                   onclick={() => bumpDelay(1)}>+</button
                 >
               </div>
+            {:else if r.kind === 'every'}
+              <CheckEvery />
             {:else if r.kind === 'speed'}
               {@const custom = values[r.key] === 'custom'}
               <div class="speed-ctl">
@@ -309,11 +318,17 @@
                   : undefined}
               >
                 {#each r.options ?? [] as [v, label] (v)}
-                  <button type="button" aria-pressed={pressed(r, v)} onclick={() => pick(r, v)}
-                    >{label}</button
+                  <button
+                    type="button"
+                    aria-pressed={pressed(r, v)}
+                    aria-expanded={r.kind === 'probes' && v === 'lists' ? picking : undefined}
+                    onclick={() => pick(r, v)}>{label}</button
                   >
                 {/each}
               </div>
+              {#if r.kind === 'probes' && picking}
+                <div class="probe-lists"><ListPicker onapply={() => (picking = false)} /></div>
+              {/if}
             {/if}
           </div>
           <button type="button" class="btn ghost reset" class:off={!changed(r)} onclick={() => reset(r)}
@@ -428,5 +443,12 @@
     color: var(--fg);
     margin-bottom: 6px;
     font: inherit;
+  }
+  .probe-lists {
+    max-width: 320px;
+    margin-top: 8px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
   }
 </style>

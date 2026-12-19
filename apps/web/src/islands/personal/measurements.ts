@@ -1,5 +1,6 @@
 import { ago } from '../../domain/format.ts'
 import { localResult, type LocalState } from '../../local/monitor.ts'
+import { probeTarget } from '../../local/targets.ts'
 import { timeMode } from '../../prefs/modes.svelte.ts'
 
 /** Apply this browser's observation alongside the published monitor rows, using the original counts each time. */
@@ -19,7 +20,9 @@ export function applyMeasurements(main: ParentNode, url: string, state: LocalSta
   if (!count) return
   const total = main.querySelector<HTMLElement>('[data-local-total]')!
   const indicator = main.querySelector<HTMLElement>('[data-local-indicator]')!
-  const active = !!current || state.fallback || state.mode !== 'fallback'
+  const checked =
+    state.mode === 'lists' ? state.listed.has(probeTarget(url) ?? '') : state.mode !== 'fallback'
+  const active = !!current || state.fallback || checked
   count.textContent = String(Number(count.dataset.localCount) + Number(!!current))
   total.textContent = '/' + (Number(total.dataset.localTotal) + Number(active))
   indicator.hidden = !active

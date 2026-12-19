@@ -12,6 +12,8 @@ export type RowKind =
   | 'stepper'
   | 'speed'
   | 'delay'
+  | 'probes'
+  | 'every'
 export type PanelRow = {
   key: string
   label: string
@@ -29,9 +31,9 @@ export const NAPPLET_ROW = 'home.napplet'
 /**
  * Registry keys with no row of their own (the mockup has none for them): `sources.enabled` is the switch on each
  * source row; `monitors.minActive` is the monitors page's floor for automatic selection;
- * `motion.speedMs` is the speed row's custom value.
+ * `motion.speedMs` is the speed row's custom value; `local.lists` is chosen inside the local probes row.
  */
-export const NO_ROW = ['sources.enabled', 'monitors.minActive', 'motion.speedMs'] as const
+export const NO_ROW = ['sources.enabled', 'monitors.minActive', 'motion.speedMs', 'local.lists'] as const
 
 export const PANEL: readonly PanelGroup[] = [
   {
@@ -243,10 +245,17 @@ export const PANEL: readonly PanelGroup[] = [
       {
         key: 'local.mode',
         label: 'supplemental local probes',
-        desc: 'local tests can back up live sources with your permission. opportunistic checks visited relays. passive scans gradually and exhaustive scans in parallel. relays see your IP address.',
-        kind: 'seg',
+        desc: 'local tests can back up live sources with your permission. opportunistic checks visited relays. passive scans gradually and exhaustive scans in parallel. lists checks only the relay lists you choose. relays see your IP address.',
+        kind: 'probes',
         wide: true,
         options: PROBE_MODES.map((mode) => [mode, modeLabel(mode)] as const),
+      },
+      {
+        key: 'local.every',
+        label: 'local check frequency',
+        desc: 'how long a local result counts before that relay is checked again. results are kept between visits for at least a day.',
+        kind: 'every',
+        wide: true,
       },
       {
         key: 'privacy.remoteImages',

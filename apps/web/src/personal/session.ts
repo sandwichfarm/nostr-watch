@@ -6,7 +6,7 @@ import { getRuntime } from '../runtime/store.ts'
 import { localMonitor } from '../local/monitor.ts'
 import { probeTarget } from '../local/targets.ts'
 import { FOLLOW_KINDS, NetworkIndex, OWNER_KINDS, verified, type Network } from './network.ts'
-import { BLOCKED, RELAYS, SET, deletion, listTemplate, unlock, type List } from './lists.ts'
+import { BLOCKED, RELAYS, SET, deletion, listTemplate, listUrls, unlock, type List } from './lists.ts'
 import { requestEvents } from './transport.ts'
 
 export type Account = NonNullable<SigportState['active']>
@@ -81,6 +81,8 @@ export class PersonalSession {
       index.owner,
       network.relays.map((r) => r.url),
       network.blocked,
+      false,
+      listUrls(network.lists),
     )
   }
 

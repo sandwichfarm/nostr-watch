@@ -32,7 +32,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        run: pnpm -r --filter '!@nostrwatch/web' build
+        # The website and its napplets are private, and the napplets need a newer Node than this job uses.
+        run: pnpm -r --filter '!@nostrwatch/web' --filter '!@nostrwatch/napplets' build
 
       - name: Create Release Pull Request or Publish
         id: changesets

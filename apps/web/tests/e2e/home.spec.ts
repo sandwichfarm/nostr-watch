@@ -102,3 +102,38 @@ test('the entry cards open their sections', async ({ page }) => {
   await entries.filter({ hasText: 'operators' }).click()
   await page.waitForURL('**/operators/')
 })
+
+test('recent changes is the open tab, and top movers is one click or arrow key away', async ({ page }) => {
+  await page.goto('/')
+  const changes = page.getByRole('tab', { name: 'recent changes' })
+  const movers = page.getByRole('tab', { name: 'top movers' })
+  await expect(changes).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#movers')).toBeHidden()
+  // the fixture's real 1066 events: versions changed on four relays; nostr.now's document only failed to load once
+  const rows = page.getByRole('tabpanel', { name: 'recent changes' }).locator('a.change')
+  await expect(rows).toHaveCount(4)
+  await expect(rows.first()).toContainText('plebchain.club')
+  await expect(rows.first()).toContainText('version 0.7.1.0342 → 0.7.1.0344')
+  await expect(rows.first()).toHaveAttribute('href', '/relays/wss/plebchain.club/')
+  await expect(page.locator('#changes')).not.toContainText('nostr.now')
+  // ages follow the visitor's time style, like the rest of the site
+  const when = rows.first().locator('time')
+  await expect(when).toHaveAttribute('datetime', '2026-12-16T20:50:18.000Z')
+  await page.evaluate(() => (document.documentElement.dataset.time = 'utc'))
+  await expect(when).toHaveText('2026-12-16 20:50 utc')
+  await page.evaluate(() => (document.documentElement.dataset.time = 'relative'))
+
+  const height = () => page.locator('.panel:has(#changes)').evaluate((el: HTMLElement) => el.offsetHeight)
+  const before = await height()
+  await movers.click()
+  await expect(page.getByRole('tabpanel', { name: 'top movers' })).toBeVisible()
+  await expect(page.locator('#changes')).toBeHidden()
+  await expect(page.locator('[data-tab-note="movers"]')).toBeVisible()
+  await expect(page.locator('[data-tab-note="changes"]')).toBeHidden()
+  expect(await height()).toBe(before)
+
+  await movers.press('ArrowLeft')
+  await expect(changes).toBeFocused()
+  await expect(page.locator('#changes')).toBeVisible()
+  await expect(page.locator('#movers')).toBeHidden()
+})

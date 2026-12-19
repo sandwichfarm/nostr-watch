@@ -102,6 +102,22 @@ export const relaySchema = z
   })
   .strict()
 
+const changeValue = z.string().min(1).max(200).nullable().optional()
+const nipList = z.array(z.number().int().nonnegative()).optional()
+/** A change a monitor reported on a relay (snapshot/changes.ts): an earlier value that isn't known has no `from`. */
+export const changeSchema = z
+  .object({
+    url: z.string().regex(/^wss?:\/\//),
+    field: z.enum(['software', 'version', 'pubkey', 'self', 'nips', 'name']),
+    at: z.number().int(),
+    monitor: hex64,
+    from: changeValue,
+    to: changeValue,
+    added: nipList,
+    removed: nipList,
+  })
+  .strict()
+
 export const monitorSchema = z
   .object({
     pubkey: hex64,
@@ -194,6 +210,8 @@ export const snapshotSchema = z
     monitors: z.array(monitorSchema),
     operators: z.array(operatorSchema),
     software: z.array(softwareSchema),
+    /** what changed on the relays in the last 24 h, newest first; absent when no history could be read */
+    changes: z.array(changeSchema).optional(),
   })
   .strict()
 

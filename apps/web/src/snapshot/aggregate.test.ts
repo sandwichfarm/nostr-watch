@@ -387,3 +387,36 @@ describe('committed fixture', () => {
     expect(size).toBeLessThanOrEqual(2 * 1024 * 1024)
   })
 })
+
+describe('relay changes in the snapshot', () => {
+  const pk = 'a'.repeat(64)
+  const at = 1_800_000_000
+  const e = (kind: number, tags: string[][], id: string) => ({
+    id: id.repeat(64),
+    pubkey: pk,
+    created_at: at,
+    kind,
+    tags,
+    content: '',
+    sig: '',
+  })
+  const base = [
+    e(10166, [['frequency', '3600']], '1'),
+    e(
+      30166,
+      [
+        ['d', 'wss://r.example/'],
+        ['rtt-open', '9'],
+      ],
+      '2',
+    ),
+  ]
+  it('are listed when there is history, and absent (not empty) when there is none', () => {
+    const beat = (extra: string[][]) => e(1066, [['r', 'wss://r.example/'], ['rtt-open', '9'], ...extra], '3')
+    expect(aggregate(base, { now: at }).changes).toBeUndefined()
+    expect(aggregate([...base, beat([])], { now: at }).changes).toEqual([])
+    expect(aggregate([...base, beat([['version', '2']])], { now: at }).changes).toMatchObject([
+      { field: 'version', to: '2', at },
+    ])
+  })
+})

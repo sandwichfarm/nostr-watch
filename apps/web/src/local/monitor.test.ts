@@ -236,23 +236,24 @@ describe('the local monitor', () => {
     expect(h.requests).toEqual([first, third])
     h.monitor.stop()
   })
-  it('keeps account probes out of session storage, filters invalid rows and expires old results', () => {
+  it('keeps one cache per account, filters invalid rows, expires after a day and forgets on sign-out', () => {
     const data = new Map<string, string>()
-    const cache = 'nw.local-tests.v1'
+    const cache = 'nw.local-tests.v2'
+    const day = 24 * 3_600_000
     data.set(
       cache,
       JSON.stringify([
-        probe(first),
-        probe(second, { at: Date.now() - 3_601_000 }),
-        probe(third, { at: Date.now() + 1000 }),
+        probe(first, { at: Date.now() - day + 3_600_000 }),
+        probe(second, { at: Date.now() - day - 1000 }),
+        probe(third, { at: Date.now() + 3 * day }),
         probe('wss://localhost'),
         probe('wss://bad.example', { open: -1 }),
       ]),
     )
     vi.stubGlobal('window', { addEventListener: vi.fn() })
     vi.stubGlobal('document', { hidden: false })
-    vi.stubGlobal('sessionStorage', {
-      getItem: (k: string) => data.get(k),
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => data.get(k) ?? null,
       setItem: (k: string, v: string) => data.set(k, v),
       removeItem: (k: string) => data.delete(k),
     })
@@ -267,14 +268,24 @@ describe('the local monitor', () => {
     vi.advanceTimersByTime(2000)
     expect(data.get(cache)).toContain(second)
     vi.advanceTimersByTime(3_660_000)
-    expect(get(m).results.size).toBe(0)
+    expect([...get(m).results.keys()]).toEqual([second])
     m.setNetwork('me', [third], new Set())
+    expect(get(m).results.size).toBe(0)
     m.check(third)
     m.allowProbes(false)
     h.reply(third)
     vi.advanceTimersByTime(2000)
-    expect(data.has(cache)).toBe(false)
+    expect(data.get(cache)).not.toContain(third)
+    // A reload restores the account before start(), and its results with it.
+    const again = harness().monitor
+    again.setNetwork('me', [], new Set(), true)
+    again.start()
+    again.setNetwork('me', [third], new Set())
+    expect([...get(again).results.keys()]).toEqual([third])
     m.setNetwork('', [], new Set())
+    expect([...data.keys()]).toEqual([cache])
+    expect([...get(m).results.keys()]).toEqual([second])
+    vi.advanceTimersByTime(day)
     expect(get(m).results.size).toBe(0)
   })
 
@@ -649,5 +660,189 @@ describe('permission for direct connections', () => {
     h.monitor.check(second)
     expect(h.requests).toEqual([first])
     expect(get(h.monitor)).toMatchObject({ remembered: false, consent: { url: second } })
+  })
+})
+
+describe('check frequency', () => {
+  it('rechecks on the chosen schedule and keeps a due result until its replacement arrives', () => {
+    browser()
+    const h = harness()
+    const m = h.monitor
+    m.setCatalog(catalog.slice(0, 1))
+    m.start()
+    prefs().set('local.mode', 'exhaustive')
+    m.allowProbes(false)
+    h.reply(first)
+    vi.advanceTimersByTime(23 * 3_600_000)
+    expect(h.requests).toEqual([first])
+    vi.advanceTimersByTime(3_600_000)
+    expect(h.requests).toEqual([first, first])
+    expect(localResult(get(m), first)).toBeDefined()
+    h.reply(first)
+    prefs().set('local.every', 60)
+    vi.advanceTimersByTime(59 * 60_000)
+    expect(h.requests).toHaveLength(2)
+    vi.advanceTimersByTime(60_000)
+    expect(h.requests).toHaveLength(3)
+    h.reply(first)
+    // A longer schedule keeps the result for as long as it counts.
+    prefs().set('local.every', 3 * 1440)
+    vi.advanceTimersByTime(2 * 24 * 3_600_000)
+    expect(h.requests).toHaveLength(3)
+    expect(localResult(get(m), first)).toBeDefined()
+    m.stop()
+  })
+
+  it('removes results another tab saved for a signed-out account', () => {
+    browser()
+    const removeItem = vi.fn()
+    const key = 'nw.local-tests.v2'
+    vi.stubGlobal('localStorage', { [key]: '', [`${key}:me`]: '', [`${key}:old`]: '', removeItem })
+    const { monitor } = harness()
+    monitor.setNetwork('me', [], new Set(), true)
+    monitor.start()
+    expect(removeItem.mock.calls).toEqual([[`${key}:old`]])
+  })
+
+  it('shares results between open tabs, and clears them in both', () => {
+    const { data, events } = browser()
+    const key = 'nw.local-tests.v2'
+    const a = harness()
+    const b = harness()
+    a.monitor.start()
+    b.monitor.start()
+    for (const [h, url] of [
+      [a, first],
+      [b, second],
+    ] as const) {
+      h.monitor.check(url)
+      h.monitor.allowProbes(false)
+      h.reply(url)
+      vi.advanceTimersByTime(2000)
+    }
+    expect(
+      JSON.parse(data.get(key)!)
+        .map((p: Probe) => p.url)
+        .sort(),
+    ).toEqual([first, second])
+    const changed = (newValue: string | null) =>
+      events.dispatchEvent(Object.assign(new Event('storage'), { key, newValue }))
+    changed(data.get(key)!)
+    expect(get(a.monitor).results.size).toBe(2)
+    b.monitor.clear()
+    expect(data.has(key)).toBe(false)
+    changed(null)
+    expect(get(a.monitor).results.size).toBe(0)
+  })
+})
+
+describe('lists mode', () => {
+  const lists = new Map([
+    ['30002:favorites', [first, second]],
+    ['30002:community', [second, third]],
+    ['10007:', [urls[3]!]],
+  ])
+  const all = [first, second, third, urls[3]!]
+  function signedIn() {
+    const page = browser()
+    const h = harness()
+    const m = h.monitor
+    m.setCatalog(catalog)
+    m.setNetwork('me', [], new Set(), true)
+    m.start()
+    const sync = (next: ReadonlyMap<string, string[]> = lists, blocked = new Set<string>()) =>
+      m.setNetwork('me', all, blocked, false, next)
+    return { ...page, h, m, sync }
+  }
+
+  it('asks once, then checks only the chosen relays, also on visits and during an outage', async () => {
+    const { h, m, sync } = signedIn()
+    sync()
+    m.useLists(['30002:favorites', '30002:community'])
+    expect(get(m).consent).toEqual({ reason: 'lists' })
+    expect(h.workers).toHaveLength(0)
+    m.allowProbes(false)
+    expect(h.requests).toEqual([first, second, third])
+    for (const url of [first, second, third]) h.reply(url)
+    m.visit(urls[9])
+    m.useFallback(true)
+    expect(get(m)).toMatchObject({ consent: null, fallback: true, pending: 0 })
+    vi.advanceTimersByTime(11 * 60_000)
+    expect(new Set(h.requests)).toEqual(new Set([first, second, third]))
+    m.useFallback(false)
+    for (const url of [first, second, third]) h.reply(url)
+    await m.sweep()
+    expect(get(m).consent).toEqual({ reason: 'sweep', count: 3 })
+    m.declineProbes()
+    m.stop()
+  })
+
+  it('asks again for an added list, keeps the approved ones on cancel, and narrows without asking', () => {
+    const { h, m, sync } = signedIn()
+    sync()
+    m.useLists(['30002:favorites'])
+    m.allowProbes(false)
+    for (const url of [first, second]) h.reply(url)
+    m.useLists(['30002:favorites', '10007:'])
+    expect(get(m).consent).toEqual({ reason: 'lists' })
+    m.declineProbes()
+    expect(get(m)).toMatchObject({ consent: null, mode: 'lists', lists: ['30002:favorites'] })
+    expect(prefs().get('local.lists')).toEqual(['30002:favorites'])
+    expect(h.requests).toEqual([first, second])
+    m.useLists(['30002:favorites', '10007:'])
+    m.allowProbes(false)
+    expect(h.requests.at(-1)).toBe(urls[3])
+    h.reply(urls[3]!)
+    m.useLists(['10007:'])
+    expect(get(m)).toMatchObject({ consent: null, lists: ['10007:'] })
+    expect([...get(m).listed]).toEqual([urls[3]])
+    m.stop()
+    m.useLists(['10007:'])
+    expect(get(m).consent).toEqual({ reason: 'lists' })
+    m.allowProbes(false)
+    expect(get(m).stopped).toBe(false)
+    // Unchecking the last list switches the mode off.
+    prefs().set('local.lists', [])
+    expect(prefs().get('local.mode')).toBe('fallback')
+    expect(get(m)).toMatchObject({ mode: 'fallback', lists: [] })
+  })
+
+  it('follows edits to a chosen list and leaves blocked relays out', () => {
+    const { h, m, sync } = signedIn()
+    sync()
+    m.useLists(['30002:favorites'])
+    m.allowProbes(false)
+    h.reply(first)
+    h.reply(second)
+    sync(new Map([['30002:favorites', [first, third]]]))
+    expect(h.requests.at(-1)).toBe(third)
+    sync(new Map([['30002:favorites', [first]]]))
+    expect(get(m).pending).toBe(0)
+    sync(lists, new Set([first]))
+    expect([...get(m).listed]).toEqual([second])
+    expect(localResult(get(m), first)).toBeUndefined()
+    m.stop()
+  })
+
+  it('waits for the account after a reload, and drops the choice on sign-out', () => {
+    const { h, m, sync, data } = signedIn()
+    data.set('nw.local-probes.permission.v1', 'allow')
+    m.start()
+    prefs().set('local.lists', ['30002:favorites'])
+    prefs().set('local.mode', 'lists')
+    expect(get(m)).toMatchObject({ consent: null, mode: 'fallback' })
+    expect(prefs().get('local.mode')).toBe('lists')
+    sync()
+    expect(get(m).consent).toEqual({ reason: 'lists' })
+    m.allowProbes(false)
+    expect(h.requests).toEqual([first, second])
+    m.setNetwork('', [], new Set())
+    expect(get(m)).toMatchObject({ mode: 'fallback', lists: [], pending: 0 })
+    expect(prefs().get('local.mode')).toBe('fallback')
+    expect(prefs().get('local.lists')).toEqual([])
+    // Signed out, an imported choice cannot start anything.
+    prefs().set('local.lists', ['30002:favorites'])
+    prefs().set('local.mode', 'lists')
+    expect(get(m)).toMatchObject({ consent: null, mode: 'fallback' })
   })
 })

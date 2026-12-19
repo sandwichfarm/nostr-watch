@@ -1,11 +1,15 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { localMonitor } from '../../local/monitor.ts'
   import { PROBE_MODES, modeLabel, type Mode } from '../../local/modes.ts'
   import { prefs } from '../../prefs/store.ts'
+  import CheckEvery from '../personal/CheckEvery.svelte'
+  import ListPicker from '../personal/ListPicker.svelte'
 
   let { trigger, panel }: { trigger: HTMLButtonElement; panel: HTMLElement } = $props()
   let info = $state<Mode | null>(null)
+  let picking = $state(false)
+  let submenu = $state<HTMLElement>()
   const descriptions = {
     fallback:
       'No supplemental checks. You can still run a manual test or use local fallback when live sources are unavailable.',
@@ -13,17 +17,37 @@
       'Check every relay in parallel, as fast as your browser allows. This uses the most bandwidth.',
     passive: 'Check every relay gradually in the background. Start one connection every two seconds.',
     opportunistic: 'Check a relay when you visit its page. You can also start a check manually.',
+    lists: 'Check only the relays in the relay lists you choose. Other relays are left alone.',
   }
 
-  function choose(mode: Mode) {
+  function close() {
     panel.hidePopover()
     trigger.focus({ preventScroll: true })
+  }
+  async function toggleLists() {
+    picking = !picking
+    info = null
+    await tick()
+    submenu?.querySelector<HTMLElement>('input:enabled, button')?.focus({ preventScroll: true })
+  }
+  function leaveLists(event: KeyboardEvent) {
+    const typing = (event.target as HTMLElement).matches('[type=search]')
+    if (event.key !== 'Escape' && (event.key !== 'ArrowLeft' || typing)) return
+    // Back to the modes first. A second Escape closes the menu.
+    event.preventDefault()
+    event.stopPropagation()
+    picking = false
+    panel.querySelector<HTMLElement>('[aria-controls=probe-lists]')?.focus({ preventScroll: true })
+  }
+  function choose(mode: Mode) {
+    if (mode === 'lists') return void toggleLists()
+    close()
     if (mode !== 'fallback' && mode === $localMonitor.mode && $localMonitor.stopped) localMonitor.resume()
     else prefs().set('local.mode', mode)
   }
 
   onMount(() => {
-    const buttons = [...panel.querySelectorAll<HTMLButtonElement>('[aria-pressed]')]
+    const buttons = [...panel.querySelectorAll<HTMLButtonElement>('.mode')]
     const move = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return
       const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
@@ -39,14 +63,21 @@
   })
 </script>
 
-<div class="probe-panel">
+<div class="probe-panel" class:picking>
   <div class="px-label">supplemental local probes</div>
   {#each PROBE_MODES as mode (mode)}
     {@const name = modeLabel(mode)}
     {@const selected = $localMonitor.mode === mode}
     {@const paused = selected && mode !== 'fallback' && $localMonitor.stopped}
-    <div class="choice" class:selected>
-      <button type="button" class="mode" aria-pressed={selected} onclick={() => choose(mode)}>
+    <div class="choice" class:selected class:lists={mode === 'lists'}>
+      <button
+        type="button"
+        class="mode"
+        aria-pressed={selected}
+        aria-expanded={mode === 'lists' ? picking : undefined}
+        aria-controls={mode === 'lists' ? 'probe-lists' : undefined}
+        onclick={() => choose(mode)}
+      >
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           {#if selected}
             <path d="m2 8 4 4 8-8" stroke="currentColor" stroke-width="1.8" />
@@ -57,6 +88,11 @@
           <small>default</small>
         {:else if paused}
           <small><span class="sr-only">paused, </span>resume</small>
+        {/if}
+        {#if mode === 'lists'}
+          <svg class="more" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+            <path d="m3.5 1.5 3.5 3.5-3.5 3.5" stroke="currentColor" stroke-width="1.4" />
+          </svg>
         {/if}
       </button>
       <div
@@ -104,7 +140,16 @@
         {/if}
       </div>
     </div>
+    {#if mode === 'lists' && picking}
+      <div id="probe-lists" role="presentation" bind:this={submenu} onkeydown={leaveLists}>
+        <ListPicker onapply={close} />
+      </div>
+    {/if}
   {/each}
+  <div class="frequency">
+    <div class="px-label">check each relay every</div>
+    <CheckEvery />
+  </div>
   <a href="/monitors/local/">
     local tests
     <span>
@@ -120,10 +165,28 @@
 
 <style>
   .probe-panel {
+    position: relative;
     padding: 6px;
     font: 13px/1.4 var(--font-ui);
     display: grid;
     gap: 2px;
+  }
+  #probe-lists {
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+  }
+  .more {
+    margin-left: auto;
+    color: var(--muted);
+  }
+  .frequency {
+    margin-top: 4px;
+    padding: 4px 4px 6px;
+    border-top: 1px solid var(--rule);
+  }
+  .frequency .px-label {
+    padding: 4px 4px 6px;
   }
   .px-label {
     padding: 6px 8px 8px;
@@ -142,8 +205,8 @@
     background: color-mix(in srgb, var(--primary) 10%, transparent);
     color: var(--primary-text);
   }
-  button,
-  a {
+  .choice button,
+  .probe-panel > a {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -178,6 +241,7 @@
     opacity: 1;
   }
   [role='tooltip'] {
+    z-index: 2;
     position: absolute;
     left: calc(100% + 14px);
     bottom: 0;
@@ -198,7 +262,7 @@
     font-weight: 600;
     color: var(--primary-text);
   }
-  a {
+  .probe-panel > a {
     justify-content: space-between;
     margin-top: 4px;
     padding-top: 4px;
@@ -207,13 +271,13 @@
     color: var(--muted);
     text-decoration: none;
   }
-  a:hover,
-  a:focus-visible {
+  .probe-panel > a:hover,
+  .probe-panel > a:focus-visible {
     color: var(--primary-text);
   }
   @media (hover: none), (pointer: coarse) {
-    button,
-    a {
+    .choice button,
+    .probe-panel > a {
       min-height: 44px;
     }
     .info {
@@ -223,6 +287,17 @@
     }
   }
   @media (min-width: 540px) {
+    /* a submenu beside the modes, within the 518px the menu keeps clear (StatusBar.astro) */
+    #probe-lists {
+      position: absolute;
+      z-index: 1;
+      left: calc(100% + 6px);
+      bottom: 0;
+      width: 232px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 40px #0004;
+    }
     .choice:nth-child(-n + 3) [role='tooltip'] {
       top: 0;
       bottom: auto;
@@ -236,8 +311,8 @@
     }
   }
   @media (max-height: 410px) {
-    button,
-    a {
+    .choice button,
+    .probe-panel > a {
       min-height: 32px;
     }
     .probe-panel {
@@ -248,7 +323,20 @@
       padding-block: 4px;
     }
   }
+  /* Local tests and preferences have the frequency too. */
+  @media (max-height: 520px) {
+    .frequency {
+      display: none;
+    }
+  }
   @media (max-width: 539px) {
+    /* No room beside the modes: the lists take their place until "lists" is pressed again. */
+    .picking > :is(.px-label, .frequency, .choice:not(.lists)) {
+      display: none;
+    }
+    .picking .more {
+      rotate: 90deg;
+    }
     .choice {
       position: static;
     }

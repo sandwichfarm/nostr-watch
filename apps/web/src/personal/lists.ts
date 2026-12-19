@@ -32,6 +32,11 @@ export type List = {
   privateTags?: string[][]
 }
 
+/** Lists whose relays may be checked automatically: never the blocked or the encrypted ones. */
+export const checkable = (list: List) => list.kind !== BLOCKED && list.kind !== PRIVATE
+export const listUrls = (lists: List[]): Map<string, string[]> =>
+  new Map(lists.filter(checkable).map((l) => [l.key, l.entries.map((e) => e.url)]))
+
 export const tag = (event: Event, name: string) => event.tags.find((t) => t[0] === name)?.[1] ?? ''
 export const listKey = (kind: number, identifier = '') => `${kind}:${kind === SET ? identifier : ''}`
 const standard = new Map<number, (typeof STANDARD)[number]>(STANDARD.map((item) => [item.kind, item]))

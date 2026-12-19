@@ -2,7 +2,7 @@
   import './tables.css'
   import { onMount } from 'svelte'
   import { localMonitor, MODES, summary } from '../../local/monitor.ts'
-  import { modeLabel, PROBE_MODES } from '../../local/modes.ts'
+  import { modeLabel, PROBE_MODES, type Mode } from '../../local/modes.ts'
   import { probeTarget } from '../../local/targets.ts'
   import { reachable, type Probe } from '../../local/protocol.ts'
   import { prefs } from '../../prefs/store.ts'
@@ -10,7 +10,10 @@
   import { ago, num } from '../../domain/format.ts'
   import { relayPath } from '../../domain/relay-path.ts'
   import { personal } from '../../personal/session.ts'
+  import { formatEvery } from '../../local/every.ts'
   import AddButton from './AddButton.svelte'
+  import CheckEvery from './CheckEvery.svelte'
+  import ListPicker from './ListPicker.svelte'
   import RelayIdent from '../../ui/RelayIdent.svelte'
 
   const stats = $derived(summary($localMonitor))
@@ -65,8 +68,17 @@
   const fallbackEnabled = () =>
     prefs().get('table.live') !== false && prefs().get('sources.failover') !== false
   let automatic = $state(fallbackEnabled())
+  let picking = $state(false)
+  let every = $state(prefs().get('local.every') as number)
+  function choose(mode: Mode) {
+    picking = mode === 'lists' && !picking
+    if (mode !== 'lists') prefs().set('local.mode', mode)
+  }
   onMount(() => {
-    const off = prefs().subscribe(() => (automatic = fallbackEnabled()))
+    const off = prefs().subscribe(() => {
+      automatic = fallbackEnabled()
+      every = prefs().get('local.every') as number
+    })
     void localMonitor.ensureCatalog()
     const timer = setInterval(() => (now = Date.now()), 10_000)
     return () => {
@@ -103,13 +115,24 @@
           class="chip"
           title={MODES[mode]}
           aria-pressed={$localMonitor.mode === mode}
-          onclick={() => prefs().set('local.mode', mode)}>{modeLabel(mode)}</button
+          aria-expanded={mode === 'lists' ? picking : undefined}
+          onclick={() => choose(mode)}>{modeLabel(mode)}</button
         >
       {/each}
     </div>
     <p class="muted">
       {!automatic && $localMonitor.mode === 'fallback' ? 'only when you ask' : MODES[$localMonitor.mode]}.
-      Automatic checks reuse results for ten minutes. Results expire after an hour.
+    </p>
+    {#if picking}
+      <div class="lists"><ListPicker onapply={() => (picking = false)} /></div>
+    {/if}
+    <div class="frequency">
+      <span class="px-label">check each relay every</span>
+      <CheckEvery />
+    </div>
+    <p class="muted">
+      Results are kept between visits for {formatEvery(Math.max(1440, every))}. While live sources are
+      unavailable, checks repeat after ten minutes.
     </p>
     {#if $localMonitor.remembered || ($localMonitor.outage && !$localMonitor.fallback && !$localMonitor.stopped)}
       <div class="row controls wrap">
@@ -128,7 +151,11 @@
   <div class="panel">
     <div class="panel-head">
       <h2 class="px-label">run a check</h2>
-      <span class="end">{fmt($localMonitor.total)} public relays</span>
+      <span class="end"
+        >{$localMonitor.mode === 'lists'
+          ? `${fmt($localMonitor.listed.size)} in your lists`
+          : `${fmt($localMonitor.total)} public relays`}</span
+      >
     </div>
     <form onsubmit={submit} class="row">
       <input
@@ -153,7 +180,8 @@
         <button
           class="btn"
           disabled={$personal.syncing && !$personal.ready}
-          onclick={() => localMonitor.sweep()}>check all</button
+          onclick={() => localMonitor.sweep()}
+          >{$localMonitor.mode === 'lists' ? 'check my lists' : 'check all'}</button
         >
         {#if $localMonitor.stopped}
           <button class="btn ghost" onclick={() => localMonitor.resume()}>resume automatic checks</button>
@@ -268,6 +296,18 @@
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
+  }
+  .lists {
+    max-width: 320px;
+    margin-top: 10px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+  }
+  .frequency {
+    display: grid;
+    gap: 6px;
+    margin-top: 14px;
   }
   .panel-head {
     min-height: 22px;

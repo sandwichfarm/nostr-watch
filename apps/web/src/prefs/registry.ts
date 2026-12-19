@@ -4,6 +4,7 @@ import { DEFAULT_SKIN, DISPLAYS, FONTS, SKINS } from '../styles/skins'
 import { sanitizePresetsDoc } from '../table/presets-doc.ts'
 import { PRESETS_KEY } from '../table/presets.ts'
 import { MULTIPLIER } from '../domain/freshness.ts'
+import { EVERY } from '../local/every.ts'
 import { PROBE_MODES } from '../local/modes.ts'
 import { SPEED_KEYS, SPEED_MS } from '../motion/speed.ts'
 import { LOADER_DELAY, LOADER_INTENSITIES, LOADER_STYLES } from '../motion/loader/config.ts'
@@ -24,7 +25,12 @@ type Base<T> = {
 export type EnumDef = Base<string> & { type: 'enum'; options: readonly string[] }
 export type BoolDef = Base<boolean> & { type: 'bool' }
 export type NumberDef = Base<number> & { type: 'number'; min: number; max: number; step?: number }
-export type ListDef = Base<string[]> & { type: 'list'; options?: readonly string[]; ordered?: boolean }
+export type ListDef = Base<string[]> & {
+  type: 'list'
+  options?: readonly string[]
+  ordered?: boolean
+  maxLength?: number
+}
 export type PrefDef = EnumDef | BoolDef | NumberDef | ListDef
 
 /**
@@ -236,6 +242,26 @@ export const REGISTRY = [
     options: PROBE_MODES,
     default: 'fallback',
   },
+  {
+    // minutes before a relay is checked again (local/every.ts)
+    key: 'local.every',
+    group: 'monitors',
+    label: 'Local check frequency',
+    type: 'number',
+    min: EVERY.min,
+    max: EVERY.max,
+    step: 1,
+    default: EVERY.default,
+  },
+  {
+    // the relay lists checked while local.mode is 'lists' (personal/lists.ts › listKey). Identifiers can be long.
+    key: 'local.lists',
+    group: 'monitors',
+    label: 'Relay lists to check',
+    type: 'list',
+    maxLength: 512,
+    default: [],
+  },
   { key: 'monitors.selected', group: 'monitors', label: 'Monitors', type: 'list', default: [] },
   {
     key: 'monitors.minActive',
@@ -318,7 +344,7 @@ export function coerce(def: PrefDef, raw: unknown): Prefs[PrefKey] | undefined {
       for (const v of arr) {
         if (typeof v !== 'string') continue
         const s = v.trim()
-        if (!s || out.includes(s) || s.length > 128) continue
+        if (!s || out.includes(s) || s.length > (def.maxLength ?? 128)) continue
         if (def.options && !def.options.includes(s)) continue
         out.push(s)
       }

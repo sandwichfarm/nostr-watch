@@ -108,8 +108,8 @@ test('list actions and existing local observations belong to the exact compared 
   const urls = [`wss://${A}`, 'wss://nobody.example', 'wss://nobody.example/inbox']
   await page.addInitScript(([root, , inbox]) => {
     const result = { at: Date.now(), open: 5, read: null, events: null }
-    sessionStorage.setItem(
-      'nw.local-tests.v1',
+    localStorage.setItem(
+      'nw.local-tests.v2',
       JSON.stringify([
         { ...result, url: root, outcome: 'restricted' },
         { ...result, url: inbox, outcome: 'online', read: 11 },

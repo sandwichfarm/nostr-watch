@@ -73,3 +73,18 @@ export function probeTargets(candidates: Iterable<Candidate>, blocked: ReadonlyS
   }
   return [...found.keys()]
 }
+
+/** The relays of the chosen lists, each address as listed: nothing the visitor picked is merged away. */
+export function listTargets(
+  lists: ReadonlyMap<string, readonly string[]>,
+  keys: Iterable<string>,
+  blocked: ReadonlySet<string> = new Set(),
+): Set<string> {
+  const found = new Set<string>()
+  for (const key of keys)
+    for (const value of lists.get(key) ?? []) {
+      const url = probeTarget(value)
+      if (url && !blocked.has(url)) found.add(url)
+    }
+  return found
+}

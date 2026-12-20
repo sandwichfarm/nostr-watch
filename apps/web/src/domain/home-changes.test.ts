@@ -38,6 +38,11 @@ describe('recent changes', () => {
     expect(parts({ field: 'nips', added: [42, 50], removed: [4] })).toEqual(['nips +42 +50 −4'])
     expect(parts({ field: 'nips', added: [], removed: [] })).toEqual([])
   })
+  it('a value the monitor did not publish is a change, never a removal', () => {
+    expect(parts({ field: 'name' })).toEqual(['name changed'])
+    expect(parts({ field: 'name', from: 'a' })).toEqual(['name changed'])
+    expect(parts({ field: 'nips' })).toEqual(['nips changed'])
+  })
   it('names software by its family, and by its url when only that changed', () => {
     expect(parts({ field: 'software', from: 'https://x/strfry', to: 'https://x/khatru' })).toEqual([
       'software strfry → khatru',

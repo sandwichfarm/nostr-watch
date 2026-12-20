@@ -234,14 +234,14 @@ async function viaApi(o: BuildSnapshotOptions, now: number, t0: number, notes: s
     provenance.history = { source: h.source, note: null, monitors: h.monitors.length }
     provenance.trends = { source: h.trendSource, note: null, monitors: h.trendMonitors.length }
     base.network.trends = h.trends
+    const listed = new Map(base.relays.map((rel) => [relayUrlKey(rel.url)!, rel.url]))
     if (h.source !== 'none')
       base.changes = deriveChanges({
         events: r.events,
         monitors: frequency,
-        since: now - RANGE.rttHours * 3600,
+        since: now - RANGE.changeHours * 3600,
         now,
-        key: relayUrlKey,
-        urls: new Map(base.relays.map((rel) => [relayUrlKey(rel.url)!, rel.url])),
+        url: (u) => listed.get(relayUrlKey(u) ?? '') ?? null,
       })
   } catch (err) {
     provenance.history = { source: 'none', note: `history unavailable: ${reasonOf(err)}`, monitors: 0 }

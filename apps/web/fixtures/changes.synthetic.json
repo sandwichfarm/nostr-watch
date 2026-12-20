@@ -1,0 +1,167 @@
+{
+ "source": "synthesized: scripts/fixtures-changes.ts",
+ "events": [
+  {
+   "id": "52e663f0bb0653042cc7b088e6fe6ec8913ad4b23a75eb75ab80a2a3c5f2392b",
+   "kind": 1066,
+   "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+   "created_at": 1797446344,
+   "content": "",
+   "tags": [
+    [
+     "r",
+     "wss://plebchain.club/"
+    ],
+    [
+     "C",
+     "version",
+     "0.7.1.0340",
+     "0.7.1.0342"
+    ],
+    [
+     "client",
+     "@nostrwatch/relaymon"
+    ]
+   ],
+   "sig": ""
+  },
+  {
+   "id": "c2d0a29b0420f5ab77df51da37c58acf9c46d8c5d8302c2ff1d30cec6bf94f8e",
+   "kind": 1066,
+   "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+   "created_at": 1797496744,
+   "content": "",
+   "tags": [
+    [
+     "r",
+     "wss://plebchain.club/"
+    ],
+    [
+     "C",
+     "version",
+     "0.7.1.0342",
+     "0.7.1.0344"
+    ],
+    [
+     "client",
+     "@nostrwatch/relaymon"
+    ]
+   ],
+   "sig": ""
+  },
+  {
+   "id": "88e867dec9d8dada7deb194ccd98da1e167cee11a6b814f84ca1a86e6b58e203",
+   "kind": 1066,
+   "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+   "created_at": 1797493144,
+   "content": "",
+   "tags": [
+    [
+     "r",
+     "wss://relay.nostrcheck.me/"
+    ],
+    [
+     "C",
+     "version",
+     "0.7.1.0342",
+     "0.7.1.0344"
+    ],
+    [
+     "C",
+     "self",
+     "",
+     "134743ca8ad0203b3657c20a6869e64f160ce48ae6388dc1f5ca67f346019ee7"
+    ],
+    [
+     "C",
+     "nips",
+     "[1,2,4,9,11,13,22]",
+     "[1,2,4,9,11,13,42,77]"
+    ],
+    [
+     "client",
+     "@nostrwatch/relaymon"
+    ]
+   ],
+   "sig": ""
+  },
+  {
+   "id": "e704aa2b86af83893e0f73f45b3e18e18471eb6e033eb3250a4cce0c8cd55a6e",
+   "kind": 1066,
+   "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+   "created_at": 1797485944,
+   "content": "",
+   "tags": [
+    [
+     "r",
+     "wss://relay.nostriches.club/"
+    ],
+    [
+     "C",
+     "pubkey",
+     "134743ca8ad0203b3657c20a6869e64f160ce48ae6388dc1f5ca67f346019ee7",
+     ""
+    ],
+    [
+     "C",
+     "name",
+     "nostriches",
+     "nostriches.club"
+    ],
+    [
+     "client",
+     "@nostrwatch/relaymon"
+    ]
+   ],
+   "sig": ""
+  },
+  {
+   "id": "ce08b6a70fb2c016ab887735ea14b0da0f05cc0faf56de3e93a8a306830eb3ad",
+   "kind": 1066,
+   "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+   "created_at": 1797467944,
+   "content": "",
+   "tags": [
+    [
+     "r",
+     "wss://search.nos.today/"
+    ],
+    [
+     "C",
+     "version",
+     "v0.1.0-16c5610",
+     "v0.2.0"
+    ],
+    [
+     "client",
+     "@nostrwatch/relaymon"
+    ]
+   ],
+   "sig": ""
+  },
+  {
+   "id": "6085f0ee18ddfe2a21ca8983ab15e5b2e2b1ebef2bd5ed47b57cdbff4ea49a7f",
+   "kind": 1066,
+   "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+   "created_at": 1797475144,
+   "content": "",
+   "tags": [
+    [
+     "r",
+     "wss://search.nos.today/"
+    ],
+    [
+     "C",
+     "version",
+     "v0.2.0",
+     "v0.1.0-16c5610"
+    ],
+    [
+     "client",
+     "@nostrwatch/relaymon"
+    ]
+   ],
+   "sig": ""
+  }
+ ]
+}

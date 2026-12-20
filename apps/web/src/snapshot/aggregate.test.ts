@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { aggregate, decodeGeohash, median, softwareFamily, label, tagValues } from './aggregate.ts'
+import { aggregate, decodeGeohash, median, label, tagValues } from './aggregate.ts'
+import { softwareFamily } from '../domain/software-view.ts'
 import { buildFixtureSnapshot, type Nip66Sample } from './fixture.ts'
 import { NOSTRWATCH_MONITORS } from './monitors.ts'
 import { parseSnapshot, SnapshotError, type RawEvent } from './schema.ts'
@@ -373,7 +374,10 @@ describe('schema', () => {
 
 describe('committed fixture', () => {
   it('matches a fresh aggregation of the recorded sample (golden)', () => {
-    const fresh = JSON.stringify(buildFixtureSnapshot(sample), null, 1) + '\n'
+    const changes = JSON.parse(
+      readFileSync(new URL('../../fixtures/changes.synthetic.json', import.meta.url), 'utf8'),
+    )
+    const fresh = JSON.stringify(buildFixtureSnapshot(sample, changes.events), null, 1) + '\n'
     const hash = (s: string) => createHash('sha256').update(s).digest('hex')
     expect(hash(fresh)).toBe(hash(committed))
   })
@@ -415,8 +419,8 @@ describe('relay changes in the snapshot', () => {
     const beat = (extra: string[][]) => e(1066, [['r', 'wss://r.example/'], ['rtt-open', '9'], ...extra], '3')
     expect(aggregate(base, { now: at }).changes).toBeUndefined()
     expect(aggregate([...base, beat([])], { now: at }).changes).toEqual([])
-    expect(aggregate([...base, beat([['version', '2']])], { now: at }).changes).toMatchObject([
-      { field: 'version', to: '2', at },
+    expect(aggregate([...base, beat([['C', 'version', '1', '2']])], { now: at }).changes).toMatchObject([
+      { field: 'version', from: '1', to: '2', at },
     ])
   })
 })

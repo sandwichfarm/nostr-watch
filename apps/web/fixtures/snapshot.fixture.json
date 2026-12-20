@@ -24012,33 +24012,55 @@
   {
    "url": "wss://plebchain.club/",
    "field": "version",
-   "at": 1797454218,
+   "at": 1797496744,
    "monitor": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
-   "from": "0.7.1.0342",
+   "from": "0.7.1.0340",
    "to": "0.7.1.0344"
   },
   {
-   "url": "wss://relay.nostriches.club/",
+   "url": "wss://relay.nostrcheck.me/",
    "field": "version",
-   "at": 1797454157,
+   "at": 1797493144,
    "monitor": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
    "from": "0.7.1.0342",
    "to": "0.7.1.0344"
   },
   {
    "url": "wss://relay.nostrcheck.me/",
-   "field": "version",
-   "at": 1797454077,
+   "field": "self",
+   "at": 1797493144,
    "monitor": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
-   "from": "0.7.1.0342",
-   "to": "0.7.1.0344"
+   "from": null,
+   "to": "134743ca8ad0203b3657c20a6869e64f160ce48ae6388dc1f5ca67f346019ee7"
   },
   {
-   "url": "wss://search.nos.today/",
-   "field": "version",
-   "at": 1797436579,
+   "url": "wss://relay.nostrcheck.me/",
+   "field": "nips",
+   "at": 1797493144,
    "monitor": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
-   "to": "v0.1.0-16c5610"
+   "added": [
+    42,
+    77
+   ],
+   "removed": [
+    22
+   ]
+  },
+  {
+   "url": "wss://relay.nostriches.club/",
+   "field": "pubkey",
+   "at": 1797485944,
+   "monitor": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+   "from": "134743ca8ad0203b3657c20a6869e64f160ce48ae6388dc1f5ca67f346019ee7",
+   "to": null
+  },
+  {
+   "url": "wss://relay.nostriches.club/",
+   "field": "name",
+   "at": 1797485944,
+   "monitor": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
+   "from": "nostriches",
+   "to": "nostriches.club"
   }
  ]
 }

@@ -256,7 +256,8 @@ const arrow = (
   to: string | null | undefined,
   show: (v: string) => string,
 ) => {
-  if (to == null) return from ? `${show(from)} removed` : 'removed'
+  if (to === undefined) return 'changed' // too long for the monitor to publish
+  if (to === null) return from ? `${show(from)} removed` : 'removed'
   if (from === null) return `${show(to)} added`
   return from === undefined ? `now ${show(to)}` : `${show(from)} → ${show(to)}`
 }
@@ -264,6 +265,7 @@ const arrow = (
 function changePart(c: ChangeLike, family: (url: string) => string | null): ChangePart | null {
   const label = CHANGE_LABEL[c.field]
   if (c.field === 'nips') {
+    if (!c.added && !c.removed) return { label, text: 'changed', title: `${label}: changed` }
     const bits = [...(c.added ?? []).map((n) => `+${n}`), ...(c.removed ?? []).map((n) => `−${n}`)]
     if (!bits.length) return null
     const says = [

@@ -246,11 +246,89 @@ describe('fetchNip66', () => {
     expect(r.historyRelays).toEqual(['wss://outbox.example'])
     const hist = r.events.filter((e) => e.kind === 1066)
     expect(hist).toHaveLength(2) // the 40-day-old transition is outside the uptime range
-    const hb = calls.filter((c) => c.filter.kinds?.includes(1066) && !c.filter['#O'] && c.filter.limit !== 1)
+    const hb = calls.filter(
+      (c) => c.filter.kinds?.includes(1066) && !c.filter['#O'] && !c.filter['#C'] && c.filter.limit !== 1,
+    )
     const sinces = hb.map((c) => NOW - c.filter.since!).sort((a, b) => a - b)
     expect(sinces).toEqual([RANGE.rttHours * 3600 + 3960, RANGE.rttHours * 3600 + 15840])
     const tr = calls.find((c) => c.filter['#O'])!.filter
     expect(tr.since).toBe(NOW - RANGE.uptimeDays * 86400)
+  })
+
+  it('changes: a query of their own on every relay, for the checks that saw one', async () => {
+    const t = [
+      ['r', 'wss://a.example/'],
+      ['C', 'version', '1', '2'],
+    ]
+    const change = ev(NW1, 1066, NOW - 3600 * 5, t)
+    const rs = relays()
+    rs['wss://outbox.example']!.events = [
+      ...outboxEvents,
+      change,
+      ev(NW1, 1066, NOW - 3600 * 25, t),
+      ev(OTHER, 1066, NOW - 60, t),
+    ]
+    const { opts, calls } = base(rs)
+    const r = await fetchNip66(opts)
+    expect(r.events.filter((e) => e.kind === 1066 && e.tags.some((x) => x[0] === 'C'))).toContainEqual(change)
+    const asked = calls.filter((c) => c.filter['#C'])
+    expect([...new Set(asked.map((c) => c.url))].sort()).toEqual([
+      'wss://outbox.example',
+      'wss://seed.example',
+    ])
+    expect(asked[0]!.filter).toMatchObject({
+      kinds: [1066],
+      '#C': ['software', 'version', 'pubkey', 'self', 'nips', 'name'],
+      authors: [NW1, NW2],
+      since: NOW - RANGE.changeHours * 3600,
+    })
+    // they don't wait for the reports or the history
+    const first = (f: (c: (typeof calls)[number]) => boolean) => calls.findIndex(f)
+    expect(first((c) => Boolean(c.filter['#C']))).toBeLessThan(
+      first((c) => Boolean(c.filter.kinds?.includes(30166))),
+    )
+  })
+
+  it('changes survive a full history that could not be read', async () => {
+    const rs = relays()
+    const change = ev(NW1, 1066, NOW - 60, [
+      ['r', 'wss://a.example/'],
+      ['C', 'name'],
+    ])
+    rs['wss://outbox.example']!.events = [...outboxEvents, change]
+    const { opts } = base(rs)
+    const { io } = opts as { io: NonNullable<FetchOptions['io']> }
+    const r = await fetchNip66({
+      ...opts,
+      io: {
+        ...io,
+        sync: async () => ({ events: [], complete: false, unsupported: true }),
+        req: async (url, f, ms) =>
+          f.kinds?.includes(1066) && !f['#C']
+            ? { events: [], eose: false, error: 'timeout' }
+            : io.req(url, f, ms),
+      },
+    })
+    expect(r.events.filter((e) => e.kind === 1066)).toEqual([change])
+  })
+
+  it('a relay that ignores the tag filter adds no ordinary checks through it', async () => {
+    const rs = relays()
+    const { opts } = base(rs)
+    const { io } = opts as { io: NonNullable<FetchOptions['io']> }
+    const r = await fetchNip66({
+      ...opts,
+      io: {
+        ...io,
+        sync: async () => ({ events: [], complete: false, unsupported: true }),
+        req: async (url, f, ms) => {
+          if (f.kinds?.includes(1066) && !f['#C']) return { events: [], eose: true }
+          const { '#C': _c, ...rest } = f
+          return io.req(url, rest, ms)
+        },
+      },
+    })
+    expect(r.events.some((e) => e.kind === 1066)).toBe(false)
   })
 
   it('drops events with bad signatures, falling back to the next newest version', async () => {

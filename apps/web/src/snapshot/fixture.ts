@@ -10,9 +10,12 @@ export interface Nip66Sample {
   events: RawEvent[]
 }
 
-/** The committed test fixture: the recorded sample aggregated as a NIP-66 snapshot, judged at the newest report. */
-export function buildFixtureSnapshot(sample: Nip66Sample): Snapshot {
-  return aggregate(sample.events, {
+/**
+ * The committed test fixture: the recorded sample aggregated as a NIP-66 snapshot, judged at the newest report.
+ * `changes`: synthesized checks with `C` tags (scripts/fixtures-changes.ts); the recorded ones predate them.
+ */
+export function buildFixtureSnapshot(sample: Nip66Sample, changes: RawEvent[] = []): Snapshot {
+  return aggregate([...sample.events, ...changes], {
     monitors: [...DEFAULT_MONITORS], // as the production build (scripts/snapshot.ts): the fleet and Fisherman
     named: NOSTRWATCH_MONITORS,
     multiplier: 1.1,

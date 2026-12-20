@@ -10,6 +10,7 @@ import {
   type SnapshotSoftware,
 } from './schema.ts'
 import { MULTIPLIER, ageOf, parseFrequency, relayLiveness, verdict } from '../domain/freshness.ts'
+import { softwareFamily } from '../domain/software-view.ts'
 import { deriveChanges } from './changes.ts'
 import { deriveHistory } from './history.ts'
 import { RANGE } from './nip66/fetch.ts'
@@ -77,13 +78,6 @@ export function decodeGeohash(hash: string): [number, number] | null {
 
 const longestGeohash = (e: RawEvent) =>
   tagValues(e, 'g').sort((a, b) => b.length - a.length || (a < b ? -1 : 1))[0]
-
-export function softwareFamily(url: string | null | undefined): string | null {
-  if (!url) return null
-  const m = /(?:github|gitlab)\.com\/[^/]+\/([^/#?]+)/.exec(url)
-  const name = (m ? m[1]! : url.replace(/\/+$/, '').split('/').pop()!).toLowerCase().replace(/\.git$/, '')
-  return name.replace(/[^a-z0-9.-]/g, '-').slice(0, 40) || null
-}
 
 export function median(xs: number[]): number | null {
   if (xs.length === 0) return null
@@ -464,17 +458,16 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       monitors: hist.trendMonitors.length,
     }
 
-  // only the range every 1066 was asked for: the older ones are up/down transitions alone (nip66/fetch.ts)
   // absent when there was no history to read: that isn't "nothing changed"
+  const listed = new Map(kept.map((r) => [relayUrlKey(r.url)!, r.url]))
   const changes =
     hist && hist.source !== 'none'
       ? deriveChanges({
           events,
           monitors: frequency,
-          since: now - RANGE.rttHours * 3600,
+          since: now - RANGE.changeHours * 3600,
           now,
-          key: relayUrlKey,
-          urls: new Map(kept.map((r) => [relayUrlKey(r.url)!, r.url])),
+          url: (u) => listed.get(relayUrlKey(u) ?? '') ?? null,
         })
       : null
 

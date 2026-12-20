@@ -4,7 +4,8 @@
 // Every response is schema-validated; a 402, 404, timeout, empty body or schema mismatch throws an ApiError the
 // build treats as "fall back to NIP-66".
 import { z } from 'zod'
-import { networkOf, relayUrlKey, softwareFamily, median } from './aggregate.ts'
+import { networkOf, relayUrlKey, median } from './aggregate.ts'
+import { softwareFamily } from '../domain/software-view.ts'
 import {
   SNAPSHOT_VERSION,
   parseSnapshot,

@@ -125,3 +125,10 @@ export function softwareListFields(relays: readonly SoftwareRelay[]): {
     spread: s.versions.slice(0, 6).map(([, n]) => n),
   }
 }
+
+export function softwareFamily(url: string | null | undefined): string | null {
+  if (!url) return null
+  const m = /(?:github|gitlab)\.com\/[^/]+\/([^/#?]+)/.exec(url)
+  const name = (m ? m[1]! : url.replace(/\/+$/, '').split('/').pop()!).toLowerCase().replace(/\.git$/, '')
+  return name.replace(/[^a-z0-9.-]/g, '-').slice(0, 40) || null
+}

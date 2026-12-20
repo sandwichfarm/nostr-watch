@@ -273,8 +273,16 @@ static host. The CSP is a `<meta>` tag, so it needs no server headers.
 
 ## Deployment
 
-`.github/workflows/web-deploy.yml` builds the site and uploads `dist/` to static storage. Pushes to `main` and a
-daily run publish https://nostr.watch; pushes to `next` publish https://next.nostr.watch.
+[The production deployer](../../deploy/web/) builds https://nostr.watch from GitHub `main` via a private
+Gogs mirror and [Coolify Compose](../../compose.web-deploy.yaml). It fetches fresh relay data every six
+hours by default. Change `DEPLOY_INTERVAL_HOURS` in Coolify to adjust the interval.
+
+A push to `main` takes priority over the timer. The deployer cancels a superseded build before upload.
+If an upload has begun, it finishes under a lock and the newest commit runs next. To refresh the same
+revision immediately, run `python3 -B deployer.py refresh` in the Coolify deployer terminal.
+
+[GitHub Actions](../../.github/workflows/web-deploy-next.yml) publishes https://next.nostr.watch
+from the `next` branch. Keep a single writer for each storage zone.
 
 The host has to:
 

@@ -207,8 +207,22 @@ queue:
 | `relaymon.seed.options.api.url` | Full URL returning a list of relay URL strings, either directly or in a `relays` array. Overrides the legacy `rest_api` base, which appends `/online`. |
 | `relaymon.seed.options.events.pubkeys` | Monitor public keys for kind 30166 discovery. Relaymon skips malformed entries and sends no request if none are valid. Use 64 hexadecimal characters per key. |
 | `relaymon.checks.enabled` | Which check types to run (e.g., `open`, `read`) |
+| `relaymon.delta.enabled` | Publish kind 1066 checks to `publisher.relays` (off by default) |
 | `relaymon.trustedRelayAssertions` | Optional kind `30385` Trusted Relay Assertion publishing controls |
 | `queue.workerConcurrency` | Maximum parallel relay checks |
+
+### Recent relay changes
+
+In `config.yaml`, include `open` and `info` in `relaymon.checks.enabled` and
+set `relaymon.delta.enabled` to `true` (see the [sample](config.sample.yaml)).
+Relaymon adds one `C` tag to the existing kind 1066 event for each tracked
+NIP-11 field that changed. It uses the same signing key and publication queue.
+
+Keep the SQLite database across restarts. Relaymon compares each online
+relay’s NIP-11 document with its last usable one, even across a failed info
+request. The first document sets the baseline. Share the monitor public key
+and a destination from `publisher.relays` with clients so they can
+[subscribe to changes](../../nip66-docs/nip66/querying.md#recent-relay-changes).
 
 ### Publication process isolation (opt-in)
 

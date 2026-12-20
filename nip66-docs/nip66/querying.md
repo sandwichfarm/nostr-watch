@@ -75,6 +75,21 @@ ws.close()
 print(f"Received {len(events)} relay status events")
 ```
 
+## Recent relay changes
+
+Use the nostr.watch `#C` extension on kind 1066 to follow changes from an upgraded Relaymon monitor. For example, set `MONITOR` to its trusted 64-character hex public key and `HISTORY_RELAY` to a WebSocket URL it publishes to. This [nak](https://github.com/fiatjaf/nak) query requests the last day of version or NIP changes and stays open for new ones.
+
+```sh
+nak req --stream -k 1066 -a "$MONITOR" -s "$(($(date +%s) - 86400))" \
+  -t C=version -t C=nips "$HISTORY_RELAY"
+```
+
+In a Nostr `REQ`, the equivalent tag filter is `"#C": ["version", "nips"]`. Under [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md#tags), relays are expected to index the first value of each single-letter tag. Any listed field matches, and the event may include other [changed fields](./tags-reference.md#relaymon-change-index). To follow a specific relay, add `"#r": ["wss://relay.example", "wss://relay.example/"]` for both exact URL forms. Keep the subscription open after `EOSE` for live updates.
+
+Verify signatures, check authors and field values, and deduplicate by event ID. For a net change over the window, order events by time and group by monitor, normalized relay URL and field. Omit a change if the first event’s previous value and the final event’s new value are both known and equal.
+
+The first usable document establishes a baseline. Offline checks, failed or empty info requests, reordered NIP lists and changes to RTT, DNS or location alone produce no `C` tag. Publication is best effort. Older events have no backfill, and relay retention and indexing vary. An empty result alone cannot establish that nothing changed. Keep full history for older monitors, uptime and RTT.
+
 ## Aggregating Across Monitors
 
 Multiple monitors report on the same relay. To get a reliable picture, aggregate their observations:

@@ -1,6 +1,6 @@
 # Event Kinds
 
-NIP-66 defines three event kinds that together describe the relay monitoring lifecycle.
+nostr.watch uses the following event kinds for relay monitoring.
 
 | Kind | NIP-01 Type | Purpose | `d` Tag |
 |------|-------------|---------|---------|
@@ -120,9 +120,9 @@ const clearnetFilter = {
 
 ## Kind 1066 -- Relay Status Delta
 
-Kind 1066 is an append-only log recording relay status changes over time. Unlike kind 30166 (which is replaceable), these events **accumulate** and are used for historical analysis.
+Kind 1066 is a nostr.watch extension to [NIP-66](https://github.com/nostr-protocol/nips/blob/master/66.md). Each regular event records a check. A relay can retain many checks for the same monitor and URL.
 
-Kind 1066 uses a subset of kind 30166 tags to record which checks changed and what the new values are.
+Relaymon includes ordinary field differences and marks selected NIP-11 changes with an uppercase `C` tag. [Query those changes](./querying.md#recent-relay-changes) for a smaller feed. Keep the full check history for uptime and latency.
 
 ### How to Use It
 

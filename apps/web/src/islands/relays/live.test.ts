@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { byKey, mergePatch, startLive } from './live.ts'
+import { byKey, mergePatch, queuedPatch, startLive } from './live.ts'
+import type { RelayPatch } from '../../sources/contract.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { createRuntime } from '../../runtime/store.ts'
 import { liveAuthors } from '../../sources/monitors.ts'
@@ -9,6 +10,39 @@ import { finalizeEvent, generateSecretKey, getPublicKey, type NostrEvent } from 
 const r = getSnapshot().relays[0]!
 
 describe('live merge', () => {
+  it('coalesces paused updates without losing distinct monitor reports or newer measurements', () => {
+    const latest: RelayPatch = {
+      url: r.url,
+      lastSeen: 200,
+      reports: [[60, 200, '11111111']],
+      rtt: { open: 75, read: 90, write: null },
+    }
+    const older: RelayPatch = {
+      url: r.url,
+      lastSeen: 150,
+      reports: [[60, 150, '22222222']],
+      rtt: { open: 11, read: 22, write: null },
+    }
+    const merged = queuedPatch(queuedPatch(undefined, latest), older)
+    expect(merged.reports).toEqual([...latest.reports!, ...older.reports!])
+    expect(merged.rtt).toEqual(latest.rtt)
+    expect(queuedPatch(merged, { url: r.url, lastSeen: 250, reports: [] }).reports).toEqual([])
+  })
+
+  it('does not let a late catch-up overwrite newer probe values', () => {
+    const live = { ...r, lastSeen: 200, rtt: { open: 77, read: 23, write: null } }
+    const late = { url: live.url, lastSeen: 150, rtt: { open: 222, read: 11, write: null } }
+    expect(mergePatch(live, late)).toEqual({ row: live, changed: [] })
+    const merged = mergePatch(
+      { ...live, reports: [[100, 200, '11111111']] },
+      { ...late, reports: [[100, 150, '22222222']] },
+      { now: 210, multiplier: 2 },
+    ).row
+    expect(merged.reports).toHaveLength(2)
+    expect(merged.lastSeen).toBe(200)
+    expect(merged.rtt).toEqual(live.rtt)
+  })
+
   it('reports only the watched keys that changed', () => {
     expect(mergePatch(r, { url: r.url }).changed).toEqual([])
     const { row, changed } = mergePatch(r, {

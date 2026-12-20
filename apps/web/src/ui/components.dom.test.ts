@@ -130,6 +130,17 @@ describe('data glyphs', () => {
     expect(empty.querySelector('svg')).toBeNull()
     expect(empty.querySelector('.faint')?.textContent).toBe('—')
   })
+  it('keeps the table strip painted and adds its daily tooltips only on hover', async () => {
+    const { container } = render(UptimeStrip, { days: [1, 1, 0], small: true, deferHits: true })
+    const bar = container.querySelector('.uptime')!
+    expect(bar.querySelectorAll('.run')).toHaveLength(2)
+    expect(bar.querySelectorAll('i')).toHaveLength(0)
+    await fireEvent.pointerEnter(bar)
+    expect(bar.querySelectorAll('i')).toHaveLength(3)
+    expect(bar.querySelector('i')?.title).toBe('2 days ago: 100.0% up')
+    await fireEvent.pointerLeave(bar)
+    expect(bar.querySelectorAll('i')).toHaveLength(0)
+  })
   it('UptimeStrip classifies cells and labels the mean', () => {
     const { container } = render(UptimeStrip, { days: [1, 0.8, 0, null], small: true })
     expect([...container.querySelectorAll('.uptime i')].map((i) => i.className)).toEqual([

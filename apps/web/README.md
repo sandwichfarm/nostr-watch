@@ -166,6 +166,18 @@ or publish events. Results are kept in local storage between visits for 24 hours
 check when that is further away. Anonymous visits and each account have separate results. An
 account's results are removed on sign-out or account change.
 
+## Relay directory
+
+On `/relays/`, preset counts reflect the current search. Choosing a preset replaces the
+filter and leaves the search in place. Tor, FIPS and I2P each show online relays on that
+network. Presets with no matches are disabled. The build calculates the initial counts
+for the home page and directory. The directory recalculates them as reports arrive.
+
+The header checkbox selects all matching relays, including rows outside the viewport.
+Clearing that checkbox leaves selections from other filters intact. Use **clear** to
+discard the entire selection. Compare accepts two to four relays. List actions apply to
+the whole selection and preserve the access settings of existing entries.
+
 ## Accounts and relay lists
 
 The top-right Sigport control supports browser extensions, remote signers and read-only identities.
@@ -173,11 +185,14 @@ The top-right Sigport control supports browser extensions, remote signers and re
 estimate how many more people a write relay could reach. The signed-in tab checks for updates
 every five minutes while visible. Profile pictures can be disabled in Preferences.
 
-Use the plus beside a relay, or edit a draft on `/lists/`. Favorites is the built-in
+Use the plus beside a relay to choose a list, including Favorites, or edit a draft on
+`/lists/`. In the directory, the star opens the Favorites confirmation directly. A filled
+star marks a saved favorite. Use the plus to remove it. Favorites is the built-in
 `30002` set with identifier `favorites`. Custom sets keep their identifier when renamed.
 Standard lists include NIP-65 read/write relays, DM inboxes, search, feeds, blocked, private
 and wiki relays. Private lists require NIP-44 and stay encrypted on the wire.
-Publishing is explicit. The editor checks the latest version, verifies the returned signature
+Publishing is explicit. A batch uses one signed update for the selected list.
+The editor checks the latest version, verifies the returned signature
 and waits for a relay to accept the change. Removing a custom set sends a deletion request.
 
 ## Testing

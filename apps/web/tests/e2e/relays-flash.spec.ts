@@ -96,6 +96,7 @@ for (const view of ['table', 'cards'] as const) {
         return
       }
       await expect(row).toHaveClass(/animate-flash/)
+      if (view === 'table') await expect(row.locator('[data-col="read"]')).not.toHaveClass(/changed/)
       if (motion === 'full') {
         // hold the animation at its peak for the picture, then let it run on
         await row.evaluate((r) =>
@@ -115,6 +116,27 @@ for (const view of ['table', 'cards'] as const) {
     })
   }
 }
+
+test('a report from beyond the virtual window flashes once when it rises to the top', async ({ page }) => {
+  const target = 'wss://last.example/'
+  const data = Array.from({ length: 120 }, (_, i) => ({
+    url: i === 119 ? target : `wss://r${i}.example/`,
+    state: 'online',
+    lastSeen: now() - i - 300,
+    rtt: { open: 500 },
+  }))
+  await page.route('**/relays/data.json', (r) => r.fulfill({ json: { data } }))
+  await open(page, 'motion=reduced')
+  const row = page.locator(`tr[data-url="${target}"]`)
+  await expect(row).toHaveCount(0)
+  await page.mouse.move(5, 5)
+  relay.push30166(target, { open: 95, read: 33, write: 44 }, now() + 1)
+  await expect(row).toHaveClass(/animate-flash/, { timeout: 9000 })
+  await expect(row.locator('[data-col="open"]')).toHaveClass(/changed/)
+  await expect(row.locator('[data-col="last"]')).toHaveClass(/changed/)
+  await expect(row).toHaveAttribute('aria-rowindex', '2')
+  await expect(row).not.toHaveClass(/animate-flash/)
+})
 
 test('sorting, filtering and scrolling never flash', async ({ page }) => {
   await open(page, 'motion=full')

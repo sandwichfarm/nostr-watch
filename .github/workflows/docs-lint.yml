@@ -24,6 +24,9 @@ jobs:
             libraries/*/README.md
             apps/*/README.md
             internal/*/README.md
+            docs/guide/**/*.md
+            docs/dev/**/*.md
+            docs/protocol/**/*.md
         continue-on-error: ${{ github.event_name != 'pull_request' }}
 
   linkcheck:
@@ -39,6 +42,8 @@ jobs:
           key: lychee-${{ hashFiles('**/*.md') }}
           restore-keys: lychee-
 
+      # Root-relative links (/img/…) and links into docs.nostr.watch are checked against the build by
+      # docs/scripts/check.mjs (Docs Deploy); lychee checks everything else.
       - name: Check links
         uses: lycheeverse/lychee-action@v2
         with:
@@ -46,6 +51,8 @@ jobs:
             --cache
             --max-cache-age 1d
             --github-token ${{ secrets.GITHUB_TOKEN }}
+            --exclude '^/'
+            --exclude '^https://docs\.nostr\.watch'
             'libraries/*/README.md'
             'apps/*/README.md'
             'internal/*/README.md'

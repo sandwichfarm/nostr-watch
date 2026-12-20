@@ -25,7 +25,7 @@ Two tags identify a relay in a `30166` report: `d` holds its URL and `n` its net
 
 `Extension` relaymon also publishes `n` on kind `10166`, one tag per network it checks. The NIP does not define `n` there.
 
-Live lists: [Tor relays](https://nostr.watch/relays/?f=eyJtb2RlIjoiYW5kIiwiaXRlbXMiOlt7ImYiOiJuZXR3b3JrIiwib3AiOiJpbiIsInYiOlsidG9yIl19XX0&preset=all), [I2P relays](https://nostr.watch/relays/?f=eyJtb2RlIjoiYW5kIiwiaXRlbXMiOlt7ImYiOiJuZXR3b3JrIiwib3AiOiJpbiIsInYiOlsiaTJwIl19XX0&preset=all) and [FIPS relays](https://nostr.watch/relays/?f=eyJtb2RlIjoiYW5kIiwiaXRlbXMiOlt7ImYiOiJuZXR3b3JrIiwib3AiOiJpbiIsInYiOlsiZmlwcyJdfV19&preset=all) in the app.
+Online relays per network in the app: [Tor](https://nostr.watch/relays/?preset=tor), [I2P](https://nostr.watch/relays/?preset=i2p) and [FIPS](https://nostr.watch/relays/?preset=fips).
 
 ## The `d` value
 

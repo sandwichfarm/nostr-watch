@@ -24,6 +24,9 @@ The buttons next to the **relays** heading are presets, saved filters you can sw
 | **paid** | relays that require payment |
 | **auth · nip-42** | relays that support sign-in |
 | **search · nip-50** | relays that support search |
+| **tor** | online relays with a `.onion` address |
+| **fips** | online relays with a `.fips` address |
+| **i2p** | online relays with a `.i2p` address |
 
 Press **⋯** to see every preset, including ones you've saved. Pinned presets show in the bar.
 

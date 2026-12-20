@@ -9,12 +9,12 @@ A Nostr Tor relay has an address ending in `.onion`. Your app reaches an onion r
 
 ## Open the Tor list
 
-1. Open the Tor relays link at the end of this page. It opens the relays table with the filter **network is any of tor** and the **all** preset, so you see Tor relays in every state.
-2. Look at **state**. Pick relays that say **online**.
-3. Check **open ms** and **uptime 30d**. Expect slower times than on the regular internet: open times above a second are common for onion relays.
+1. Open the Tor relays link at the end of this page, or press the **tor** preset next to the **relays** heading. The filter bar shows **network is any of tor** and **state is any of online**, so the list holds only onion relays that monitors can reach now.
+2. Check **open ms** and **uptime 30d**. Expect slower times than on the regular internet: open times above a second are common for onion relays.
+3. To see onion relays that are down too, press **×** on **state is any of online**.
 
-![The relays table filtered to network is any of tor, listing .onion relays with their state, open ms and software](/img/tor-relays-light.png#light)
-![The relays table filtered to network is any of tor, listing .onion relays with their state, open ms and software](/img/tor-relays-dark.png#dark)
+![The relays table with the tor preset selected, listing online .onion relays with their open ms and software](/img/tor-relays-light.png#light)
+![The relays table with the tor preset selected, listing online .onion relays with their open ms and software](/img/tor-relays-dark.png#dark)
 
 The **cc** column shows **—** for onion relays. A Tor address doesn't reveal where the server is.
 
@@ -30,6 +30,6 @@ Only monitors that can reach Tor test onion relays. On the **monitors** page, th
 
 To narrow the list further, press **edit** and add a **rule**, for example on **access** or **software**. [Find a relay](./find-relays.md) shows how filters work.
 
-**[Open Tor relays →](https://nostr.watch/relays/?f=eyJtb2RlIjoiYW5kIiwiaXRlbXMiOlt7ImYiOiJuZXR3b3JrIiwib3AiOiJpbiIsInYiOlsidG9yIl19XX0&preset=all)**
+**[Open Tor relays →](https://nostr.watch/relays/?preset=tor)**
 
 **Build with this:** [Monitor Tor, I2P and FIPS relays](https://docs.nostr.watch/dev/run/networks)

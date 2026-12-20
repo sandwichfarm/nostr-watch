@@ -56,11 +56,11 @@ To find FIPS relays automatically, [trawler](./trawler.md) records `<npub>.fips`
 
 ## What other monitors cover
 
-On 20 December 2026, nostr.watch listed 251 Tor relays, 7 I2P relays and 4 FIPS relays, and no monitor reported a Lokinet relay. See the current lists:
+On 20 December 2026, nostr.watch listed 251 Tor relays, 7 I2P relays and 4 FIPS relays in any state, and no monitor reported a Lokinet relay. The app has a preset for each network that lists the online relays:
 
-- [Tor relays](https://nostr.watch/relays/?f=eyJtb2RlIjoiYW5kIiwiaXRlbXMiOlt7ImYiOiJuZXR3b3JrIiwib3AiOiJpbiIsInYiOlsidG9yIl19XX0&preset=all)
-- [I2P relays](https://nostr.watch/relays/?f=eyJtb2RlIjoiYW5kIiwiaXRlbXMiOlt7ImYiOiJuZXR3b3JrIiwib3AiOiJpbiIsInYiOlsiaTJwIl19XX0&preset=all)
-- [FIPS relays](https://nostr.watch/relays/?f=eyJtb2RlIjoiYW5kIiwiaXRlbXMiOlt7ImYiOiJuZXR3b3JrIiwib3AiOiJpbiIsInYiOlsiZmlwcyJdfV19&preset=all)
+- [Online Tor relays](https://nostr.watch/relays/?preset=tor)
+- [Online I2P relays](https://nostr.watch/relays/?preset=i2p)
+- [Online FIPS relays](https://nostr.watch/relays/?preset=fips)
 
 **Find relays as a user:** [Find Tor relays](https://docs.nostr.watch/guide/tor-relays) and [I2P and FIPS relays](https://docs.nostr.watch/guide/i2p-fips-relays).
 

@@ -9,7 +9,7 @@ ContextVM relay state machine with REST API for aggregated relay intelligence.
 
 ## Overview
 
-Relay state aggregation engine for the nostr-watch system. Ingests [NIP-66](https://github.com/nostr-protocol/nips/blob/master/66.md) relay check events (relay monitoring events published to Nostr relays), computes aggregated scores and state across multiple independent monitors, and serves the results as a REST API. Built on the ContextVM SDK for decentralized computation with MCP-over-Nostr integration — allowing AI agents to query relay intelligence via 21 MCP tools. OpenAPI documentation is available at `/docs` when the REST API is enabled.
+Relay state aggregation engine for the nostr-watch system. Ingests [NIP-66](https://github.com/nostr-protocol/nips/blob/master/66.md) relay check events (relay monitoring events published to Nostr relays), computes aggregated scores and state across multiple independent monitors, and serves the results as a REST API. Built on the ContextVM SDK for decentralized computation with MCP-over-Nostr integration — allowing AI agents to query relay intelligence via 21 MCP tools. OpenAPI documentation is served at `/` when the REST API is enabled, with the spec at `/openapi.json`.
 
 ## Prerequisites
 
@@ -50,7 +50,7 @@ npm run build
 npm start
 ```
 
-The REST API (if enabled) is available at `http://localhost:3000`. OpenAPI documentation at `http://localhost:3000/docs`.
+The REST API (if enabled) is available at `http://localhost:3000`. OpenAPI documentation at `http://localhost:3000/`.
 
 ## API
 
@@ -73,7 +73,7 @@ When `REST_ENABLED=true`, the server exposes the following endpoint groups:
 | `POST` | `/subscriptions` | Create a subscription |
 | `GET` | `/subscriptions/events` | Server-Sent Events (SSE) stream for real-time updates |
 
-Full endpoint reference is available in the OpenAPI documentation at `/docs`.
+Full endpoint reference is available in the OpenAPI documentation at `/`.
 
 ## Configuration
 

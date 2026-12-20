@@ -20,7 +20,7 @@ internal  →  libraries  →  apps
 - **libraries/** — Reusable packages that can be consumed independently
 - **apps/** — Product applications (services, dashboards, CLI tools)
 
-See the [Architecture Overview](docs/architecture.md) for details on the adapter pattern and cross-package conventions.
+See the [architecture overview](https://docs.nostr.watch/dev/understand/architecture.html) for details on the adapter pattern and cross-package conventions.
 
 ## Packages
 
@@ -52,10 +52,10 @@ See the [Architecture Overview](docs/architecture.md) for details on the adapter
 | [`@nostrwatch/websocket`](libraries/websocket/) | Isomorphic WebSocket wrapper | `alpha` | Web · Node · Deno |
 | [`@nostrwatch/nocap-route66`](libraries/nocap-route66/) | Transform nocap output into NIP-66 Kind 30166 events | `alpha` | Web · Node |
 | [`@nostrwatch/schemata-js-ajv`](libraries/schemata-js-ajv/) | AJV wrappers for Nostr JSON schema validation | `alpha` | Web · Node |
-| [`@nostrwatch/negentropy-utils`](libraries/negentropy/) | Negentropy set reconciliation utilities | `alpha` | Web · Node |
+| [`@nostrwatch/negentropy`](libraries/negentropy/) | Negentropy set reconciliation utilities | `alpha` | Web · Node |
 | [`@nostrwatch/kuma`](libraries/uptime-kuma-monitor/) | Uptime Kuma push monitor for Nostr relays | `alpha` | Node |
 | [`@nostrwatch/db`](libraries/db/) | SQLite database layer | `alpha` | Node |
-| [`nostrawl`](libraries/nostrawl/) | Continuous event retrieval from Nostr relays | `alpha` | Node |
+| [`@nostrwatch/nostrawl`](libraries/nostrawl/) | Continuous event retrieval from Nostr relays | `alpha` | Node |
 | [`@nostrwatch/nip66`](libraries/nip66/) | NIP-66 protocol reference documentation | `docs` | — |
 | ~~[`@nostrwatch/schemata`](libraries/schemata/)~~ | ~~JSON schemas for Nostr protocol~~ — moved to `@nostrability/schemata` | `deprecated` | — |
 | ~~[`@nostrwatch/sanitize`](libraries/sanitize/)~~ | ~~Relay URL sanitization~~ — replaced by [`nostrings`](libraries/nostrings/) | `deprecated` | — |
@@ -88,19 +88,23 @@ pnpm install
 pnpm build
 ```
 
-See the [Getting Started guide](docs/getting-started.md) for common workflows and development commands.
+See the [developer docs](https://docs.nostr.watch/dev/) for the libraries, the API and running a monitor.
 
 ## Documentation
 
-The documentation site lives in [`docs/`](docs/) and is built with [VitePress](https://vitepress.dev/).
+The documentation lives at [docs.nostr.watch](https://docs.nostr.watch/), in three suites:
+
+- [Guide](https://docs.nostr.watch/guide/) — finding, checking and choosing relays with nostr.watch
+- [Developers](https://docs.nostr.watch/dev/) — relay data with applesauce, the REST API and CVM server, the relay toolbox libraries, and running monitors
+- [Protocol](https://docs.nostr.watch/protocol/) — the NIP-66 reference: every kind and tag, and what nostr.watch adds
+
+The sources are in [`docs/`](docs/) (`docs/guide`, `docs/dev`, `docs/protocol`), built with [VitePress](https://vitepress.dev/):
 
 ```bash
-pnpm docs:dev    # Start dev server at localhost:5173
+pnpm docs:dev:guide    # or docs:dev:dev, docs:dev:protocol
+pnpm docs:build        # all three suites and the portal, into docs/dist
+pnpm docs:check        # titles, links, anchors, images and Markdown twins
 ```
-
-- [Architecture Overview](docs/architecture.md) — Package layers, dependency direction, adapter patterns
-- [Getting Started](docs/getting-started.md) — Setup, build, test, and dev workflows
-- [All Packages](docs/packages/) — Full package catalog with detailed documentation
 
 ## Contributing
 

@@ -176,7 +176,7 @@ No agent skills defined yet for this package.
 ## Related Packages
 
 - [`@nostrwatch/utils`](../../internal/utils/README.md) — utility functions used internally by worker-relay
-- [`@nostrwatch/negentropy-utils`](../../libraries/negentropy/README.md) — NIP-77 set reconciliation for syncing events between client and relay
+- [`@nostrwatch/negentropy`](../../libraries/negentropy/README.md) — NIP-77 set reconciliation for syncing events between client and relay
 
 ## License
 

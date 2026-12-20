@@ -1,0 +1,19 @@
+// markdownlint rules for the docs.nostr.watch suites (docs/guide, docs/dev, docs/protocol).
+// Replaces the package-README rules in /.markdownlint-cli2.jsonc for files under docs/.
+// Run locally: pnpm lint:docs. Enforced in CI: .github/workflows/docs-lint.yml
+{
+  "default": true,
+  // Prose lines are not wrapped.
+  "MD013": false,
+  // Relay URLs (wss://) appear bare in prose and tables.
+  "MD034": false,
+  // Table pipe spacing varies; it doesn't change the output.
+  "MD060": false,
+  // Every fenced block names its language: the twin and the highlighter need it.
+  "MD040": true,
+  // The page title lives in frontmatter and again as the one "# " heading.
+  "MD025": { "front_matter_title": "" },
+  "MD024": { "siblings_only": true },
+  // README section order does not apply to docs pages.
+  "MD043": false
+}

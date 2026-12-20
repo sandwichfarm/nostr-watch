@@ -1,0 +1,25 @@
+# Independent of the relaymon Dockerfile at the repository root.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!_tsconfig.json
+!apps/web/
+!internal/
+!libraries/
+!packages/napplets/
+!deploy/web/
+**/node_modules
+**/.git
+**/.env*
+**/*.env
+**/.npmrc
+**/.cache
+**/.astro
+**/dist
+**/dist-e2e
+**/coverage
+**/*.db
+**/test-results
+**/playwright-report
+**/__pycache__

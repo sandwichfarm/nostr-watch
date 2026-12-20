@@ -1,0 +1,27 @@
+name: web deployer CI
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/web/**'
+      - 'compose.web-deploy.yaml'
+      - '.github/workflows/web-deployer-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/web/**'
+      - 'compose.web-deploy.yaml'
+      - '.github/workflows/web-deployer-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B -m unittest discover -s deploy/web/tests
+      - run: bash deploy/web/tests/egress.sh
+      - run: docker build --network=none -f deploy/web/Dockerfile --target deployer .

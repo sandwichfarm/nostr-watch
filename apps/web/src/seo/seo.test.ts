@@ -99,6 +99,7 @@ describe('redirects', () => {
     expect(notFoundTarget('/relays/geography/DE')).toBe('/relays/')
     expect(notFoundTarget('/relays/isps/example')).toBe('/relays/?group=isp')
     expect(notFoundTarget('/relays/map')).toBe('/relays/')
+    expect(notFoundTarget('/relays/find/anything')).toBe('/relays/')
     // the target never matches again, so a missing page cannot loop
     expect(notFoundTarget(monitorPath(HEX))).toBeNull()
     expect(notFoundTarget('/relays/wss/nos.lol/audit/')).toBeNull()

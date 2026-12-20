@@ -34,6 +34,17 @@ const inSet = snap.monitors.filter((m) => defaults.has(m.pubkey))
 const pool = inSet.length ? inSet : snap.monitors
 const onSchedule = pool.filter((m) => isActiveMonitor(m, at0, mult)).length
 const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).map((m) => m.pubkey.slice(0, 8))
+// documentation, on its own site (new tab, like the github link); `</>` needs a spoken name
+const DOCS = [
+  { label: 'guide', href: 'https://docs.nostr.watch/guide/', title: 'user guide', aria: undefined },
+  { label: '</>', href: 'https://docs.nostr.watch/dev/', title: 'developer docs', aria: 'developer docs' },
+  {
+    label: 'protocol',
+    href: 'https://docs.nostr.watch/protocol/',
+    title: 'NIP-66 protocol docs',
+    aria: undefined,
+  },
+]
 ---
 
 <footer class="statusbar" transition:persist="statusbar" data-persist aria-label="data status">
@@ -117,9 +128,38 @@ const activeKeys = snap.monitors.filter((m) => isActiveMonitor(m, at0, mult)).ma
       class="faint">·</span
     ><a href={`${twin}data.json`} rel="alternate" type="application/json" title="this page as JSON">json</a>
   </span>
+  <span class="seg docs hide-sm">
+    {
+      DOCS.map((d, i) => (
+        <>
+          {i > 0 && <span class="faint">·</span>}
+          <a href={d.href} rel="noopener noreferrer" target="_blank" title={d.title} aria-label={d.aria}>
+            {d.label}
+          </a>
+        </>
+      ))
+    }
+  </span>
   <details class="seg menu end">
     <summary aria-label="more" title="sources, about, llms.txt, github">⋯</summary>
     <div class="menu-pop">
+      <div class="only-sm docs-sm">
+        {
+          DOCS.map((d) => (
+            <a
+              class="menu-row"
+              href={d.href}
+              rel="noopener noreferrer"
+              target="_blank"
+              title={d.title}
+              aria-label={d.aria}
+            >
+              {d.label} ↗
+            </a>
+          ))
+        }
+        <hr />
+      </div>
       <div class="only-sm" data-twin-links hidden={hideTwins}>
         <a class="menu-row" href={`${twin}index.md`}>md</a>
         <a class="menu-row" href={`${twin}data.json`}>json</a>

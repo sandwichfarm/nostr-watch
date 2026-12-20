@@ -367,18 +367,18 @@ a.iconbtn {
 @media (max-width: 1040px) {
   .statusbar .probe-switch svg:first-child { display: none; }
 }
-.statusbar .twins {
+.statusbar :is(.twins, .docs) {
   cursor: default;
   gap: 4px;
 }
-.statusbar .twins:hover {
+.statusbar :is(.twins, .docs):hover {
   background: none;
 }
-.statusbar .twins a {
+.statusbar :is(.twins, .docs) a {
   color: var(--muted);
   text-decoration: none;
 }
-.statusbar .twins a:hover {
+.statusbar :is(.twins, .docs) a:hover {
   color: var(--primary-text);
   text-decoration: underline;
 }
@@ -527,7 +527,7 @@ button.menu-row:hover {
 }
 @media (min-width: 840px) and (max-width: 1080px) {
   .statusbar .seg { padding: 0 6px; }
-  .statusbar .twins { display: none; }
+  .statusbar :is(.twins, .docs) { display: none; }
   .menu-pop .only-sm { display: block; }
 }
 @media (max-width: 460px) {

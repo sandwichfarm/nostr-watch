@@ -22,6 +22,8 @@ for _ in {1..20}; do
   sleep 1
 done
 docker exec "$name" python -I /egress.py health
+docker run --rm --network "container:$name" --cap-drop ALL --user 1000 \
+  -v "$PWD/deploy/web/state.py:/state.py:ro" "$image" python -B -c 'import state; assert state.egress_ready()'
 probe() {
   docker run --rm -i --network "container:$name" --cap-drop ALL --user 1000 "$image" python - "$1" <<'PY'
 import ipaddress, socket, sys

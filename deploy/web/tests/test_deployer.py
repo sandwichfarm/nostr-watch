@@ -32,6 +32,25 @@ class DeployTest(unittest.TestCase):
             self.addCleanup(override.stop)
         state.write("desired", sha=OLD, checked=time.time())
 
+    @patch("state.time.sleep")
+    @patch("state.Path.read_text")
+    def test_cold_restart_requires_both_gateway_listeners(self, table, sleep):
+        dns = "0100007F:041D 00000000:0000 0A"
+        tcp = "0100007F:3039 00000000:0000 0A"
+        table.side_effect = [OSError(), dns, tcp, dns + "\n" + tcp]
+        state.wait_for_egress()
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_workers_never_start_before_egress(self):
+        os.environ["SOURCE_COMMIT"] = OLD
+        with patch.object(sys, "argv", ["worker"]), patch.object(os, "umask"):
+            for module, start in ((deployer, "serve"), (mirror, "tick")):
+                with patch.object(module, "wait_for_egress", side_effect=TimeoutError), \
+                        patch.object(module, start, side_effect=SystemExit) as run:
+                    with self.assertRaises(TimeoutError):
+                        module.main()
+                    run.assert_not_called()
+
     def test_interval(self):
         self.assertEqual(deployer.hours(), 6)
         for value in ["", "6", "12", "27"]:

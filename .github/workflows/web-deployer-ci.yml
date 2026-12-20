@@ -24,4 +24,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -B -m unittest discover -s deploy/web/tests
       - run: bash deploy/web/tests/egress.sh
-      - run: docker build --network=none -f deploy/web/Dockerfile --target deployer .
+      - run: bash deploy/web/tests/compose.sh

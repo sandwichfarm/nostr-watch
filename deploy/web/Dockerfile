@@ -4,6 +4,10 @@ FROM node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd107
 RUN --network=none install -d -m 2770 -g 10082 /state && install -d -o 10081 -g 10082 /mirror
 WORKDIR /opt/deploy
 COPY deploy/web/*.py ./
+# Pin each worker to its actual checkout, including across container restarts.
+ARG SOURCE_COMMIT
+ENV SOURCE_COMMIT=$SOURCE_COMMIT
+RUN --network=none python3 -B -c 'import os, state; state.revision(os.environ["SOURCE_COMMIT"])'
 ENTRYPOINT ["python3", "-u", "-B"]
 
 FROM base AS mirror

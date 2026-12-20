@@ -7,7 +7,15 @@ describe('redirect stubs', () => {
     .filter(({ html }) => isStub(html))
   it('exist for old paths', () => {
     const names = stubs.map((s) => s.f)
-    for (const p of ['reload', 'mobile', 'unsupported', 'relays/geography', 'relays/isps', 'relays/software'])
+    for (const p of [
+      'reload',
+      'mobile',
+      'unsupported',
+      'relays/geography',
+      'relays/isps',
+      'relays/software',
+      'relays/find',
+    ])
       expect(names).toContain(`${p}/index.html`)
   })
   it('only ever point on-site, and are noindex', () => {

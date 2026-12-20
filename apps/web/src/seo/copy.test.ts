@@ -13,6 +13,7 @@ const relay = {
   state: 'online' as const,
   description: 'A small relay.',
   software: { url: null, family: 'strfry', version: '1' },
+  cc: 'DE',
   country: 'Germany',
   isp: 'Example Hosting',
   nips: [1],
@@ -59,6 +60,7 @@ describe('relay copy', () => {
     const bare = {
       ...relay,
       description: null,
+      cc: null,
       country: null,
       isp: null,
       uptime30d: null,
@@ -67,6 +69,12 @@ describe('relay copy', () => {
     }
     expect(relayCopy(bare, '').description).toBe('relay.test is a nostr relay: online.')
     for (const t of RELAY_TABS) expect(relayCopy(bare, t.sub).description).not.toMatch(/null|undefined|—/)
+  })
+  it('uses everyday country names and ends sentences once', () => {
+    const nl = { ...relay, cc: 'NL', country: 'Netherlands, Kingdom of the', isp: 'Example, Inc.' }
+    expect(relayCopy(nl, '').description).toContain(' in the Netherlands: online')
+    expect(relayCopy(nl, 'geo').description).toContain(': the Netherlands, hosted by Example, Inc. Map')
+    expect(relayCopy({ ...nl, cc: null, country: 'Atlantis' }, '').description).toContain(' in Atlantis: ')
   })
   it('names the scheme of a ws relay', () => {
     expect(relayCopy({ ...relay, proto: 'ws' }, '').title).toMatch(/^ws:\/\/relay\.test /)

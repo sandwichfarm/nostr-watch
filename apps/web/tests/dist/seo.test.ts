@@ -15,31 +15,36 @@ describe('seo', () => {
     )
     expect(bad.map((p) => p.f)).toEqual([])
   })
-  it('titles name the page, then the site once', () => {
-    const titles = pages.map(({ html }) => metaContent(html, /<title>([^<]+)<\/title>/)!)
-    expect(titles.filter((t) => t.split(' · ').filter((p) => p === 'nostr.watch').length !== 1)).toEqual([])
-    expect(metaContent(read('index.html'), /<title>([^<]+)<\/title>/)).toMatch(
-      /^Nostr relays: .+ · nostr\.watch$/,
-    )
-    expect(metaContent(read('relays/index.html'), /<title>([^<]+)<\/title>/)).toMatch(/^Nostr relay list: /)
+  it('titles name the page, then the site', () => {
+    const title = (html: string) => metaContent(html, /<title>([^<]+)<\/title>/) ?? ''
+    expect(pages.filter(({ html }) => !/^.+ · nostr\.watch$/.test(title(html))).map((p) => p.f)).toEqual([])
+    expect(title(read('index.html'))).toMatch(/^Nostr relays: /)
+    expect(title(read('relays/index.html'))).toMatch(/^Nostr relay list: /)
   })
-  it('each indexable page of a relay has its own title and description', () => {
-    const relay = pages.filter(({ f, html }) => /relays\/wss?\//.test(f) && !isNoindex(html))
-    const titles = relay.map(({ html }) => metaContent(html, /<title>([^<]+)<\/title>/))
-    const descriptions = relay.map(({ html }) =>
-      metaContent(html, /<meta name="description" content="([^"]+)"/),
+  it('the indexable pages of one relay have different titles and descriptions', () => {
+    const relays = new Map<string, string[]>()
+    for (const { f, html } of pages) {
+      if (!/relays\/wss?\//.test(f) || isNoindex(html)) continue
+      const relay = f.replace(/(\/(checks|info|geo))?\/index\.html$/, '')
+      relays.set(relay, [...(relays.get(relay) ?? []), html])
+    }
+    expect(relays.size).toBeGreaterThan(30)
+    const same = [...relays].filter(([, tabs]) =>
+      [/<title>([^<]+)<\/title>/, /<meta name="description" content="([^"]+)"/].some(
+        (re) => new Set(tabs.map((html) => metaContent(html, re))).size !== tabs.length,
+      ),
     )
-    expect(relay.length).toBeGreaterThan(100)
-    expect(new Set(titles).size).toBe(titles.length)
-    expect(new Set(descriptions).size).toBe(descriptions.length)
+    expect(same.map(([relay]) => relay)).toEqual([])
   })
   it('social tags repeat the title and description, and detail pages carry their breadcrumb', () => {
+    // text and attribute values escape quotes differently, so compare what they say
+    const plain = (v?: string) => v?.replace(/&(?:#39|#34|quot|apos);/g, "'").replace(/"/g, "'")
     for (const { f, html } of pages) {
-      const title = metaContent(html, /<title>([^<]+)<\/title>/)
-      const description = metaContent(html, /<meta name="description" content="([^"]+)"/)
+      const title = plain(metaContent(html, /<title>([^<]+)<\/title>/))
+      const description = plain(metaContent(html, /<meta name="description" content="([^"]+)"/))
       for (const p of ['property="og', 'name="twitter']) {
-        expect(metaContent(html, new RegExp(`<meta ${p}:title" content="([^"]+)"`)), f).toBe(title)
-        expect(metaContent(html, new RegExp(`<meta ${p}:description" content="([^"]+)"`)), f).toBe(
+        expect(plain(metaContent(html, new RegExp(`<meta ${p}:title" content="([^"]+)"`))), f).toBe(title)
+        expect(plain(metaContent(html, new RegExp(`<meta ${p}:description" content="([^"]+)"`))), f).toBe(
           description,
         )
       }

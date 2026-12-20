@@ -47,6 +47,13 @@ export function softwareCopy(families: number): Copy {
   }
 }
 
+const regions = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' })
+/** The everyday country name for a relay's code ("the Netherlands"), else the name its monitors report. */
+function countryOf({ cc, country }: Pick<SnapshotRelay, 'cc' | 'country'>): string {
+  const name = (/^[a-z]{2}$/i.test(cc ?? '') && regions.of(cc!.toUpperCase())) || metaText(country, 40)
+  return /^(United|Netherlands)/.test(name) ? `the ${name}` : name
+}
+
 /** wss is the norm, so only a ws relay names its scheme: the same host can have a page for each. */
 const relayLabel = (r: Pick<SnapshotRelay, 'host' | 'proto'>) =>
   metaText(r.proto === 'ws' ? `ws://${r.host}` : r.host, 70)
@@ -64,7 +71,7 @@ export function relayCopy(r: SnapshotRelay, sub: RelayTab): Copy {
   const host = relayLabel(r)
   const open = r.rtt.open === null ? '' : `, ${num(r.rtt.open)} ms to open`
   const family = metaText(r.software.family, 40)
-  const country = metaText(r.country, 40)
+  const country = countryOf(r)
   const runs = family ? ` running ${family}` : ''
   const about = metaText(r.description)
   const own = about ? ` ${about}` : ''
@@ -79,7 +86,7 @@ export function relayCopy(r: SnapshotRelay, sub: RelayTab): Copy {
       `NIP-11 information for the nostr relay ${host}${runs}: ${count(r.nips.length, 'supported NIP')}, limits, contact and policies.${own}`,
     audit: () => `Test which NIPs the nostr relay ${host} implements correctly, from your own browser.`,
     geo: () => {
-      const isp = metaText(r.isp, 50)
+      const isp = metaText(r.isp, 50).replace(/\.$/, '')
       const place = [country, isp && `hosted by ${isp}`].filter(Boolean).join(', ')
       return `Where the nostr relay ${host} is located${place ? `: ${place}` : ''}. Map, network, and latency by distance from each monitor.`
     },

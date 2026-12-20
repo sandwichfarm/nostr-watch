@@ -97,7 +97,7 @@ export function parseDeltas(event: DeltaEvent): ParsedDelta[] {
   const deltas: ParsedDelta[] = [];
 
   // Metadata tags to skip
-  const metadataTags = new Set(['r', 'status', 'O', 'T', 'rtt-open', 'retry']);
+  const metadataTags = new Set(['r', 'status', 'O', 'T', 'C', 'rtt-open', 'retry']);
 
   for (const tag of event.tags) {
     const [key, value] = tag;

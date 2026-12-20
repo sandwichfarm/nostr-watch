@@ -33,7 +33,7 @@ Complete reference for all tags used in NIP-66 events.
 
 ## Kind 1066 Tags (Relay Status Delta)
 
-Kind 1066 uses a **subset** of kind 30166 tags. Only tags that changed since the last status event are included.
+Kind 1066 carries check metadata and field differences. Relaymon keeps ordinary delta tags such as `version`, `-pubkey` and `+supported_nips` alongside the change index.
 
 | Tag | Values | Description |
 |-----|--------|-------------|
@@ -43,6 +43,24 @@ Kind 1066 uses a **subset** of kind 30166 tags. Only tags that changed since the
 | `rtt-read` | milliseconds | Changed read latency |
 | `rtt-write` | milliseconds | Changed write latency |
 | `N` | NIP number | Changed NIP support |
+| `C` | field, optional before and after values | [Relaymon change index](#relaymon-change-index) |
+
+### Relaymon change index
+
+Relaymon adds one `["C", field, before, after]` tag per changed field. The six field names are `software`, `version`, `pubkey` (operator key), `self` (relay key), `nips` (supported NIPs) and `name`.
+
+```json
+[
+  ["C", "version", "1.2", "1.3"],
+  ["C", "nips", "[1,9]", "[1,42]"]
+]
+```
+
+An empty string means a scalar was absent on that side. For `nips`, each value is a JSON string containing a sorted array of unique NIP numbers. A missing list counts as `[]`. The example removes NIP 9 and adds NIP 42.
+
+Relaymon trims and collapses whitespace in text and lowercases valid 64-digit hex keys. It accepts NIP numbers and decimal strings from 0 to 99999. Identifiers such as `9a`, `EC` and `BUD-00` stay in ordinary deltas. A malformed field keeps its last valid value for comparison. An omitted field in an otherwise usable document counts as a removal.
+
+If a complete tag exceeds 1,024 bytes in compact UTF-8 JSON, Relaymon sends `["C", field]` alone. Read the ordinary delta tags for available details and treat any missing value as unknown. Only the field name is [indexed for queries](./querying.md#recent-relay-changes).
 
 ## Tag Querying Patterns
 

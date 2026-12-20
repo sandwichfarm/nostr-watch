@@ -4,10 +4,29 @@ import json
 import os
 import re
 import tempfile
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
 STATE = Path("/state")
+
+
+def egress_ready():
+    # Compose waits for a healthy gateway on first creation. Docker can also
+    # restart the clients independently. Check the shared network namespace
+    # without issuing even a DNS query before the firewall has been installed.
+    try:
+        table = Path("/proc/net/tcp").read_text()
+    except OSError:
+        return False
+    return all(f"0100007F:{port:04X} 00000000:0000 0A" in table for port in (1053, 12345))
+
+
+def wait_for_egress():
+    if not egress_ready():
+        print("Waiting for the local SOCKS5 gateway and DNS listener", flush=True)
+        while not egress_ready():
+            time.sleep(1)
 
 
 def revision(value):

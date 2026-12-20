@@ -9,7 +9,7 @@ import time
 
 from mirror import GITHUB, head
 from publish import SITE, check_storage, publish, validate
-from state import lock, read, revision, write
+from state import egress_ready, lock, read, revision, wait_for_egress, write
 
 STOP = False
 RETRY = 600
@@ -151,6 +151,8 @@ def main():
         write("request", at=time.time())
         print("Refresh queued")
     elif sys.argv[1:] == ["health"]:
+        if not egress_ready():
+            sys.exit(1)
         worker = read("worker")
         if worker.get("sha") != sha:
             sys.exit(1)
@@ -165,6 +167,7 @@ def main():
     elif sys.argv[1:]:
         sys.exit("Expected refresh, health or status")
     else:
+        wait_for_egress()
         serve(sha, mode, hours())
 
 

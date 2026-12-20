@@ -19,7 +19,8 @@ done >> "$file"
 docker compose --env-file "$file" -p "$name" -f compose.web-deploy.yaml build --build-arg SOURCE_COMMIT mirror deployer
 for service in mirror deployer; do
   docker run --rm --network none "$name-$service" -c '
-import os, sys
+import os, state, sys
+assert not state.egress_ready()
 assert os.environ["SOURCE_COMMIT"] == sys.argv[1]
 assert not any(k.startswith("DEPLOY_S3_") or k in ("SOCKS5_PROXY", "WEBHOOK_SECRET", "MIRROR_PASSWORD")
                for k in os.environ)

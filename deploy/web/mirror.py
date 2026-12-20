@@ -11,7 +11,7 @@ import time
 import urllib.request
 import uuid
 
-from state import lock, read, revision, write
+from state import egress_ready, lock, read, revision, wait_for_egress, write
 
 GITHUB = "https://github.com/sandwichfarm/nostr-watch.git"
 REPO = "owner/nostr-watch"
@@ -114,7 +114,10 @@ def main():
     os.umask(0o007)
     running = revision(os.environ.get("SOURCE_COMMIT"))
     if sys.argv[1:] == ["health"]:
+        if not egress_ready():
+            sys.exit(1)
         sys.exit(0 if time.time() - read("desired").get("checked", 0) < 420 else 1)
+    wait_for_egress()
     print(f"mirror: watching GitHub main every {POLL}s, running {running[:12]}")
     while True:
         try:

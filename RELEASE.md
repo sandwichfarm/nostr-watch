@@ -63,11 +63,11 @@ The website is `apps/web`. It is marked `private` and is not published to npm. R
 
 | Trigger | Publisher | Site |
 |---|---|---|
-| Push to `main`, every six hours by default, or a queued refresh | [Coolify via Gogs](compose.web-deploy.yaml) | https://nostr.watch |
-| Push to `next` that touches the site, or by hand | [GitHub Actions](.github/workflows/web-deploy-next.yml) | https://next.nostr.watch |
+| Push to `main`, every six hours by default, or a queued refresh | [Coolify via Gogs](https://github.com/sandwichfarm/nostr-watch/blob/main/compose.web-deploy.yaml) | https://nostr.watch |
+| Push to `next` that touches the site, or by hand | [GitHub Actions](https://github.com/sandwichfarm/nostr-watch/blob/main/.github/workflows/web-deploy-next.yml) | https://next.nostr.watch |
 
 Production storage settings and the refresh interval live in Coolify. A hotfix on `main` supersedes a
-pending build and waits for any active upload to finish. See [website deployment](apps/web/README.md#deployment)
+pending build and waits for any active upload to finish. See [website deployment](https://github.com/sandwichfarm/nostr-watch/blob/main/apps/web/README.md#deployment)
 for the manual refresh command. The `next.nostr.watch` GitHub environment holds the preview storage settings.
 
 The previous GUI (`apps/gui`) is kept on the `archive/gui` branch.

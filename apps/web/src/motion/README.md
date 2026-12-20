@@ -72,12 +72,13 @@ under reduced motion, deaf to the pointer, faded out and torn down when done.
   cells sweeping). The first two are three.js; `minimal` is plain DOM and the Web Animations API.
 - Preferences: `motion.loader` (on), `motion.loaderStyle`, `motion.loaderIntensity` (low/medium/high, all muted)
   and `motion.loaderDelay` (0–1000 ms, default 200).
-- Lifecycle (`createLoaderGate`, passed to the router as `loader`): armed at the click; after the delay, if the
-  page hasn't arrived, the scene is fetched by dynamic import and mounted behind the leaving page (z-index 0, the
-  ghost is 1); once Astro's loader resolves it fades out over the enter, is put back after the swap (which replaces
-  `<body>`) and removed, the renderer disposed, its context lost and its rAF stopped. A page that arrives while the
-  scene is still downloading never mounts it; an interrupting navigation drops it at once. Off or "none": no
-  loader (the old page stays until the swap, so there is no gap to fill).
+- The router arms `createLoaderGate` at the click. After the configured delay, a small CSS board mark
+  appears behind the leaving page while the chosen scene downloads. WebGL starts only if the page
+  is still waiting when the mark has faded in. The swap replaces `<body>`, so the
+  router reattaches the same loader and starts its fade when the incoming view can enter. A fast view
+  cancels a pending scene. Another navigation drops the previous loader immediately. Teardown stops the
+  animation loop, releases the WebGL context and removes the host. Turning motion or transitions off
+  skips the loader.
 - Lazy: `index.ts` and `config.ts` are tiny and three-free. The scene chunks (`loader-*.js`) and three.js
   (`loader-gl.js`) are fetched only when a loader is actually shown; `scripts/budget.mjs` asserts they are on no
   page's initial graph. A failed WebGL context falls back to `minimal`.
@@ -97,7 +98,10 @@ The row gets `animate-flash` and the changed cells `changed` for 1 s (`styles/co
 `.card`, `.ev` and `.flashable` paints the animated `--flash-bg` above its own background. Reduced motion holds the
 same colours still for the same second.
 
-`changedKeys(prev, next, keys)` applies the old trigger rule (flash only on a real change).
+The relay directory applies the initial catch-up in the current sort order without a flash.
+Subsequent reports flash changed rows in place. If a changed row was outside the viewport,
+it can flash once when the next automatic sort brings it into view. Manual filtering, sorting
+and scrolling never trigger a flash.
 
 ## Tokens
 
@@ -110,9 +114,9 @@ Islands that mount after the page's enter timeline was built (they fetch data fi
 call `flushSync()` and then `adoptLate(el)` from `motion/router` right after mounting.
 
 - Before the enter has started, it is rebuilt on the live DOM, island included.
-- A static stand-in that an island replaces with something else (the relays table, when the URL names cards, map,
-  globe or charts) holds the enter: `awaitIslands` (`[data-static-relays]`) keeps it from starting until the stand-in
-  is gone, at most `TIME.islandWait` (1.5 s), so the enter never runs on blocks that are about to be swapped out.
+- On Relays and Monitors, `awaitIslands` waits up to `TIME.islandWait` (1.5 s) for the table to replace
+  the static markup. During a soft navigation the router skips layout of the hidden fallback and builds
+  one enter timeline on the interactive view. If the wait expires, the static version appears.
 - While it plays, the island's own blocks chain in with the page's concept, in the slot of the
   static content they replaced: the island's blocks start at least as far along as the share of the
   replaced content that was already showing, so what had arrived stays shown and the rest arrives on time.

@@ -15,10 +15,10 @@ test('no CSP violations or page errors on key pages', async ({ page }) => {
 
 test('client navigation keeps the shell and lands on the target', async ({ page }) => {
   await page.goto('/')
-  await page
-    .getByRole('navigation', { name: 'primary' })
-    .getByRole('link', { name: /relays/ })
-    .click()
+  const nav = page.getByRole('navigation', { name: 'primary' })
+  await nav.evaluate((el) => el.setAttribute('data-test-kept', 'yes'))
+  await nav.getByRole('link', { name: /relays/ }).click()
   await page.waitForURL('**/relays/')
-  await expect(page.locator('tr[data-relay]').first()).toBeVisible()
+  await expect(page.locator('.viewhost tr[data-url]').first()).toBeVisible()
+  await expect(nav).toHaveAttribute('data-test-kept', 'yes')
 })

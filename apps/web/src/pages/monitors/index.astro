@@ -46,8 +46,10 @@ const kept = rows.filter((r) => used.has(r.pubkey) || isActiveMonitor(r, at, mul
   </div>
   <script>
     import { deferIslands } from '../../layouts/idle.ts'
-    deferIslands('[data-table-island-host]', () =>
-      import('../../islands/tables/mount.ts').then((m) => m.installTableIslands()),
+    deferIslands(
+      '[data-table-island-host]',
+      () => import('../../islands/tables/mount.ts').then((m) => m.installTableIslands()),
+      document.documentElement.classList.contains('nw-held') ? 'now' : 'idle',
     )
   </script>
   <style is:global>

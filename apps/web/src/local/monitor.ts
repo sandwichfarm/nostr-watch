@@ -155,6 +155,7 @@ export class LocalMonitor {
   readonly subscribe = this.view.subscribe
   private checks = new Map<string, Probe>()
   private catalog: Candidate[] = []
+  private catalogRows?: WeakRef<RelayRow[]>
   private network: Candidate[] = []
   private lists: ReadonlyMap<string, readonly string[]> = new Map()
   private targets: string[] = []
@@ -398,6 +399,8 @@ export class LocalMonitor {
   }
 
   setCatalog(rows: RelayRow[]) {
+    if (this.catalogRows?.deref() === rows) return
+    this.catalogRows = new WeakRef(rows)
     this.catalog = snapshotCandidates(rows)
     this.rebuild()
   }

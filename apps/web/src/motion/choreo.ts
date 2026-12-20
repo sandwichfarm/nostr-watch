@@ -69,7 +69,9 @@ export function units(root: Element, geo: Geometry = domGeometry): HTMLElement[]
       if (c.matches(SKIP) || !geo.shown(c)) continue
       if (tagged(c)) {
         out.push(c)
-        walk(c, true)
+        // A tagged row already covers all its cells. Avoid a layout/style read for
+        // each one unless there are nested reveal targets to collect.
+        if (c.querySelector('[data-reveal], [data-reveal-auto]')) walk(c, true)
         continue
       }
       const hasTagged = !!c.querySelector('[data-reveal]')
@@ -139,6 +141,10 @@ type Ctx = { dir: Dir; origin?: Pt | null; geo: Geometry; band?: Element | null 
 type VarsFor = (role: Role, g: Group) => Vars | null
 type ChainOpts = { eachFor?: (role: Role) => number }
 
+// A mirrored exit runs backwards on a disposable copy. Clearing transforms
+// at progress(1) would trigger a style/layout flush per row before it starts.
+const fromProps = (tl: Timeline) => (tl.data === 'mirror' ? {} : { clearProps: CLEAR })
+
 /** Chain groups so each starts at TIME.overlap of the previous group's span (mockups choreo.js › chain). */
 export function chain(tl: Timeline, groups: Group[], varsFor: VarsFor, { eachFor }: ChainOpts = {}): number {
   let t = 0
@@ -147,11 +153,7 @@ export function chain(tl: Timeline, groups: Group[], varsFor: VarsFor, { eachFor
     if (!vars) continue
     const each = eachFor ? eachFor(g.role) : g.role === 'row' ? 0.022 : 0.04
     const n = Math.min(g.els.length, g.role === 'row' ? 30 : 20)
-    tl.from(
-      g.els,
-      { ...vars, stagger: { each, from: 'start' }, clearProps: CLEAR, data: { role: g.role } },
-      t,
-    )
+    tl.from(g.els, { ...vars, stagger: { each, from: 'start' }, ...fromProps(tl), data: { role: g.role } }, t)
     t += Math.max(0.05, (vars.duration + each * (n - 1)) * TIME.overlap)
   }
   return t
@@ -213,7 +215,7 @@ export const CONCEPTS: Record<Concept, ConceptDef> = {
             y: (o.y - c.y) * 0.05,
             duration: 0.5,
             ease: sm ? EASE.emphasis : EASE.enter,
-            clearProps: CLEAR,
+            ...fromProps(tl),
             data: { role: roleOf(el) },
           },
           (dist(el) / max) * 0.36,
@@ -423,9 +425,9 @@ export function exitTimeline(
     if (speed !== 1) tl.timeScale(rateOf(speed))
     return tl
   }
+  tl.data = 'mirror'
   def.enter?.(tl, groupsOf(list, geo), { dir, origin, geo })
   tl.progress(1).timeScale(TIME.exitScale * rateOf(speed))
-  tl.data = 'mirror'
   return tl
 }
 /** a mirrored exit is played in reverse; an explicit one forward */

@@ -140,26 +140,21 @@ export function createLoaderGate(deps: GateDeps) {
     }
     const fade = (el: HTMLElement, from: number, to: number, ms: number, then?: () => void) => {
       el.style.opacity = String(to)
-      if (typeof el.animate !== 'function' || ms <= 0) return then?.()
+      if (typeof el.animate !== 'function' || ms <= 0) {
+        then?.()
+        return
+      }
       const a = el.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: 'ease-out' })
       if (then) a.onfinish = then
+      return a
     }
     const show = async () => {
       if (done) return
-      let style = cfg.style
-      let mod: SceneModule
-      try {
-        mod = await load(style)
-      } catch {
-        if (style === 'minimal') return
-        style = 'minimal'
-        mod = await load(style)
-      }
-      if (done) return // the page arrived while the scene was downloading
+      // Paint the small CSS mark as soon as the delay elapses. The chosen scene
+      // can take another network round trip or two to arrive on a cold visit.
       const el = doc.createElement('div')
       el.setAttribute(HOST_ATTR, '')
       el.setAttribute('aria-hidden', 'true')
-      el.dataset.style = style
       el.className = 'nw-loader'
       Object.assign(el.style, {
         position: 'fixed',
@@ -171,6 +166,22 @@ export function createLoaderGate(deps: GateDeps) {
       })
       doc.body.append(el)
       host = el
+      const preview = fade(el, 0, 1, FADE_IN_MS * sp)
+      let style = cfg.style
+      let mod: SceneModule
+      try {
+        mod = await load(style)
+      } catch {
+        if (done) return
+        if (style === 'minimal') return remove()
+        style = 'minimal'
+        mod = await load(style)
+      }
+      // Give the mark a chance to paint. Avoid creating and immediately losing
+      // a WebGL context if the table finishes during the loader's fade-in.
+      if (style !== 'minimal' && preview?.finished) await preview.finished
+      if (done) return
+      el.dataset.style = style
       const opts: SceneOpts = {
         palette: palette(doc),
         alpha: INTENSITY[cfg.intensity] ?? INTENSITY.medium,
@@ -185,11 +196,11 @@ export function createLoaderGate(deps: GateDeps) {
         el.replaceChildren()
         el.dataset.style = 'minimal'
         el.dataset.fallback = style
-        scene = (await load('minimal')).mount(el, opts)
-        if (done) return remove()
+        const minimal = await load('minimal')
+        if (done) return
+        scene = minimal.mount(el, opts)
       }
       if (deps.expose && scene.probe) (el as HTMLElement & { __probe?: () => number }).__probe = scene.probe
-      fade(el, 0, 1, FADE_IN_MS * sp)
     }
     later(() => void show().catch(() => remove()), Math.max(0, cfg.delayMs))
     return {
@@ -199,7 +210,7 @@ export function createLoaderGate(deps: GateDeps) {
         if (!host || gone) return
         const el = host
         const ms = FADE_OUT_MS * sp
-        fade(el, Number(getComputedStyle(el).opacity) || 1, 0, ms, remove)
+        fade(el, Number(getComputedStyle(el).opacity), 0, ms, remove)
         later(remove, ms + 120) // whatever happens, it never outlives its fade
       },
       reattach() {

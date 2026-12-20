@@ -22,6 +22,8 @@ services:
       driver: json-file
       options: { max-size: "2m", max-file: "2" }
 
+  # Enable Include Source Commit in Build in Coolify. A Compose variable of
+  # that name would shadow the revision supplied by the platform.
   mirror:
     build:
       context: .
@@ -40,7 +42,6 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 1g
     environment:
-      SOURCE_COMMIT: ${SOURCE_COMMIT:?}
       GOGS_HOST: ${GOGS_HOST:?}
       COOLIFY_HOST: ${COOLIFY_HOST:?}
       MIRROR_PASSWORD: ${MIRROR_PASSWORD:?}
@@ -78,7 +79,6 @@ services:
     mem_limit: 7g
     cpus: 4
     environment:
-      SOURCE_COMMIT: ${SOURCE_COMMIT:?}
       DEPLOY_INTERVAL_HOURS: ${DEPLOY_INTERVAL_HOURS:-6}
       DEPLOY_MODE: ${DEPLOY_MODE:-check}
       DEPLOY_S3_BUCKET: ${DEPLOY_S3_BUCKET:?}

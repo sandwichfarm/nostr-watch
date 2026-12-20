@@ -3,7 +3,7 @@
   import type { Sigport } from '@sigport/core'
   import { localMonitor } from '../../local/monitor.ts'
   import { personal } from '../../personal/session.ts'
-  import { listAddress } from '../../personal/lists.ts'
+  import { listAction, listTriggers, type ListAction } from './list-action.ts'
   import { text } from '../../domain/format.ts'
   import Avatar from './Avatar.svelte'
   import QuickAdd from './QuickAdd.svelte'
@@ -12,15 +12,14 @@
   let {
     indexers,
     initialOpen = false,
-    initialRelay,
-  }: { indexers: string[]; initialOpen?: boolean; initialRelay?: string } = $props()
+    initialAction,
+  }: { indexers: string[]; initialOpen?: boolean; initialAction?: ListAction } = $props()
   let menu = $state(false)
   let container: HTMLDivElement
   let trigger = $state<HTMLButtonElement>()
   let dialog: HTMLDialogElement
   let host = $state<HTMLDivElement>()
-  let pending = $state('')
-  let write = $state(false)
+  let pending = $state.raw<ListAction>()
   let error = $state('')
   let session: Sigport | undefined
   let loading: Promise<Sigport> | undefined
@@ -54,9 +53,8 @@
       }))
   }
 
-  async function open(url = '', suggestWrite = false) {
-    pending = url
-    write = suggestWrite
+  async function open(action?: ListAction) {
+    pending = action
     menu = false
     error = ''
     if (!dialog.open) dialog.showModal()
@@ -81,10 +79,10 @@
   function onClick(event: MouseEvent) {
     const target = event.target as Element
     if (!container.contains(target)) menu = false
-    const button = target.closest<HTMLElement>('[data-add-relay], [data-sign-in]')
+    const button = target.closest<HTMLElement>(`${listTriggers}, [data-sign-in]`)
     if (!button || button.closest('.choreo-ghost')) return
-    const address = listAddress(button.dataset.addRelay)
-    if (address || !profile) void open(address ?? '', button.hasAttribute('data-add-write'))
+    const action = listAction(button)
+    if (action || !profile) void open(action)
   }
   function keydown(event: KeyboardEvent) {
     if (menu && event.key === 'Escape') {
@@ -103,7 +101,7 @@
     }
     if (restoring) void restoring.then(() => localMonitor.start())
     else localMonitor.start()
-    if (initialOpen) void open(listAddress(initialRelay) ?? '')
+    if (initialOpen) void open(initialAction)
     return () => document.removeEventListener('astro:before-swap', close)
   })
 </script>
@@ -155,9 +153,9 @@
 <dialog
   class="account-dialog"
   bind:this={dialog}
-  aria-label={profile && pending ? 'add to a list' : 'sign in'}
+  aria-label={profile && pending ? (pending.favorites ? 'add to favorites' : 'add to a list') : 'sign in'}
   onclose={() => {
-    pending = ''
+    pending = undefined
     host?.replaceChildren()
     session?.back()
   }}
@@ -168,7 +166,7 @@
   <div class="dialog-inner">
     <button class="iconbtn xs dismiss" aria-label="close dialog" onclick={close}><UiIcon name="x" /></button>
     {#if profile && pending}
-      {#key pending}<QuickAdd url={pending} {close} {write} />{/key}
+      {#key pending}<QuickAdd action={pending} {close} />{/key}
     {:else}
       <div class="signin-panel" bind:this={host}></div>
       {#if error}<p class="warn-text" role="alert">{error}</p>{/if}

@@ -5,10 +5,10 @@ import RelayTable from '../../layouts/RelayTable.astro'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { browserCvm, config } from '../../config/index.ts'
 import { defaultRows } from '../../table/fields.ts'
+import { relaysCopy } from '../../seo/copy.ts'
 import { datasetLd } from '../../seo/meta.ts'
 const snap = getSnapshot()
-const title = 'Relays'
-const description = `${snap.network.online} online of ${snap.network.relays} nostr relays observed by NIP-66 monitors: latency, software, NIPs and uptime.`
+const { title, description } = relaysCopy(snap.network)
 // "seen n/8": the nostr.watch monitor pool, as in the status bar's monitors segment
 const nw = snap.monitors.filter((m) => m.nostrwatch)
 const pool = (nw.length ? nw : snap.monitors).length
@@ -22,7 +22,7 @@ const pool = (nw.length ? nw : snap.monitors).length
   fixed
   bleed
   shown={{ n: snap.relays.length, total: snap.network.relays, noun: 'relays' }}
-  jsonld={datasetLd(config.site.url, 'nostr relays', description, '/relays/', snap.meta.snapshotAt)}
+  jsonld={datasetLd(config.site.url, 'Nostr relay list', description, '/relays/', snap.meta.snapshotAt)}
 >
   <div
     class="relays-host"

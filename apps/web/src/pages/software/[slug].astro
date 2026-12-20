@@ -6,8 +6,10 @@ import type { GetStaticPaths } from 'astro'
 import App from '../../layouts/App.astro'
 import RelayDt from '../../layouts/RelayDt.astro'
 import Glyph from '../../ui/Glyph.astro'
+import { config } from '../../config/index.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { softwarePath, softwareSlug } from '../../seo/routes.ts'
+import { breadcrumbLd } from '../../seo/meta.ts'
 import { sectionGrid } from '../../ui/glyphs.ts'
 import { text } from '../../domain/format.ts'
 import { fmtN } from '../../domain/monitor-view.ts'
@@ -63,10 +65,14 @@ const vitals: { label: string; value: string; unit?: string }[] = [
 ---
 
 <App
-  title={`${name} · software`}
-  description={`${name}: ${s.relays} nostr relays, ${Object.keys(s.versions).length} versions.`}
+  title={`${name} · nostr relay software`}
+  description={`${name} runs ${fmtN(tot)} nostr relays, ${share}% of the network. See its versions, relays online, operators, hosting and countries.`}
   path={softwarePath(s)}
   section="software"
+  jsonld={breadcrumbLd(config.site.url, [
+    ['software', '/software/'],
+    [name, softwarePath(s)],
+  ])}
 >
   <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
     <a href="/software/">software</a><span class="sep" aria-hidden="true">/</span><span aria-current="page"

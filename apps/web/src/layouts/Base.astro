@@ -11,14 +11,15 @@ import '../motion/motion.css'
 import { config } from '../config/index.ts'
 import { HEAD_SCRIPT } from '../prefs/head-script.ts'
 import { buildCsp, cspHash } from '../security/csp.ts'
-import { canonical, metaText, safeJsonLd, websiteLd, type PageMeta } from '../seo/meta.ts'
+import { canonical, metaText, organizationLd, safeJsonLd, websiteLd, type PageMeta } from '../seo/meta.ts'
 
 interface Props extends PageMeta {
   fixed?: boolean
 }
 const { title, description, path, noindex = false, jsonld, fixed = false } = Astro.props
 const site = config.site.url
-const fullTitle = path === '/' ? config.site.name : `${title} · ${config.site.name}`
+const fullTitle = `${title} · ${config.site.name}`
+const summary = metaText(description)
 const csp = buildCsp({
   scriptHashes: [cspHash(HEAD_SCRIPT)],
   restBase: config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined,
@@ -29,7 +30,11 @@ const csp = buildCsp({
   // `astro dev` only: Vite's injected inline scripts (item 9). Builds keep the strict, hashed policy.
   dev: import.meta.env.DEV,
 })
-const ld = [websiteLd(site, config.site.name), ...(jsonld ? (Array.isArray(jsonld) ? jsonld : [jsonld]) : [])]
+const ld = [
+  websiteLd(site, config.site.name),
+  organizationLd(site, config.site.name),
+  ...(jsonld ? (Array.isArray(jsonld) ? jsonld : [jsonld]) : []),
+]
 const twinBase = path.endsWith('/') ? path : `${path}/`
 ---
 
@@ -49,9 +54,9 @@ const twinBase = path.endsWith('/') ? path : `${path}/`
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <title>{fullTitle}</title>
-    <meta name="description" content={metaText(description)} />
+    <meta name="description" content={summary} />
     <link rel="canonical" href={canonical(site, path)} />
-    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="robots" content={noindex ? 'noindex' : 'max-snippet:-1, max-image-preview:large'} />
     {
       !noindex && (
         <>
@@ -63,10 +68,17 @@ const twinBase = path.endsWith('/') ? path : `${path}/`
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={config.site.name} />
     <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={metaText(description)} />
+    <meta property="og:description" content={summary} />
     <meta property="og:url" content={canonical(site, path)} />
     <meta property="og:image" content={canonical(site, '/og-card.png')} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="nostr.watch: nostr relays, watched live" />
+    <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={summary} />
+    <meta name="twitter:image" content={canonical(site, '/og-card.png')} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

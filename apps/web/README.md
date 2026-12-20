@@ -244,10 +244,15 @@ The prose limit is the transition floor: Astro's ClientRouter (about 5.7 KB, nee
 2.9 KB of navigation glue that has to run synchronously. Going lower would mean dropping client-side transitions on
 prose pages.
 
+## Page metadata
+
+Titles and descriptions for the sections and relays come from `src/seo/copy.ts`, JSON-LD from `src/seo/meta.ts`.
+
 ## Sitemap
 
 `/sitemap.xml` is generated at build time from the snapshot (`src/seo/sitemap.ts`), so it lists the relays,
-monitors, operators and software families of that build. Redirects and noindex pages are left out.
+monitors, operators and software families of that build. Redirects and noindex pages are left out,
+including each relay's audit tab, which is empty until a visitor runs an audit.
 
 - **Order and priority:** home, section lists, then detail pages. Online relays rank by how many monitors see them,
   above stale and offline ones. A relay's sub-pages rank below its overview.

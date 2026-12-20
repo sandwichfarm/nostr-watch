@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { canonical, datasetLd, metaText, safeJsonLd, websiteLd } from './meta.ts'
+import {
+  breadcrumbLd,
+  canonical,
+  datasetLd,
+  metaText,
+  organizationLd,
+  safeJsonLd,
+  websiteLd,
+} from './meta.ts'
 import { njumpTarget, SIMPLE_REDIRECTS } from './redirects.ts'
 import { isRelayAddress, notFoundTarget, relayGuess } from './not-found.ts'
 import {
@@ -33,7 +41,17 @@ describe('meta', () => {
     expect(metaText('x'.repeat(200), 10)).toHaveLength(10)
   })
   it('json-ld builders', () => {
-    expect(websiteLd('https://x.test', 'n')['@type']).toBe('WebSite')
+    const site = websiteLd('https://x.test', 'n')
+    expect(site['@type']).toBe('WebSite')
+    expect(site.publisher['@id']).toBe(organizationLd('https://x.test/', 'n')['@id'])
+    const crumbs = breadcrumbLd('https://x.test', [
+      ['relays', '/relays/'],
+      ['a', '/relays/wss/a/'],
+    ]).itemListElement
+    expect(crumbs.map((c) => [c.position, c.name, c.item])).toEqual([
+      [1, 'relays', 'https://x.test/relays/'],
+      [2, 'a', 'https://x.test/relays/wss/a/'],
+    ])
     const d = datasetLd('https://x.test', 'n', 'd', '/relays/', 0)
     expect(d.distribution[0]!.contentUrl).toBe('https://x.test/relays/data.json')
     expect(d.dateModified).toBe('1970-01-01T00:00:00.000Z')

@@ -4,6 +4,7 @@
 import App from '../../layouts/App.astro'
 import SoftwareView from '../../islands/tables/SoftwareView.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
+import { softwareCopy } from '../../seo/copy.ts'
 import { softwarePath } from '../../seo/routes.ts'
 import { familyRelays, softwareListFields } from '../../domain/software-view.ts'
 import { toSoftwareRows } from '../../table/others.ts'
@@ -20,8 +21,7 @@ const total = snap.network.relays
 ---
 
 <App
-  title="Software"
-  description={`${snap.network.software} nostr relay implementations and their versions.`}
+  {...softwareCopy(snap.network.software)}
   path="/software/"
   section="software"
   fixed

@@ -4,6 +4,7 @@
 import App from '../../layouts/App.astro'
 import MonitorsView from '../../islands/tables/MonitorsView.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
+import { monitorsCopy } from '../../seo/copy.ts'
 import { monitorPath } from '../../seo/routes.ts'
 import { toMonitorRows } from '../../table/others.ts'
 import { config } from '../../config/index.ts'
@@ -27,8 +28,7 @@ const kept = rows.filter((r) => used.has(r.pubkey) || isActiveMonitor(r, at, mul
 ---
 
 <App
-  title="Monitors"
-  description={`${snap.monitors.length} NIP-66 monitors: schedule state, coverage and agreement.`}
+  {...monitorsCopy(snap.monitors.length)}
   path="/monitors/"
   section="monitors"
   fixed

@@ -4,6 +4,7 @@
 import App from '../../layouts/App.astro'
 import OperatorsView from '../../islands/tables/OperatorsView.svelte'
 import { getSnapshot } from '../../data/snapshot.ts'
+import { operatorsCopy } from '../../seo/copy.ts'
 import { operatorPath } from '../../seo/routes.ts'
 import { operatorRelays, operatorSummary } from '../../domain/operator-view.ts'
 import { toOperatorRows } from '../../table/others.ts'
@@ -20,8 +21,7 @@ const known = snap.network.operators
 ---
 
 <App
-  title="Operators"
-  description={`${known} relay operators, from NIP-11 and NIP-66 data.`}
+  {...operatorsCopy(known)}
   path="/operators/"
   section="operators"
   fixed

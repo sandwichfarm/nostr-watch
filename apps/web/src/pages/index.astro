@@ -11,6 +11,7 @@ import Glyph from '../ui/Glyph.astro'
 import { sectionGrid, type Section } from '../ui/glyphs.ts'
 import { getSnapshot } from '../data/snapshot.ts'
 import { config } from '../config/index.ts'
+import { homeCopy } from '../seo/copy.ts'
 import { datasetLd } from '../seo/meta.ts'
 import { relayPath } from '../domain/relay-path.ts'
 import { relayTint } from '../domain/pastel.ts'
@@ -32,7 +33,7 @@ import { RELAY_FILTERS } from '../table/presets.ts'
 const snap = getSnapshot()
 const n = snap.network
 const at = snap.meta.snapshotAt
-const description = `Live nostr relay monitoring: ${n.online} of ${n.relays} relays online, measured by ${n.monitors} NIP-66 monitors.`
+const { title, description } = homeCopy(n)
 const inUse = new Set(config.monitors.defaults)
 const counts = homeCounts(snap, inUse)
 const sched = scheduleCounts(snap, at, inUse, config.nip66.freshnessMultiplier)
@@ -63,12 +64,12 @@ const ENTRIES: [Section, string, string, string][] = [
 ---
 
 <App
-  title="nostr.watch"
+  {title}
   {description}
   path="/"
-  jsonld={datasetLd(config.site.url, 'nostr relay network', description, '/', snap.meta.snapshotAt)}
+  jsonld={datasetLd(config.site.url, 'Nostr relay network status', description, '/', snap.meta.snapshotAt)}
 >
-  <h1 class="sr-only">nostr.watch · relay network status</h1>
+  <h1 class="sr-only">nostr.watch · live nostr relay status</h1>
   <VitalsStrip
     items={[
       {

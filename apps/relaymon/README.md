@@ -222,7 +222,7 @@ Keep the SQLite database across restarts. Relaymon compares each online
 relay’s NIP-11 document with its last usable one, even across a failed info
 request. The first document sets the baseline. Share the monitor public key
 and a destination from `publisher.relays` with clients so they can
-[subscribe to changes](../../nip66-docs/nip66/querying.md#recent-relay-changes).
+[subscribe to changes](https://github.com/sandwichfarm/nostr-watch/blob/main/nip66-docs/nip66/querying.md#recent-relay-changes).
 
 ### Publication process isolation (opt-in)
 

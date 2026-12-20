@@ -33,7 +33,7 @@ import type { PublicationContext } from "../../src/utils/publishTransport.ts";
 import type { QueueManager } from "../../src/utils/queueManager.ts";
 import type { Config } from "../../src/types/config.ts";
 import type { RelayCheckResult } from "../../src/types/relay.ts";
-import { mockConfig } from "../helpers/fixtures.ts";
+import { mockConfig, mockRelayResult } from "../helpers/fixtures.ts";
 
 const key = "1".padStart(64, "0");
 const target = "wss://publish.invalid";
@@ -602,10 +602,152 @@ Deno.test("worker excludes inline media from signed reports and both sides of de
       ["rtt-open", "42"],
       ["name", "Renamed"],
       ["+banner", mediaUrl],
+      ["C", "name", "Fixture", "Renamed"],
       ["client", "@nostrwatch/relaymon"],
     ]);
   } finally {
     for (const stop of fake.stops) stop();
+    await worker.closePublishers();
+    Deno.env.delete("RELAYMON_NSEC");
+    setConfig(config());
+  }
+});
+
+Deno.test("signed 1066 changes survive info outages, worker restart and a failed ACK", async () => {
+  const { getPublicKey, verifyEvent } = await import("nostr-tools");
+  const { hexToBytes } = await import("@noble/hashes/utils");
+  reset();
+  Deno.env.set("RELAYMON_NSEC", key);
+  const c = config();
+  c.relaymon.delta = { enabled: true };
+  c.publisher.retry = { maxRetries: 1, initialBackoffMs: 1 };
+  let rejectNext = false;
+  const fake = context((event) => {
+    ok(verifyEvent(JSON.parse(JSON.stringify(event))));
+    if (rejectNext) {
+      rejectNext = false;
+      return Promise.reject(new Error("lost ACK"));
+    }
+    return Promise.resolve("ACK");
+  });
+  const jobs: Array<() => Promise<void>> = [];
+  const retry = Promise.withResolvers<() => Promise<void>>();
+  const queue = {
+    addPublishJob(
+      job: () => Promise<void>,
+      options: { isRetry: boolean; category: string },
+    ) {
+      strictEqual(options.category, "delta");
+      if (options.isRetry) retry.resolve(job);
+      else jobs.push(job);
+    },
+  } as unknown as QueueManager;
+  const start = () =>
+    new Worker(getPublicKey(hexToBytes(key)), queue, c, undefined, fake.ctx);
+  let worker = start();
+  const url = "wss://metadata.invalid";
+  const info = { name: "Fixture", version: "1", supported_nips: [9, 1] };
+  const result = {
+    ...mockRelayResult,
+    url,
+    hostname: "metadata.invalid",
+    info: { data: info, duration: 2, status: "success" },
+  };
+  const publish = async (check: RelayCheckResult, status?: "down" | "up") => {
+    const index = fake.events.length;
+    await worker.publishDeltaEvent(url, check, status);
+    strictEqual(jobs.length, 1);
+    await jobs.shift()!();
+    const { event } = fake.events[index];
+    strictEqual(event.kind, 1066);
+    return event.tags;
+  };
+  try {
+    const empty = {
+      ...result,
+      info: { data: {}, duration: 2, status: "error" },
+    };
+    await publish(empty);
+    ok(!(await publish(result)).some(([k]) => k === "C"));
+
+    const failed = await publish({
+      ...empty,
+      open: { data: true, duration: 77 },
+      dns: { data: { address: "192.0.2.1" }, duration: 5 },
+      geo: { data: { country: "NL" }, duration: 2 },
+    });
+    deepStrictEqual(failed, [
+      ["r", url],
+      ["rtt-open", "77"],
+      ["+dns.address", "192.0.2.1"],
+      ["+geo.country", "NL"],
+      ["client", "@nostrwatch/relaymon"],
+    ]);
+    deepStrictEqual(getLastDeltaState(url)?.state, info);
+    strictEqual(getLastDeltaState(url)?.rttOpen, 77);
+    const same = await publish(result);
+    ok(!same.some(([k]) => k === "C" || k.startsWith("+")));
+
+    const changed = {
+      ...result,
+      info: {
+        ...result.info,
+        data: { ...info, version: "2", supported_nips: [42, 1] },
+      },
+    };
+    seed(url, 0);
+    db.query("UPDATE relay_status SET retries = 3, ignore = 0 WHERE url = ?", [
+      url,
+    ]);
+    const offline = await publish({
+      ...changed,
+      online: false,
+      open: { data: false, duration: 100 },
+    }, "down");
+    ok(!offline.some(([k]) => k === "C" || k === "rtt-open"));
+    ok(offline.some(([k, v]) => k === "retry" && v === "3"));
+    const transition = fake.events.at(-1)!.event;
+    strictEqual(transition.kind, 20166);
+    ok(transition.tags.some(([k, v]) => k === "retry" && v === "3"));
+    deepStrictEqual(getLastDeltaState(url)?.state, info);
+    worker.stopPublicationProducers();
+    await worker.closePublishers();
+    worker = start();
+
+    rejectNext = true;
+    await rejects(publish(changed, "up"), /All promises/);
+    const first = fake.events.at(-1)!.event;
+    const wire = JSON.stringify(first);
+    deepStrictEqual(first.tags, [
+      ["r", url],
+      ["O", "up"],
+      ["rtt-open", "100"],
+      ["version", "2"],
+      ["-supported_nips", "9"],
+      ["+supported_nips", "42"],
+      ["C", "version", "1", "2"],
+      ["C", "nips", "[1,9]", "[1,42]"],
+      ["client", "@nostrwatch/relaymon"],
+    ]);
+    const timeout = setTimeout(() => retry.reject(new Error("no retry")), 1000);
+    try {
+      await (await retry.promise)();
+    } finally {
+      clearTimeout(timeout);
+    }
+    strictEqual(JSON.stringify(fake.events.at(-2)!.event), wire);
+    strictEqual(fake.events.at(-1)!.event.kind, 20166);
+    const noise = await publish({
+      ...changed,
+      info: {
+        ...changed.info,
+        data: { ...changed.info.data, limitation: { max_limit: 10 } },
+      },
+    });
+    ok(noise.some(([k]) => k === "+limitation.max_limit"));
+    ok(!noise.some(([k]) => k === "C"));
+  } finally {
+    worker.stopPublicationProducers();
     await worker.closePublishers();
     Deno.env.delete("RELAYMON_NSEC");
     setConfig(config());

@@ -57,16 +57,9 @@ pnpm release                # Version bump + commit + push
 pnpm release:publish        # Version bump + commit + push + publish to npm
 ```
 
-## Website deployment
+## Website
 
-The website is `apps/web`. It is marked `private` and is not published to npm. Releasing packages does not deploy it.
-
-| Trigger | Workflow | Site |
-|---|---|---|
-| Push to `main` that touches the site, every day at 00:00 UTC, or by hand | `web-deploy-production.yml` | https://nostr.watch |
-| Push to `next` that touches the site, or by hand | `web-deploy-next.yml` | https://next.nostr.watch |
-
-Both call `web-deploy.yml`. The storage settings belong to the GitHub environment with the site's name.
+The website package in `apps/web` is private and is excluded from npm releases.
 
 The previous GUI (`apps/gui`) is kept on the `archive/gui` branch.
 

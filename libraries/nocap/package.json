@@ -15,6 +15,14 @@
       "import": "./dist/web/index.esm.js"
     }
   },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.spec.ts",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "pnpm run clean && pnpm run transpile && rollup -c && pnpm run transpile:alias",
     "build:all": "pnpm run build && pnpm run build:adapters",

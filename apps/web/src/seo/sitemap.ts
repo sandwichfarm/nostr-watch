@@ -2,7 +2,7 @@ import { agentPages } from '../agents/pages.ts'
 import { relayPath } from '../domain/relay-path.ts'
 import type { Snapshot, SnapshotRelay } from '../snapshot/schema.ts'
 import { canonical } from './meta.ts'
-import { RELAY_TABS, monitorPath, operatorPath, softwarePath, type RelayTab } from './routes.ts'
+import { RELAY_TABS, isIndexedTab, monitorPath, operatorPath, softwarePath, type RelayTab } from './routes.ts'
 
 /** The sitemap protocol's limit of URLs per file. */
 export const MAX_URLS = 50_000
@@ -41,7 +41,7 @@ function relayPriority(r: SnapshotRelay, maxSeen: number): number {
 }
 
 /**
- * Every indexable page (agentPages, so redirects and noindex pages are never listed), most important first.
+ * Every indexable page (agentPages without the noindex audit tabs; redirects are never listed), most important first.
  * Pages of equal priority keep the snapshot's order.
  */
 export function sitemapEntries(snap: Snapshot, maxRelayPages: number): SitemapEntry[] {
@@ -58,11 +58,16 @@ export function sitemapEntries(snap: Snapshot, maxRelayPages: number): SitemapEn
   const maxSeen = most(snap.relays.map((r) => r.seenBy))
   const seenAt = new Map(snap.relays.map((r) => [r.url, r.lastSeen]))
   const familySeen = new Map<string, number>()
+  const unlisted = new Set<string>()
   for (const r of snap.relays) {
     const family = r.software.family
     if (family) familySeen.set(family, Math.max(familySeen.get(family) ?? 0, r.lastSeen))
     for (const { sub } of RELAY_TABS) {
       const path = relayPath(r.url, sub)
+      if (path && !isIndexedTab(sub)) {
+        unlisted.add(path)
+        continue
+      }
       // a new report changes the overview and the checks; nothing dates the other tabs' content
       const dated = sub === '' || sub === 'checks'
       if (path) rank(path, relayPriority(r, maxSeen) - TAB_STEP[sub], dated ? r.lastSeen : null)
@@ -85,6 +90,7 @@ export function sitemapEntries(snap: Snapshot, maxRelayPages: number): SitemapEn
 
   const paths = new Set(agentPages(snap, maxRelayPages).map((p) => p.path))
   return [...paths]
+    .filter((path) => !unlisted.has(path))
     .map((path) => ({ path, ...(ranks.get(path) ?? { priority: 0.5, lastmod: null }) }))
     .sort((a, b) => b.priority - a.priority)
 }

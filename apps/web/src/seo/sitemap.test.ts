@@ -54,12 +54,13 @@ describe('sitemap entries', () => {
   it('lists every indexable page once', () => {
     const paths = entries.map((e) => e.path)
     expect(new Set(paths).size).toBe(paths.length)
-    expect(new Set(paths)).toEqual(new Set(agentPages(snap, 100).map((p) => p.path)))
+    const pages = agentPages(snap, 100).map((p) => p.path)
+    expect(new Set(paths)).toEqual(new Set(pages.filter((p) => !p.endsWith('/audit/'))))
     expect(paths.filter((p) => p === '/software/small-one/')).toHaveLength(1)
   })
   it('follows the dataset and the page cap', () => {
     const capped = sitemapEntries(snap, 1).filter((e) => e.path.startsWith('/relays/ws'))
-    expect(capped).toHaveLength(5)
+    expect(capped).toHaveLength(4)
   })
   it('runs from the home page down', () => {
     expect(entries.slice(0, 5).map((e) => e.path)).toEqual([
@@ -78,7 +79,7 @@ describe('sitemap entries', () => {
     expect([p('seen.test'), p('rare.test'), p('stale.test'), p('gone.test')]).toEqual([0.7, 0.5, 0.4, 0.3])
   })
   it('ranks a relay sub-page below its overview', () => {
-    for (const sub of ['checks', 'info', 'geo', 'audit'])
+    for (const sub of ['checks', 'info', 'geo'])
       expect(get(`/relays/wss/seen.test/${sub}/`).priority).toBeLessThan(
         get('/relays/wss/seen.test/').priority,
       )
@@ -93,7 +94,8 @@ describe('sitemap entries', () => {
     expect(get('/about/').lastmod).toBeNull()
     expect(get('/relays/wss/gone.test/').lastmod).toBe(AT - 9000)
     expect(get('/relays/wss/gone.test/checks/').lastmod).toBe(AT - 9000)
-    expect(get('/relays/wss/gone.test/audit/').lastmod).toBeNull()
+    expect(get('/relays/wss/gone.test/geo/').lastmod).toBeNull()
+    expect(get('/relays/wss/gone.test/audit/')).toBeUndefined()
     expect(get('/relays/wss/seen.test/').lastmod).toBe(AT)
     expect(get(monitorPath(A)).lastmod).toBe(AT - 10)
     expect(get(monitorPath(B)).lastmod).toBe(77)

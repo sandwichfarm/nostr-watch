@@ -71,6 +71,21 @@ export const RELAY_FILTERS: FilterPreset[] = [
     builtin: true,
     filter: { mode: 'and', items: [{ f: 'nips', op: 'all', v: [50] }] },
   },
+  ...['tor', 'fips', 'i2p'].map(
+    (network): FilterPreset => ({
+      id: network,
+      name: network,
+      pinned: true,
+      builtin: true,
+      filter: {
+        mode: 'and',
+        items: [
+          { f: 'network', op: 'in', v: [network] },
+          { f: 'state', op: 'in', v: ['online'] },
+        ],
+      },
+    }),
+  ),
 ]
 export const RELAY_COLUMNS: ColumnPreset[] = [
   {

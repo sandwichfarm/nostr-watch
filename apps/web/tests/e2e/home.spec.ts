@@ -77,8 +77,8 @@ test('the live strip shows the snapshot’s newest reports, takes each new repor
 
 test('a relay preset opens the relays table with that preset applied', async ({ page }) => {
   await page.goto('/')
-  const chips = page.locator('.preset-block .chips a.chip')
-  await expect(chips).toHaveText([
+  const chips = page.locator('.preset-block .chips .chip')
+  await expect(chips.locator('.preset-name')).toHaveText([
     'online',
     'all',
     'fast',
@@ -86,6 +86,9 @@ test('a relay preset opens the relays table with that preset applied', async ({ 
     'paid',
     'auth · nip-42',
     'search · nip-50',
+    'tor',
+    'fips',
+    'i2p',
   ])
   await chips.filter({ hasText: 'fast' }).click()
   await page.waitForURL(/\/relays\/\?preset=fast$/)

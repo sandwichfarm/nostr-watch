@@ -1,7 +1,7 @@
 # monitor-globe
 
 The geo-located NIP-66 monitors on a 3D globe or a flat map. Pick monitors and their relay reports fly out to where
-each places the relay. It replaces [`monitor-map`](../monitor-map/), which is deprecated.
+each places the relay. It replaces [`monitor-map`](../monitor-map/README.md), which is deprecated.
 
 - **Projection:** `globe` or `flat`. The flat map is the globe's own surface unrolled (equirectangular, or plate
   carrée, the map a sphere's longitude/latitude grid lies flat in), so the lines, arcs, beacons and fibre network are

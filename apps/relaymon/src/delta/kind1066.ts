@@ -1,10 +1,20 @@
-import { Event, type NostrEvent } from "npm:@nostrwatch/publisher";
-import { finalizeEvent } from "nostr-tools/pure";
-import { hexToBytes } from "@noble/hashes/utils";
+import { Event } from "@nostrwatch/publisher";
+import type { VerifiedEvent } from "nostr-tools/pure";
 import { getLogger } from "../utils/logger.ts";
 import { type Delta, deltasToTags } from "./detector.ts";
+import type { ChangeTag } from "./change-index.ts";
 
 const logger = getLogger("Kind1066");
+// Only Relaymon can supply these tags. A relay may choose arbitrary NIP-11 keys.
+const RESERVED_TAGS = new Set([
+  "r",
+  "O",
+  "T",
+  "rtt-open",
+  "retry",
+  "client",
+  "C",
+]);
 
 export interface Kind1066EventData {
   url: string;
@@ -12,6 +22,7 @@ export interface Kind1066EventData {
   retryCount?: number;
   rttOpen?: number;
   deltas: Delta[];
+  changeTags?: ChangeTag[];
   periods?: string[]; // Period tags (e.g., ["6h", "1d", "7d"])
   operationalStatus?: "init" | "down" | "up"; // Liveness state transition
 }
@@ -59,9 +70,14 @@ export class Kind1066 extends Event {
         tags.push(["rtt-open", String(Math.round(data.rttOpen))]);
       }
 
-      // Add delta tags (changes, additions, removals)
-      const deltaTags = deltasToTags(data.deltas);
-      tags.push(...deltaTags);
+      for (const tag of deltasToTags(data.deltas)) {
+        if (!RESERVED_TAGS.has(tag[0].replace(/^[+-]/, ""))) {
+          tags.push(tag);
+        }
+      }
+      if (data.operationalStatus !== "init" && data.changeTags) {
+        tags.push(...data.changeTags);
+      }
 
       logger.debug(
         `Generated online delta event for ${data.url} with ${data.deltas.length} deltas`,
@@ -84,7 +100,7 @@ export class Kind1066 extends Event {
   /**
    * Generate an unsigned Kind 1066 event (override from Event class)
    */
-  protected _generateEvent(data: Kind1066EventData): NostrEvent {
+  protected override _generateEvent(data: Kind1066EventData) {
     const tags = this.generateTags(data);
     const now = Math.floor(Date.now() / 1000);
 
@@ -103,21 +119,20 @@ export class Kind1066 extends Event {
   async generateAndSignEvent(
     data: Kind1066EventData,
     privkey: string,
-  ): Promise<any> {
-    const unsignedEvent = this.generateEvent(data);
-    const signedEvent = finalizeEvent(unsignedEvent, hexToBytes(privkey));
-    return signedEvent;
+  ): Promise<VerifiedEvent> {
+    this.generateEvent(data);
+    return await this.signEvent(privkey);
   }
 }
 
 /**
  * Helper function to create a Kind 1066 event
  */
-export async function createKind1066Event(
+export function createKind1066Event(
   pubkey: string,
   data: Kind1066EventData,
   privkey: string,
-): Promise<any> {
+): Promise<VerifiedEvent> {
   const builder = new Kind1066(pubkey);
   return builder.generateAndSignEvent(data, privkey);
 }

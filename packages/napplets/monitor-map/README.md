@@ -1,9 +1,9 @@
 # monitor-map
 
-> **Deprecated.** [`monitor-globe`](../monitor-globe/) does all of this, with a flat projection and the same settings
+> **Deprecated.** [`monitor-globe`](../monitor-globe/README.md) does all of this, with a flat projection and the same settings
 > (see "From monitor-map" in its README). This one stays published for hosts that still load it, and gets no new features.
 
-A flat-map sibling of [`monitor-globe`](../monitor-globe/): an equirectangular world map (84°N–58°S) with the
+A flat-map sibling of [`monitor-globe`](../monitor-globe/README.md): an equirectangular world map (84°N–58°S) with the
 active, geo-located NIP-66 monitors as cells. Pick a monitor and its relay reports ping out to where it places
 each relay; a ping takes the report's open RTT (clamped to 260–1400 ms) and lands with a short cell decay.
 Hover for a tooltip, click a monitor to select it (remembered with NAP-STORAGE), click a relay to open it

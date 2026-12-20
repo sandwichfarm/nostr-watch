@@ -1,6 +1,6 @@
 {
   "name": "@nostrwatch/relay-chronicle",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "exports": "./mod.ts",
   "tasks": {
     "test": "deno test --allow-read",
@@ -16,7 +16,9 @@
   },
   "lint": {
     "rules": {
-      "tags": ["recommended"]
+      "tags": [
+        "recommended"
+      ]
     }
   }
 }

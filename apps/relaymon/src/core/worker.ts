@@ -9,6 +9,7 @@ import { Kind30166, Publisher } from "npm:@nostrwatch/publisher";
 import { relayHostnameDedup, setConfig } from "../utils/hostnames.ts";
 import {
   db,
+  type DeltaState,
   getLastDeltaState,
   getPeriodSnapshot,
   getPublishedTrustedRelayAssertion,
@@ -40,7 +41,7 @@ import chalk from "npm:chalk";
 import { QueueManager } from "../utils/queueManager.ts";
 import { getExpiredRelays } from "../db/db.ts";
 import { maybeAnnounce } from "../utils/announce.ts";
-import { getPublicKey } from "npm:nostr-tools";
+import { type Event as SignedEvent, getPublicKey } from "npm:nostr-tools";
 import { isHostnameBlocked } from "../utils/blocklists.ts";
 import { createInfoHash } from "../utils/hostnames.ts";
 import { deleteRelayCheckEvent } from "../utils/deletion.ts";
@@ -52,6 +53,7 @@ import type {
 } from "../types/relay.ts";
 import type { IgnoreListSync } from "../utils/IgnoreListSync.ts";
 import { getErrorMessage } from "../types/errors.ts";
+import { observeRelayInfo } from "../delta/change-index.ts";
 import { detectDeltas } from "../delta/detector.ts";
 import { Kind1066 } from "../delta/kind1066.ts";
 import { Kind20166 } from "../delta/kind20166.ts";
@@ -77,6 +79,21 @@ function relayInfoForPublication(info: RelayInfo): RelayInfo {
     }
   }
   return published;
+}
+
+// Project both snapshots identically, including when a failed NIP-11 fetch
+// leaves only the independent DNS and geo observations to compare.
+function forDeltaComparison(
+  snapshot: DeltaState,
+  compareInfo: boolean,
+): RelayInfo {
+  const fields = compareInfo ? relayInfoForPublication(snapshot.state) : {};
+  for (const prefix of ["dns", "geo"] as const) {
+    for (const [key, value] of Object.entries(snapshot[prefix] ?? {})) {
+      fields[`${prefix}.${key}`] = value;
+    }
+  }
+  return fields;
 }
 
 export class Worker {
@@ -192,7 +209,7 @@ export class Worker {
       );
     } catch (error) {
       this.logger.error(
-        `Failed to initialize relay status from database: ${error.message}`,
+        `Failed to initialize relay status from database: ${getErrorMessage(error)}`,
       );
     }
   }
@@ -649,58 +666,29 @@ export class Worker {
       // Get the last delta state
       const lastState = getLastDeltaState(relayUrl);
 
-      // Get current NIP-11 info (use empty object if not available)
-      const currentInfo = result.info?.data || {};
+      // An open WebSocket does not imply a successful NIP-11 request.
+      const { info: currentInfo, changeTags } = observeRelayInfo(
+        lastState?.state,
+        wasOnline ? result.info : undefined,
+      );
 
-      // Get current DNS and geo data
-      const currentDns = result.dns?.data;
-      const currentGeo = result.geo?.data;
-
-      // Project both snapshots so a removed inline image cannot become a delta.
-      const lastCompositeState = lastState
-        ? {
-          ...relayInfoForPublication(lastState.state),
-          ...(lastState.dns
-            ? Object.fromEntries(
-              Object.entries(lastState.dns).map(([k, v]) => [`dns.${k}`, v]),
-            )
-            : {}),
-          ...(lastState.geo
-            ? Object.fromEntries(
-              Object.entries(lastState.geo).map(([k, v]) => [`geo.${k}`, v]),
-            )
-            : {}),
-        }
-        : null;
-
-      const currentCompositeState = {
-        ...relayInfoForPublication(currentInfo),
-        ...(currentDns
-          ? Object.fromEntries(
-            Object.entries(currentDns).map(([k, v]) => [`dns.${k}`, v]),
-          )
-          : {}),
-        ...(currentGeo
-          ? Object.fromEntries(
-            Object.entries(currentGeo).map(([k, v]) => [`geo.${k}`, v]),
-          )
-          : {}),
+      const currentState: DeltaState = {
+        state: currentInfo,
+        rttOpen: result.open?.duration,
+        rttRead: result.read?.duration,
+        rttWrite: result.write?.duration,
+        dns: result.dns?.data,
+        geo: result.geo?.data,
       };
-
-      // Detect deltas from last check
-      const deltas = detectDeltas(lastCompositeState, currentCompositeState);
-
-      // Store current state for next comparison (only when online to preserve last-known-good state)
-      if (wasOnline) {
-        storeDeltaState(relayUrl, {
-          state: currentInfo,
-          rttOpen: result.open?.duration,
-          rttRead: result.read?.duration,
-          rttWrite: result.write?.duration,
-          dns: currentDns,
-          geo: currentGeo,
-        });
-      }
+      // Reusing the saved document also skips diffing it against itself.
+      const compareInfo = currentInfo !== lastState?.state;
+      const deltas = wasOnline
+        ? detectDeltas(
+          lastState ? forDeltaComparison(lastState, compareInfo) : null,
+          forDeltaComparison(currentState, compareInfo),
+        )
+        : [];
+      if (wasOnline) storeDeltaState(relayUrl, currentState);
 
       // Handle period aggregates if enabled
       let periodsToEmit: string[] = [];
@@ -744,22 +732,23 @@ export class Worker {
         }
       }
 
-      // Generate and publish delta event
+      // An ACK can be lost after storage. Retry the same signed event so
+      // clients see one observation with the original id and timestamp.
+      let signedEvent: SignedEvent | undefined;
       const publishJob = async (
-        retryCount = 0,
+        attempt = 0,
         maxRetries = this.publishMaxRetries,
         backoffMs = this.publishInitialBackoffMs,
       ) => {
         try {
-          const event = new Kind1066(this.pubkey);
           const privkey = getPrivateKey();
-
-          const signedEvent = await event.generateAndSignEvent({
+          signedEvent ??= await new Kind1066(this.pubkey).generateAndSignEvent({
             url: relayUrl,
             online: wasOnline,
             retryCount: wasOnline ? 0 : retryCount,
             rttOpen: result.open?.duration,
-            deltas: wasOnline ? deltas : [], // Only include deltas when online
+            deltas,
+            changeTags,
             periods: periodsToEmit.length > 0 ? periodsToEmit : undefined, // Cascading period tags
             operationalStatus, // Add operational status for O tag
           }, privkey);
@@ -804,12 +793,12 @@ export class Worker {
           const errorMsg = getErrorMessage(error);
           this.logger.error(
             `Delta event publish failed for ${relayUrl} (attempt ${
-              retryCount + 1
+              attempt + 1
             }/${maxRetries + 1}): ${errorMsg}`,
           );
 
-          if (!this.publication?.stopping && retryCount < maxRetries) {
-            const nextRetryCount = retryCount + 1;
+          if (!this.publication?.stopping && attempt < maxRetries) {
+            const nextRetryCount = attempt + 1;
             const nextBackoffMs = backoffMs * 2;
             this.logger.info(
               `Scheduling delta event retry ${nextRetryCount}/${maxRetries} for ${relayUrl} in ${
@@ -820,7 +809,7 @@ export class Worker {
             this.schedulePublicationRetry(() => {
               this.queueManager.addPublishJob(
                 () => publishJob(nextRetryCount, maxRetries, nextBackoffMs),
-                { isRetry: true, category: "check" },
+                { isRetry: true, category: "delta" },
               );
             }, nextBackoffMs);
           } else {

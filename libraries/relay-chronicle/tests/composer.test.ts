@@ -5,7 +5,7 @@
  */
 
 import { assertEquals, assert } from "https://deno.land/std@0.218.2/assert/mod.ts";
-import { composeState, calculateUptime } from "../src/index.ts";
+import { composeState, calculateUptime, generateChangeTimeline } from "../src/index.ts";
 import type { EventStorage, DeltaEvent } from "../src/types.ts";
 
 // Mock storage with predefined events
@@ -94,6 +94,29 @@ Deno.test("composeState: Initial relay detection", async () => {
   assertEquals(result.state.info.supported_nips, 1); // Parsed as number
   assertEquals(result.state.dns.address, "1.2.3.4");
   assertEquals(result.state.geo.city, "Berlin");
+});
+
+Deno.test("Relaymon C tags never become relay fields or duplicate timeline changes", async () => {
+  const relay = "wss://relay.example.com/";
+  const storage = new MockStorage([
+    createMockEvent(1000, [
+      ["r", relay],
+      ["rtt-open", "42"],
+      ["version", "1.1.0"],
+      ["+supported_nips", "50"],
+      ["C", "version", "1.0.0", "1.1.0"],
+      ["C", "nips"],
+    ]),
+  ]);
+
+  const result = await composeState({ storage, relay });
+  assert("state" in result);
+  assertEquals(result.state.rttOpen, 42);
+  assertEquals(result.state.info, { version: "1.1.0", supported_nips: 50 });
+  const timeline = await generateChangeTimeline({ storage, relay });
+  assertEquals(timeline.map((change) => change.fields.map((field) => field.key)), [
+    ["version", "supported_nips"],
+  ]);
 });
 
 Deno.test("composeState: FIPS history stays separate from clearnet", async () => {

@@ -271,10 +271,7 @@ static host. The CSP is a `<meta>` tag, so it needs no server headers.
 - **Other `common` operations:** NIP-19 helpers work. `follows`, `follow`, `unfollow`, `react` and `report` answer
   `not-signed-in`.
 
-## Deployment
-
-`.github/workflows/web-deploy.yml` builds the site and uploads `dist/` to static storage. Pushes to `main` and a
-daily run publish https://nostr.watch; pushes to `next` publish https://next.nostr.watch.
+## Static hosting
 
 The host has to:
 

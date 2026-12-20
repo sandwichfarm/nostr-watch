@@ -1,0 +1,203 @@
+[
+  {
+    "text": "Start",
+    "items": [
+      {
+        "text": "Home",
+        "link": "/"
+      },
+      {
+        "text": "Pick a tool",
+        "link": "/pick-a-tool"
+      },
+      {
+        "text": "Your first query",
+        "link": "/first-query"
+      }
+    ]
+  },
+  {
+    "text": "Relay data with applesauce",
+    "items": [
+      {
+        "text": "Read relay reports",
+        "link": "/data/read-reports"
+      },
+      {
+        "text": "Keep a live view",
+        "link": "/data/live-view"
+      },
+      {
+        "text": "Combine several monitors",
+        "link": "/data/combine-monitors"
+      },
+      {
+        "text": "Check that a report is fresh",
+        "link": "/data/freshness"
+      },
+      {
+        "text": "Suggest relays in your app",
+        "link": "/data/suggest-relays"
+      }
+    ]
+  },
+  {
+    "text": "Relay toolbox",
+    "items": [
+      {
+        "text": "Overview",
+        "link": "/toolbox/"
+      },
+      {
+        "text": "Clean up relay URLs",
+        "link": "/toolbox/relay-urls"
+      },
+      {
+        "text": "Check a relay",
+        "link": "/toolbox/check-a-relay"
+      },
+      {
+        "text": "Write a nocap adapter",
+        "link": "/toolbox/nocap-adapter"
+      },
+      {
+        "text": "Audit a relay's NIP support",
+        "link": "/toolbox/audit"
+      },
+      {
+        "text": "Validate events and NIP-11",
+        "link": "/toolbox/validate"
+      },
+      {
+        "text": "One WebSocket for every runtime",
+        "link": "/toolbox/websocket"
+      },
+      {
+        "text": "Sync events with negentropy",
+        "link": "/toolbox/negentropy"
+      },
+      {
+        "text": "Crawl relays",
+        "link": "/toolbox/crawl"
+      },
+      {
+        "text": "Run a relay in the browser",
+        "link": "/toolbox/browser-relay"
+      },
+      {
+        "text": "Test with an in-memory relay",
+        "link": "/toolbox/memory-relay"
+      },
+      {
+        "text": "Report to Uptime Kuma",
+        "link": "/toolbox/uptime-kuma"
+      }
+    ]
+  },
+  {
+    "text": "History and charts",
+    "items": [
+      {
+        "text": "relay-chronicle",
+        "link": "/history/relay-chronicle"
+      },
+      {
+        "text": "relay-charts",
+        "link": "/history/relay-charts"
+      },
+      {
+        "text": "route66",
+        "link": "/history/route66"
+      }
+    ]
+  },
+  {
+    "text": "REST API",
+    "items": [
+      {
+        "text": "Overview",
+        "link": "/api/"
+      },
+      {
+        "text": "Find relays for your app",
+        "link": "/api/find-relays"
+      },
+      {
+        "text": "Endpoints",
+        "link": "/api/endpoints"
+      },
+      {
+        "text": "Errors, limits and payments",
+        "link": "/api/errors"
+      }
+    ]
+  },
+  {
+    "text": "CVM",
+    "items": [
+      {
+        "text": "Overview",
+        "link": "/cvm/"
+      },
+      {
+        "text": "Connect a client",
+        "link": "/cvm/connect"
+      },
+      {
+        "text": "Tools",
+        "link": "/cvm/tools"
+      }
+    ]
+  },
+  {
+    "text": "Site data",
+    "items": [
+      {
+        "text": "Read any page as JSON or Markdown",
+        "link": "/site-data"
+      }
+    ]
+  },
+  {
+    "text": "Run it yourself",
+    "items": [
+      {
+        "text": "Run a monitor",
+        "link": "/run/monitor"
+      },
+      {
+        "text": "Monitor Tor, I2P and FIPS",
+        "link": "/run/networks"
+      },
+      {
+        "text": "relaymon configuration",
+        "link": "/run/relaymon-config"
+      },
+      {
+        "text": "Run rstate",
+        "link": "/run/rstate"
+      },
+      {
+        "text": "Run trawler",
+        "link": "/run/trawler"
+      },
+      {
+        "text": "Docker stacks",
+        "link": "/run/docker"
+      }
+    ]
+  },
+  {
+    "text": "Understand",
+    "items": [
+      {
+        "text": "Architecture",
+        "link": "/understand/architecture"
+      },
+      {
+        "text": "How rstate combines reports",
+        "link": "/understand/aggregation"
+      }
+    ]
+  }
+]

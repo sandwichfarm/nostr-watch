@@ -41,7 +41,7 @@
     "test": "deno test --allow-read"
   },
   "peerDependencies": {
-    "@nostrwatch/relay-chronicle": "^1.0.1",
+    "@nostrwatch/relay-chronicle": "workspace:^",
     "chart.js": "^4.0.0",
     "echarts": "^6.1.0",
     "recharts": "^2.0.0"

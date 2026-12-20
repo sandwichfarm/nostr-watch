@@ -47,6 +47,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # No NPM_TOKEN: changesets/action then skips writing an .npmrc token and
           # pnpm publish exchanges the GitHub OIDC token with npm (trusted publishing).
+          # scripts/npm/trust.sh adds this workflow as the trusted publisher of every package.
 
       - name: Create GitHub Releases
         if: steps.changesets.outputs.published == 'true'

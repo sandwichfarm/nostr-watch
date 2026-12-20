@@ -273,15 +273,15 @@ static host. The CSP is a `<meta>` tag, so it needs no server headers.
 
 ## Deployment
 
-[The production deployer](../../deploy/web/) builds https://nostr.watch from GitHub `main` via a private
-Gogs mirror and [Coolify Compose](../../compose.web-deploy.yaml). It fetches fresh relay data every six
+[The production deployer](https://github.com/sandwichfarm/nostr-watch/tree/main/deploy/web) builds https://nostr.watch from GitHub `main` via a private
+Gogs mirror and [Coolify Compose](https://github.com/sandwichfarm/nostr-watch/blob/main/compose.web-deploy.yaml). It fetches fresh relay data every six
 hours by default. Change `DEPLOY_INTERVAL_HOURS` in Coolify to adjust the interval.
 
 A push to `main` takes priority over the timer. The deployer cancels a superseded build before upload.
 If an upload has begun, it finishes under a lock and the newest commit runs next. To refresh the same
 revision immediately, run `python3 -B deployer.py refresh` in the Coolify deployer terminal.
 
-[GitHub Actions](../../.github/workflows/web-deploy-next.yml) publishes https://next.nostr.watch
+[GitHub Actions](https://github.com/sandwichfarm/nostr-watch/blob/main/.github/workflows/web-deploy-next.yml) publishes https://next.nostr.watch
 from the `next` branch. Keep a single writer for each storage zone.
 
 The host has to:

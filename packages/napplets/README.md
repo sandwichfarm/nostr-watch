@@ -14,7 +14,7 @@ nostr.watch as [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) napple
 
 `monitor-map` is deprecated: [`monitor-globe`](monitor-globe/README.md) has its flat projection and its settings.
 
-See [IDEATION.md](IDEATION.md) for the suite and [mockups/](mockups/) for the approved mockups.
+See [IDEATION.md](IDEATION.md) for the suite and [mockups/](https://github.com/sandwichfarm/nostr-watch/tree/main/packages/napplets/mockups) for the approved mockups.
 
 ## Layout
 

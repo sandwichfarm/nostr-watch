@@ -81,13 +81,18 @@ for (const [suite, meta] of Object.entries(SUITES)) {
     }
     return ''
   }
+  /** Remove HTML comments, repeating until none are left. */
+  const stripComments = (text) => {
+    let prev
+    do { prev = text; text = text.replace(/<!--[\s\S]*?-->\n?/g, '') } while (text !== prev)
+    return text
+  }
   const pages = walk(src).map((file) => {
     const rel = relative(src, file).split(sep).join('/')
     const raw = readFileSync(file, 'utf8')
     const { data, fm, body } = frontmatter(raw)
     const url = `${ORIGIN}/${suite}/${pagePath(rel)}`
-    const md = body
-      .replace(/<!--[\s\S]*?-->\n?/g, '')
+    const md = stripComments(body)
       // images in the suite's public folder are served under the suite
       .replace(/(!\[[^\]]*\]\()\/(?!\/)/g, `$1${ORIGIN}/${suite}/`)
       .replace(/(\]\()(https:\/\/docs\.nostr\.watch\/[^)\s]*)/g, (_m, pre, u) => pre + twinOf(u))

@@ -32,7 +32,7 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
 })
 const files = walk(dist)
 const rel = (f) => relative(dist, f).split(sep).join('/')
-const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
 /** The file a site path serves, or null. `/guide/` serves `/guide/index.html`. */
 const resolvePath = (pathname) => {
@@ -83,7 +83,8 @@ for (const file of html) {
   if (!existsSync(file.replace(/\.html$/, '.md'))) fail(r, `no Markdown twin ${r.replace(/\.html$/, '.md')}`)
 
   // Links, ignoring <head> (assets, canonical) and scripts.
-  const body = src.replace(/<head>[\s\S]*?<\/head>/, '').replace(/<script[\s\S]*?<\/script>/g, '')
+  let body = src.replace(/<head>[\s\S]*?<\/head>/i, '')
+  for (let prev; prev !== body;) { prev = body; body = body.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '') }
   for (const [, href] of body.matchAll(/<a\s[^>]*?href="([^"]*)"/g)) checkLink(file, href)
   for (const [tag] of body.matchAll(/<img\s[^>]*>/g)) {
     const srcAttr = /\ssrc="([^"]*)"/.exec(tag)?.[1] ?? ''
@@ -119,7 +120,7 @@ if (!robots.includes(`Sitemap: ${ORIGIN}/sitemap.xml`)) fail('robots.txt', 'no S
 // ---------------------------------------------------------------- no provider names
 // The names are stored encoded so that this file doesn't name the provider either.
 const NAMES = ['YnVubnk=', 'Yi1jZG4='].map((b) => Buffer.from(b, 'base64').toString())
-const named = new RegExp(NAMES.map((n) => n.replace(/[-.]/g, '\\$&')).join('|'), 'i')
+const named = new RegExp(NAMES.map((n) => n.replace(/[\\^$.*+?()[\]{}|-]/g, '\\$&')).join('|'), 'i')
 for (const file of files) {
   const m = named.exec(readFileSync(file, 'latin1'))
   if (m) fail(rel(file), 'names the static host provider')

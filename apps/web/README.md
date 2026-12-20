@@ -110,6 +110,9 @@ Switch sources from the status-bar popover; stop the container to watch failover
   against the running service. CI runs it against `fixtures/`.
 - `pnpm --filter @nostrwatch/web fixtures:record -- --target local` re-records `fixtures/rest` and
   `fixtures/cvm`. They are always recorded, never hand-written.
+- `pnpm --filter @nostrwatch/web fixtures:changes` synthesizes `fixtures/changes.synthetic.json`, the kind 1066 checks with
+  `C` tags behind the home page's recent changes. The tags come from relaymon's own change index, run over recorded relay
+  documents. Run `fixtures:snapshot` after it.
 - `NW_PROFILE=production` / `NW_CONTRACT_TARGET=production` is an explicit opt-in against the public
   service. It is never part of CI. A 402 there reads as "unavailable", not as a failure.
 

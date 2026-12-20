@@ -34,6 +34,23 @@ const files = walk(dist)
 const rel = (f) => relative(dist, f).split(sep).join('/')
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
+/** The text with every <script>…</script> element cut out, found by a case-insensitive scan. */
+const withoutScripts = (html) => {
+  const lower = html.toLowerCase()
+  let out = ''
+  let at = 0
+  for (;;) {
+    const open = lower.indexOf('<script', at)
+    if (open < 0) return out + html.slice(at)
+    out += html.slice(at, open)
+    const close = lower.indexOf('</script', open)
+    if (close < 0) return out
+    const end = lower.indexOf('>', close)
+    if (end < 0) return out
+    at = end + 1
+  }
+}
+
 /** The file a site path serves, or null. `/guide/` serves `/guide/index.html`. */
 const resolvePath = (pathname) => {
   let p
@@ -84,7 +101,7 @@ for (const file of html) {
 
   // Links, ignoring <head> (assets, canonical) and scripts.
   let body = src.replace(/<head>[\s\S]*?<\/head>/i, '')
-  for (let prev; prev !== body;) { prev = body; body = body.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '') }
+  body = withoutScripts(body)
   for (const [, href] of body.matchAll(/<a\s[^>]*?href="([^"]*)"/g)) checkLink(file, href)
   for (const [tag] of body.matchAll(/<img\s[^>]*>/g)) {
     const srcAttr = /\ssrc="([^"]*)"/.exec(tag)?.[1] ?? ''

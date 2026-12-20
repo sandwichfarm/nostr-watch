@@ -5,6 +5,7 @@ import { monitorFill } from '../sources/monitors.ts'
 // NIP-66 reports at idle (layouts/home-live.ts) and the napplet mounts when visible (napplets/mount.ts).
 import AddButton from '../islands/personal/AddButton.svelte'
 import App from '../layouts/App.astro'
+import ChangeRow from '../layouts/ChangeRow.astro'
 import VitalsStrip from '../ui/VitalsStrip.svelte'
 import Sparkline from '../ui/Sparkline.svelte'
 import Glyph from '../ui/Glyph.astro'
@@ -18,7 +19,6 @@ import { relayTint } from '../domain/pastel.ts'
 import { text } from '../domain/format.ts'
 import { fmtN } from '../domain/monitor-view.ts'
 import {
-  agoS,
   clock,
   homeCounts,
   historyNote,
@@ -58,7 +58,7 @@ const NO_SPARK = `no 24 h series: ${trendsFrom}`
 const onlineTrend = trendOf(n.trends?.online, 'good', `24 h change in relays online, ${trendsFrom}`)
 const openTrend = trendOf(n.trends?.medianOpen, 'bad', `24 h change in median open rtt (ms), ${trendsFrom}`)
 const movers = topMovers(snap.relays, 16)
-const changes = recentChanges(snap.changes, softwareFamily, 16)
+const changes = recentChanges(snap.changes, softwareFamily)
 const ENTRIES: [Section, string, string, string][] = [
   ['relays', 'find a relay', '/relays/', `${fmtN(n.relays)} observed`],
   ['monitors', 'monitors', '/monitors/', `${n.monitors} announced`],
@@ -162,42 +162,12 @@ const ENTRIES: [Section, string, string, string][] = [
         </span>
       </div>
       <div class="movers" id="changes" role="tabpanel" aria-labelledby="tab-changes">
-        {
-          changes.length ? (
-            changes.map((c) => (
-              <div class="mover-line">
-                <>
-                  <a class="mover change" href={hrefOf(c.url)}>
-                    <span class="ellipsis rc grow" style={tint(c.url)}>
-                      {text(c.host, 200)}
-                    </span>
-                    <span class="ellipsis what" data-raw>
-                      {c.parts.map((p, i) => (
-                        <span title={p.title}>
-                          {i > 0 && ' · '}
-                          <span class="muted">{p.label}</span> {p.text}
-                        </span>
-                      ))}
-                    </span>
-                    <time
-                      class="num muted when nowrap"
-                      datetime={new Date(c.at * 1000).toISOString()}
-                      data-ago
-                    >
-                      {agoS(at - c.at)}
-                    </time>
-                  </a>
-                  <AddButton url={c.url} />
-                </>
-              </div>
-            ))
-          ) : (
-            <div class="mover none">
-              <span class="faint">—</span>
-              <span class="muted ellipsis grow">{noChanges(snap.changes)}</span>
-            </div>
-          )
-        }
+        {changes.map((row) => <ChangeRow {row} now={at} />)}
+        <div class="mover none" hidden={changes.length > 0}>
+          <span class="faint">—</span>
+          <span class="muted ellipsis grow">{noChanges(snap.changes)}</span>
+        </div>
+        <template><ChangeRow /></template>
       </div>
       <div class="movers" id="movers" role="tabpanel" aria-labelledby="tab-movers" hidden>
         {

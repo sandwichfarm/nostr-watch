@@ -18,7 +18,7 @@ export const KIND = {
 export const TRANSITIONS = ['init', 'up', 'down', 'online', 'offline']
 
 /** The display ranges the UI shows. They bound what is fetched for display; freshness never uses them. */
-export const RANGE = { uptimeDays: 30, rttHours: 24, changeHours: 24 } as const
+export const RANGE = { uptimeDays: 30, rttHours: 24 } as const
 
 export interface FetchOptions {
   /** NIP-66 seed relays (config sources.nip66.relays). */
@@ -238,7 +238,7 @@ export async function fetchNip66(o: FetchOptions): Promise<FetchResult> {
     // the checks that saw a change, from every relay the monitors use
     const history = new Map<string, RawEvent>()
     const changes = pooled(relays, o.concurrency, async (url) => {
-      const filter = { ...changesFilter(now - RANGE.changeHours * 3600), authors: monitors }
+      const filter = { ...changesFilter(now), authors: monitors }
       const r = await pageReq(io, url, filter, { timeoutMs: budget(), untilS: now + 600, maxPages: 20 })
       r.notes.forEach(note)
       // a relay that ignores the tag filter answers with every check: those belong to the history pass

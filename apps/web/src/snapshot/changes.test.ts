@@ -25,7 +25,6 @@ const run = (events: RawEvent[], over: Partial<ChangesInput> = {}) =>
   deriveChanges({
     events,
     monitors: new Set([A, B]),
-    since: NOW - 86400,
     now: NOW,
     url: (u) => (relayUrlKey(u) === relayUrlKey(R) ? R : null),
     ...over,
@@ -146,6 +145,6 @@ describe('what relaymon publishes', () => {
       .tags.filter((t) => t[0] === 'C')
       .map((t) => t[1])
     expect(marked).toEqual([...CHANGE_FIELDS])
-    expect(changesFilter(5)).toEqual({ kinds: [1066], '#C': marked, since: 5 })
+    expect(changesFilter(NOW)).toEqual({ kinds: [1066], '#C': marked, since: NOW - 86400 })
   })
 })

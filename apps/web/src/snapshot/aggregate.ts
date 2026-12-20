@@ -13,7 +13,6 @@ import { MULTIPLIER, ageOf, parseFrequency, relayLiveness, verdict } from '../do
 import { softwareFamily } from '../domain/software-view.ts'
 import { deriveChanges } from './changes.ts'
 import { deriveHistory } from './history.ts'
-import { RANGE } from './nip66/fetch.ts'
 import { relayInfo } from './relay-info.ts'
 
 const HEX64 = /^[0-9a-f]{64}$/
@@ -465,7 +464,6 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       ? deriveChanges({
           events,
           monitors: frequency,
-          since: now - RANGE.changeHours * 3600,
           now,
           url: (u) => listed.get(relayUrlKey(u) ?? '') ?? null,
         })

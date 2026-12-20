@@ -288,11 +288,14 @@ const shortHex = (k: string) => `${k.slice(0, 8)}…${k.slice(-4)}`
 export const noChanges = (changes: readonly ChangeLike[] | undefined): string =>
   changes ? 'no changes reported in the last 24 hours' : 'recent changes are not available right now'
 
+/** Rows in the recent changes panel, built or live */
+export const MAX_CHANGE_ROWS = 16
+
 /** Recent changes, one row per relay with everything that changed on it, the newest first. */
 export function recentChanges(
   changes: readonly ChangeLike[] | undefined,
   family: (url: string) => string | null,
-  n = 16,
+  n = MAX_CHANGE_ROWS,
 ): ChangeRow[] {
   const rows = new Map<string, ChangeLike[]>()
   for (const c of changes ?? []) rows.set(c.url, [...(rows.get(c.url) ?? []), c])

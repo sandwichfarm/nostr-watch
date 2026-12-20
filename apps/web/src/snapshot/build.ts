@@ -5,7 +5,7 @@ import { ApiError, apiSnapshot, fetchApiMonitors, fetchApiRelays, type ApiOption
 import { deriveChanges } from './changes.ts'
 import { deriveHistory } from './history.ts'
 import { parseFrequency } from '../domain/freshness.ts'
-import { fetchNip66, RANGE, type FetchOptions, type FetchResult } from './nip66/fetch.ts'
+import { fetchNip66, type FetchOptions, type FetchResult } from './nip66/fetch.ts'
 import { parseSnapshot, SnapshotError, type Snapshot } from './schema.ts'
 
 export type SnapshotMode = 'auto' | 'api' | 'nip66' | 'fixture'
@@ -239,7 +239,6 @@ async function viaApi(o: BuildSnapshotOptions, now: number, t0: number, notes: s
       base.changes = deriveChanges({
         events: r.events,
         monitors: frequency,
-        since: now - RANGE.changeHours * 3600,
         now,
         url: (u) => listed.get(relayUrlKey(u) ?? '') ?? null,
       })

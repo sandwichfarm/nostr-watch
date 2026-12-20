@@ -9,8 +9,15 @@ import type { RawEvent } from './schema.ts'
 export const CHANGE_FIELDS = ['software', 'version', 'pubkey', 'self', 'nips', 'name'] as const
 export type ChangeField = (typeof CHANGE_FIELDS)[number]
 
-/** Only the checks that saw a change: relays index `C` by its first value, the field. */
-export const changesFilter = (since: number) => ({ kinds: [1066], '#C': [...CHANGE_FIELDS], since })
+/** How far back changes are listed (s). A display range: freshness never uses it. */
+export const CHANGE_RANGE_S = 86400
+
+/** The checks that saw a change, over the range: relays index `C` by its first value, the field. */
+export const changesFilter = (now: number) => ({
+  kinds: [1066],
+  '#C': [...CHANGE_FIELDS] as string[],
+  since: now - CHANGE_RANGE_S,
+})
 
 export interface RelayChange {
   url: string
@@ -33,8 +40,6 @@ export interface ChangesInput {
   events: readonly ChangeEvent[]
   /** the monitors that count */
   monitors: { has(pubkey: string): boolean }
-  /** changes before this are left out */
-  since: number
   now: number
   /** a relay URL as a monitor wrote it → the URL to list it under; null leaves the relay out */
   url: (raw: string) => string | null
@@ -89,13 +94,16 @@ function toChange(p: Pair): Pick<RelayChange, 'from' | 'to' | 'added' | 'removed
 /** The same outcome, whichever monitor saw it */
 const outcome = (c: RelayChange) => JSON.stringify([c.to, c.added, c.removed])
 
-/** Relay changes in [since, now], newest first: at most one per relay and field, net over the range. */
+/** Relay changes over the range, newest first: at most one per relay and field, net. */
 export function deriveChanges(i: ChangesInput): RelayChange[] {
   const net = new Map<string, Pair & { url: string; monitor: string; at: number }>()
   const events = i.events
     .filter(
       (e) =>
-        e.kind === 1066 && i.monitors.has(e.pubkey) && e.created_at >= i.since && e.created_at <= i.now + 300,
+        e.kind === 1066 &&
+        i.monitors.has(e.pubkey) &&
+        e.created_at >= i.now - CHANGE_RANGE_S &&
+        e.created_at <= i.now + 300,
     )
     .sort((a, b) => a.created_at - b.created_at || (a.id < b.id ? -1 : 1))
   for (const e of events) {

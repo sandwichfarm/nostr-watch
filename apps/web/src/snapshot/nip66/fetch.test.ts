@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RawEvent } from '../schema.ts'
+import { CHANGE_RANGE_S } from '../changes.ts'
 import { collect, pageReq, pooled } from './collect.ts'
 import { fakeIo, type FakeRelay } from './fake-io.ts'
 import { fetchNip66, normUrl, reachable, RANGE, type FetchOptions } from './fetch.ts'
@@ -280,7 +281,7 @@ describe('fetchNip66', () => {
       kinds: [1066],
       '#C': ['software', 'version', 'pubkey', 'self', 'nips', 'name'],
       authors: [NW1, NW2],
-      since: NOW - RANGE.changeHours * 3600,
+      since: NOW - CHANGE_RANGE_S,
     })
     // they don't wait for the reports or the history
     const first = (f: (c: (typeof calls)[number]) => boolean) => calls.findIndex(f)

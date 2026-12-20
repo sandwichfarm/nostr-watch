@@ -1,5 +1,6 @@
 // The row shape the relays table works on. A structural subset of the snapshot relay (snapshot/schema.ts),
 // declared here because table/ must stay independent of snapshot/. Snapshot relays are assignable to it.
+import { networkOf } from '../domain/relay-network.ts'
 import { relayLiveness, verdict } from '../domain/freshness.ts'
 export type RelayState = 'online' | 'stale' | 'offline'
 export type Report = [frequency: number, at: number, monitor: string]
@@ -111,15 +112,6 @@ function infoOf(v: unknown): RowInfo | null {
 }
 
 const STATES: RelayState[] = ['online', 'stale', 'offline']
-
-const networkOf = (host: string) =>
-  host.endsWith('.onion')
-    ? 'tor'
-    : host.endsWith('.i2p')
-      ? 'i2p'
-      : host.endsWith('.loki')
-        ? 'loki'
-        : 'clearnet'
 
 /** Sanitize one untrusted row (e.g. from the page's data.json twin). Returns null when unusable. */
 export function toRow(raw: unknown): RelayRow | null {

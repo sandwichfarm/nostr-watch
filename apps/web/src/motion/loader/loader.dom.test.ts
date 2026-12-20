@@ -12,7 +12,7 @@ import {
   type SceneOpts,
 } from './index'
 import { CELLS, mount as mountMinimal } from './loader-minimal'
-import { installChoreoRouter } from '../router'
+import { adoptLate, installChoreoRouter } from '../router'
 import type { Gsap } from '../gsap'
 
 const PALETTE = {
@@ -151,12 +151,36 @@ describe('loading graphic gate (qol #16)', () => {
     }
   })
 
+  it('skips WebGL setup when data arrives during the preview fade', async () => {
+    const h = harness(cfg())
+    let finish!: () => void
+    const finished = new Promise<void>((resolve) => (finish = resolve))
+    HTMLElement.prototype.animate = (() => ({ finished })) as unknown as HTMLElement['animate']
+    try {
+      const nav = h.gate.begin()!
+      h.timers[0]!.fn()
+      await flush()
+      expect(h.loads).toEqual(['hairlines'])
+      expect(hosts()).toHaveLength(1)
+      expect(h.mounted).toHaveLength(0)
+      nav.ready()
+      finish()
+      await flush()
+      expect(h.mounted).toHaveLength(0)
+      nav.drop()
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate
+    }
+  })
+
   it('the page arriving while the scene downloads: it never mounts', async () => {
     const h = harness(cfg({ style: 'fluid' }))
     const nav = h.gate.begin()!
     h.timers[0]!.fn()
     await flush()
     expect(h.loads).toEqual(['fluid'])
+    expect(hosts()).toHaveLength(1) // the CSS mark paints even before the chunk arrives
+    expect(hosts()[0]!.children).toHaveLength(0)
     nav.ready()
     h.release()
     await flush()
@@ -278,7 +302,7 @@ describe('router and the loading graphic', () => {
     fromTo: () => {},
     delayedCall: () => {},
   } as unknown as Gsap
-  it('arms it at the click, marks it ready when the page arrives, puts it back after the swap', async () => {
+  it('arms it at the click and keeps it through the swap until the page can enter', async () => {
     document.body.innerHTML = '<main><h1>a</h1></main>'
     const ready = vi.fn()
     const reattach = vi.fn()
@@ -304,13 +328,15 @@ describe('router and the loading graphic', () => {
     expect(ready).not.toHaveBeenCalled()
     await p
     expect(arrived).toBe(true)
-    expect(ready).toHaveBeenCalledTimes(1)
+    expect(ready).not.toHaveBeenCalled()
     const swap = nav('astro:before-swap', {
       swap: () => (document.body.innerHTML = '<main><h1>b</h1></main>'),
     })
     document.dispatchEvent(swap)
     ;(swap as unknown as { swap: () => void }).swap()
     expect(reattach).toHaveBeenCalled()
+    await r.handlers.load()
+    expect(ready).toHaveBeenCalledTimes(1)
     // a second navigation drops the first one's loader
     const prep2 = nav('astro:before-preparation', { loader: async () => {} })
     document.dispatchEvent(prep2)
@@ -318,6 +344,60 @@ describe('router and the loading graphic', () => {
     expect(drop).toHaveBeenCalledTimes(1)
     r.uninstall()
     expect(drop).toHaveBeenCalledTimes(2)
+  })
+  it('starts the fetch immediately and ignores a late animation import after an interruption', async () => {
+    document.body.innerHTML = '<main>relays</main>'
+    const fetched = vi.fn(async () => {})
+    let finish!: (g: Gsap) => void
+    const delayed = new Promise<Gsap>((resolve) => (finish = resolve))
+    const r = installChoreoRouter({ mode: () => 'full', loadG: () => delayed })
+    try {
+      const first = nav('astro:before-preparation', { loader: fetched })
+      document.dispatchEvent(first)
+      const pending = (first as unknown as { loader: () => Promise<void> }).loader()
+      expect(fetched).toHaveBeenCalledTimes(1)
+      document.dispatchEvent(nav('astro:before-preparation', { loader: async () => {} }))
+      finish(G)
+      await pending
+      expect(document.querySelector('.choreo-ghost')).toBeNull()
+      expect(document.querySelector('main')!.textContent).toBe('relays')
+    } finally {
+      r.uninstall()
+    }
+  })
+  it('waits for the replacement table and builds its enter only once', async () => {
+    document.body.innerHTML = '<main><h1>relays</h1></main>'
+    const ready = vi.fn()
+    const timeline = vi.fn(G.timeline)
+    const r = installChoreoRouter({
+      mode: () => 'full',
+      loadG: async () => ({ ...G, timeline }) as Gsap,
+      later: () => 0,
+      loader: { begin: () => ({ ready, reattach: vi.fn(), drop: vi.fn() }) },
+      awaitIslands: '[data-static-relays], [data-static-table="monitors"]',
+    })
+    try {
+      const prep = nav('astro:before-preparation', { loader: async () => {} })
+      document.dispatchEvent(prep)
+      await (prep as unknown as { loader: () => Promise<void> }).loader()
+      const swap = nav('astro:before-swap', {
+        swap: () =>
+          (document.body.innerHTML = '<main><div><h1 data-static-table="monitors">build</h1></div></main>'),
+      })
+      document.dispatchEvent(swap)
+      ;(swap as unknown as { swap: () => void }).swap()
+      await r.handlers.load()
+      expect(timeline).toHaveBeenCalledTimes(1) // exit only
+      expect(ready).not.toHaveBeenCalled()
+      const host = document.querySelector<HTMLElement>('main:not(.choreo-ghost) div')!
+      host.innerHTML = '<h1>monitors</h1>'
+      adoptLate(host)
+      expect(ready).toHaveBeenCalledTimes(1)
+      expect(timeline).toHaveBeenCalledTimes(2)
+      expect(document.activeElement?.textContent).toBe('monitors')
+    } finally {
+      r.uninstall()
+    }
   })
   it('a failed fetch still marks it ready; motion off never arms it', async () => {
     document.body.innerHTML = '<main><h1>a</h1></main>'

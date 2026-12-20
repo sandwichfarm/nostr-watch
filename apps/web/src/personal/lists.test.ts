@@ -15,6 +15,7 @@ import {
   STANDARD,
   unlock,
   withRelay,
+  withRelays,
   withoutRelay,
 } from './lists.ts'
 
@@ -32,6 +33,19 @@ const event = (kind: number, tags: string[][], content = ''): Event => ({
 })
 
 describe('relay list editing', () => {
+  it('adds a whole selection once, preserving access, extensions, and the original list', async () => {
+    const list = listsFrom([event(RELAYS, [['r', one, 'read', 'extra']])]).find((l) => l.kind === RELAYS)!
+    const next = withRelays(list, [one, two, 'WSS://TWO.example:443/'], 'write')
+    expect(list.entries).toEqual([{ url: one, access: 'read' }])
+    expect((await listTemplate(next, owner, 2)).tags).toEqual([
+      ['r', one, 'read', 'extra'],
+      ['r', two, 'write'],
+    ])
+    const favorites = listsFrom([]).find((l) => l.identifier === FAVORITES)!
+    expect(withRelays(favorites, [one, two], 'write').entries.map((e) => e.access)).toEqual(['both', 'both'])
+    expect(() => withRelays(list, [two, 'https://invalid.example'])).toThrow()
+  })
+
   it('always provides the standard lists including one immutable Favorites coordinate', async () => {
     const lists = listsFrom([
       event(SET, [

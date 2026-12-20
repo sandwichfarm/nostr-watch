@@ -3,11 +3,17 @@
   // right-aligned slot, so the bar sits at the same x on every row whatever the figure's width ("70.2%",
   // "100.0%") and the empty state ("—") keeps the same layout.
   import UptimeStrip from './UptimeStrip.svelte'
-  let { pct, days }: { pct: number | null | undefined; days?: (number | null)[] | null } = $props()
+  let {
+    pct,
+    days,
+    deferHits = false,
+  }: { pct: number | null | undefined; days?: (number | null)[] | null; deferHits?: boolean } = $props()
 </script>
 
 <span class="uptime-cell" data-uptime-cell
-  >{#if days?.length}<UptimeStrip {days} small />{:else}<span class="uptime-slot" aria-hidden="true"
+  >{#if days?.length}<UptimeStrip {days} small {deferHits} />{:else}<span
+      class="uptime-slot"
+      aria-hidden="true"
     ></span>{/if}{#if pct != null}<span class="uptime-pct">{pct.toFixed(1)}%</span>{:else}<span
       class="uptime-pct faint"
       title="no monitor publishes history (nip-66 kind 1066) for this relay">—</span

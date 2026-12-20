@@ -28,44 +28,48 @@ export async function mountTableIslands(
     try {
       const res = await load(src)
       const body = (await res.json()) as { data?: unknown }
-      const spec = SPECS[id]()
-      const rows = spec.toRows(body.data)
-      if (!rows.length || live.has(el)) continue
-      el.replaceChildren()
-      // each page is the mockup's own view (head, table.dt)
-      const at = Number(el.dataset.at)
-      const known = Number(el.dataset.known)
-      const total = Number(el.dataset.total)
-      live.set(
-        el,
-        id === 'operators'
-          ? mount(OperatorsView, {
-              target: el,
-              props: {
-                rows: toOperatorRows(body.data),
-                known: Number.isFinite(known) && known >= 0 ? known : rows.length,
-              },
-            })
-          : id === 'monitors'
-            ? mount(MonitorsView, {
-                target: el,
-                props: {
-                  rows: toMonitorRows(body.data),
-                  at: Number.isFinite(at) && at > 0 ? at : Date.now() / 1000,
-                },
-              })
-            : mount(SoftwareView, {
-                target: el,
-                props: {
-                  rows: toSoftwareRows(body.data),
-                  // without the page's count, the families' own relays
-                  total:
-                    Number.isFinite(total) && total > 0
-                      ? total
-                      : toSoftwareRows(body.data).reduce((a, r) => a + r.relays, 0),
-                },
-              }),
-      )
+      if (!el.isConnected || live.has(el)) continue
+      // Sanitize once, and retain the static table if its data twin was unusable.
+      if (id === 'monitors') {
+        const rows = toMonitorRows(body.data)
+        if (!rows.length) continue
+        const at = Number(el.dataset.at)
+        el.replaceChildren()
+        live.set(
+          el,
+          mount(MonitorsView, {
+            target: el,
+            props: { rows, at: Number.isFinite(at) && at > 0 ? at : Date.now() / 1000 },
+          }),
+        )
+      } else if (id === 'operators') {
+        const rows = toOperatorRows(body.data)
+        if (!rows.length) continue
+        const known = Number(el.dataset.known)
+        el.replaceChildren()
+        live.set(
+          el,
+          mount(OperatorsView, {
+            target: el,
+            props: { rows, known: Number.isFinite(known) && known >= 0 ? known : rows.length },
+          }),
+        )
+      } else {
+        const rows = toSoftwareRows(body.data)
+        if (!rows.length) continue
+        const total = Number(el.dataset.total)
+        el.replaceChildren()
+        live.set(
+          el,
+          mount(SoftwareView, {
+            target: el,
+            props: {
+              rows,
+              total: Number.isFinite(total) && total > 0 ? total : rows.reduce((a, r) => a + r.relays, 0),
+            },
+          }),
+        )
+      }
       flushSync() // onMount and its first render run now, so the enter adopts the island's real DOM
       adoptLate(el)
       n++
@@ -76,7 +80,11 @@ export async function mountTableIslands(
   return n
 }
 
+let installed = false
 export function installTableIslands(): void {
+  // Monitors, software and operators share this module across ClientRouter swaps.
+  if (installed) return
+  installed = true
   void mountTableIslands()
   document.addEventListener('astro:before-swap', () => {
     for (const [, m] of live) void unmount(m)

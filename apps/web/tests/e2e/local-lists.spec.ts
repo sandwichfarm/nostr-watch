@@ -57,6 +57,31 @@ test('checks only the relays in the chosen lists, and shows the results again on
   expect(checks()).toBe(3)
 })
 
+test('a local probe flashes the changed checker count in the relay directory', async ({ page }) => {
+  await useRelaySnapshot({ page })
+  const { signIn } = await accountFixture(page)
+  await probeFixture(page)
+  await page.route('**/relays/data.json', (route) =>
+    route.fulfill({ json: { data: [{ url: 'wss://garden.example/', state: 'online', seenBy: 1 }] } }),
+  )
+  await page.goto('/relays/?motion=reduced')
+  const row = page.locator('tr[data-url="wss://garden.example/"]')
+  const seen = row.locator('[data-col="seen"]')
+  await expect(seen).toHaveText(/^1\//)
+  await signIn()
+  const { trigger, lists, submenu, consent } = menu(page)
+  await trigger.click()
+  await lists.click()
+  await submenu.getByRole('checkbox', { name: /favorites/ }).check()
+  await submenu.getByRole('button', { name: 'check 2 relays' }).click()
+  await consent.getByRole('checkbox').check()
+  await consent.getByRole('button', { name: 'allow local probes' }).click()
+  await expect(seen).toHaveText(/^2\//)
+  await expect(row).toHaveClass(/animate-flash/)
+  await expect(seen).toHaveClass(/changed/)
+  await expect(row).not.toHaveClass(/animate-flash/)
+})
+
 test('results survive closing the tab, per account, until sign-out', async ({ context, page }) => {
   const { signIn } = await accountFixture(page)
   const { frames } = await probeFixture(page)

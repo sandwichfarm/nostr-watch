@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountRelaysIslands } from './mount.ts'
 import { liveRelaysOf, parseCvm } from '../../sources/browser-config.ts'
 
@@ -38,5 +38,23 @@ describe('relays mount', () => {
       }) as unknown as typeof fetch),
     ).toBe(0)
     expect(document.body.textContent).toBe('static')
+  })
+  it('reuses a matching build across visits and refetches when the snapshot changes', async () => {
+    const visit = (at: number) => {
+      document.body.innerHTML = `<div data-relays-island data-snapshot-at="${at}">static</div>`
+    }
+    const at = 1_790_000_000
+    const load = vi.fn(fake({ snapshotAt: at, data: [row] }))
+    visit(at)
+    expect(await mountRelaysIslands(document, load)).toBe(1)
+    visit(at)
+    expect(await mountRelaysIslands(document, load)).toBe(1)
+    expect(load).toHaveBeenCalledTimes(1)
+    visit(at + 1)
+    expect(await mountRelaysIslands(document, load)).toBe(1)
+    // The CDN returned an old twin. Don't cache it under the new timestamp.
+    visit(at + 1)
+    expect(await mountRelaysIslands(document, load)).toBe(1)
+    expect(load).toHaveBeenCalledTimes(3)
   })
 })

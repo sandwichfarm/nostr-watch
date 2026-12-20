@@ -30,7 +30,11 @@ import {
   scheduleCounts,
 } from '../domain/home-view.ts'
 import { RELAY_FILTERS } from '../table/presets.ts'
+import { relayFields } from '../table/fields.ts'
+import { createPresetCounter } from '../table/preset-counts.ts'
+import PresetChips from '../islands/relays/PresetChips.svelte'
 const snap = getSnapshot()
+const presetCounts = createPresetCounter(RELAY_FILTERS, relayFields())(snap.relays)
 const n = snap.network
 const at = snap.meta.snapshotAt
 const { title, description } = homeCopy(n)
@@ -235,13 +239,7 @@ const ENTRIES: [Section, string, string, string][] = [
     <div class="preset-block" data-reveal="2">
       <span class="px-label">relay presets</span>
       <div class="chips">
-        {
-          RELAY_FILTERS.map((p) => (
-            <a class="chip" href={`/relays/?preset=${p.id}`}>
-              {p.name}
-            </a>
-          ))
-        }
+        <PresetChips presets={RELAY_FILTERS} counts={presetCounts} active={null} />
       </div>
     </div>
   </section>

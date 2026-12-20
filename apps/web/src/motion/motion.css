@@ -3,3 +3,27 @@
 html.nw-pre-enter main:not(.choreo-ghost) {
   opacity: 0;
 }
+
+/* A soft navigation holds the incoming page until the interactive table replaces
+   these placeholders. Skip layout of the hidden fallback during that interval. */
+html.nw-held main:not(.choreo-ghost) :is([data-static-relays], [data-static-table='monitors']) {
+  display: none;
+}
+
+/* Keep the board mark visible while the requested scene downloads. */
+.nw-loader:empty::before {
+  content: '';
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  color: var(--primary);
+  background: currentColor;
+  opacity: 0.32;
+  box-shadow:
+    -13px -13px, 0 -13px var(--faint), 13px -13px,
+    -13px 0, 13px 0 var(--live),
+    -13px 13px, 0 13px, 13px 13px var(--faint);
+}

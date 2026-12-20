@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { startMockRelay, type MockRelay } from './helpers/mock-relay'
+import { mockApi } from './helpers/mock-api'
 
 // The default order of /relays/ is last seen, newest first: the same on the static page and in the island, left out
 // of the URL, and calm under live reports (islands/relays/order-hold.ts).
@@ -18,6 +19,63 @@ const keys = (page: Page, n = 12) =>
     n,
   )
 const sorted = (page: Page) => page.locator('th[aria-sort]')
+
+test('initial catch-up immediately ranks the newest report even with the pointer in the rows', async ({
+  page,
+}) => {
+  const urls = Array.from({ length: 100 }, (_, i) => `wss://r${i}.example/`)
+  const target = urls.at(-1)!
+  const live = urls[1]!
+  const { pubkey } = relay.push30166('wss://unlisted.example', { open: 1, read: 1, write: 1 }, now())
+  await page.addInitScript(
+    (pk) => localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'monitors.selected': [pk] })),
+    pubkey,
+  )
+  await page.route('**/relays/data.json', (r) =>
+    r.fulfill({
+      json: { data: urls.map((url, i) => ({ url, state: 'online', lastSeen: now() - 4000 - i })) },
+    }),
+  )
+  await mockApi(page, urls)
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('https://api.nostr.watch/**/relays/detailed?**', async (r) => {
+    await held
+    await r.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: {
+        relays: [
+          { relayUrl: target, network: { value: 'fips' }, lastSeenAt: now(), rtt: { open: { value: 123 } } },
+          { relayUrl: live, lastSeenAt: now() - 1800, rtt: { open: { value: 987 } } },
+        ],
+        total: 2,
+      },
+    })
+  })
+  await page.goto(`/relays/?motion=reduced&nw-test-relay=${encodeURIComponent(relay.url)}`)
+  const first = page.locator('.viewhost tbody tr[data-url]').first()
+  await expect(first).toHaveAttribute('data-url', urls[0]!)
+  await first.locator('td.host').hover()
+  await relay.subscribed(30166)
+  // The earlier stream update holds the ordering while the pointer is in the rows.
+  relay.push30166(live, { open: 71, read: 12, write: 22 }, now())
+  const streamRow = page.locator(`tr[data-url="${live}"]`)
+  await expect(streamRow.locator('[data-col="open"]')).toHaveText('71')
+  await expect(streamRow).toHaveClass(/animate-flash/)
+  await expect(streamRow).not.toHaveClass(/animate-flash/)
+  await expect(first).toHaveAttribute('data-url', urls[0]!)
+  const fips = page.getByRole('button', { name: /^fips / })
+  await expect(fips).toBeDisabled()
+  release()
+  await expect(first).toHaveAttribute('data-url', target)
+  await expect(streamRow).toHaveAttribute('aria-rowindex', '3')
+  await expect(streamRow.locator('[data-col="open"]')).toHaveText('71')
+  await expect(first.locator('[data-col="last"]')).toHaveText(/^\d+s$/)
+  await expect(sorted(page)).toHaveAttribute('aria-sort', 'descending')
+  await expect(fips).toBeEnabled()
+  await expect(fips).toHaveAccessibleName('fips 1 relay')
+  await expect(page.locator('.viewhost .animate-flash')).toHaveCount(0)
+})
 
 test('the static rows and the island show the same order, newest report first', async ({ page, browser }) => {
   const plain = await (await browser.newContext({ javaScriptEnabled: false })).newPage()

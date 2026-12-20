@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   countRules,
   describeRule,
@@ -113,6 +113,23 @@ describe('fields', () => {
 })
 
 describe('engine', () => {
+  it('indexes only the requested fields, once per revision, and still exposes the full index', () => {
+    const getNetwork = vi.fn(fields.network!.get)
+    const table = createEngine(
+      relays,
+      { ...fields, network: { ...fields.network!, get: getNetwork } },
+      (r) => r.host,
+    )
+    table.run({ filter: { mode: 'and', items: [{ f: 'state', op: 'in', v: ['online'] }] } })
+    expect(getNetwork).not.toHaveBeenCalled()
+    expect(table.index().has('network')).toBe(true)
+    table.index()
+    expect(getNetwork).toHaveBeenCalledTimes(relays.length)
+    table.setRows([{ ...relays[0]!, network: 'tor' }])
+    expect(getNetwork).toHaveBeenCalledTimes(relays.length)
+    expect(table.index().get('network')!.get('tor')).toEqual(new Set([0]))
+    expect(getNetwork).toHaveBeenCalledTimes(relays.length + 1)
+  })
   it('filters through the index and agrees with a full scan', () => {
     const f: Group = {
       mode: 'and',

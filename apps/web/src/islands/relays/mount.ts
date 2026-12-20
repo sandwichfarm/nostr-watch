@@ -15,6 +15,9 @@ import { TEST_OVERRIDES, testRelayOverride } from '../relay/test-overrides.ts'
 
 type Mounted = ReturnType<typeof mount>
 const live = new Map<Element, Mounted>()
+// Only the immutable build rows can be reused across soft navigations. Every
+// mount still performs its own live catch-up with the current monitor selection.
+let snapshot: { src: string; at: number; rows: ReturnType<typeof toRows> } | undefined
 
 /** a unix time in seconds (2001…2286), else 0 */
 const secondsOf = (raw: string | undefined): number => {
@@ -37,10 +40,19 @@ export async function mountRelaysIslands(
     const src = el.dataset.src ?? 'data.json'
     if (!/^[a-z0-9/_.-]+$/i.test(src)) continue // same-origin relative paths only
     try {
-      const res = await load(src)
-      const body = (await res.json()) as { data?: unknown }
-      const relays = toRows(body.data)
-      if (!relays.length || live.has(el)) continue
+      const snapshotAt = secondsOf(el.dataset.snapshotAt)
+      const path = snapshotAt && new URL(src, el.baseURI).href
+      let relays = path && snapshot?.src === path && snapshot.at === snapshotAt ? snapshot.rows : null
+      if (!relays) {
+        const res = await load(src)
+        const body = (await res.json()) as { data?: unknown; snapshotAt?: number }
+        // Navigation may have detached the old host while the data twin was in flight.
+        if (!el.isConnected || live.has(el)) continue
+        relays = toRows(body.data)
+        if (path && relays.length && body.snapshotAt === snapshotAt)
+          snapshot = { src: path, at: snapshotAt, rows: relays }
+      }
+      if (!relays.length) continue
       el.replaceChildren()
       live.set(
         el,
@@ -59,7 +71,7 @@ export async function mountRelaysIslands(
               prefs().get('monitors.minActive'),
             ),
             freqs: parseFreqs(el.dataset.monitorFreqs),
-            snapshotAt: secondsOf(el.dataset.snapshotAt),
+            snapshotAt,
             restBase: /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[a-z0-9/._-]*)?$/i.test(el.dataset.rest ?? '')
               ? el.dataset.rest
               : undefined,

@@ -11,6 +11,7 @@
     play: 'M5 3l8 5-8 5Z',
     copy: 'M5 5h8v8H5zM3 11V3h8',
     plus: 'M8 3v10M3 8h10',
+    favorite: 'M8 1.5 10 5.7 14.5 6.3 11.2 9.5 12 14 8 11.9 4 14 4.8 9.5 1.5 6.3 6 5.7Z',
   } as const
   export type IconName = keyof typeof ICON_PATHS
 </script>

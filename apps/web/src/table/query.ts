@@ -37,26 +37,31 @@ export function durationS(v: unknown): number | null {
 }
 
 const nums = (v: unknown): number[] => (Array.isArray(v) ? v : [v]).map(Number).filter(Number.isFinite)
-const strs = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).map((x) => String(x).toLowerCase())
 
 /** Test one rule against an already-extracted field value. Unknown operators match nothing. */
 export function testValue(type: FieldType, op: string, v: unknown, value: unknown): boolean {
   switch (type) {
     case 'num': {
       if (typeof value !== 'number') return false
-      const [a, b] = nums(v)
-      if (a === undefined) return false
+      const range = Array.isArray(v) ? nums(v) : null
+      const a = range ? range[0] : Number(v)
+      if (a === undefined || !Number.isFinite(a)) return false
       if (op === 'lt') return value < a
       if (op === 'le') return value <= a
       if (op === 'gt') return value > a
       if (op === 'ge') return value >= a
       if (op === 'eq') return value === a
-      if (op === 'between') return b !== undefined && value >= Math.min(a, b) && value <= Math.max(a, b)
+      if (op === 'between') {
+        const b = range?.[1]
+        return b !== undefined && value >= Math.min(a, b) && value <= Math.max(a, b)
+      }
       return false
     }
     case 'enum': {
-      const set = strs(v)
-      const hit = set.includes(String(value).toLowerCase())
+      const key = String(value).toLowerCase()
+      const hit = Array.isArray(v)
+        ? v.some((x) => String(x).toLowerCase() === key)
+        : String(v).toLowerCase() === key
       return op === 'in' ? hit : op === 'nin' ? !hit : false
     }
     case 'text': {
@@ -71,11 +76,11 @@ export function testValue(type: FieldType, op: string, v: unknown, value: unknow
     case 'bool':
       return op === 'is' && Boolean(value) === (v === true || v === 'true')
     case 'nips': {
-      const have = new Set(Array.isArray(value) ? value : [])
+      const have = Array.isArray(value) ? value : []
       const want = nums(v)
-      if (op === 'all') return want.every((n) => have.has(n))
-      if (op === 'any') return want.some((n) => have.has(n))
-      if (op === 'none') return !want.some((n) => have.has(n))
+      if (op === 'all') return want.every((n) => have.includes(n))
+      if (op === 'any') return want.some((n) => have.includes(n))
+      if (op === 'none') return !want.some((n) => have.includes(n))
       return false
     }
     case 'date': {

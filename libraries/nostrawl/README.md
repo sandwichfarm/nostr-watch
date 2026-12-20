@@ -1,8 +1,8 @@
-# nostrawl
+# @nostrwatch/nostrawl
 
 Queue-based Nostr relay web crawler with PQueue and BullMQ adapters.
 
-[![npm version](https://img.shields.io/npm/v/nostrawl?style=flat-square&label=npm)](https://www.npmjs.com/package/nostrawl)
+[![npm version](https://img.shields.io/npm/v/@nostrwatch/nostrawl?style=flat-square&label=npm)](https://www.npmjs.com/package/@nostrwatch/nostrawl)
 [![License](https://img.shields.io/github/license/sandwichfarm/nostr-watch?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/status-alpha-orange?style=flat-square)](https://github.com/sandwichfarm/nostr-watch)
 [![Runtime](https://img.shields.io/badge/runtime-node-blue?style=flat-square)](https://github.com/sandwichfarm/nostr-watch)
@@ -20,19 +20,19 @@ For BullMQ adapter: a running Redis instance (tested with Redis 7+).
 ## Installation
 
 ```sh
-pnpm add nostrawl
+pnpm add @nostrwatch/nostrawl
 ```
 
 Or with npm:
 
 ```sh
-npm install nostrawl
+npm install @nostrwatch/nostrawl
 ```
 
 ## Quick Start
 
 ```ts
-import {nostrawl} from 'nostrawl'
+import {nostrawl} from '@nostrwatch/nostrawl'
 
 const trawler = nostrawl(
   ['wss://relay.damus.io', 'wss://nos.lol'],

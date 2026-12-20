@@ -1,0 +1,4 @@
+[default]
+s3 =
+    max_concurrent_requests = 48
+    addressing_style = path

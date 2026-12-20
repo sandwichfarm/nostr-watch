@@ -1,0 +1,105 @@
+# Outbound-only Coolify application. All credentials are runtime inputs.
+services:
+  egress:
+    build: ./deploy/web/egress
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID]
+    read_only: true
+    tmpfs:
+      - /run:size=2m
+      - /tmp:size=8m
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    extra_hosts:
+      - "${GOGS_HOST:?}=${CONTROL_IP:?}"
+      - "${COOLIFY_HOST:?}=${CONTROL_IP:?}"
+    environment:
+      SOCKS5_PROXY: ${SOCKS5_PROXY:?Set the SOCKS5 proxy in Coolify}
+      CONTROL_IP: ${CONTROL_IP:?}
+    logging:
+      driver: json-file
+      options: { max-size: "2m", max-file: "2" }
+
+  mirror:
+    build:
+      context: .
+      dockerfile: deploy/web/Dockerfile
+      target: mirror
+    network_mode: service:egress
+    depends_on:
+      egress:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    environment:
+      SOURCE_COMMIT: ${SOURCE_COMMIT:?}
+      GOGS_HOST: ${GOGS_HOST:?}
+      COOLIFY_HOST: ${COOLIFY_HOST:?}
+      MIRROR_PASSWORD: ${MIRROR_PASSWORD:?}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?}
+    volumes:
+      - mirror-data:/mirror
+      - refresh-state:/state
+    healthcheck:
+      test: ["CMD", "python3", "-B", "mirror.py", "health"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+  deployer:
+    build:
+      context: .
+      dockerfile: deploy/web/Dockerfile
+      target: deployer
+    network_mode: service:egress
+    depends_on:
+      egress:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    user: "0:10082"
+    cap_drop: [ALL]
+    # The supervisor separates build and storage users, and cancels superseded process groups.
+    cap_add: [SETUID, SETGID, KILL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 2h
+    mem_limit: 7g
+    cpus: 4
+    environment:
+      SOURCE_COMMIT: ${SOURCE_COMMIT:?}
+      DEPLOY_INTERVAL_HOURS: ${DEPLOY_INTERVAL_HOURS:-6}
+      DEPLOY_MODE: ${DEPLOY_MODE:-check}
+      DEPLOY_S3_BUCKET: ${DEPLOY_S3_BUCKET:?}
+      DEPLOY_S3_ACCESS_KEY_ID: ${DEPLOY_S3_ACCESS_KEY_ID:?}
+      DEPLOY_S3_SECRET_ACCESS_KEY: ${DEPLOY_S3_SECRET_ACCESS_KEY:?}
+      DEPLOY_S3_ENDPOINT: ${DEPLOY_S3_ENDPOINT:?}
+      DEPLOY_S3_REGION: ${DEPLOY_S3_REGION:?}
+    volumes:
+      - refresh-state:/state
+      - build-cache:/home/node
+    healthcheck:
+      test: ["CMD", "python3", "-B", "deployer.py", "health"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+volumes:
+  mirror-data:
+  refresh-state:
+  build-cache:

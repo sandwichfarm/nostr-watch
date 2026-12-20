@@ -34,7 +34,13 @@ def write(name, **record):
 @contextmanager
 def lock(name):
     # No stale PID files. A crashed process releases its lock in the kernel.
-    with (STATE / name).open("a") as f:
+    fd = os.open(STATE / name, os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW, 0o660)
+    with os.fdopen(fd, "a") as f:
+        # CLI probes can use a stricter umask than the services. Both workers
+        # must be able to open the same inode when handing off publication.
+        info = os.fstat(fd)
+        if info.st_uid == os.getuid() and info.st_mode & 0o777 != 0o660:
+            os.fchmod(fd, 0o660)
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

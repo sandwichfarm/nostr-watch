@@ -25,3 +25,5 @@ assert not any(k.startswith("DEPLOY_S3_") or k in ("SOCKS5_PROXY", "WEBHOOK_SECR
                for k in os.environ)
 ' "$sha"
 done
+docker run --rm -i --network none --user 0:10082 --cap-drop ALL \
+  --cap-add SETUID --cap-add SETGID --cap-add KILL "$name-deployer" - < deploy/web/tests/storage.py

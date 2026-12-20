@@ -61,12 +61,14 @@ pnpm release:publish        # Version bump + commit + push + publish to npm
 
 The website is `apps/web`. It is marked `private` and is not published to npm. Releasing packages does not deploy it.
 
-| Trigger | Workflow | Site |
+| Trigger | Publisher | Site |
 |---|---|---|
-| Push to `main` that touches the site, every day at 00:00 UTC, or by hand | `web-deploy-production.yml` | https://nostr.watch |
-| Push to `next` that touches the site, or by hand | `web-deploy-next.yml` | https://next.nostr.watch |
+| Push to `main`, every six hours by default, or a queued refresh | [Coolify via Gogs](compose.web-deploy.yaml) | https://nostr.watch |
+| Push to `next` that touches the site, or by hand | [GitHub Actions](.github/workflows/web-deploy-next.yml) | https://next.nostr.watch |
 
-Both call `web-deploy.yml`. The storage settings belong to the GitHub environment with the site's name.
+Production storage settings and the refresh interval live in Coolify. A hotfix on `main` supersedes a
+pending build and waits for any active upload to finish. See [website deployment](apps/web/README.md#deployment)
+for the manual refresh command. The `next.nostr.watch` GitHub environment holds the preview storage settings.
 
 The previous GUI (`apps/gui`) is kept on the `archive/gui` branch.
 

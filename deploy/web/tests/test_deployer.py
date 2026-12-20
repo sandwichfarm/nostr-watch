@@ -55,6 +55,14 @@ class DeployTest(unittest.TestCase):
         state.write("success", sha=OLD, mode="publish", start=2500, at=2550)
         self.assertEqual(deployer.due(OLD, "publish", 6, 2600), 24100)
 
+    def test_shared_lock_with_restrictive_probe_umask(self):
+        previous = os.umask(0o077)
+        try:
+            with state.lock("publish.lock") as held:
+                self.assertEqual(os.fstat(held.fileno()).st_mode & 0o777, 0o660)
+        finally:
+            os.umask(previous)
+
     def test_exclusive_lock_across_processes(self):
         child = ("import fcntl,sys; f=open(sys.argv[1],'a');\n"
                  "try: fcntl.flock(f,fcntl.LOCK_EX | fcntl.LOCK_NB)\n"

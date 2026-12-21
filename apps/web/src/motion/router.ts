@@ -26,7 +26,7 @@ import {
 import type { Gsap } from './gsap'
 import { EASE, TIME, type Dir } from './tokens'
 import { lateralEnter, lateralExit, lateralParts, lateralSign } from './lateral'
-import { keepRootAttrs } from './carry'
+import { keepPrefLinks, keepRootAttrs } from './carry'
 import { scaled } from './speed'
 import { uiZoom } from '../prefs/scale'
 import type { LoaderNav } from './loader/index'
@@ -355,6 +355,8 @@ export function installChoreoRouter(deps: RouterDeps) {
   const onSwap = (ev: Event) => {
     const e = ev as NavEvent
     if (!e.swap) return
+    // before pinLinks reads the incoming head: the pref sheets are the visitor's, not the leaving page's
+    keepPrefLinks(doc.head, e.newDocument)
     const restore = keepRootAttrs(doc.documentElement)
     const g = ghost
     const orig = e.swap

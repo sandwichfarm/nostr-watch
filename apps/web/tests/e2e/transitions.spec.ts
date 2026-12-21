@@ -13,7 +13,7 @@ type Summary = {
   scales: number[]
 }
 
-/** Records the exit of the navigation in flight, every frame, until the page has swapped. */
+/** Records the exit of the navigation in flight and then the new page's enter, every frame. */
 async function watchExit(page: Page) {
   await page.evaluate(() => {
     const w = window as any
@@ -30,16 +30,27 @@ async function watchExit(page: Page) {
         scales: tw.map((t: any) => t.vars.scale).filter((s: unknown) => typeof s === 'number'),
       }
     }
+    // the enter too, on the frame it appears: at a fast speed it can finish (and be cleared) between two polls
+    w.__enter = null
+    const hardLoad = w.__nwChoreo?.current?.() ?? null
+    const until = Date.now() + 20_000
     const tick = () => {
       const ex = w.__nwChoreo?.exiting?.()
       if (ex && !w.__exit) w.__exit = summarise(ex)
-      if (!w.__exit) requestAnimationFrame(tick)
+      const en = w.__exit && w.__nwChoreo?.current?.()
+      if (en && en !== hardLoad && !w.__enter) w.__enter = summarise(en)
+      if ((!w.__exit || !w.__enter) && Date.now() < until) requestAnimationFrame(tick)
     }
     tick()
     w.__summarise = summarise
   })
 }
 const exitOf = (page: Page) => page.evaluate(() => (window as any).__exit as Summary | null)
+/** The enter recorded by watchExit, once it has played. */
+async function enteredOf(page: Page) {
+  await page.waitForFunction(() => !!(window as any).__enter)
+  return page.evaluate(() => (window as any).__enter as Summary)
+}
 const enterOf = (page: Page) =>
   page.evaluate(() => {
     const w = window as any
@@ -69,15 +80,14 @@ test.describe('page transitions run on a soft navigation', () => {
   test('cascade: the mirrored exit, then the reading-order enter', async ({ page }) => {
     await softNav(page, 'cascade')
     expect((await exitOf(page))?.mirror).toBe(true)
-    await page.waitForFunction(() => !!(window as any).__nwChoreo.current())
+    expect(await enteredOf(page)).not.toBeNull()
   })
 
   test('radiate: blocks grow from the click', async ({ page }) => {
     await softNav(page, 'radiate')
     const ex = await exitOf(page)
     expect(ex?.mirror).toBe(true)
-    await page.waitForFunction(() => !!(window as any).__nwChoreo.current())
-    const en = await enterOf(page)
+    const en = await enteredOf(page)
     expect(en?.scales.length).toBeGreaterThan(0)
     expect(en!.scales.every((s) => s === 0.9 || s === 0.97)).toBe(true)
   })
@@ -87,22 +97,19 @@ test.describe('page transitions run on a soft navigation', () => {
     const ex = await exitOf(page)
     expect(ex).toMatchObject({ mirror: false, band: true, filter: true })
     await expect(page.locator('body > .scanline')).toHaveCount(1)
-    await page.waitForFunction(() => !!(window as any).__nwChoreo.current())
-    expect((await enterOf(page))?.filter).toBe(true)
+    expect((await enteredOf(page))?.filter).toBe(true)
   })
 
   test('deal: the old page recedes, the new one is dealt from the edges', async ({ page }) => {
     await softNav(page, 'deal')
     expect(await exitOf(page)).toMatchObject({ mirror: false, center: true })
-    await page.waitForFunction(() => !!(window as any).__nwChoreo.current())
-    expect((await enterOf(page))?.edges).toBe(true)
+    expect((await enteredOf(page))?.edges).toBe(true)
   })
 
   test('blocks: stepped wipes', async ({ page }) => {
     await softNav(page, 'blocks')
     expect(await exitOf(page)).toMatchObject({ mirror: true, steps: true })
-    await page.waitForFunction(() => !!(window as any).__nwChoreo.current())
-    expect((await enterOf(page))?.steps).toBe(true)
+    expect((await enteredOf(page))?.steps).toBe(true)
   })
 
   test('none: an instant swap, no choreography', async ({ page }) => {

@@ -52,7 +52,7 @@ const h = make(null)
 const s = make(SVG)
 
 const NEW_TITLE = 'published after this page was last updated'
-const badge = () => h('span', { class: 'badge ok git-new', title: NEW_TITLE }, 'new')
+const badge = () => h('span', { class: 'git-new', title: NEW_TITLE }, 'new')
 const about = (at: number, approx: boolean) => `${approx ? '≈ ' : ''}${gitDate(at)}`
 
 /** What is new, for the draw functions; empty for a page with nothing to add. */

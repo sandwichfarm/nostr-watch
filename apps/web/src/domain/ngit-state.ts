@@ -73,6 +73,8 @@ export interface CaughtUp {
 
 /** New tags kept: far more than one state brings, and a bound on one that lists thousands. */
 const MAX_NEW = 60
+/** Seconds between a new tag and a new head on another commit, when neither time is known: more than the model's slack. */
+const BEFORE_HEAD = 120
 
 /**
  * What a state event adds to the page's git data, or null when it adds nothing: an event no newer than the one the
@@ -96,11 +98,18 @@ export function catchUp(
   for (const c of [...Object.values(base.resolved), ...base.tags, ...base.commits, base.head])
     times.set(c.sha, c.at)
   const approx = new Set<string>()
-  const timeOf = (sha: string) => {
+  const timeOf = (sha: string, about: number) => {
     const known = times.get(sha)
     if (known === undefined) approx.add(sha)
-    return known ?? at
+    return known ?? about
   }
+
+  // a head the page has already passed is an older state's, whatever the event's time
+  const sha = refs.head
+  const listed = !sha || sha === base.head.sha || base.commits.some((c) => c.sha === sha)
+  const head = !listed && (times.get(sha) ?? at) >= base.head.at
+  // a tag beside a new head on another commit is taken to come before it, so builds of the head count as newer
+  const tagged = (c: string) => (head && c !== sha ? at - BEFORE_HEAD : at)
 
   const have = new Set([...base.tags.map((t) => t.name), ...(src.known ?? [])])
   const fresh = new Map<string, string>()
@@ -109,17 +118,13 @@ export function catchUp(
     if (name && !have.has(name)) fresh.set(name, sha)
   }
   const tags = [...fresh]
-    .map(([name, sha]): GitTag => ({ name, sha, at: timeOf(sha) }))
+    .map(([name, sha]): GitTag => ({ name, sha, at: timeOf(sha, tagged(sha)) }))
     // tags of one state often share its time: the higher version first
     .sort((a, b) => b.at - a.at || b.name.localeCompare(a.name, 'en', { numeric: true }))
     .slice(0, MAX_NEW)
 
-  // a head the page has already passed is an older state's, whatever the event's time
-  const sha = refs.head
-  const listed = !sha || sha === base.head.sha || base.commits.some((c) => c.sha === sha)
-  const head = !listed && (times.get(sha) ?? at) >= base.head.at
   if (!tags.length && !head) return null
-  const tip: GitCommit = head ? { sha, at: timeOf(sha), author: '', subject: '' } : base.head
+  const tip: GitCommit = head ? { sha, at: timeOf(sha, at), author: '', subject: '' } : base.head
 
   // reported versions that name a new commit, or a new annotated tag's own hash
   const named = new Map<string, { sha: string; at: number }>()

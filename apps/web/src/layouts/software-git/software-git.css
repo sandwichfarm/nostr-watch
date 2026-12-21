@@ -35,8 +35,13 @@
   color: var(--fg);
   font-weight: 500;
 }
-.badge.git-new {
+.git-new {
+  display: inline-flex;
+  align-items: center;
   height: 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  border-radius: 2px;
+  color: var(--primary-text);
   padding: 0 5px;
   margin-left: 8px;
   font-size: 10.5px;

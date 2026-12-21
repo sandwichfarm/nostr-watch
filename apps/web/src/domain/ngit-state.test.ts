@@ -89,7 +89,7 @@ describe('catchUp', () => {
   ]
   it('adds a new release and head, timed about when the state was published', () => {
     const c = caught(v12)!
-    expect(c.tags).toEqual([{ name: 'v1.2.0', sha: sha('2'), at: LATER }])
+    expect(c.tags).toEqual([{ name: 'v1.2.0', sha: sha('2'), at: LATER - 120 }])
     expect(c.head).toBe(true)
     expect(c.git.head).toMatchObject({ sha: sha('3'), at: LATER })
     expect(c.git.commits.map((x) => x.sha)).toEqual([sha('3'), sha('e'), sha('d')])
@@ -99,6 +99,26 @@ describe('catchUp', () => {
     // the page's own data is not touched
     expect(page.tags).toHaveLength(2)
     expect(page.commits).toHaveLength(2)
+  })
+  it('counts a build of the new head as newer than a release tagged on another commit', () => {
+    const lag = (head: string) =>
+      gitModel(
+        { '1.2.0-aaaaaaa': 1 },
+        caught(
+          [
+            ['refs/tags/v1.2.0', sha('2')],
+            ['refs/heads/master', head],
+          ],
+          ['1.2.0-aaaaaaa'],
+        )!.git,
+      ).lag
+    expect(lag(sha('a').slice(1) + '3')).toMatchObject({ ahead: 1, latest: 0 })
+    // tagged on the head itself: the build is on the release
+    const same = caught([
+      ['refs/tags/v1.2.0', sha('2')],
+      ['refs/heads/master', sha('2')],
+    ])!
+    expect(same.git.tags[0]!.at).toBe(same.git.head.at)
   })
   it('ignores a state no newer than the page’s, and one that adds nothing', () => {
     expect(caught(v12, [], PAGE_STATE.created_at - 1)).toBeNull()

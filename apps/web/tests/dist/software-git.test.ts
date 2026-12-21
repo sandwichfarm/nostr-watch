@@ -1,5 +1,5 @@
-import { JSDOM } from 'jsdom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
 import { drawGit, pageGit } from '../../src/layouts/software-git/git-live.ts'
 import { exists, htmlFiles, read, routeOf } from './helpers'
 
@@ -34,8 +34,6 @@ function plain(el: Element): string {
 }
 
 describe('software git pages', () => {
-  afterEach(() => void vi.unstubAllGlobals())
-
   it('only the pages of repositories on nostr carry the data to catch up with', () => {
     if (!exists('software/ditto-relay/git/index.html')) return // a build with real data may lack this family
     expect(pages.map(routeOf)).toEqual(
@@ -46,9 +44,7 @@ describe('software git pages', () => {
   it('redrawn from their own data, they are the pages the build wrote', () => {
     if (exists('software/ditto-relay/git/index.html')) expect(pages.length).toBeGreaterThan(1)
     for (const f of pages) {
-      const { document } = new JSDOM(read(f)).window
-      vi.stubGlobal('document', document)
-      const main = document.querySelector('main')!
+      const main = new DOMParser().parseFromString(read(f), 'text/html').querySelector('main')!
       const page = pageGit(main.querySelector<HTMLElement>('[data-git-live]')!)!
       const before = plain(main)
       drawGit(main, page.git, page.versions)

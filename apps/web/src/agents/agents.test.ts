@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getSnapshot } from '../data/snapshot.ts'
 import { agentPages } from './pages.ts'
-import { mdText } from './md.ts'
+import { mdText, relayMd } from './md.ts'
 import { envelope, toJson } from './json.ts'
 
 const snap = getSnapshot()
@@ -53,5 +53,37 @@ describe('agent twins', () => {
       data: 1,
       source: snap.meta.source,
     })
+  })
+})
+
+describe('relay updates twin', () => {
+  const r = snap.relays[0]!
+  const M = 'a'.repeat(64)
+  const at = snap.meta.snapshotAt
+  it('lists the last day of updates: values, nip lists and unknown values', () => {
+    const md = relayMd(
+      r,
+      {
+        ...snap,
+        changes: [
+          { url: r.url, field: 'version', at, monitor: M, from: '1', to: '2' },
+          { url: r.url, field: 'name', at, monitor: M, from: null, to: null },
+          { url: r.url, field: 'name', at, monitor: M },
+          { url: r.url, field: 'nips', at, monitor: M, added: [7], removed: [1] },
+          { url: r.url, field: 'nips', at, monitor: M },
+          { url: 'wss://other.example/', field: 'version', at, monitor: M, from: '3', to: '4' },
+        ],
+      },
+      'updates',
+    )
+    expect(md).toContain('| version | 1 → 2 |')
+    expect(md).toContain('| name | — → — |')
+    expect(md).toContain('| nips | +7 −1 |')
+    expect(md).toContain('| nips | changed |')
+    expect(md).not.toContain('3 → 4')
+  })
+  it('says so when there are none', () => {
+    expect(relayMd(r, { ...snap, changes: [] }, 'updates')).toMatch(/last 24 hours[^\n]*\n\nnone/)
+    expect(relayMd(r, { ...snap, changes: undefined }, 'updates')).toContain('none')
   })
 })

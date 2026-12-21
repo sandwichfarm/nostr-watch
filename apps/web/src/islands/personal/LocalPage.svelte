@@ -344,7 +344,7 @@
   }
   .bar {
     display: block;
-    width: clamp(50px, 8vw, 126px);
+    width: clamp(50px, 8 * var(--vw), 126px);
     height: 5px;
     margin-right: auto;
     background: var(--surface-2);

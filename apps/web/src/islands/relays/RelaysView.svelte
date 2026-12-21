@@ -59,6 +59,7 @@
   import { createFlasher } from '../../motion/flash.ts'
   import { appAnnouncer, region, type LiveChange } from '../shell/announce.ts'
   import { prefs } from '../../prefs/store.ts'
+  import { cssRect, cssViewport } from '../../prefs/scale.ts'
   import { getRuntime } from '../../runtime/store.ts'
   import { relayKey, type RelayPatch } from '../../sources/contract.ts'
   import RelayIdent from '../../ui/RelayIdent.svelte'
@@ -542,10 +543,10 @@
     placePop(which, e.currentTarget as HTMLElement)
   }
   function placePop(which: NonNullable<typeof pop>, el: HTMLElement) {
-    const r = el.getBoundingClientRect()
+    const r = cssRect(el) // layout px: popAt is the popover's inline top/left
     popAt = {
       top: Math.round(r.bottom + 6),
-      left: Math.round(Math.max(8, Math.min(r.left, innerWidth - 448))),
+      left: Math.round(Math.max(8, Math.min(r.left, cssViewport().w - 448))),
     }
     pop = which
   }
@@ -705,7 +706,7 @@
       observeElementRect,
       observeElementOffset,
       scrollToFn: elementScroll,
-      measureElement: (el) => el.getBoundingClientRect().height,
+      measureElement: (el) => cssRect(el).height, // layout px, like scrollTop and the estimates
       onChange: (inst) => {
         items = inst.getVirtualItems()
         total = inst.getTotalSize()

@@ -188,6 +188,7 @@
     display: grid;
     gap: 4px;
     margin-top: 8px;
+    /* plain dvh: this sheet is inlined under the 4 KB limit; zoomed, the list grows and the dialog scrolls */
     max-height: 20dvh;
     overflow: auto;
   }
@@ -198,7 +199,7 @@
   }
   .options {
     display: grid;
-    max-height: 44dvh;
+    max-height: calc(44 * var(--dvh));
     overflow-y: auto;
     gap: 3px;
   }

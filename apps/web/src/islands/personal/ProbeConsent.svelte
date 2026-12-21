@@ -97,8 +97,8 @@
     inset: 0;
     margin: auto;
     padding: 0;
-    width: min(440px, 94vw);
-    max-height: 92dvh;
+    width: min(440px, 94 * var(--vw));
+    max-height: calc(92 * var(--dvh));
     overscroll-behavior: contain;
     background: var(--surface);
     color: var(--fg);

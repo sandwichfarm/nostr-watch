@@ -6,6 +6,11 @@
 /* ---- fonts (all OFL 1.1, vendored in fonts/, see fonts/SOURCES.txt) ---- */
 
 :root {
+  /* viewport units for the large-screen scale (prefs/scale-boot.ts): <html> is zoomed by --ui-zoom there, and a
+     zoomed 1vh is --ui-zoom viewports tall, so size against the viewport with calc(N * var(--vh)), not Nvh */
+  --vw: calc(1vw / var(--ui-zoom, 1));
+  --vh: calc(1vh / var(--ui-zoom, 1));
+  --dvh: calc(1dvh / var(--ui-zoom, 1));
   /* type: four roles. ui = text, labels in tables, controls; num = figures, hosts, code (tabular);
      display = page titles and kpi values; label = small caps section labels.
      The pixel wordmark is the only pixel element by default (r2): ?display= brings a pixel face back for headings. */

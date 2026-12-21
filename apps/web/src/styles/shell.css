@@ -1,6 +1,6 @@
 /* app shell: header · crumb · main · status bar · tab bar · drawer · palette · toasts */
 .app {
-  min-height: 100dvh;
+  min-height: calc(100 * var(--dvh));
   display: flex;
   flex-direction: column;
   padding-bottom: var(--status-h);
@@ -545,7 +545,7 @@ html.fixed-app body {
   overflow: hidden;
 }
 html.fixed-app .app {
-  height: 100dvh;
+  height: calc(100 * var(--dvh));
   min-height: 0;
 }
 .page.app-main {
@@ -638,7 +638,7 @@ html.fixed-app .app {
   min-width: 0;
 }
 .share-inline {
-  width: min(420px, 40vw);
+  width: min(420px, 40 * var(--vw));
 }
 .share-inline .legend,
 .share-inline .share-legend {
@@ -710,7 +710,7 @@ html.fixed-app .app {
   z-index: 60;
   bottom: calc(var(--status-h) + 8px);
   min-width: 300px;
-  max-width: min(420px, calc(100vw - 16px));
+  max-width: min(420px, calc(100 * var(--vw) - 16px));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -751,7 +751,7 @@ html.fixed-app .app {
   top: 0;
   right: 0;
   bottom: var(--status-h);
-  width: min(var(--drawer), 100vw);
+  width: min(var(--drawer), 100 * var(--vw));
   background: color-mix(in srgb, var(--bg) 96%, var(--fg));
   border-left: 1px solid var(--border);
   display: flex;
@@ -775,7 +775,7 @@ html.fixed-app .app {
     top: auto;
     left: 0;
     width: 100%;
-    height: 82dvh;
+    height: calc(82 * var(--dvh));
     bottom: 0;
     border-left: 0;
     border-top: 1px solid var(--border);
@@ -788,9 +788,9 @@ html.fixed-app .app {
   position: fixed;
   z-index: 75;
   left: 50%;
-  top: 12vh;
+  top: calc(12 * var(--vh));
   transform: translateX(-50%);
-  width: min(640px, calc(100vw - 24px));
+  width: min(640px, calc(100 * var(--vw) - 24px));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -816,7 +816,7 @@ html.fixed-app .app {
   color: var(--primary-text);
 }
 .palette .list {
-  max-height: 52vh;
+  max-height: calc(52 * var(--vh));
   overflow: auto;
   padding: 6px;
 }
@@ -861,7 +861,7 @@ html.fixed-app .app {
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
-  width: min(380px, calc(100vw - 32px));
+  width: min(380px, calc(100 * var(--vw) - 32px));
 }
 @media (max-width: 839px) {
   .toasts {

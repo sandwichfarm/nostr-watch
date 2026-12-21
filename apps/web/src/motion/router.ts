@@ -28,6 +28,7 @@ import { EASE, TIME, type Dir } from './tokens'
 import { lateralEnter, lateralExit, lateralParts, lateralSign } from './lateral'
 import { keepRootAttrs } from './carry'
 import { scaled } from './speed'
+import { uiZoom } from '../prefs/scale'
 import type { LoaderNav } from './loader/index'
 
 type Timeline = ReturnType<Gsap['timeline']>
@@ -223,7 +224,8 @@ export function installChoreoRouter(deps: RouterDeps) {
   let ptr: { x: number; y: number; at: number } | null = null
   const onPointer = (ev: Event) => {
     const p = ev as PointerEvent
-    ptr = { x: p.clientX, y: p.clientY, at: now() }
+    const z = uiZoom(doc) // pointer coordinates are visual px; the geometry is layout px
+    ptr = { x: p.clientX / z, y: p.clientY / z, at: now() }
   }
   doc.addEventListener('pointerdown', onPointer, { capture: true, passive: true })
 

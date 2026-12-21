@@ -108,7 +108,7 @@
     color: var(--muted);
   }
   .options {
-    max-height: min(224px, 34dvh);
+    max-height: min(224px, 34 * var(--dvh));
     overflow-y: auto;
     overscroll-behavior: contain;
   }

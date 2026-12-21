@@ -5,6 +5,7 @@
 import type { Gsap } from './gsap'
 import { CLEAR, EASE, ORDER, PRIM, ROLES, TIME, type Dir, type Role, type Vars } from './tokens'
 import { rateOf } from './speed'
+import { cssRect, cssViewport } from '../prefs/scale'
 
 type Timeline = ReturnType<Gsap['timeline']>
 export type Geometry = {
@@ -15,8 +16,9 @@ export type Geometry = {
 }
 
 export const domGeometry: Geometry = {
-  rect: (el) => el.getBoundingClientRect(),
-  viewport: () => ({ w: innerWidth, h: innerHeight }),
+  // layout px (prefs/scale.ts): the rects feed inline px and transforms, which the page zoom scales again
+  rect: (el) => cssRect(el),
+  viewport: () => cssViewport(),
   shown: (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden',
   paints(el) {
     const cs = getComputedStyle(el)

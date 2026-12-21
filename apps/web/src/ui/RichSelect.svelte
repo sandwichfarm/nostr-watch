@@ -20,6 +20,7 @@
   // Backspace on an empty input to drop the last selected value and "50, 59" + Enter to add several.
   // The popup panel uses the Popover API (top layer), so a scrolling or clipped parent never cuts it off.
   import { tick } from 'svelte'
+  import { cssRect, cssViewport } from '../prefs/scale'
 
   let {
     options,
@@ -202,11 +203,13 @@
   // ---- popup ----
   async function show(seed = '') {
     if (open) return
-    const r = trigger!.getBoundingClientRect()
+    // layout px (prefs/scale.ts): `at` becomes the fixed panel's inline top/left/width
+    const r = cssRect(trigger!)
+    const vp = cssViewport()
     const w = Math.max(r.width, 220)
     at = {
       top: Math.round(r.bottom + 4),
-      left: Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8))),
+      left: Math.round(Math.max(8, Math.min(r.left, vp.w - w - 8))),
       width: Math.round(w),
     }
     q = seed
@@ -214,10 +217,10 @@
     await tick()
     panel?.showPopover?.()
     // the panel grows to its content: keep it inside the viewport (and above the trigger when there is no room below)
-    const pr = panel?.getBoundingClientRect()
+    const pr = panel ? cssRect(panel) : null
     if (pr?.width) {
-      const left = Math.max(8, Math.min(at.left, innerWidth - pr.width - 8))
-      const top = pr.bottom > innerHeight - 8 && r.top - pr.height - 4 > 8 ? r.top - pr.height - 4 : at.top
+      const left = Math.max(8, Math.min(at.left, vp.w - pr.width - 8))
+      const top = pr.bottom > vp.h - 8 && r.top - pr.height - 4 > 8 ? r.top - pr.height - 4 : at.top
       at = { ...at, left: Math.round(left), top: Math.round(top) }
     }
     const i = list.findIndex((o) => o.value === value)
@@ -497,8 +500,8 @@
     inset: auto;
     margin: 0;
     z-index: 80;
-    max-width: min(360px, calc(100vw - 16px));
-    max-height: min(60vh, 420px);
+    max-width: min(360px, calc(100 * var(--vw) - 16px));
+    max-height: min(60 * var(--vh), 420px);
     display: flex;
     flex-direction: column;
     padding: 0;

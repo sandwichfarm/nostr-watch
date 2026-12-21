@@ -158,7 +158,17 @@ const vitals: { label: string; value: string; unit?: string }[] = [
       ))
     }
   </div>
-  {git && gitM && <SoftwareGitSummary {git} model={gitM} {name} href={softwareGitPath(softwarePath(s))} />}
+  {
+    git && gitM && (
+      <SoftwareGitSummary
+        {git}
+        model={gitM}
+        {name}
+        href={softwareGitPath(softwarePath(s))}
+        versions={s.versions}
+      />
+    )
+  }
   <div class="grid-2 section">
     <div data-reveal="card">
       <div class="panel-head">
@@ -275,6 +285,9 @@ const vitals: { label: string; value: string; unit?: string }[] = [
   installRelayDt()
   installSoftwareHead()
   deferIslands('[data-slot-mount]', () => import('../../napplets/mount.ts'), 'visible')
+  deferIslands('[data-git-live]', () =>
+    import('../../layouts/software-git/git-live.ts').then((m) => m.installGitLive()),
+  )
 </script>
 
 <style is:global>

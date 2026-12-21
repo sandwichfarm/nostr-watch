@@ -17,6 +17,7 @@ const ROUTES = [
   '/software/',
   '/software/strfry/',
   '/software/strfry/git/',
+  '/software/ditto-relay/git/',
   '/about/',
   '/sources/',
   '/preferences/',

@@ -1,27 +1,22 @@
 ---
 // How current the deployments are: one bar, from newer than the latest release to no version reported.
-import { LAGS, type GitModel } from '../../domain/software-git.ts'
+import { lagParts, type GitModel } from '../../domain/software-git.ts'
 import { fmtN } from '../../domain/monitor-view.ts'
 interface Props {
   model: GitModel
 }
 const { model } = Astro.props
-const sum = model.total || 1
-const parts = LAGS.filter((l) => model.lag[l.key] > 0).map((l) => ({
-  ...l,
-  n: model.lag[l.key],
-  pct: (model.lag[l.key] / sum) * 100,
-}))
+const parts = lagParts(model)
 ---
 
-<div class="share git-lag" role="img" aria-label="how current the deployments are">
+<div class="share git-lag" data-git="lag" role="img" aria-label="how current the deployments are">
   {
     parts.map((p) => (
       <span class={`lag-${p.key}`} style={`width: ${p.pct}%`} title={`${p.label} · ${fmtN(p.n)}`} />
     ))
   }
 </div>
-<div class="share-legend">
+<div class="share-legend" data-git="lag-legend">
   {
     parts.map((p) => (
       <span>

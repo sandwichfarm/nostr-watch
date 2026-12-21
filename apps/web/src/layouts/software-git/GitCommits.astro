@@ -17,7 +17,7 @@ const rows = git.commits.slice(0, n).map((c) => ({
 }))
 ---
 
-<ul class="git-commits">
+<ul class="git-commits" data-git="commits">
   {
     rows.map((c) => (
       <li>

@@ -1318,6 +1318,315 @@
     62
    ],
    "resolved": {}
+  },
+  "ditto-relay": {
+   "repo": "https://gitworkshop.dev/soapbox.pub/ditto-relay",
+   "fetchedAt": 1795406587,
+   "head": {
+    "sha": "0393f28f5b711f634d0451a3b97c64b7cb200bab",
+    "at": 1795402987,
+    "author": "Alex Gleason",
+    "subject": "Preview links to the landing page with the silk and the relay's name"
+   },
+   "commitCount": 165,
+   "tags": [
+    {
+     "name": "v2.5.1",
+     "sha": "4f330c0850a9c9d3084ebc2c3baeabec7dd24639",
+     "at": 1792807508
+    },
+    {
+     "name": "v2.5.0",
+     "sha": "59f108923dc9f4df64fb114d337b55b8b28ad97c",
+     "at": 1792334746
+    },
+    {
+     "name": "v2.4.0",
+     "sha": "134deaf700dccaa2837ad9f637f3a721a44f60f8",
+     "at": 1792302585
+    },
+    {
+     "name": "v2.3.0",
+     "sha": "db7978a9e4b6dbb0b381bd09101553efc7fa1206",
+     "at": 1792008647
+    },
+    {
+     "name": "v2.2.0",
+     "sha": "bdce26b48f79fdb16f7bf62646d9f04df1d41600",
+     "at": 1792001973
+    },
+    {
+     "name": "v2.1.2",
+     "sha": "1d9a176a51820b9260709d2195d19f8ec182645e",
+     "at": 1791927255
+    },
+    {
+     "name": "v2.1.1",
+     "sha": "5f38b64554af64e09c214aa3304c1c72253bdc9b",
+     "at": 1791906834
+    },
+    {
+     "name": "v2.1.0",
+     "sha": "09bf4cb0439c2092647883902abc7051678c735d",
+     "at": 1791832596
+    },
+    {
+     "name": "v2.0.0",
+     "sha": "0e9aed523f059a9b7c28e4915033d91dba87f794",
+     "at": 1791574310
+    }
+   ],
+   "commits": [
+    {
+     "sha": "0393f28f5b711f634d0451a3b97c64b7cb200bab",
+     "at": 1795402987,
+     "author": "Alex Gleason",
+     "subject": "Preview links to the landing page with the silk and the relay's name"
+    },
+    {
+     "sha": "0a5e4572c5ac8642e8c5d2b9a2ff51841bbf1188",
+     "at": 1795402256,
+     "author": "Alex Gleason",
+     "subject": "Draw the landing page over din-website's silk, and show the operator by their profile"
+    },
+    {
+     "sha": "34f5184b92490177772de84838a3a46c653b139d",
+     "at": 1795401029,
+     "author": "Alex Gleason",
+     "subject": "Show live numbers on the landing page, from a new /stats, and set a theme color"
+    },
+    {
+     "sha": "5371ac6f1d14b34d83def48271f35caf5c8da5c6",
+     "at": 1795393960,
+     "author": "Alex Gleason",
+     "subject": "Export every version kept of each address with --history, replaced ones too"
+    },
+    {
+     "sha": "5197b19502d825bf1246242a504fc35579cc003a",
+     "at": 1795393896,
+     "author": "Alex Gleason",
+     "subject": "Say in the changelog what repack does faster"
+    },
+    {
+     "sha": "7dd238471358814d5dfab0ffd93960f07d834b96",
+     "at": 1795393896,
+     "author": "Alex Gleason",
+     "subject": "Split what's left of a range being read ahead between the threads, past 1 MiB of it"
+    },
+    {
+     "sha": "8e4a386ab8e0c506b5b037727d8b49ceccf9ae2b",
+     "at": 1795393896,
+     "author": "Alex Gleason",
+     "subject": "Read every key with values on pages of their own ahead in pieces, nearest first, 16 ranges a thread ahead"
+    },
+    {
+     "sha": "482bf6f3d7d140617e5606e88a76637282d540bf",
+     "at": 1795393895,
+     "author": "Alex Gleason",
+     "subject": "Split tables into 65,536 ranges for reading ahead again, and free a repack's leftovers once the store's open"
+    },
+    {
+     "sha": "631f3726301c0d9d5d42bdf940eb01091c5b518c",
+     "at": 1795393895,
+     "author": "Alex Gleason",
+     "subject": "Read a big key ahead in pieces by how many values it has, up to 16,384"
+    },
+    {
+     "sha": "735e1e1570dc702505e1a312fb929628fa747c6c",
+     "at": 1795393895,
+     "author": "Alex Gleason",
+     "subject": "Free each file a repack left once, not twice at once, when the relay starts"
+    },
+    {
+     "sha": "6882203bba273a960ca22fe31c6f7c607bca4389",
+     "at": 1795393895,
+     "author": "Alex Gleason",
+     "subject": "Make repack stop for the relay's writer, split tables less finely, and read on 32 threads"
+    },
+    {
+     "sha": "81c3758e9d5d2b7adb659ba1f1b672621ff8b957",
+     "at": 1795393895,
+     "author": "Alex Gleason",
+     "subject": "Watch the reads that keep LMDB from reusing pages, and free dead readers' slots"
+    },
+    {
+     "sha": "a505d3b32d88035609ddd72b35471982f9d5af19",
+     "at": 1795391159,
+     "author": "Alex Gleason",
+     "subject": "Merge #42b2aade: Store events faster on less CPU, answer queries for le…"
+    },
+    {
+     "sha": "d964e026575612b1ead3d493e307b495824550d8",
+     "at": 1795386136,
+     "author": "Chad Curtis",
+     "subject": "Store events faster on less CPU, answer queries for less, and salvage damaged databases"
+    },
+    {
+     "sha": "a26f4681a1e4ebc726a3ff62098912a9c9bedb83",
+     "at": 1795112985,
+     "author": "Alex Gleason",
+     "subject": "Look for a resent event before waiting for a place to verify it"
+    },
+    {
+     "sha": "914cad579540d4ed778fc088bd9985506d0958c9",
+     "at": 1795112985,
+     "author": "Alex Gleason",
+     "subject": "Answer small REQs, COUNTs and NEG-OPENs where they're asked"
+    },
+    {
+     "sha": "07ef968beb58181bf027f7e7a864fa2a5eadd7e3",
+     "at": 1795112751,
+     "author": "Alex Gleason",
+     "subject": "Open live subscriptions under the shard's lock, not through its queue"
+    },
+    {
+     "sha": "0d057f26276ae5563e14d14b2502a06a546abbb1",
+     "at": 1795109641,
+     "author": "Alex Gleason",
+     "subject": "Share identical COUNTs between connections, and keep slow ones 5 minutes"
+    },
+    {
+     "sha": "85cfd3d2826b1769d4437455afc71e4f10cc63b1",
+     "at": 1792863954,
+     "author": "Alex Gleason",
+     "subject": "Split a write's time into prefetch, queue wait and batch, and log slow ones"
+    },
+    {
+     "sha": "4f330c0850a9c9d3084ebc2c3baeabec7dd24639",
+     "at": 1792807508,
+     "author": "Alex Gleason",
+     "subject": "Release 2.5.1"
+    },
+    {
+     "sha": "61a98fbee5a330b30a75b0f7abe21695f6e4d227",
+     "at": 1792807020,
+     "author": "Alex Gleason",
+     "subject": "Add ditto-relay free-old, to free compact's old files without stalling writes"
+    },
+    {
+     "sha": "415594bbc2eb10329ea761923b29f97b4a7a8c1a",
+     "at": 1792806872,
+     "author": "Alex Gleason",
+     "subject": "Time the writer's every phase, and warn while it's stuck in one"
+    },
+    {
+     "sha": "9256669280dd60ce2c0722e8d6496b2ae4790892",
+     "at": 1792806866,
+     "author": "Alex Gleason",
+     "subject": "Don't queue a NIP-09 deletion of nothing stored"
+    },
+    {
+     "sha": "b7a9711913bc474989b93e1cb0396c60ed450656",
+     "at": 1792805345,
+     "author": "Alex Gleason",
+     "subject": "Free a repack's old file a little at a time, and keep it from stalling writes"
+    },
+    {
+     "sha": "89b2f98807336bb2efd6e83b1405087ebfc88d0b",
+     "at": 1792804453,
+     "author": "Alex Gleason",
+     "subject": "Add ditto-relay repack, to compact the database while the relay runs"
+    },
+    {
+     "sha": "646b2b8081e1c687d0e28b62660579c125fbf601",
+     "at": 1792798989,
+     "author": "Alex Gleason",
+     "subject": "Add compact --bodies, to compact the event records too"
+    },
+    {
+     "sha": "aad18e1fa3fa27a210cf1aa93bff3674597cf67d",
+     "at": 1792798982,
+     "author": "Alex Gleason",
+     "subject": "Take overflow pages from the end of the map, not a freelist search"
+    },
+    {
+     "sha": "8f6d5bd32764c9a2f17a68f5d7180ba10b0a742c",
+     "at": 1792798976,
+     "author": "Alex Gleason",
+     "subject": "Vendor lmdb-master-sys 0.2.6, as published"
+    },
+    {
+     "sha": "da4ec6c68ac61f582826d9617414ec380e52c6a2",
+     "at": 1792470370,
+     "author": "Alex Gleason",
+     "subject": "Remove NIP-09 deletions together, taking turns with the rest"
+    },
+    {
+     "sha": "59f108923dc9f4df64fb114d337b55b8b28ad97c",
+     "at": 1792334746,
+     "author": "Alex Gleason",
+     "subject": "Release 2.5.0"
+    }
+   ],
+   "weeks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    27,
+    54,
+    55,
+    11,
+    0,
+    0,
+    0,
+    18
+   ],
+   "resolved": {},
+   "ngit": {
+    "pubkey": "989c0b76cb563971fdc9bef31ec06c3560f3249d6ee9e5d83c57625596e05f6f",
+    "identifier": "ditto-relay",
+    "relays": [
+     "wss://git-relay.example"
+    ],
+    "state": {
+     "id": "5555555555555555555555555555555555555555555555555555555555555555",
+     "created_at": 1795403047
+    },
+    "known": [
+     "nightly"
+    ]
+   }
   }
  }
 }

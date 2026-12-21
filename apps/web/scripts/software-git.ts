@@ -10,6 +10,7 @@
  * Repository URLs come from relays, so they are untrusted: https only, no credentials or ports, a public address,
  * no redirects, no prompts, a time limit and a size cap per repository. Never fails the build: a repository that
  * can't be read keeps what an earlier build read, else the family shows no git section.
+ * NW_SYNTHETIC_DNS=on: the resolver answers with placeholder addresses (src/snapshot/media.ts › publicTarget).
  * Off under NW_PROFILE=test and with NW_SOFTWARE_GIT=off. Options: --snapshot <file> --out <file>.
  */
 import { execFile } from 'node:child_process'
@@ -27,7 +28,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { privateAddress } from '../src/snapshot/media.ts'
+import { publicTarget } from '../src/snapshot/media.ts'
 import {
   GIT_LIMITS,
   SOFTWARE_GIT_FILE,
@@ -127,7 +128,11 @@ function dirBytes(dir: string): number {
 async function publicHost(host: string): Promise<boolean> {
   try {
     const addrs = await lookup(host, { all: true })
-    return addrs.length > 0 && addrs.every((a) => !privateAddress(a.address))
+    return publicTarget(
+      host,
+      addrs.map((a) => a.address),
+      process.env.NW_SYNTHETIC_DNS === 'on',
+    )
   } catch {
     return false
   }

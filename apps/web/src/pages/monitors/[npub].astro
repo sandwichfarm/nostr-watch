@@ -24,14 +24,7 @@ import {
   shortKey,
 } from '../../domain/monitor-view.ts'
 import { histogram } from '../../table/relay-views.ts'
-import {
-  DEFAULT_FACTS,
-  FACTS,
-  FACT_GROUPS,
-  agreementLabel,
-  combine,
-  type Tallies,
-} from '../../domain/agreement.ts'
+import { DEFAULT_SETTINGS, agreementLabel, combine, type Peer, type Tallies } from '../../domain/agreement.ts'
 import { placeOf } from '../../napplets/policy.ts'
 import type { SnapshotMonitor } from '../../snapshot/schema.ts'
 import '../../layouts/hero.css'
@@ -48,10 +41,13 @@ const stats = monitorStats(snap.relays, m.pubkey, m.reports)
 const relaysSeen = relaysSeenBy(m)
 // per-fact agreement from the build; a snapshot without it still has the open RTT against the network's
 const tallies: Tallies =
-  (m.agreement as Tallies | undefined) ?? (stats.openTally ? { open: stats.openTally } : {})
-const agreement = combine(tallies, DEFAULT_FACTS)
+  (m.agreement as Tallies | undefined) ?? (stats.openBins ? { open: stats.openBins } : {})
+const agreement = combine(tallies, DEFAULT_SETTINGS)
 const compared = Object.keys(tallies).length > 0
-const pct = (t: readonly [number, number]) => Math.round((t[0] / t[1]) * 100)
+// the other monitors' tallies, for the agreement panel's strips
+const peers: Peer[] = snap.monitors
+  .filter((p) => p.pubkey !== m.pubkey && p.agreement)
+  .map((p) => ({ name: text(p.name ?? shortKey(npub(p.pubkey)), 40), tallies: p.agreement as Tallies }))
 const defaults = new Set(config.monitors.defaults)
 const nw = snap.monitors.filter((x) => defaults.has(x.pubkey))
 const pool = (nw.length ? nw : snap.monitors).length
@@ -65,6 +61,36 @@ const noun = 'relays this monitor reached'
 const places = [...located.map((r) => placeOf(r.geo, r.url, r.state)), placeOf(m.geo, m.pubkey, 'monitor')]
   .filter(Boolean)
   .join(' ')
+const AGREE_CONTROLS = [
+  {
+    key: 'monitors.agreementWeigh',
+    label: 'score',
+    options: [
+      ['fact', 'each fact equal'],
+      ['relay', 'each relay equal'],
+      ['weakest', 'weakest fact'],
+    ],
+  },
+  {
+    key: 'monitors.agreementConsensus',
+    label: 'must match',
+    options: [
+      ['majority', 'most monitors'],
+      ['all', 'every monitor'],
+    ],
+  },
+  {
+    key: 'monitors.agreementRtt',
+    label: 'rtt within',
+    options: [
+      ['10', '±10%'],
+      ['25', '±25%'],
+      ['50', '±50%'],
+      ['75', '±75%'],
+      ['100', '±100%'],
+    ],
+  },
+] as const
 const vitals: { label: string; value: string; unit?: string; at?: number; agree?: boolean }[] = [
   {
     label: 'last report',
@@ -118,7 +144,21 @@ const vitals: { label: string; value: string; unit?: string; at?: number; agree?
     {
       vitals.map((v) => (
         <div class="tile">
-          <div class="px-label tile-label">{v.label}</div>
+          <div class="px-label tile-label">
+            {v.label}
+            {v.agree && compared && (
+              <button
+                type="button"
+                class="agree-more"
+                aria-expanded="false"
+                aria-controls="agreement"
+                data-agree-toggle
+              >
+                <Icon name="gear" />
+                details
+              </button>
+            )}
+          </div>
           <div>
             <span class="px-kpi" data-agreement-score={v.agree ? '' : undefined}>
               {v.at ? (
@@ -135,6 +175,40 @@ const vitals: { label: string; value: string; unit?: string; at?: number; agree?
       ))
     }
   </div>
+  {
+    compared && (
+      <section
+        class="section agree-panel"
+        id="agreement"
+        aria-label="agreement"
+        data-agreement
+        data-tallies={JSON.stringify(tallies)}
+        data-peers={JSON.stringify(peers)}
+      >
+        <div class="panel">
+          <div class="agree-head">
+            <h2 class="px-label">agreement · how often its reports match the other monitors’</h2>
+            <p class="muted agree-lead" data-agree-lead />
+          </div>
+          <div class="agree-ctl">
+            {AGREE_CONTROLS.map((c) => (
+              <div class="agree-set">
+                <span class="muted">{c.label}</span>
+                <div class="seg-ctl" role="group" aria-label={c.label}>
+                  {c.options.map(([v, l]) => (
+                    <button type="button" aria-pressed="false" data-agree-set={c.key} data-value={v}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div class="agree-body" data-agree-body />
+        </div>
+      </section>
+    )
+  }
   <section class="section">
     <div class="section-head">
       <h2 class="px-label">schedule · last 24 expected reports</h2>
@@ -149,62 +223,6 @@ const vitals: { label: string; value: string; unit?: string; at?: number; agree?
       <div class="sched" data-cells>
         {cells.map((c) => <i class={c || undefined} title={SCHED_TITLE[c]} />)}
       </div>
-    </div>
-  </section>
-  <section class="section" data-agreement data-tallies={JSON.stringify(tallies)}>
-    <div class="section-head">
-      <h2 class="px-label">agreement · how often its reports match the other monitors’</h2>
-      <span class="end muted" hidden={!compared}
-        >score <b class="agree-score" data-agreement-score>{agreementLabel(agreement)}</b> · the mean of the facts
-        switched on</span
-      >
-    </div>
-    {
-      !compared && (
-        <p class="panel faint agree-empty">
-          {stats.seen.length || relaysSeen
-            ? 'none of the relays it reports was also reported by another monitor, so there is nothing to compare yet'
-            : 'no reports of it were found, so there is nothing to compare yet'}
-        </p>
-      )
-    }
-    <div class="panel agree-grid" hidden={!compared}>
-      {
-        FACT_GROUPS.map((g) => (
-          <div class="agree-col">
-            <h3 class="px-label faint">{g.label}</h3>
-            {FACTS.filter((f) => f.group === g.id).map((f) => {
-              const t = tallies[f.key]
-              const on = (DEFAULT_FACTS as string[]).includes(f.key)
-              return (
-                <div class:list={['agree-row', { off: !on, none: !t }]} data-fact={f.key} title={f.hint}>
-                  <button
-                    type="button"
-                    class="toggle"
-                    role="switch"
-                    aria-checked={on ? 'true' : 'false'}
-                    aria-label={`count ${f.label}`}
-                    data-fact-toggle={f.key}
-                  />
-                  <span class="agree-name">{f.label}</span>
-                  {t ? (
-                    <>
-                      <span class="agree-bar" aria-hidden="true">
-                        <i style={`width:${pct(t)}%`} />
-                      </span>
-                      <span class="agree-val num" title={`${fmtN(t[0])} of ${fmtN(t[1])} relays match`}>
-                        {fmtN(t[0])}/{fmtN(t[1])}
-                      </span>
-                    </>
-                  ) : (
-                    <span class="agree-val faint">not compared</span>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        ))
-      }
     </div>
   </section>
   <div class="grid-2 section">
@@ -327,54 +345,148 @@ const vitals: { label: string; value: string; unit?: string; at?: number; agree?
   .grid-2 > * {
     min-width: 0;
   }
-  .agree-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 6px 28px;
+  .tile-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
-  .agree-empty {
+  .agree-more {
+    all: unset;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+  }
+  .agree-more:hover,
+  .agree-more[aria-expanded='true'] {
+    color: var(--primary-text);
+    border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+  .agree-more:focus-visible {
+    outline: 2px solid var(--live);
+    outline-offset: 2px;
+  }
+  .agree-more svg {
+    width: 12px;
+    height: 12px;
+  }
+  :root:not([data-agree-open]) .agree-panel {
+    display: none;
+  }
+  .agree-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    margin-bottom: 10px;
+  }
+  .agree-head h2 {
+    margin: 0;
+  }
+  .agree-lead {
     margin: 0;
     font-size: 12.5px;
   }
-  .agree-col h3 {
-    margin: 0 0 6px;
+  .agree-ctl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-bottom: 14px;
+    font-size: 12px;
   }
-  .agree-row {
-    display: grid;
-    grid-template-columns: auto 9ch 1fr auto;
+  .agree-set {
+    display: flex;
     align-items: center;
-    gap: 10px;
-    min-height: 26px;
+    gap: 8px;
+  }
+  .agree-rows {
+    display: grid;
+    grid-template-columns: max-content minmax(120px, 1fr) max-content;
+    align-items: center;
+    gap: 4px 14px;
     font-size: 12.5px;
   }
-  .agree-row.off .agree-name,
-  .agree-row.off .agree-val,
-  .agree-row.none .agree-name {
-    color: var(--faint);
+  .agree-axis,
+  .agree-row {
+    display: contents;
   }
-  .agree-row.none .agree-val {
-    grid-column: 3 / 5;
+  .agree-axis > span {
+    font-size: 11px;
   }
-  .agree-bar {
-    height: 6px;
-    background: var(--mark-off);
-    border-radius: 1px;
-    overflow: hidden;
+  .agree-ticks {
+    display: flex;
+    justify-content: space-between;
   }
-  .agree-bar i {
-    display: block;
-    height: 100%;
-    background: var(--primary);
+  .agree-ticks i {
+    font-style: normal;
   }
-  .agree-row.off .agree-bar i {
-    background: var(--faint);
+  .agree-fact {
+    all: unset;
+    cursor: pointer;
+    color: var(--fg);
+  }
+  .agree-fact[aria-pressed='false'] {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  .agree-fact:focus-visible {
+    outline: 2px solid var(--live);
+    outline-offset: 2px;
+  }
+  .agree-strip {
+    width: 100%;
+    height: 18px;
+    overflow: visible;
+  }
+  .agree-strip line {
+    stroke: var(--mark-off);
+    stroke-width: 2;
+  }
+  .agree-strip circle.peer {
+    r: 4px;
+    fill: var(--muted);
+    fill-opacity: 0.45;
+  }
+  .agree-strip circle.own {
+    r: 6px;
+    fill: var(--primary);
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .agree-row.off .agree-strip circle.own {
+    fill: var(--muted);
   }
   .agree-val {
     text-align: right;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  .agree-score {
-    color: var(--fg);
+  .agree-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 12px;
+    font-size: 12px;
+  }
+  .agree-chips > .muted {
+    margin-right: 6px;
+  }
+  .agree-chips .agree-fact {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    padding: 1px 7px;
+  }
+  .agree-chips .agree-fact[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
   }
   .sched i.unk {
     background: var(--mark-off);

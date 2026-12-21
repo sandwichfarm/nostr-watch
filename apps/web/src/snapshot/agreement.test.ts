@@ -96,7 +96,9 @@ describe('aggregate › monitor agreement', () => {
       },
     )
     const by = Object.fromEntries(s.monitors.map((m) => [m.pubkey, m.agreement]))
-    expect(by[a]).toEqual({ open: [0, 1], owner: [1, 1], nips: [1, 1] })
-    expect(by[c]).toEqual({ open: [0, 1], owner: [0, 1], nips: [1, 1] })
+    // a: 100 ms against the others' median 505 (−80%); its owner ties with one of the two others
+    expect(by[a]).toEqual({ open: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], owner: [1, 1, 0], nips: [1, 1, 1] })
+    // c: 900 ms against 105 (+757%); its owner matches neither
+    expect(by[c]).toEqual({ open: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], owner: [0, 1, 0], nips: [1, 1, 1] })
   })
 })

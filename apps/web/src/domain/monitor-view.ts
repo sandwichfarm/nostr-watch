@@ -2,7 +2,7 @@
 // js/pages/monitor.js). Pure: no DOM, no snapshot loading, so the pages and the island share it.
 import { num, type NumMode } from './format.ts'
 import { MULTIPLIER, windowOf } from './freshness.ts'
-import { rttAgrees, type Tally } from './agreement.ts'
+import { RTT_BINS, binOf, rttDeviation, type Tally } from './agreement.ts'
 
 export type MonitorStateKey = 'on' | 'behind' | 'overdue' | 'silent'
 export interface MonitorState {
@@ -86,11 +86,11 @@ export interface MonitorStats<R> {
   opens: number[]
   median: number | null
   /**
-   * [agreed, compared]: its relays where it and the network both have an open RTT, and how many of those are within
-   * RTT_TOLERANCE of the network's (domain/agreement.ts). The open-RTT fallback for a snapshot without the build's
-   * per-fact tallies; null when nothing could be compared. A missing RTT is never counted as agreement.
+   * Its open RTTs' deviation from the network's, as the build's RTT tally (domain/agreement.ts › RTT_EDGES): the
+   * fallback for a snapshot without the build's per-fact tallies. Only relays where both have an open RTT count;
+   * null when there are none.
    */
-  openTally: Tally | null
+  openBins: Tally | null
 }
 
 /**
@@ -110,16 +110,16 @@ export function monitorStats<R extends MonitorRelay>(
     .filter((v): v is number => typeof v === 'number' && v > 0)
     .sort((a, b) => a - b)
   const median = opens.length ? opens[Math.floor(opens.length / 2)]! : null
-  let agreed = 0
+  const bins = new Array<number>(RTT_BINS).fill(0)
   let compared = 0
   for (const r of seen) {
     const p = own(r)?.open
     const net = r.rtt.open
     if (!p || !net) continue
     compared++
-    if (rttAgrees(p, [net])) agreed++
+    bins[binOf(rttDeviation(p, [net]))]!++
   }
-  return { seen, opens, median, openTally: compared ? [agreed, compared] : null }
+  return { seen, opens, median, openBins: compared ? bins : null }
 }
 
 /**

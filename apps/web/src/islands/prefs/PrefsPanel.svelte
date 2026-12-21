@@ -270,7 +270,7 @@
               <div class="facts" role="group" aria-labelledby={lbl}>
                 {#each FACT_GROUPS as fg (fg.id)}
                   <div class="fact-line">
-                    <span class="faint fact-group">{fg.label}</span>
+                    <span class="muted fact-group">{fg.label}</span>
                     <div class="seg-ctl">
                       {#each FACTS.filter((f) => f.group === fg.id) as f (f.key)}
                         <button

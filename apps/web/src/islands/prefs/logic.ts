@@ -32,9 +32,16 @@ export const NAPPLET_ROW = 'home.napplet'
 /**
  * Registry keys with no row of their own (the mockup has none for them): `sources.enabled` is the switch on each
  * source row; `monitors.minActive` is the monitors page's floor for automatic selection;
- * `motion.speedMs` is the speed row's custom value; `local.lists` is chosen inside the local probes row.
+ * `motion.speedMs` is the speed row's custom value; `local.lists` is chosen inside the local probes row;
+ * `monitors.agreementOpen` is the monitor page's agreement panel, opened and closed there.
  */
-export const NO_ROW = ['sources.enabled', 'monitors.minActive', 'motion.speedMs', 'local.lists'] as const
+export const NO_ROW = [
+  'sources.enabled',
+  'monitors.minActive',
+  'motion.speedMs',
+  'local.lists',
+  'monitors.agreementOpen',
+] as const
 
 export const PANEL: readonly PanelGroup[] = [
   {
@@ -302,6 +309,40 @@ export const PANEL: readonly PanelGroup[] = [
         desc: 'which facts a monitor’s agreement score counts: each is how often its reports match the other monitors’ for the same relays. ip address and country are off by default: relays behind a cdn answer from a different place for each monitor.',
         kind: 'facts',
         wide: true,
+      },
+      {
+        key: 'monitors.agreementWeigh',
+        label: 'agreement score',
+        desc: 'each fact equal: the mean of the facts’ shares. each relay equal: all matches over all comparisons, so facts compared on more relays weigh more. weakest fact: the lowest share.',
+        kind: 'seg',
+        options: [
+          ['fact', 'each fact equal'],
+          ['relay', 'each relay equal'],
+          ['weakest', 'weakest fact'],
+        ],
+      },
+      {
+        key: 'monitors.agreementConsensus',
+        label: 'agreement consensus',
+        desc: 'what a monitor’s value must match: the other monitors’ most common value, or every other monitor’s.',
+        kind: 'seg',
+        options: [
+          ['majority', 'most monitors'],
+          ['all', 'every monitor'],
+        ],
+      },
+      {
+        key: 'monitors.agreementRtt',
+        label: 'agreement rtt',
+        desc: 'how near the other monitors’ median an open, read or write rtt must be to agree.',
+        kind: 'seg',
+        options: [
+          ['10', '±10%'],
+          ['25', '±25%'],
+          ['50', '±50%'],
+          ['75', '±75%'],
+          ['100', '±100%'],
+        ],
       },
       {
         key: 'nip66.freshness',

@@ -101,7 +101,7 @@ describe('monitorStats', () => {
     expect(s.seen.map((r) => r.url)).toEqual(['wss://a/', 'wss://b/', 'wss://c/', 'wss://d/'])
     expect(s.opens).toEqual([90, 120, 300])
     expect(s.median).toBe(120)
-    expect(s.openTally).toEqual([1, 2])
+    expect(s.openBins).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) // +20% and +200%
   })
   it('reads a monitor outside the build’s set from its own reports, not from the relays’ observations', () => {
     const relays = [
@@ -116,7 +116,7 @@ describe('monitorStats', () => {
     ])
     expect(s.seen.map((r) => r.url)).toEqual(['wss://a/', 'wss://b/'])
     expect(s.opens).toEqual([120, 300])
-    expect(s.openTally).toEqual([1, 2])
+    expect(s.openBins).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) // +20% and +200%
   })
   it('counts relays from the build’s tally when there is one; unknown is null, never 0', () => {
     expect(relaysSeenBy({ relaysSeen: 0, relaysReported: 1324 })).toBe(1324)
@@ -126,7 +126,7 @@ describe('monitorStats', () => {
     expect(relaysSeenBy({ relaysSeen: 0 })).toBeNull()
   })
   it('has no median or agreement without relays', () => {
-    expect(monitorStats([], pk)).toEqual({ seen: [], opens: [], median: null, openTally: null })
+    expect(monitorStats([], pk)).toEqual({ seen: [], opens: [], median: null, openBins: null })
   })
 })
 

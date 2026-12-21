@@ -180,8 +180,8 @@ export const REGISTRY = [
     group: 'motion',
     label: 'Page transitions',
     type: 'enum',
-    options: ['cascade', 'radiate', 'scan', 'deal', 'blocks', 'none'],
-    default: 'cascade',
+    options: ['blocks', 'cascade', 'radiate', 'scan', 'deal', 'none'],
+    default: 'blocks',
     url: { param: 'vt', persist: false },
   },
   // the duration multiplier of every transition and reveal timeline (motion/speed.ts); not the update flash
@@ -191,7 +191,7 @@ export const REGISTRY = [
     label: 'Animation speed',
     type: 'enum',
     options: SPEED_KEYS,
-    default: 'normal',
+    default: 'fastest',
     url: { param: 'speed', persist: false },
   },
   {
@@ -214,7 +214,7 @@ export const REGISTRY = [
     label: 'Loading graphic style',
     type: 'enum',
     options: LOADER_STYLES,
-    default: 'hairlines',
+    default: 'fluid',
   },
   {
     key: 'motion.loaderIntensity',

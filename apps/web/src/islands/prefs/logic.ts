@@ -184,11 +184,11 @@ export const PANEL: readonly PanelGroup[] = [
         kind: 'seg',
         wide: true,
         options: [
+          ['blocks', 'blocks'],
           ['cascade', 'cascade'],
           ['radiate', 'radiate'],
           ['scan', 'scan'],
           ['deal', 'deal'],
-          ['blocks', 'blocks'],
           ['none', 'none'],
         ],
       },
@@ -216,11 +216,11 @@ export const PANEL: readonly PanelGroup[] = [
       {
         key: 'motion.loaderStyle',
         label: 'loading style',
-        desc: 'hairlines: fibre routed through relay nodes. fluid: a slow flow on the pixel grid. minimal: the mark alone.',
+        desc: 'fluid: a slow flow on the pixel grid. hairlines: fibre routed through relay nodes. minimal: the mark alone.',
         kind: 'seg',
         options: [
-          ['hairlines', 'hairlines'],
           ['fluid', 'fluid'],
+          ['hairlines', 'hairlines'],
           ['minimal', 'minimal'],
         ],
       },

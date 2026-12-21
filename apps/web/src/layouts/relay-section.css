@@ -363,7 +363,9 @@
   overflow: visible;
   contain: none;
 }
-.relay-body .chart.blank {
+/* the rtt chart is the same height empty or drawn (it stretches: preserveAspectRatio none), so history arriving after
+   the reveal does not move the panels below it; height: auto would follow the 600x72 viewBox and the panel's width */
+.relay-body .chart {
   height: 72px;
 }
 .relay-body .tile-time {

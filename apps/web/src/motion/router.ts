@@ -27,6 +27,7 @@ import type { Gsap } from './gsap'
 import { EASE, TIME, type Dir } from './tokens'
 import { lateralEnter, lateralExit, lateralParts, lateralSign } from './lateral'
 import { keepRootAttrs } from './carry'
+import { keepPrefLinks } from './pref-links'
 import { scaled } from './speed'
 import { uiZoom } from '../prefs/scale'
 import type { LoaderNav } from './loader/index'
@@ -233,6 +234,7 @@ export function installChoreoRouter(deps: RouterDeps) {
   let started = false // the enter in flight has begun playing
   let seq = 0 // navigations; a stale delayed start is ignored
   let held: { release: () => void } | null = null
+  let lapsed = false // the hold's cap showed the page before its page-load (no enter for it)
   let pending: LoaderNav | null = null // the loading graphic of the navigation in flight
   const remove = (g: Ghost) => {
     g.el.remove()
@@ -268,7 +270,8 @@ export function installChoreoRouter(deps: RouterDeps) {
       },
     }
     held = h
-    later(h.release, capMs()) // whatever happens, never leave the page hidden
+    lapsed = false
+    later(() => lapse(h), capMs()) // whatever happens, never leave the page hidden
   }
 
   const onPrep = (ev: Event) => {
@@ -355,6 +358,8 @@ export function installChoreoRouter(deps: RouterDeps) {
   const onSwap = (ev: Event) => {
     const e = ev as NavEvent
     if (!e.swap) return
+    // before pinLinks reads the incoming head: the pref sheets are the visitor's, not the leaving page's
+    keepPrefLinks(doc.head, e.newDocument)
     const restore = keepRootAttrs(doc.documentElement)
     const g = ghost
     const orig = e.swap
@@ -397,6 +402,20 @@ export function installChoreoRouter(deps: RouterDeps) {
     }
   }
 
+  /**
+   * The hold's cap. When the next page's scripts are slow (a cold cache after a deploy), astro:page-load, and with it
+   * the island wait, can come after the cap. The page and the loader must still be revealed and ended together:
+   * a page shown under a loader that is still up, then hidden again and entered once the wait ends, reads as a
+   * second load. A wait already under way is released now (enter built and loader ended in the same task); before
+   * page-load, the page is shown as it is, the loader ends, and that page-load plays no enter over it.
+   */
+  const lapse = (h: { release: () => void }) => {
+    if (held !== h) return // already released
+    if (awaiting) return awaiting()
+    h.release()
+    lapsed = true
+    pending?.ready()
+  }
   const unhold = () => {
     held?.release()
     doc.documentElement.classList.remove('nw-pre-enter', 'nw-held')
@@ -426,6 +445,13 @@ export function installChoreoRouter(deps: RouterDeps) {
     }
     if (token !== seq) return
     lastG = G
+    if (lapsed) {
+      // the hold's cap already showed this page: an enter now would hide it and play it again
+      lapsed = false
+      nav?.ready()
+      focusTitle()
+      return
+    }
     if (m === 'reduced') {
       nav?.ready()
       unhold()

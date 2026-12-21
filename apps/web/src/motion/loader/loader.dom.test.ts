@@ -399,6 +399,69 @@ describe('router and the loading graphic', () => {
       r.uninstall()
     }
   })
+  // A cold cache (new script chunks after a deploy) makes astro:page-load late: the hold's cap comes before the
+  // island wait ends, or before page-load itself. The page must never show under a loader that is still up, then
+  // hide and enter again (a second load).
+  const coldNav = async () => {
+    const timers: { fn: () => void; ms: number }[] = []
+    const ready = vi.fn()
+    const timeline = vi.fn(G.timeline)
+    const r = installChoreoRouter({
+      mode: () => 'full',
+      loadG: async () => ({ ...G, timeline }) as Gsap,
+      later: (fn, ms) => timers.push({ fn, ms }),
+      loader: { begin: () => ({ ready, reattach: vi.fn(), drop: vi.fn() }) },
+      awaitIslands: '[data-static-relays], [data-static-table="monitors"]',
+    })
+    document.body.innerHTML = '<main><h1>relays</h1></main>'
+    const prep = nav('astro:before-preparation', { loader: async () => {} })
+    document.dispatchEvent(prep)
+    await (prep as unknown as { loader: () => Promise<void> }).loader()
+    const swap = nav('astro:before-swap', {
+      swap: () =>
+        (document.body.innerHTML = '<main><div><h1 data-static-table="monitors">build</h1></div></main>'),
+    })
+    document.dispatchEvent(swap)
+    const before = timers.length
+    ;(swap as unknown as { swap: () => void }).swap()
+    const cap = timers.slice(before).find((t) => t.ms === 2500)!
+    const held = () => document.documentElement.classList.contains('nw-held')
+    return { r, timers, ready, timeline, cap, held }
+  }
+  it('the hold cap during the island wait enters and ends the loader together, once', async () => {
+    const { r, timers, ready, timeline, cap, held } = await coldNav()
+    try {
+      await r.handlers.load()
+      const wait = timers.find((t) => t.ms === 1500)!
+      expect(held()).toBe(true)
+      expect(ready).not.toHaveBeenCalled()
+      cap.fn() // the table is still loading when the cap comes
+      expect(held()).toBe(false)
+      expect(ready).toHaveBeenCalledTimes(1)
+      expect(timeline).toHaveBeenCalledTimes(2) // exit, then one enter
+      wait.fn() // the island wait ending later plays no second enter
+      expect(timeline).toHaveBeenCalledTimes(2)
+      expect(ready).toHaveBeenCalledTimes(1)
+    } finally {
+      r.uninstall()
+      document.documentElement.classList.remove('nw-pre-enter', 'nw-held')
+    }
+  })
+  it('the hold cap before page-load ends the loader; that page-load plays no enter over the shown page', async () => {
+    const { r, ready, timeline, cap, held } = await coldNav()
+    try {
+      cap.fn() // the page's scripts are still downloading
+      expect(held()).toBe(false)
+      expect(ready).toHaveBeenCalledTimes(1)
+      await r.handlers.load()
+      expect(held()).toBe(false)
+      expect(timeline).toHaveBeenCalledTimes(1) // the exit only
+      expect(document.activeElement?.textContent).toBe('build')
+    } finally {
+      r.uninstall()
+      document.documentElement.classList.remove('nw-pre-enter', 'nw-held')
+    }
+  })
   it('a failed fetch still marks it ready; motion off never arms it', async () => {
     document.body.innerHTML = '<main><h1>a</h1></main>'
     const ready = vi.fn()

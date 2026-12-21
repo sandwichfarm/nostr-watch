@@ -87,13 +87,13 @@ describe('monitorStats', () => {
     rtt: { open: net },
     observations: [...(mine === undefined ? [] : [{ monitor: pk, open: mine }]), { monitor: other, open: 1 }],
   })
-  it('counts the relays it reported, their median open and the share that agrees with the network', () => {
+  it('counts the relays it reported, their median open and how many open RTTs agree with the network', () => {
     const s = monitorStats(
       [
         relay('wss://a/', 100, 120), // agrees
         relay('wss://b/', 100, 300), // off by 200%
-        relay('wss://c/', null, 90), // no network value: agrees
-        relay('wss://d/', 100, null), // no own value: agrees
+        relay('wss://c/', null, 90), // no network value: not compared
+        relay('wss://d/', 100, null), // no own value: not compared
         relay('wss://e/', 100, undefined), // not reported by it
       ],
       pk,
@@ -101,7 +101,7 @@ describe('monitorStats', () => {
     expect(s.seen.map((r) => r.url)).toEqual(['wss://a/', 'wss://b/', 'wss://c/', 'wss://d/'])
     expect(s.opens).toEqual([90, 120, 300])
     expect(s.median).toBe(120)
-    expect(s.agreement).toBe(0.75)
+    expect(s.openBins).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) // +20% and +200%
   })
   it('reads a monitor outside the build’s set from its own reports, not from the relays’ observations', () => {
     const relays = [
@@ -116,7 +116,7 @@ describe('monitorStats', () => {
     ])
     expect(s.seen.map((r) => r.url)).toEqual(['wss://a/', 'wss://b/'])
     expect(s.opens).toEqual([120, 300])
-    expect(s.agreement).toBe(0.5)
+    expect(s.openBins).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) // +20% and +200%
   })
   it('counts relays from the build’s tally when there is one; unknown is null, never 0', () => {
     expect(relaysSeenBy({ relaysSeen: 0, relaysReported: 1324 })).toBe(1324)
@@ -126,7 +126,7 @@ describe('monitorStats', () => {
     expect(relaysSeenBy({ relaysSeen: 0 })).toBeNull()
   })
   it('has no median or agreement without relays', () => {
-    expect(monitorStats([], pk)).toEqual({ seen: [], opens: [], median: null, agreement: null })
+    expect(monitorStats([], pk)).toEqual({ seen: [], opens: [], median: null, openBins: null })
   })
 })
 

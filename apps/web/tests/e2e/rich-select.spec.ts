@@ -2,6 +2,11 @@ import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from '@playwright/test'
 import { useRelaySnapshot } from './helpers/snapshot'
 
+// these specs expect /relays/ to open with its defaults: forget the view a previous step left (url-state.ts › rememberState)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('nw.view.relays.v1'))
+})
+
 test.beforeEach(useRelaySnapshot)
 
 // qol item 13: the shared rich dropdown (src/ui/RichSelect.svelte) in the relays toolbar: the column/field set

@@ -4,6 +4,14 @@ import { DEFAULT_SKIN, DISPLAYS, FONTS, SKINS } from '../styles/skins'
 import { sanitizePresetsDoc } from '../table/presets-doc.ts'
 import { PRESETS_KEY } from '../table/presets.ts'
 import { MULTIPLIER } from '../domain/freshness.ts'
+import {
+  CONSENSUS,
+  DEFAULT_FACTS,
+  DEFAULT_SETTINGS,
+  FACT_KEYS,
+  RTT_TOLERANCES,
+  WEIGHS,
+} from '../domain/agreement.ts'
 import { EVERY } from '../local/every.ts'
 import { PROBE_MODES } from '../local/modes.ts'
 import { SPEED_KEYS, SPEED_MS } from '../motion/speed.ts'
@@ -281,6 +289,49 @@ export const REGISTRY = [
     min: 1,
     max: 20,
     default: 3,
+  },
+  {
+    // the facts a monitor's agreement score counts (domain/agreement.ts › FACTS); an empty list counts none (—)
+    key: 'monitors.agreement',
+    group: 'monitors',
+    label: 'Agreement counts',
+    type: 'list',
+    options: FACT_KEYS,
+    default: DEFAULT_FACTS,
+  },
+  // how the agreement score is calculated (domain/agreement.ts › ScoreSettings)
+  {
+    key: 'monitors.agreementWeigh',
+    group: 'monitors',
+    label: 'Agreement score',
+    type: 'enum',
+    options: WEIGHS,
+    default: DEFAULT_SETTINGS.weigh,
+  },
+  {
+    key: 'monitors.agreementConsensus',
+    group: 'monitors',
+    label: 'Agreement consensus',
+    type: 'enum',
+    options: CONSENSUS,
+    default: DEFAULT_SETTINGS.consensus,
+  },
+  {
+    key: 'monitors.agreementRtt',
+    group: 'monitors',
+    label: 'Agreement RTT tolerance',
+    type: 'enum',
+    options: RTT_TOLERANCES,
+    default: DEFAULT_SETTINGS.tolerance,
+  },
+  // the monitor page's agreement panel, open or closed (on <html data-agree-open> before first paint)
+  {
+    key: 'monitors.agreementOpen',
+    group: 'monitors',
+    label: 'Agreement details open',
+    type: 'bool',
+    default: false,
+    attr: 'agree-open',
   },
   {
     // NIP-66 only (domain/freshness.ts): the API and CVM judge freshness server-side and are never re-filtered.

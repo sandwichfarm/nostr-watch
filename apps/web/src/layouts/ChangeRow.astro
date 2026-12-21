@@ -1,7 +1,7 @@
 ---
 // One relay in the home page's recent changes. Also the template that layouts/home-changes.ts clones for changes that
 // arrive live, so both have the same markup: without a `row` every value is empty.
-import AddButton from '../islands/personal/AddButton.svelte'
+import RelayActions from '../ui/RelayActions.svelte'
 import { agoS, type ChangeRow } from '../domain/home-view.ts'
 import { text } from '../domain/format.ts'
 import { relayPath } from '../domain/relay-path.ts'
@@ -36,5 +36,5 @@ const tint = relayTint(url)
       >{row ? agoS(now - row.at) : ''}</time
     >
   </a>
-  <AddButton {url} />
+  <RelayActions {url} />
 </div>

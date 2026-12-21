@@ -2,6 +2,7 @@
 // js/pages/monitor.js). Pure: no DOM, no snapshot loading, so the pages and the island share it.
 import { num, type NumMode } from './format.ts'
 import { MULTIPLIER, windowOf } from './freshness.ts'
+import { RTT_BINS, binOf, rttDeviation, type Tally } from './agreement.ts'
 
 export type MonitorStateKey = 'on' | 'behind' | 'overdue' | 'silent'
 export interface MonitorState {
@@ -84,8 +85,12 @@ export interface MonitorStats<R> {
   /** its open RTT to each of them, where it measured one */
   opens: number[]
   median: number | null
-  /** share of its relays whose open RTT agrees with the network's (within 60%), 0–1; null with no relays */
-  agreement: number | null
+  /**
+   * Its open RTTs' deviation from the network's, as the build's RTT tally (domain/agreement.ts › RTT_EDGES): the
+   * fallback for a snapshot without the build's per-fact tallies. Only relays where both have an open RTT count;
+   * null when there are none.
+   */
+  openBins: Tally | null
 }
 
 /**
@@ -105,12 +110,16 @@ export function monitorStats<R extends MonitorRelay>(
     .filter((v): v is number => typeof v === 'number' && v > 0)
     .sort((a, b) => a - b)
   const median = opens.length ? opens[Math.floor(opens.length / 2)]! : null
-  const agree = seen.filter((r) => {
+  const bins = new Array<number>(RTT_BINS).fill(0)
+  let compared = 0
+  for (const r of seen) {
     const p = own(r)?.open
     const net = r.rtt.open
-    return !p || !net || Math.abs(p - net) / net < 0.6
-  }).length
-  return { seen, opens, median, agreement: seen.length ? agree / seen.length : null }
+    if (!p || !net) continue
+    compared++
+    bins[binOf(rttDeviation(p, [net]))]!++
+  }
+  return { seen, opens, median, openBins: compared ? bins : null }
 }
 
 /**

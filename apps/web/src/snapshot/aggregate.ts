@@ -16,6 +16,8 @@ import { networkOf } from '../domain/relay-network.ts'
 export { networkOf }
 import { deriveHistory } from './history.ts'
 import { relayInfo } from './relay-info.ts'
+import { factsOf } from './agreement.ts'
+import { AgreementTally } from '../domain/agreement.ts'
 
 const HEX64 = /^[0-9a-f]{64}$/
 const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz'
@@ -240,6 +242,36 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     const list = byRelay.get(k) ?? []
     list.push(e)
     byRelay.set(k, list)
+  }
+
+  // how often each monitor's facts match the others' on the same relays (domain/agreement.ts): the build's
+  // monitors against each other, then each other announced monitor's current reports against the build's. Same
+  // basis as a relay's RTT: the current reports when there are any (an old report of a since-upgraded relay would
+  // disagree on its version and NIPs), else every report.
+  const tally = new AgreementTally()
+  const factsBy = new Map<string, { monitor: string; facts: ReturnType<typeof factsOf> }[]>()
+  for (const [key, es] of byRelay) {
+    if (now - Math.max(...es.map((e) => e.created_at)) > deadAfter) continue // dead relays are counted, not kept
+    const current = es.filter(
+      (e) => verdict(e.created_at, monitors.get(e.pubkey)!.frequency, multiplier, now) === 'current',
+    )
+    const reports = (current.length ? current : es).map((e) => ({ monitor: e.pubkey, facts: factsOf(e) }))
+    factsBy.set(key, reports)
+    tally.addRelay(reports)
+  }
+  for (const [pk, current] of otherCurrent)
+    for (const [key, e] of current) {
+      const others = factsBy.get(key)
+      if (others)
+        tally.add(
+          pk,
+          factsOf(e),
+          others.map((o) => o.facts),
+        )
+    }
+  for (const m of monitors.values()) {
+    const t = tally.of(m.pubkey)
+    if (t) m.agreement = t
   }
 
   const reportedAt = new Map<string, Map<string, number>>()

@@ -24,6 +24,7 @@ import {
   shortKey,
 } from '../../domain/monitor-view.ts'
 import { histogram } from '../../table/relay-views.ts'
+import { DEFAULT_SETTINGS, agreementLabel, combine, type Peer, type Tallies } from '../../domain/agreement.ts'
 import { placeOf } from '../../napplets/policy.ts'
 import type { SnapshotMonitor } from '../../snapshot/schema.ts'
 import '../../layouts/hero.css'
@@ -38,6 +39,15 @@ const name = text(m.name ?? shortKey(key), 80)
 const st = monitorState(m, now, config.nip66.freshnessMultiplier)
 const stats = monitorStats(snap.relays, m.pubkey, m.reports)
 const relaysSeen = relaysSeenBy(m)
+// per-fact agreement from the build; a snapshot without it still has the open RTT against the network's
+const tallies: Tallies =
+  (m.agreement as Tallies | undefined) ?? (stats.openBins ? { open: stats.openBins } : {})
+const agreement = combine(tallies, DEFAULT_SETTINGS)
+const compared = Object.keys(tallies).length > 0
+// the other monitors' tallies, for the agreement panel's strips
+const peers: Peer[] = snap.monitors
+  .filter((p) => p.pubkey !== m.pubkey && p.agreement)
+  .map((p) => ({ name: text(p.name ?? shortKey(npub(p.pubkey)), 40), tallies: p.agreement as Tallies }))
 const defaults = new Set(config.monitors.defaults)
 const nw = snap.monitors.filter((x) => defaults.has(x.pubkey))
 const pool = (nw.length ? nw : snap.monitors).length
@@ -51,7 +61,37 @@ const noun = 'relays this monitor reached'
 const places = [...located.map((r) => placeOf(r.geo, r.url, r.state)), placeOf(m.geo, m.pubkey, 'monitor')]
   .filter(Boolean)
   .join(' ')
-const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
+const AGREE_CONTROLS = [
+  {
+    key: 'monitors.agreementWeigh',
+    label: 'score',
+    options: [
+      ['fact', 'each fact equal'],
+      ['relay', 'each relay equal'],
+      ['weakest', 'weakest fact'],
+    ],
+  },
+  {
+    key: 'monitors.agreementConsensus',
+    label: 'must match',
+    options: [
+      ['majority', 'most monitors'],
+      ['all', 'every monitor'],
+    ],
+  },
+  {
+    key: 'monitors.agreementRtt',
+    label: 'rtt within',
+    options: [
+      ['10', '±10%'],
+      ['25', '±25%'],
+      ['50', '±50%'],
+      ['75', '±75%'],
+      ['100', '±100%'],
+    ],
+  },
+] as const
+const vitals: { label: string; value: string; unit?: string; at?: number; agree?: boolean }[] = [
   {
     label: 'last report',
     value: m.lastReport ? ago(m.lastReport * 1000, now * 1000) : '—',
@@ -60,7 +100,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   { label: 'relays seen', value: fmtN(relaysSeen) },
   { label: 'relays listed', value: fmtN(stats.seen.length) },
   { label: 'median open', value: fmtN(stats.median), unit: 'ms' },
-  { label: 'agreement', value: stats.agreement === null ? '—' : stats.agreement.toFixed(2) },
+  { label: 'agreement', value: agreementLabel(agreement), agree: true },
 ]
 ---
 
@@ -104,9 +144,23 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
     {
       vitals.map((v) => (
         <div class="tile">
-          <div class="px-label tile-label">{v.label}</div>
+          <div class="px-label tile-label">
+            {v.label}
+            {v.agree && compared && (
+              <button
+                type="button"
+                class="agree-more"
+                aria-expanded="false"
+                aria-controls="agreement"
+                data-agree-toggle
+              >
+                <Icon name="gear" />
+                details
+              </button>
+            )}
+          </div>
           <div>
-            <span class="px-kpi">
+            <span class="px-kpi" data-agreement-score={v.agree ? '' : undefined}>
               {v.at ? (
                 <time datetime={new Date(v.at * 1000).toISOString()} data-ago>
                   {v.value}
@@ -121,6 +175,40 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
       ))
     }
   </div>
+  {
+    compared && (
+      <section
+        class="section agree-panel"
+        id="agreement"
+        aria-label="agreement"
+        data-agreement
+        data-tallies={JSON.stringify(tallies)}
+        data-peers={JSON.stringify(peers)}
+      >
+        <div class="panel">
+          <div class="agree-head">
+            <h2 class="px-label">agreement · how often its reports match the other monitors’</h2>
+            <p class="muted agree-lead" data-agree-lead />
+          </div>
+          <div class="agree-ctl">
+            {AGREE_CONTROLS.map((c) => (
+              <div class="agree-set">
+                <span class="muted">{c.label}</span>
+                <div class="seg-ctl" role="group" aria-label={c.label}>
+                  {c.options.map(([v, l]) => (
+                    <button type="button" aria-pressed="false" data-agree-set={c.key} data-value={v}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div class="agree-body" data-agree-body />
+        </div>
+      </section>
+    )
+  }
   <section class="section">
     <div class="section-head">
       <h2 class="px-label">schedule · last 24 expected reports</h2>
@@ -228,7 +316,9 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   import { installRelayHead } from '../../layouts/relay-head.ts'
   import { installRelayDt } from '../../layouts/relay-dt.ts'
   import { deferIslands } from '../../layouts/idle.ts'
+  import { installAgreement } from '../../layouts/monitor-agreement.ts'
   installRelayHead()
+  installAgreement()
   installRelayDt()
   deferIslands('[data-slot-mount]', () => import('../../napplets/mount.ts'), 'visible')
 </script>
@@ -254,6 +344,149 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   }
   .grid-2 > * {
     min-width: 0;
+  }
+  .tile-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .agree-more {
+    all: unset;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+  }
+  .agree-more:hover,
+  .agree-more[aria-expanded='true'] {
+    color: var(--primary-text);
+    border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+  .agree-more:focus-visible {
+    outline: 2px solid var(--live);
+    outline-offset: 2px;
+  }
+  .agree-more svg {
+    width: 12px;
+    height: 12px;
+  }
+  :root:not([data-agree-open]) .agree-panel {
+    display: none;
+  }
+  .agree-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    margin-bottom: 10px;
+  }
+  .agree-head h2 {
+    margin: 0;
+  }
+  .agree-lead {
+    margin: 0;
+    font-size: 12.5px;
+  }
+  .agree-ctl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-bottom: 14px;
+    font-size: 12px;
+  }
+  .agree-set {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .agree-rows {
+    display: grid;
+    grid-template-columns: max-content minmax(120px, 1fr) max-content;
+    align-items: center;
+    gap: 4px 14px;
+    font-size: 12.5px;
+  }
+  .agree-axis,
+  .agree-row {
+    display: contents;
+  }
+  .agree-axis > span {
+    font-size: 11px;
+  }
+  .agree-ticks {
+    display: flex;
+    justify-content: space-between;
+  }
+  .agree-ticks i {
+    font-style: normal;
+  }
+  .agree-fact {
+    all: unset;
+    cursor: pointer;
+    color: var(--fg);
+  }
+  .agree-fact[aria-pressed='false'] {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  .agree-fact:focus-visible {
+    outline: 2px solid var(--live);
+    outline-offset: 2px;
+  }
+  .agree-strip {
+    width: 100%;
+    height: 18px;
+    overflow: visible;
+  }
+  .agree-strip line {
+    stroke: var(--mark-off);
+    stroke-width: 2;
+  }
+  .agree-strip circle.peer {
+    r: 4px;
+    fill: var(--muted);
+    fill-opacity: 0.45;
+  }
+  .agree-strip circle.own {
+    r: 6px;
+    fill: var(--primary);
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .agree-row.off .agree-strip circle.own {
+    fill: var(--muted);
+  }
+  .agree-val {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .agree-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 12px;
+    font-size: 12px;
+  }
+  .agree-chips > .muted {
+    margin-right: 6px;
+  }
+  .agree-chips .agree-fact {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    padding: 1px 7px;
+  }
+  .agree-chips .agree-fact[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
   }
   .sched i.unk {
     background: var(--mark-off);

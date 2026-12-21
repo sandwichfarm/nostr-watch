@@ -9,6 +9,7 @@
   import { SPEEDS, SPEED_MS, factorLabel, speedFactor } from '../../motion/speed.ts'
   import { LOADER_DELAY } from '../../motion/loader/config.ts'
   import CheckEvery from '../personal/CheckEvery.svelte'
+  import { FACTS, FACT_GROUPS, FACT_KEYS } from '../../domain/agreement.ts'
   import ListPicker from '../personal/ListPicker.svelte'
   import {
     NAPPLET_ROW,
@@ -265,6 +266,25 @@
               </div>
             {:else if r.kind === 'every'}
               <CheckEvery />
+            {:else if r.kind === 'facts'}
+              <div class="facts" role="group" aria-labelledby={lbl}>
+                {#each FACT_GROUPS as fg (fg.id)}
+                  <div class="fact-line">
+                    <span class="muted fact-group">{fg.label}</span>
+                    <div class="seg-ctl">
+                      {#each FACTS.filter((f) => f.group === fg.id) as f (f.key)}
+                        <button
+                          type="button"
+                          aria-pressed={list(r.key).includes(f.key)}
+                          title={f.hint}
+                          onclick={() => set(r.key, toggleItem(list(r.key), f.key, FACT_KEYS))}
+                          >{f.label}</button
+                        >
+                      {/each}
+                    </div>
+                  </div>
+                {/each}
+              </div>
             {:else if r.kind === 'speed'}
               {@const custom = values[r.key] === 'custom'}
               <div class="speed-ctl">
@@ -411,6 +431,20 @@
     color: var(--faint);
   }
   /* the inline styles of mockups js/prefs.js */
+  .facts {
+    display: grid;
+    gap: 6px;
+  }
+  .fact-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .fact-group {
+    min-width: 7ch;
+    font-size: 12px;
+  }
   .pref-group-title {
     margin: 18px 0 2px;
   }

@@ -199,7 +199,7 @@
 </div>
 
 {#if updates}
-  <div class="section">
+  <div class="section" data-reveal="card">
     {#if updates.island}
       <div
         data-updates-island

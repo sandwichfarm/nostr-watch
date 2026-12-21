@@ -78,21 +78,6 @@
   const tone = (bit: string) => (bit.startsWith('+') ? 'ok-text' : bit.startsWith('−') ? 'bad-text' : '')
   const arrow = (l: UpdateLine) => l.text.split(' → ')
 
-  /** the tab's count, once known */
-  function countTab(n: number) {
-    if (!all) return
-    const a = document.querySelector<HTMLAnchorElement>(`nav.subnav a[href="${CSS.escape(all)}"]`)
-    if (!a) return
-    let c = a.querySelector<HTMLElement>('.count')
-    if (!c) {
-      c = document.createElement('span')
-      c.className = 'count'
-      a.append(c)
-    }
-    c.textContent = String(n)
-    c.title = 'updates monitors reported'
-  }
-
   onMount(() => {
     if (!start) return
     const p = prefs()
@@ -109,7 +94,6 @@
         now = Math.floor(Date.now() / 1000)
         events = got
         phase = 'ready'
-        countTab(updates.length)
       })
       tick = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000)
     })
@@ -132,7 +116,7 @@
 {/snippet}
 
 {#if mode === 'panel'}
-  <section class="panel updates-panel" data-reveal="card" data-updates={phase}>
+  <section class="panel updates-panel" data-updates={phase}>
     <div class="panel-head">
       <h2 class="px-label">updates</h2>
       <span class="end">
@@ -162,7 +146,7 @@
   </section>
 {:else}
   <div data-updates={phase}>
-    <div class="vitals" data-reveal="vitals">
+    <div class="vitals">
       <div class="tile">
         <dl>
           <dt class="px-label">last update</dt>

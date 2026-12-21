@@ -69,7 +69,7 @@
   .dt.personal-table .actions .btn {
     padding-inline: 2px;
   }
-  .dt.personal-table .list-add {
+  .dt.personal-table .relay-actions .iconbtn:not(.on-lists) {
     width: 24px;
     height: 28px;
   }

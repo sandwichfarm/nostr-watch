@@ -188,6 +188,9 @@ const pool = (nw.length ? nw : snap.monitors).length
   .relay-card-wrap .top {
     padding-inline-end: 46px;
   }
+  .relay-card-wrap:has(.relay-actions[data-on]) .top {
+    padding-inline-end: 84px;
+  }
   .relay-card-wrap .relay-actions {
     position: absolute;
     top: 7px;
@@ -196,6 +199,9 @@ const pool = (nw.length ? nw : snap.monitors).length
   @media (max-width: 559px) {
     .relay-card-wrap .top {
       padding-inline-end: 60px;
+    }
+    .relay-card-wrap:has(.relay-actions[data-on]) .top {
+      padding-inline-end: 104px;
     }
   }
   .relays-host .dt col.chk-col {

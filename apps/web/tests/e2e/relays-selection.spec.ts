@@ -140,6 +140,35 @@ test("the lists marker reviews a relay's lists, removes it from one and then fro
   await expect(marker).toBeHidden()
 })
 
+test('remove from all lists signs one update per list after confirming', async ({ page }) => {
+  const { sent, signIn, publications } = await accountFixture(page)
+  await directory(page)
+  await signIn()
+  await page.locator('[data-relay-lists="wss://garden.example/"]').click()
+  const dialog = page.getByRole('dialog', { name: 'your lists' })
+  await expect(dialog.getByRole('listitem')).toHaveCount(2)
+  await dialog.getByRole('button', { name: 'remove from all lists' }).click()
+  const confirm = dialog.getByRole('group', { name: 'confirm removal' })
+  await expect(confirm).toContainText('Remove this relay from 2 lists: read / write relays, favorites?')
+  await confirm.getByRole('button', { name: 'cancel' }).click()
+  expect(sent).toHaveLength(0)
+  await dialog.getByRole('button', { name: 'remove from all lists' }).click()
+  await confirm.getByRole('button', { name: 'remove from 2 lists' }).click()
+  await expect(dialog.getByRole('status')).toContainText('removed from read / write relays, favorites')
+  expect(sent).toHaveLength(2)
+  const [relays, favorites] = [...publications.values()]
+  expect(relays!.kind).toBe(10002)
+  expect(relays!.tags.map((t) => t[1])).not.toContain(urls[0])
+  expect(relays!.tags).toContainEqual(['r', urls[1], 'read'])
+  expect(favorites!.tags).toEqual([
+    ['d', 'favorites'],
+    ['relay', urls[3]],
+  ])
+  await expect(dialog).toContainText('not on any of your lists')
+  await expect(page.locator('[data-relay-lists="wss://garden.example/"]')).toBeHidden()
+  await expect(page.locator('[data-add-favorites="wss://garden.example/"]')).not.toHaveAttribute('data-on')
+})
+
 test('each list in the review opens that list for editing', async ({ page }) => {
   await accountFixture(page).then(async ({ signIn }) => {
     await directory(page)

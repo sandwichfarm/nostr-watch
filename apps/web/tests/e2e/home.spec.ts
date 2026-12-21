@@ -73,6 +73,13 @@ test('the live strip shows the snapshot’s newest reports, takes each new repor
   await expect(rows.nth(1).locator('[data-add-relay]')).toHaveAccessibleName(
     'add wss://live-one.example to a list',
   )
+  await expect(rows.nth(1).locator('[data-add-favorites]')).toHaveAccessibleName(
+    'add wss://live-one.example to favorites',
+  )
+  await expect(rows.nth(1).locator('[data-relay-lists]')).toHaveAttribute(
+    'data-relay-lists',
+    'wss://live-one.example',
+  )
 })
 
 test('a relay preset opens the relays table with that preset applied', async ({ page }) => {

@@ -103,7 +103,7 @@ describe('PrefsPanel', () => {
     expect(opts('appearance.display')).toEqual(['sans', 'departure', 'geist pixel', 'silkscreen'])
     expect(opts('appearance.numbers')).toEqual(['1,234', '1 234', '1.234'])
     expect(opts('appearance.time')).toEqual(['relative', 'absolute', 'utc'])
-    expect(opts('motion.transitions')).toEqual(['cascade', 'radiate', 'scan', 'deal', 'blocks', 'none'])
+    expect(opts('motion.transitions')).toEqual(['blocks', 'cascade', 'radiate', 'scan', 'deal', 'none'])
     expect(opts('a11y.announce')).toEqual(['off', 'summary', 'every change'])
     for (const k of ['appearance.font', 'motion.transitions'])
       expect(row(container, k).querySelector('.ctl')!.classList.contains('wide')).toBe(true)
@@ -275,9 +275,9 @@ describe('PrefsPanel › nip-66 freshness', () => {
       'custom',
     ])
     expect(btns.map((b) => b.getAttribute('aria-pressed'))).toEqual([
-      'false',
-      'false',
       'true',
+      'false',
+      'false',
       'false',
       'false',
       'false',
@@ -309,7 +309,7 @@ describe('PrefsPanel › nip-66 freshness', () => {
 
     const json = prefs().exportJson()
     await fireEvent.click(r.querySelector<HTMLButtonElement>('.reset')!)
-    expect(prefs().get('motion.speed')).toBe('normal')
+    expect(prefs().get('motion.speed')).toBe('fastest')
     expect(prefs().get('motion.speedMs')).toBe(500)
     expect(r.querySelector('input')).toBeNull()
     expect(prefs().importJson(json).applied).toEqual(
@@ -325,8 +325,8 @@ describe('PrefsPanel › nip-66 freshness', () => {
     expect(on.getAttribute('aria-checked')).toBe('true')
     const style = row(container, 'motion.loaderStyle')
     expect([...style.querySelectorAll('.seg-ctl button')].map((b) => b.textContent)).toEqual([
-      'hairlines',
       'fluid',
+      'hairlines',
       'minimal',
     ])
     await fireEvent.click(style.querySelectorAll<HTMLButtonElement>('.seg-ctl button')[1]!)
@@ -352,7 +352,7 @@ describe('PrefsPanel › nip-66 freshness', () => {
     expect(delay.querySelector('.seg-ctl')!.classList.contains('inactive')).toBe(true)
     expect(stored()).toMatchObject({
       'motion.loader': false,
-      'motion.loaderStyle': 'fluid',
+      'motion.loaderStyle': 'hairlines',
       'motion.loaderIntensity': 'low',
       'motion.loaderDelay': 50,
     })

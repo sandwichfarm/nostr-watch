@@ -1,6 +1,6 @@
 // The loading graphic's settings (preferences › motion), kept apart from the gate so the preference registry can
 // import them without pulling the loader onto any page's module graph.
-export const LOADER_STYLES = ['hairlines', 'fluid', 'minimal'] as const
+export const LOADER_STYLES = ['fluid', 'hairlines', 'minimal'] as const
 export type LoaderStyle = (typeof LOADER_STYLES)[number]
 export const LOADER_INTENSITIES = ['low', 'medium', 'high'] as const
 export type LoaderIntensity = (typeof LOADER_INTENSITIES)[number]

@@ -16,6 +16,7 @@ const ROUTES = [
   '/operators/npub1lqulkec5tx98yv7snk759tuzejtcr5865468fuvyrtuskhynpyush5qaf3/',
   '/software/',
   '/software/strfry/',
+  '/software/strfry/git/',
   '/about/',
   '/sources/',
   '/preferences/',

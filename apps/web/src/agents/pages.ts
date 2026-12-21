@@ -13,6 +13,8 @@ import { familyRelays, softwareListFields } from '../domain/software-view.ts'
 import * as md from './md.ts'
 import { envelope } from './json.ts'
 import { relayMediaOf } from '../data/relay-media.ts'
+import { softwareGitOf } from '../data/software-git.ts'
+import { gitModel, softwareGitPath } from '../domain/software-git.ts'
 
 /** A monitor as its twins carry it: without `reports`, which only its HTML page needs (thousands of entries). */
 const monitorFacts = ({ reports: _, ...m }: Snapshot['monitors'][number]) => m
@@ -191,6 +193,20 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
       md: () => md.softwareMd(s, snap),
       json: () => envelope('software.family', path, snap, s),
     })
+    // the releases & commits page, for a family whose repository the build could read
+    const git = softwareGitOf(s.family)
+    if (git && !pages.some((p) => p.path === softwareGitPath(path))) {
+      const gpath = softwareGitPath(path)
+      pages.push({
+        path: gpath,
+        title: `Software ${s.family} releases & commits`,
+        md: () => md.softwareGitMd(s, git, gitModel(s.versions, git), snap),
+        json: () => {
+          const { traces: _, ...model } = gitModel(s.versions, git)
+          return envelope('software.git', gpath, snap, { family: s.family, git, model })
+        },
+      })
+    }
   }
   return pages
 }

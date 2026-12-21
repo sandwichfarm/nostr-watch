@@ -1,0 +1,325 @@
+---
+// A software family's releases and commits: its repository (read by scripts/software-git.ts) set beside the
+// versions its relays report. The release timeline, how current the deployments are, what the repo can't account
+// for, the releases with the relays on each, commit activity and the latest commits. Only families whose
+// repository could be read have this page.
+import type { GetStaticPaths } from 'astro'
+import App from '../../../layouts/App.astro'
+import Glyph from '../../../ui/Glyph.astro'
+import GitCommits from '../../../layouts/software-git/GitCommits.astro'
+import GitLag from '../../../layouts/software-git/GitLag.astro'
+import GitTimeline from '../../../layouts/software-git/GitTimeline.astro'
+import GitWeeks from '../../../layouts/software-git/GitWeeks.astro'
+import { config } from '../../../config/index.ts'
+import { getSnapshot } from '../../../data/snapshot.ts'
+import { softwareGitOf } from '../../../data/software-git.ts'
+import { softwarePath, softwareSlug } from '../../../seo/routes.ts'
+import { breadcrumbLd } from '../../../seo/meta.ts'
+import { sectionGrid } from '../../../ui/glyphs.ts'
+import { text } from '../../../domain/format.ts'
+import { fmtN } from '../../../domain/monitor-view.ts'
+import {
+  countOf,
+  forgeLink,
+  gitAge,
+  gitDate,
+  gitModel,
+  softwareGitPath,
+  type SoftwareGit,
+} from '../../../domain/software-git.ts'
+import { safeHttpUrl } from '../../../security/urls.ts'
+import type { SnapshotSoftware } from '../../../snapshot/schema.ts'
+import '../../../layouts/hero.css'
+import '../../../layouts/software-git/software-git.css'
+
+export const getStaticPaths: GetStaticPaths = () => {
+  const seen = new Set<string>()
+  return getSnapshot().software.flatMap((s) => {
+    const slug = softwareSlug(s.family)
+    const git = softwareGitOf(s.family)
+    if (!git || seen.has(slug)) return []
+    seen.add(slug)
+    return [{ params: { slug }, props: { s, git } }]
+  })
+}
+const { s, git } = Astro.props as { s: SnapshotSoftware; git: SoftwareGit }
+const name = text(s.family, 60)
+const familyPath = softwarePath(s)
+const path = softwareGitPath(familyPath)
+const m = gitModel(s.versions, git)
+const repo = safeHttpUrl(git.repo)
+const repoLabel = text(git.repo.replace(/^https:\/\//, ''), 80)
+const allCommits = safeHttpUrl(forgeLink(git.repo, 'commits') ?? '')
+const pct = (n: number) => (m.total ? ((n / m.total) * 100).toFixed(1) : '—')
+const vitals: { label: string; value: string; unit: string }[] = [
+  {
+    label: 'latest release',
+    value: m.latest ? text(m.latest.name, 24) : '—',
+    unit: m.latest ? gitAge(m.latest.at, git.fetchedAt) : 'no release tags',
+  },
+  { label: 'on the latest', value: pct(m.lag.latest), unit: '%' },
+  { label: 'newer than it', value: pct(m.lag.ahead), unit: '%' },
+  {
+    label: 'median deployment',
+    value: m.medianAge === null ? '—' : fmtN(m.medianAge),
+    unit: 'days behind head',
+  },
+  { label: 'traced to the repo', value: pct(m.traced), unit: '%' },
+]
+const relMax = Math.max(1, ...m.rows.map((r) => r.exact + r.after))
+const rows = m.rows.slice(0, 15).map((r) => ({
+  ...r,
+  tagHref: safeHttpUrl(forgeLink(git.repo, 'tag', r.name) ?? ''),
+  shaHref: safeHttpUrl(forgeLink(git.repo, 'commit', r.sha) ?? ''),
+}))
+const untraced = m.untraced.slice(0, 10)
+const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
+---
+
+<App
+  title={`${name} releases & commits · nostr relay software`}
+  description={`${name}: ${countOf(m.releases.length, 'release')} and ${countOf(git.commitCount, 'commit')}, set beside the versions ${fmtN(m.total)} relays run. ${pct(m.lag.latest)}% run the latest release.`}
+  {path}
+  section="software"
+  jsonld={breadcrumbLd(config.site.url, [
+    ['software', '/software/'],
+    [name, familyPath],
+    ['releases & commits', path],
+  ])}
+>
+  <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
+    <a href="/software/">software</a><span class="sep" aria-hidden="true">/</span><a href={familyPath}
+      >{name}</a
+    ><span class="sep" aria-hidden="true">/</span><span aria-current="page">releases &amp; commits</span>
+  </nav>
+  <div class="relay-hero" data-reveal="title">
+    <div class="hero-line">
+      <Glyph rows={sectionGrid('software')} scale={3} class="sec-software" />
+      <h1 class="px-h1">{name} <span class="muted">· releases &amp; commits</span></h1>
+      <span class="hero-facts">
+        <span class="muted"
+          >{countOf(git.commitCount, 'commit')} · {countOf(git.tags.length, 'tag')} · last commit {
+            gitAge(git.head.at, git.fetchedAt)
+          }</span
+        >
+        {
+          repo && (
+            <span>
+              repo →{' '}
+              <a href={repo} rel="noopener noreferrer" target="_blank">
+                {repoLabel}
+              </a>
+            </span>
+          )
+        }
+      </span>
+    </div>
+  </div>
+  <hr class="rule" data-reveal="0" />
+  <div class="vitals section" data-reveal="vitals">
+    {
+      vitals.map((v) => (
+        <div class="tile">
+          <div class="px-label git-vlabel">{v.label}</div>
+          <span class="px-kpi">{v.value}</span> <span class="unit muted">{v.unit}</span>
+        </div>
+      ))
+    }
+  </div>
+  {
+    m.builds.length > 0 && (
+      <section class="section">
+        <div class="section-head">
+          <h2 class="px-label" data-reveal="1">
+            deployments on the release timeline
+          </h2>
+          <span class="end">
+            <span class="git-key">
+              <i class="release" />
+              on a release
+            </span>
+            <span class="git-key">
+              <i class="commit" />
+              built from a commit
+            </span>{' '}
+            · height = relays
+          </span>
+        </div>
+        <div
+          class="panel git-scroll wide"
+          data-reveal="card"
+          tabindex="0"
+          role="region"
+          aria-label="release timeline"
+        >
+          <GitTimeline
+            model={m}
+            {git}
+            w={1200}
+            h={250}
+            label={`${name} releases, and the commits its relays run, over time`}
+          />
+        </div>
+      </section>
+    )
+  }
+  <div class="grid-2 section">
+    <div class="panel" data-reveal="card">
+      <div class="panel-head">
+        <h2 class="px-label">how current the deployments are</h2>
+        <span class="end">{fmtN(m.total)} relays</span>
+      </div>
+      <GitLag model={m} />
+      <div class="panel-head git-sub">
+        <h3 class="px-label">deployment age · days behind head</h3>
+        <span class="end">{fmtN(m.traced)} traced</span>
+      </div>
+      <div class="hbars">
+        {
+          m.ages.map((a) => (
+            <div class="hbar">
+              <span class="lbl">{a.label}</span>
+              <div class="track">
+                <div
+                  class="fill"
+                  style={`width: ${(a.relays / Math.max(1, ...m.ages.map((x) => x.relays))) * 100}%`}
+                />
+              </div>
+              <span class="num muted">{fmtN(a.relays)}</span>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+    <div class="panel" data-reveal="card">
+      <div class="panel-head">
+        <h2 class="px-label">not found in the repo</h2>
+        <span class="end">forks, local builds, custom version strings</span>
+      </div>
+      {
+        untraced.length ? (
+          <div class="hbars git-untraced">
+            {untraced.map((t) => (
+              <div class="hbar">
+                <span class="lbl" title={text(t.version, 120)}>
+                  {text(t.version, 40)}
+                </span>
+                <div class="track">
+                  <div class="fill alt" style={`width: ${(t.relays / untracedMax) * 100}%`} />
+                </div>
+                <span class="num muted">{fmtN(t.relays)}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p class="git-line muted">Every reported version matches a release or a commit in the repo.</p>
+        )
+      }
+    </div>
+  </div>
+  {
+    rows.length > 0 && (
+      <section class="section">
+        <div class="section-head">
+          <h2 class="px-label" data-reveal="1">
+            releases
+          </h2>
+          <span class="end">relays on each release, and on commits built after it and before the next</span>
+        </div>
+        <div class="panel git-tablewrap" data-reveal="card">
+          <table class="git-table">
+            <caption class="sr-only">{name} releases and the relays that run them</caption>
+            <thead>
+              <tr>
+                <th scope="col">release</th>
+                <th scope="col">date</th>
+                <th scope="col" class="hide-sm">
+                  commit
+                </th>
+                <th scope="col" class="r">
+                  on release
+                </th>
+                <th scope="col" class="r">
+                  builds after
+                </th>
+                <th scope="col" class="bars hide-sm">
+                  relays
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr>
+                  <td>
+                    {r.tagHref ? (
+                      <a href={r.tagHref} rel="noopener noreferrer" target="_blank">
+                        <b>{text(r.name, 40)}</b>
+                      </a>
+                    ) : (
+                      <b>{text(r.name, 40)}</b>
+                    )}
+                  </td>
+                  <td class="muted">{gitDate(r.at)}</td>
+                  <td class="hide-sm">
+                    {r.shaHref ? (
+                      <a class="sha" href={r.shaHref} rel="noopener noreferrer" target="_blank">
+                        {r.sha.slice(0, 7)}
+                      </a>
+                    ) : (
+                      <span class="sha">{r.sha.slice(0, 7)}</span>
+                    )}
+                  </td>
+                  <td class="r">{r.exact ? fmtN(r.exact) : '—'}</td>
+                  <td class="r">{r.after ? fmtN(r.after) : '—'}</td>
+                  <td class="bars hide-sm">
+                    <div
+                      class="git-stack"
+                      title={`${fmtN(r.exact)} on ${text(r.name, 40)} · ${fmtN(r.after)} after`}
+                    >
+                      <span class="release" style={`width: ${(r.exact / relMax) * 100}%`} />
+                      <span class="commit" style={`width: ${(r.after / relMax) * 100}%`} />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )
+  }
+  <div class="grid-2 section">
+    <div class="panel" data-reveal="card">
+      <div class="panel-head">
+        <h2 class="px-label">commits per week</h2>
+        <span class="end">last 52 weeks · <i class="git-rel-key"></i> release</span>
+      </div>
+      <GitWeeks {git} h={120} />
+    </div>
+    <div class="panel" data-reveal="card">
+      <div class="panel-head">
+        <h2 class="px-label">recent commits</h2>
+        {
+          allCommits && (
+            <a class="end" href={allCommits} rel="noopener noreferrer" target="_blank">
+              all commits →
+            </a>
+          )
+        }
+      </div>
+      <GitCommits {git} model={m} n={15} />
+    </div>
+  </div>
+</App>
+
+<style is:global>
+  :root .vitals > .tile {
+    justify-content: flex-start;
+  }
+  .vitals > .tile > .git-vlabel {
+    margin-bottom: 10px;
+  }
+  .grid-2 > * {
+    min-width: 0;
+  }
+</style>

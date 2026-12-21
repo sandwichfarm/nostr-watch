@@ -1,0 +1,104 @@
+---
+// The software page's source section: the latest release and how current the deployments are beside the latest
+// commits, with a link to the family's releases and commits page.
+import GitCommits from './GitCommits.astro'
+import GitLag from './GitLag.astro'
+import GitTimeline from './GitTimeline.astro'
+import GitWeeks from './GitWeeks.astro'
+import {
+  countOf,
+  gitAge,
+  gitDate,
+  relaysN,
+  type GitModel,
+  type SoftwareGit,
+} from '../../domain/software-git.ts'
+import { text } from '../../domain/format.ts'
+import { fmtN } from '../../domain/monitor-view.ts'
+import './software-git.css'
+interface Props {
+  git: SoftwareGit
+  model: GitModel
+  name: string
+  href: string
+}
+const { git, model, name, href } = Astro.props
+const latest = model.latest
+const pct = (n: number) => (model.total ? ((n / model.total) * 100).toFixed(1) : '0.0')
+// the summary's timeline shows about the last 13 months
+const since = git.fetchedAt - 400 * 86400
+---
+
+<section class="section git-summary" aria-labelledby="sw-source">
+  <div class="section-head">
+    <h2 class="px-label" id="sw-source" data-reveal="1">source</h2>
+    <a class="end" href={href}>releases &amp; commits →</a>
+  </div>
+  <div class="grid-2">
+    <div class="panel" data-reveal="card">
+      <div class="panel-head">
+        <h3 class="px-label">releases</h3>
+        <span class="end"
+          >{countOf(model.releases.length, 'release')}{
+            model.prereleases ? ` · ${countOf(model.prereleases, 'pre-release')}` : ''
+          }</span
+        >
+      </div>
+      {
+        latest ? (
+          <>
+            <div class="git-latest">
+              <span class="px-kpi">{text(latest.name, 40)}</span>
+              <span class="muted">
+                latest · {gitDate(latest.at)} · {gitAge(latest.at, git.fetchedAt)}
+              </span>
+            </div>
+            <p class="git-line muted">
+              {relaysN(model.lag.latest)} ({pct(model.lag.latest)}%) run it
+              {model.lag.ahead > 0 && <> · {relaysN(model.lag.ahead)} run a newer commit</>}
+              {model.medianAge !== null && (
+                <> · the median deployment is {fmtN(model.medianAge)} days behind head</>
+              )}
+            </p>
+          </>
+        ) : (
+          <p class="git-line muted">{name} has no release tags yet.</p>
+        )
+      }
+      <GitLag {model} />
+      {
+        model.builds.some((b) => b.at >= since) && (
+          <div
+            class="git-mini git-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="release timeline, last 13 months"
+          >
+            <GitTimeline
+              {model}
+              {git}
+              w={600}
+              h={124}
+              {since}
+              label={`${name} releases and the commits relays run, last 13 months`}
+            />
+          </div>
+        )
+      }
+    </div>
+    <div class="panel" data-reveal="card">
+      <div class="panel-head">
+        <h3 class="px-label">recent commits</h3>
+        <span class="end"
+          >{countOf(git.commitCount, 'commit')} · last {gitAge(git.head.at, git.fetchedAt)}</span
+        >
+      </div>
+      <GitCommits {git} {model} n={6} />
+      <div class="panel-head git-sub">
+        <h3 class="px-label">commits per week</h3>
+        <span class="end">52 weeks · <i class="git-rel-key"></i> release</span>
+      </div>
+      <GitWeeks {git} h={44} />
+    </div>
+  </div>
+</section>

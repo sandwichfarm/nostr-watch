@@ -46,15 +46,16 @@ import { isHostnameBlocked } from "../utils/blocklists.ts";
 import { createInfoHash } from "../utils/hostnames.ts";
 import { deleteRelayCheckEvent } from "../utils/deletion.ts";
 import type { Config } from "../config/config.ts";
-import type {
-  NocapCheckResult,
-  RelayCheckResult,
-  RelayInfo,
-} from "../types/relay.ts";
+import type { NocapCheckResult, RelayCheckResult } from "../types/relay.ts";
 import type { IgnoreListSync } from "../utils/IgnoreListSync.ts";
 import { getErrorMessage } from "../types/errors.ts";
 import { observeRelayInfo } from "../delta/change-index.ts";
 import { detectDeltas } from "../delta/detector.ts";
+import {
+  forDeltaComparison,
+  observeDnsGeo,
+  relayInfoForPublication,
+} from "../delta/snapshot.ts";
 import { Kind1066 } from "../delta/kind1066.ts";
 import { Kind20166 } from "../delta/kind20166.ts";
 import { getPeriodsToEmit, validatePeriods } from "../delta/periods.ts";
@@ -67,34 +68,6 @@ import {
 } from "../tra/kind30385.ts";
 
 chalk.level = 1;
-
-// Inline media stays in the local NIP-11 cache. Publishing it in reports or
-// deltas can make relays reject otherwise valid monitoring events.
-function relayInfoForPublication(info: RelayInfo): RelayInfo {
-  const published = { ...info };
-  for (const field of ["icon", "banner"]) {
-    const value = published[field];
-    if (typeof value === "string" && /^\s*data:/i.test(value)) {
-      delete published[field];
-    }
-  }
-  return published;
-}
-
-// Project both snapshots identically, including when a failed NIP-11 fetch
-// leaves only the independent DNS and geo observations to compare.
-function forDeltaComparison(
-  snapshot: DeltaState,
-  compareInfo: boolean,
-): RelayInfo {
-  const fields = compareInfo ? relayInfoForPublication(snapshot.state) : {};
-  for (const prefix of ["dns", "geo"] as const) {
-    for (const [key, value] of Object.entries(snapshot[prefix] ?? {})) {
-      fields[`${prefix}.${key}`] = value;
-    }
-  }
-  return fields;
-}
 
 export class Worker {
   private relayRetries: Map<string, number> = new Map();
@@ -677,15 +650,20 @@ export class Worker {
         rttOpen: result.open?.duration,
         rttRead: result.read?.duration,
         rttWrite: result.write?.duration,
-        dns: result.dns?.data,
-        geo: result.geo?.data,
+        // A failed lookup keeps the last good DNS and geo snapshot.
+        ...observeDnsGeo(lastState, result.dns, result.geo),
       };
       // Reusing the saved document also skips diffing it against itself.
       const compareInfo = currentInfo !== lastState?.state;
+      const comparison = {
+        dnsAddresses: this.config.relaymon.delta.dns_addresses === true,
+      };
       const deltas = wasOnline
         ? detectDeltas(
-          lastState ? forDeltaComparison(lastState, compareInfo) : null,
-          forDeltaComparison(currentState, compareInfo),
+          lastState
+            ? forDeltaComparison(lastState, compareInfo, comparison)
+            : null,
+          forDeltaComparison(currentState, compareInfo, comparison),
         )
         : [];
       if (wasOnline) storeDeltaState(relayUrl, currentState);

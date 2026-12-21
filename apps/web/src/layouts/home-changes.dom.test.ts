@@ -15,7 +15,7 @@ const version = (from: string, to: string) => [['C', 'version', from, to]]
 
 /** the markup of layouts/ChangeRow.astro */
 const line = (url = '', at = 0, what = '') =>
-  `<div class="mover-line" data-url="${url}" data-at="${at}"><a class="mover change" href="/relays/"><span class="rc grow">${url}</span><span class="what">${what}</span><time data-ago></time></a><button data-add-relay="${url}"></button></div>`
+  `<div class="mover-line" data-url="${url}" data-at="${at}"><a class="mover change" href="/relays/"><span class="rc grow">${url}</span><span class="what">${what}</span><time data-ago></time></a><span class="relay-actions" data-relay-actions="${url}"><button data-add-relay="${url}"></button><button class="favorite" data-add-favorites="${url}"></button><button data-relay-lists="${url}" hidden></button></span></div>`
 const page = (...built: string[]) => {
   document.body.innerHTML = `<div id="changes">${built.join('')}<div class="mover none" ${built.length ? 'hidden' : ''}><span class="grow">recent changes are not available right now</span></div><template>${line()}</template></div>`
   return document.getElementById('changes')!
@@ -88,7 +88,9 @@ describe('live recent changes', () => {
     expect(b.querySelector('a')!.getAttribute('href')).toBe('/relays/wss/b.example/')
     expect(b.querySelector('time')!.dateTime).toBe(new Date((NOW - 3600) * 1000).toISOString())
     expect(b.querySelector('time')!.textContent).not.toBe('')
-    expect(b.querySelector<HTMLElement>('button')!.dataset.addRelay).toBe('wss://b.example')
+    expect(b.querySelector<HTMLElement>('[data-add-relay]')!.dataset.addRelay).toBe('wss://b.example')
+    expect(b.querySelector<HTMLElement>('[data-relay-actions]')!.dataset.relayActions).toBe('wss://b.example')
+    expect(b.querySelector<HTMLElement>('[data-add-favorites]')!.dataset.addFavorites).toBe('wss://b.example')
     expect(b.querySelector('b')).toBeNull()
   })
 

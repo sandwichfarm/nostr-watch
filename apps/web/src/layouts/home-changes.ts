@@ -5,6 +5,7 @@
 import type { NostrEvent } from 'applesauce-core/helpers'
 import { verifyEvent } from 'applesauce-core/helpers/event'
 import { getRuntime, type Runtime } from '../runtime/store.ts'
+import { retargetActions } from '../islands/personal/relay-actions.ts'
 import { CHANGE_RANGE_S, changesFilter, changeTags, deriveChanges } from '../snapshot/changes.ts'
 import { MAX_CHANGE_ROWS, noChanges, recentChanges, type ChangeRow } from '../domain/home-view.ts'
 import { softwareFamily } from '../domain/software-view.ts'
@@ -47,11 +48,8 @@ export function paintChange(line: HTMLElement, row: ChangeRow, now: number): voi
   )
   time.dateTime = new Date(row.at * 1000).toISOString()
   time.textContent = ago(row.at * 1000, now * 1000, timeMode())
-  const add = line.querySelector<HTMLElement>('[data-add-relay]')
-  if (add) {
-    add.dataset.addRelay = row.url
-    add.setAttribute('aria-label', `add ${row.url} to a list`)
-  }
+  const actions = line.querySelector<HTMLElement>('[data-relay-actions]')
+  if (actions) retargetActions(actions, row.url)
 }
 
 /** Keep one changes panel current. Returns a stop function. */

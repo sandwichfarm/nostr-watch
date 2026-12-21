@@ -6,9 +6,11 @@ export type ListAction = {
   bulk: boolean
   favorites: boolean
   write: boolean
+  /** Review the lists one relay is on (the lists marker, or the star of a saved favorite). */
+  manage: boolean
 }
 
-export const listTriggers = '[data-add-relay], [data-add-selection], [data-add-favorites]'
+export const listTriggers = '[data-add-relay], [data-add-selection], [data-add-favorites], [data-relay-lists]'
 
 // The account island can load after the press. Keep a selection on its triggering
 // buttons without serialising every selected URL into the DOM on each change.
@@ -25,7 +27,9 @@ export function bindSelection(button: HTMLButtonElement, urls: readonly string[]
 export function listAction(button?: HTMLElement | null): ListAction | undefined {
   if (!button?.matches(listTriggers)) return
   const selected = selections.get(button)
-  const inputs = selected ?? [button.dataset.addRelay ?? button.dataset.addFavorites]
+  const inputs = selected ?? [
+    button.dataset.addRelay ?? button.dataset.addFavorites ?? button.dataset.relayLists,
+  ]
   const urls = new Set<string>()
   let skipped = 0
   for (const input of inputs) {
@@ -39,5 +43,9 @@ export function listAction(button?: HTMLElement | null): ListAction | undefined 
     bulk: !!selected,
     favorites: button.hasAttribute('data-add-favorites'),
     write: button.hasAttribute('data-add-write'),
+    manage:
+      !selected &&
+      (button.hasAttribute('data-relay-lists') ||
+        (button.hasAttribute('data-add-favorites') && button.hasAttribute('data-on'))),
   }
 }

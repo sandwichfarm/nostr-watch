@@ -6,6 +6,7 @@
 // burst written straight through would churn the rows faster than they can be read. Only the newest pending reports
 // are kept (as many as there are rows). `pause` stops new reports from entering, as in the mockup, and drops the
 // pending ones; `resume` lets them in again.
+import { retargetActions } from '../islands/personal/relay-actions.ts'
 import type { NostrEvent } from 'applesauce-core/helpers'
 import { verifyEvent } from 'applesauce-core/helpers/event'
 import { getRuntime, type Runtime } from '../runtime/store.ts'
@@ -72,10 +73,7 @@ export function paintRow(row: HTMLElement, e: FeedEntry): void {
   const a = link as HTMLAnchorElement
   a.href = relayPath(e.url) ?? `/relays/_/?url=${encodeURIComponent(e.url)}`
   a.textContent = e.host
-  if (add) {
-    add.dataset.addRelay = e.url
-    add.setAttribute('aria-label', `add ${e.url} to a list`)
-  }
+  if (add) retargetActions(add, e.url)
   const t = relayTint(e.url)
   a.style.setProperty('--rc-h', String(t.h))
   a.style.setProperty('--rc-j', t.j.toFixed(3))

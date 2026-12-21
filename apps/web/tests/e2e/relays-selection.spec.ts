@@ -88,12 +88,100 @@ test('row shortcut resumes through sign-in, confirms one favorite, and the choos
     },
   ])
   await dialog.getByRole('button', { name: 'done' }).click()
-  await expect(star).toBeDisabled()
+  await expect(star).toHaveAttribute('data-on', '')
+  await expect(page.locator('[data-relay-lists="wss://atlas.example/"]')).toHaveAttribute('data-count', '2')
+  await star.click()
+  await expect(dialog).toHaveAccessibleName('your lists')
+  await expect(dialog.getByRole('list', { name: 'lists with this relay' })).toContainText('favorites')
+  await dialog.getByRole('button', { name: 'close dialog' }).click()
   await page.locator('[data-add-relay="wss://atlas.example/"]').click()
   await expect(dialog).toHaveAccessibleName('add to a list')
   await expect(dialog.getByRole('button', { name: /favorites/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(dialog.getByRole('button', { name: 'remove & publish' })).toBeVisible()
   expect(sent).toHaveLength(1)
+})
+
+test("the lists marker reviews a relay's lists, removes it from one and then from all after confirming", async ({
+  page,
+}) => {
+  const { sent, signIn, publications } = await accountFixture(page)
+  await directory(page)
+  await signIn()
+  const marker = page.locator('[data-relay-lists="wss://garden.example/"]')
+  await expect(marker).toHaveAttribute('data-count', '2')
+  await expect(page.locator('[data-add-favorites="wss://garden.example/"]')).toHaveAttribute('data-on', '')
+  await marker.click()
+  const dialog = page.getByRole('dialog', { name: 'your lists' })
+  const lists = dialog.getByRole('list', { name: 'lists with this relay' })
+  await expect(lists.getByRole('listitem')).toHaveCount(2)
+  await expect(lists).toContainText('read / write relays')
+  await expect(lists).toContainText('favorites')
+  await dialog.getByRole('button', { name: 'remove from favorites' }).click()
+  await expect(dialog.getByRole('status')).toContainText('removed from favorites')
+  expect(sent).toHaveLength(1)
+  expect([...publications.values()][0]!.tags).toEqual([
+    ['d', 'favorites'],
+    ['relay', urls[3]],
+  ])
+  await expect(lists.getByRole('listitem')).toHaveCount(1)
+  await expect(page.locator('[data-add-favorites="wss://garden.example/"]')).not.toHaveAttribute('data-on')
+
+  await dialog.getByRole('button', { name: 'remove from all lists' }).click()
+  const confirm = dialog.getByRole('group', { name: 'confirm removal' })
+  await expect(confirm).toContainText('Remove this relay from 1 list: read / write relays?')
+  expect(sent).toHaveLength(1)
+  await confirm.getByRole('button', { name: 'remove from list' }).click()
+  await expect(dialog.getByRole('status')).toContainText('removed from read / write relays')
+  expect(sent).toHaveLength(2)
+  const relays = [...publications.values()][1]!
+  expect(relays.kind).toBe(10002)
+  expect(relays.tags.map((t) => t[1])).not.toContain(urls[0])
+  await expect(dialog).toContainText('not on any of your lists')
+  await expect(marker).toBeHidden()
+})
+
+test('remove from all lists signs one update per list after confirming', async ({ page }) => {
+  const { sent, signIn, publications } = await accountFixture(page)
+  await directory(page)
+  await signIn()
+  await page.locator('[data-relay-lists="wss://garden.example/"]').click()
+  const dialog = page.getByRole('dialog', { name: 'your lists' })
+  await expect(dialog.getByRole('listitem')).toHaveCount(2)
+  await dialog.getByRole('button', { name: 'remove from all lists' }).click()
+  const confirm = dialog.getByRole('group', { name: 'confirm removal' })
+  await expect(confirm).toContainText('Remove this relay from 2 lists: read / write relays, favorites?')
+  await confirm.getByRole('button', { name: 'cancel' }).click()
+  expect(sent).toHaveLength(0)
+  await dialog.getByRole('button', { name: 'remove from all lists' }).click()
+  await confirm.getByRole('button', { name: 'remove from 2 lists' }).click()
+  await expect(dialog.getByRole('status')).toContainText('removed from read / write relays, favorites')
+  expect(sent).toHaveLength(2)
+  const [relays, favorites] = [...publications.values()]
+  expect(relays!.kind).toBe(10002)
+  expect(relays!.tags.map((t) => t[1])).not.toContain(urls[0])
+  expect(relays!.tags).toContainEqual(['r', urls[1], 'read'])
+  expect(favorites!.tags).toEqual([
+    ['d', 'favorites'],
+    ['relay', urls[3]],
+  ])
+  await expect(dialog).toContainText('not on any of your lists')
+  await expect(page.locator('[data-relay-lists="wss://garden.example/"]')).toBeHidden()
+  await expect(page.locator('[data-add-favorites="wss://garden.example/"]')).not.toHaveAttribute('data-on')
+})
+
+test('each list in the review opens that list for editing', async ({ page }) => {
+  await accountFixture(page).then(async ({ signIn }) => {
+    await directory(page)
+    await signIn()
+  })
+  await page.locator('[data-relay-lists="wss://lighthouse.example/"]').click()
+  const dialog = page.getByRole('dialog', { name: 'your lists' })
+  const link = dialog.getByRole('link', { name: 'Community' })
+  await expect(link).toHaveAttribute('href', '/lists/?list=30002%3Acommunity')
+  await link.click()
+  await expect(page).toHaveURL(/\/lists\/\?list=30002%3Acommunity$/)
+  await expect(page.getByRole('heading', { level: 2, name: 'Community' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'wss://lighthouse.example' })).toBeVisible()
 })
 
 test('batch actions sign once per list, including offscreen matches and skipping existing favorites', async ({
@@ -169,4 +257,19 @@ test('search scopes each preset count and zero matches cannot be selected', asyn
   await page.getByRole('button', { name: 'clear filters' }).click()
   await expect(preset('tor')).toBeEnabled()
   await expect(preset('all')).toHaveAccessibleName('all 84 relays')
+})
+
+test('row actions fade with distance from the hovered row', async ({ page }) => {
+  await directory(page)
+  const opacity = (name: string) =>
+    page
+      .locator(`[data-add-relay="wss://${name}.example/"]`)
+      .evaluate((el) => Number(getComputedStyle(el).opacity))
+  await page.locator('tr[data-url="wss://pool-3.example/"] td[data-col="state"]').hover()
+  await expect.poll(() => opacity('pool-3')).toBe(1)
+  await expect.poll(() => opacity('pool-2')).toBeCloseTo(0.8)
+  await expect.poll(() => opacity('pool-4')).toBeCloseTo(0.8)
+  await expect.poll(() => opacity('pool-1')).toBeCloseTo(0.6)
+  await expect.poll(() => opacity('pool-7')).toBeCloseTo(0.2)
+  await expect.poll(() => opacity('pool-12')).toBe(0)
 })

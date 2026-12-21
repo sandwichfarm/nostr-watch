@@ -1,5 +1,5 @@
 ---
-import AddButton from '../islands/personal/AddButton.svelte'
+import RelayActions from '../ui/RelayActions.svelte'
 import Identicon from '../ui/Identicon.svelte'
 import StateDot from '../ui/StateDot.svelte'
 import { relayHue } from '../domain/colors.ts'
@@ -70,7 +70,7 @@ const ms = (v: number | null) => (v == null ? '—' : String(v))
                 <Identicon seed={r.host} hue={relayHue(r.host)} />
                 <span class="host">{text(r.url.replace(/^wss?:\/\//, ''), 120)}</span>
               </a>
-              <AddButton url={r.url} />
+              <RelayActions url={r.url} />
             </th>
             <td>
               <StateDot state={r.state} />

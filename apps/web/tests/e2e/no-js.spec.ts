@@ -18,6 +18,16 @@ test('key pages render without JavaScript', async ({ page }) => {
   }
   await page.goto('/relays/')
   expect(await page.locator('main table tbody tr').count()).toBeGreaterThan(0)
+  const { data } = (await (await page.request.get('/relays/data.json')).json()) as {
+    data: { network: string; state: string }[]
+  }
+  const chips = page.getByRole('group', { name: 'presets' }).locator('.chip')
+  for (const network of ['tor', 'fips', 'i2p']) {
+    const n = data.filter((r) => r.network === network && r.state === 'online').length
+    const chip = chips.filter({ hasText: new RegExp(`^${network}`) })
+    await expect(chip.locator('.preset-count')).toHaveText(String(n))
+    if (!n) await expect(chip).toBeDisabled()
+  }
   await page.goto('/monitors/')
   await expect(page.locator('[data-static-table="monitors"] tbody tr').first()).toBeVisible()
 })

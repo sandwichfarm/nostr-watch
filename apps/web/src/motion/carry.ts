@@ -10,6 +10,7 @@ const PREF_ATTRS = [
   'data-scan',
   'data-font',
   'data-density',
+  'data-scale',
 ]
 export function keepRootAttrs(root: HTMLElement): () => void {
   const keep = Array.from(root.attributes)

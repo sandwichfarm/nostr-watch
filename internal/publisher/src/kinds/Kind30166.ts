@@ -167,9 +167,9 @@ export class Kind30166 extends Event {
         }
       }     
       
+      // Copy before capping: the caller's object must not be padded or truncated.
       if(info?.attributes && Array.isArray(info.attributes)) {
-        info.attributes.length = 9
-        for(const attr of info.attributes){
+        for(const attr of info.attributes.slice(0, 9)){
           if(typeof attr === 'string') {
             tags.push(['W', attr]);
           }
@@ -177,9 +177,7 @@ export class Kind30166 extends Event {
       }
 
       if(info?.kinds && Array.isArray(info.kinds)){
-        const { kinds } = info 
-        kinds.length = 21;
-        for(const kind of info.kinds){
+        for(const kind of info.kinds.slice(0, 21)){
           if(typeof kind === 'string' || typeof kind === 'number') {
             tags.push(['k', String(kind)]);
           }

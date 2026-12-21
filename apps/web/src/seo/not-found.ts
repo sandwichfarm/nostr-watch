@@ -16,7 +16,7 @@ function movedTo(pathname: string): string | null {
   }
   if (/^\/relays\/software\/./.test(pathname)) return '/software/'
   if (/^\/relays\/isps\/./.test(pathname)) return '/relays/?group=isp'
-  if (/^\/relays\/(?:geography\/.|map\/?$)/.test(pathname)) return '/relays/'
+  if (/^\/relays\/(?:geography\/.|find\/.|map\/?$)/.test(pathname)) return '/relays/'
   return null
 }
 

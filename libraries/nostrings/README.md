@@ -28,7 +28,7 @@ npm install @nostrwatch/nostrings
 ## Quick Start
 
 ```ts
-import {sanitize, normalize} from '@nostrwatch/nostrings'
+import {sanitize, normalizeRelayUrl} from '@nostrwatch/nostrings'
 
 const raw = [
   '  WSS://RELAY.DAMUS.IO/#fragment  ',
@@ -69,7 +69,7 @@ Returns `true` if the URL passes all qualification checks: starts with `wss://` 
 |-----------|------|-------------|
 | `relay` | `string` | A single relay URL string |
 
-### `normalize(relay)`
+### `normalizeRelayUrl(relay)`
 
 ```ts
 normalizeRelayUrl(relay: string): string

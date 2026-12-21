@@ -4,6 +4,7 @@
   // snapshot and kept live by NIP-66. State lives in the URL; presets persist locally; rows flash like the old site.
   // The island's nodes sit directly in `main.app-main`, so the shell's `.app-head` / `.viewhost` rules apply.
   import { onMount, tick } from 'svelte'
+  import { SvelteMap } from 'svelte/reactivity'
   import {
     Virtualizer,
     elementScroll,
@@ -23,6 +24,8 @@
     type Column,
   } from '../../table/fields.ts'
   import { createEngine } from '../../table/engine.ts'
+  import { createPresetCounter, relaySearch } from '../../table/preset-counts.ts'
+  import PresetChips from './PresetChips.svelte'
   import { OPS, OP_LABEL, countRules, isGroup, ruleText, type Group, type Rule } from '../../table/query.ts'
   import { decodeState, encodeState, type TableState, type View } from '../../table/url-state.ts'
   import {
@@ -46,6 +49,9 @@
   import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   import { relayTint, relayTintColor } from '../../domain/pastel.ts'
   import AddButton from '../personal/AddButton.svelte'
+  import { personal } from '../../personal/session.ts'
+  import { FAVORITES, SET, listAddress, listKey } from '../../personal/lists.ts'
+  import SelectionBar from './SelectionBar.svelte'
   import { localMonitor, localResult } from '../../local/monitor.ts'
   import { withLocal } from '../../local/rows.ts'
   import { relayPath } from '../../domain/relay-path.ts'
@@ -53,6 +59,7 @@
   import { createFlasher } from '../../motion/flash.ts'
   import { appAnnouncer, region, type LiveChange } from '../shell/announce.ts'
   import { prefs } from '../../prefs/store.ts'
+  import { cssRect, cssViewport } from '../../prefs/scale.ts'
   import { getRuntime } from '../../runtime/store.ts'
   import { relayKey, type RelayPatch } from '../../sources/contract.ts'
   import RelayIdent from '../../ui/RelayIdent.svelte'
@@ -62,8 +69,8 @@
   import RichSelect, { type RichOption } from '../../ui/RichSelect.svelte'
   import NappletSlot from '../../napplets/NappletSlot.svelte'
   import { placeOf } from '../../napplets/policy.ts'
-  import { byKey, mergePatch, startLive } from './live.ts'
-  import { compareHref, keepSelection, takeSelection } from '../compare/model.ts'
+  import { byKey, changedFields, mergePatch, queuedPatch, startLive } from './live.ts'
+  import { takeSelection } from '../compare/model.ts'
   import { liveAuthors } from '../../sources/monitors.ts'
   import { rejudge } from '../../table/row.ts'
   import { nip66Since, runStateChain, stateNote } from '../../sources/state-chain.ts'
@@ -105,28 +112,50 @@
 
   const fields = relayFields()
   const colKeys = COLUMNS.map((c) => c.key)
-  const search = (r: SnapshotRelay) => `${r.host} ${r.name ?? ''} ${r.software.family ?? ''} ${r.cc ?? ''}`
   // svelte-ignore state_referenced_locally
-  const engine = createEngine(relays, fields, search)
+  const engine = createEngine(relays, fields, relaySearch)
   // Keep the remote rows pristine when overlaying local observations. Repeated sweeps never add extra monitors.
   let providerRows = engine.rows()
+  const providers = byKey(providerRows)
+  type Changes = Map<string, readonly string[]>
+  let offscreen: Changes = new Map()
+  let flashVisible: (changes: Changes) => boolean = () => false
   const checkers = $derived(
     pool +
       Number($localMonitor.mode !== 'fallback' || $localMonitor.fallback || $localMonitor.results.size > 0),
   )
-  function paintRows(state = $localMonitor, localUpdate = false) {
+  function paintRows(state = $localMonitor, how: 'live' | 'quiet' | 'caughtUp' = 'quiet') {
     const rows = withLocal(providerRows, state)
     const before = engine.rows()
-    // Opening a prompt or changing the pending count alone must not start an order hold.
-    if (
-      rows === before ||
-      (localUpdate && rows.length === before.length && rows.every((r, i) => r === before[i]))
-    )
-      return
-    if (localUpdate) frozen ??= shown.map((r) => relayKey(r.url))
+    if (rows === before) return
+    const changes: Changes = new Map()
+    if (how === 'live') {
+      // Unchanged remote rows and local overlays retain their object identity.
+      // A pending-count update alone must neither flash nor delay the next sort.
+      let byUrl: Map<string, SnapshotRelay> | undefined
+      for (const [i, row] of rows.entries()) {
+        if (row === before[i]) continue
+        const prev =
+          before[i]?.url === row.url
+            ? before[i]
+            : (byUrl ??= new Map(before.map((r) => [r.url, r]))).get(row.url)
+        const keys = prev ? changedFields(prev, row) : ['state', 'rtt', 'lastSeen', 'seenBy']
+        const changed = keys.flatMap((k) =>
+          k === 'rtt' && prev
+            ? (['open', 'read', 'write'] as const).filter((col) => prev.rtt[col] !== row.rtt[col])
+            : (CELL_OF[k] ?? []),
+        )
+        if (changed.length) changes.set(row.url, changed)
+      }
+      if (changes.size) frozen ??= shown.map((r) => r.url)
+      else if (before.length === rows.length) return
+    }
     engine.setRows(rows)
     version++
-    if (localUpdate) orderHold.touch(false)
+    if (changes.size) {
+      for (const [url, keys] of changes) offscreen.set(url, keys)
+      orderHold.touch(flashVisible(changes))
+    }
   }
   const store = typeof localStorage === 'undefined' ? null : localStorage
   const presets = createPresets(store, fields, colKeys, { ns: 'relays' })
@@ -149,15 +178,24 @@
     return s
   }
 
-  let st: TableState = $state(initialState(new URLSearchParams()))
+  // push() replaces the state as a whole. Keep nested filter rules plain so
+  // evaluating them for every row doesn't register thousands of reactive reads.
+  let st: TableState = $state.raw(initialState(new URLSearchParams()))
   let version = $state(0) // bumps when live data changes the rows
-  let frozen: string[] | null = null // the display order while live reports wait to re-order it (order-hold.ts)
+  let frozen = $state.raw<string[] | null>(null) // the display order while live reports wait to re-order it (order-hold.ts)
   let pointerIn: Element | null = null // the rows' container while the pointer is over the rows
   let pop: 'filter' | 'cols' | 'presets' | null = $state(null)
   let popAt = $state({ top: 0, left: 0 })
   let presetName = $state('')
   let colSetName = $state('')
-  let presetList = $state(presets.filters())
+  let presetList = $state.raw(presets.filters())
+  const pinned = $derived(presetList.filter((p) => p.pinned))
+  const countPresets = $derived(createPresetCounter(pinned, fields))
+  const search = $derived(st.q)
+  const counts = $derived.by(() => {
+    void version
+    return countPresets(engine.rows(), search)
+  })
   /** the cards view has its own field set (table/presets.ts › SetView): the picker drives whichever is shown */
   const cards = $derived(st.view === 'cards')
   const pickerName = $derived(cards ? 'fields' : 'columns')
@@ -186,15 +224,20 @@
   })
   let scrollEl: HTMLDivElement | undefined = $state()
   let cardsEl: HTMLDivElement | undefined = $state()
-  let items: { index: number; start: number; end: number; key: string | number | bigint }[] = $state([])
+  let items: { index: number; start: number; end: number; key: string | number | bigint }[] = $state.raw([])
   let total = $state(0)
   let mobile = $state(false) // < 840 px: four columns (js/table.js › MOBILE_COLS)
   let stacked = $state(false) // < 560 px: two-line rows, no header
   // svelte-ignore state_referenced_locally
-  let selected: string[] = $state(takeSelection(withLocal(relays, $localMonitor))) // Back from /compare/ finds the selection again
-  const compareTo = $derived(compareHref(selected))
+  let selected: string[] = $state.raw(takeSelection(withLocal(relays, $localMonitor))) // Back from /compare/ finds the selection again
+  const selectedSet = $derived(new Set(selected))
+  const favorites = $derived(
+    new Set(
+      $personal.network?.lists.find((l) => l.key === listKey(SET, FAVORITES))?.entries.map((e) => e.url),
+    ),
+  )
   let paused = $state(false)
-  let queue: RelayPatch[] = $state([])
+  const queue = new SvelteMap<string, RelayPatch>()
   let copied = $state(false)
   let scheme: 'dark' | 'light' = $state('dark')
   /** preferences › relay colours: the chart series take the relay's own colour, or one neutral colour */
@@ -211,15 +254,11 @@
   const cols = $derived(
     (mobile ? MOBILE_COLUMNS : (st.cols ?? DEFAULT_COLUMNS)).map((k) => columnByKey(k)!).filter(Boolean),
   )
-  const result = $derived.by(() => {
-    void version
-    return engine.run({ filter: st.filter, search: st.q, sort: st.sort })
-  })
   const shown = $derived.by(() => {
-    const now = result // read first: a re-run must follow the engine even while the order is held
-    if (!frozen) return now
-    // from every row, not only the matching ones: a relay that leaves the filter keeps its place until the release
-    const m = byKey(engine.rows())
+    void version
+    // Avoid sorting the entire directory on every batch while its order is held.
+    if (!frozen) return engine.run({ filter: st.filter, search: st.q, sort: st.sort })
+    const m = new Map(engine.rows().map((r) => [r.url, r]))
     return frozen.map((k) => m.get(k)).filter((r): r is SnapshotRelay => !!r)
   })
   // the map follows the table: unfiltered, every placed relay (the relays layer); filtered, just the rows shown
@@ -238,10 +277,10 @@
     const p = presetList.find((x) => x.id === st.preset)
     return !!p && JSON.stringify(p.filter) === JSON.stringify(st.filter)
   })
-  const padStart = $derived(stacked ? 0 : 31) // the sticky header (30 px + its border) above the first row
+  const padStart = $derived(stacked ? 0 : 30) // sticky header, including its border
   const padTop = $derived(items.length ? Math.max(0, items[0]!.start - padStart) : 0)
   const padBottom = $derived(items.length ? Math.max(0, total - items.at(-1)!.end) : 0)
-  const colspan = $derived(stacked ? 1 : cols.length + 1)
+  const colspan = $derived(stacked ? 2 : cols.length + 1)
 
   const orderHold = createOrderHold({
     busy: () =>
@@ -250,7 +289,11 @@
       !!cardsEl?.querySelector(':focus-visible'),
     release: () => {
       frozen = null
-      version++
+      // Reports below the viewport (including virtualized rows) may now have
+      // moved into view. Give them one chance to flash, then forget them.
+      const incoming = offscreen
+      offscreen = new Map()
+      if (incoming.size) void tick().then(() => flashVisible(incoming))
       if (deferred.length) applyPatches([])
     },
   })
@@ -258,6 +301,7 @@
   let deferred: RelayPatch[] = []
   function thaw() {
     frozen = null
+    offscreen.clear()
     orderHold.reset()
     if (deferred.length) queueMicrotask(() => applyPatches([])) // after the change that thawed the order
   }
@@ -499,29 +543,44 @@
     placePop(which, e.currentTarget as HTMLElement)
   }
   function placePop(which: NonNullable<typeof pop>, el: HTMLElement) {
-    const r = el.getBoundingClientRect()
+    const r = cssRect(el) // layout px: popAt is the popover's inline top/left
     popAt = {
       top: Math.round(r.bottom + 6),
-      left: Math.round(Math.max(8, Math.min(r.left, innerWidth - 448))),
+      left: Math.round(Math.max(8, Math.min(r.left, cssViewport().w - 448))),
     }
     pop = which
   }
-  const toggleSelect = (url: string, on: boolean) => {
-    if (on && selected.length >= 4) return false
-    selected = on ? [...selected, url] : selected.filter((u) => u !== url)
-    return true
+  const selectedHere = $derived(
+    selected.length ? shown.reduce((n, row) => n + Number(selectedSet.has(row.url)), 0) : 0,
+  )
+  function selectAll(on: boolean) {
+    // Include every matching row, even outside the virtual window. Keep any
+    // selections from other filters until the visitor explicitly clears them.
+    const next = new Set(selected)
+    for (const row of shown) {
+      if (on) next.add(row.url)
+      else next.delete(row.url)
+    }
+    selected = [...next]
   }
   const togglePause = () => {
     paused = !paused
     if (!paused) {
       applyQueue()
-      paintRows()
+      paintRows($localMonitor, 'live')
     }
   }
   const applyQueue = () => {
-    const q = queue
-    queue = []
+    const q = [...queue.values()]
+    queue.clear()
     if (q.length) applyPatches(q)
+  }
+  function receive(patches: RelayPatch[]) {
+    if (!paused) return applyPatches(patches)
+    for (const p of patches) {
+      const key = relayKey(p.url)
+      if (providers.has(key)) queue.set(key, queuedPatch(queue.get(key), p))
+    }
   }
   const share = () => {
     void navigator.clipboard?.writeText(location.href).catch(() => {})
@@ -550,10 +609,11 @@
   const fmtN = (v: number | null | undefined) => fmtNum(v, numMode())
   const fmtMs = (v: number | null) => (v == null ? '—' : fmtN(v))
   // the "last" column: compact relative age, or the time itself in the absolute and utc time styles
+  let clock = $state(nowS())
   const ago = (t: number) => {
     const mode = timeMode()
     if (mode !== 'relative') return stamp(t * 1000, Date.now(), mode, true)
-    const s = Math.max(0, Math.floor(Date.now() / 1000) - t)
+    const s = Math.max(0, clock - t)
     return s < 90
       ? `${s}s`
       : s < 5400
@@ -573,6 +633,9 @@
     seenBy: ['seen'],
     lastSeen: ['last'],
     software: ['software'],
+    requirements: ['access'],
+    network: ['network'],
+    cc: ['cc'],
   }
 
   // charts view
@@ -608,15 +671,19 @@
       if (imp.duplicate)
         notice = `This link's preset matches ${whose(imp)}, so that one is open; nothing new was saved.`
     }
+    // Desktop cells have a fixed border-box height. Reading computed style inside estimateSize
+    // used to force a style lookup per relay on every virtualizer measurement pass.
+    let rowHeight = $state(28)
     const readRoot = () => {
       scheme = document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'
       relayColors = document.documentElement.hasAttribute('data-relay-colors')
+      rowHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row-h')) || 28
     }
     readRoot()
     const so = new MutationObserver(readRoot)
     so.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-scheme', 'data-relay-colors'],
+      attributeFilter: ['data-scheme', 'data-relay-colors', 'data-density'],
     })
 
     const mq = (q: string) => (typeof matchMedia === 'function' ? matchMedia(q) : null)
@@ -630,21 +697,16 @@
     mqMobile?.addEventListener('change', onMq)
     mqStacked?.addEventListener('change', onMq)
 
-    const rowH = () => {
-      const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row-h'))
-      return (Number.isFinite(v) && v > 0 ? v : 28) + 1 // the cell height plus its bottom rule
-    }
     const v = new Virtualizer<HTMLDivElement, HTMLTableRowElement>({
       count: shown.length,
       getScrollElement: () => scrollEl ?? null,
-      estimateSize: () => (stacked ? 57 : rowH()),
+      estimateSize: () => (stacked ? 66 : rowHeight),
       paddingStart: padStart,
       overscan: 12,
       observeElementRect,
       observeElementOffset,
       scrollToFn: elementScroll,
-      measureElement: (el) => el.getBoundingClientRect().height,
-      getItemKey: (i) => relayKey(shown[i]?.url ?? String(i)),
+      measureElement: (el) => cssRect(el).height, // layout px, like scrollTop and the estimates
       onChange: (inst) => {
         items = inst.getVirtualItems()
         total = inst.getTotalSize()
@@ -652,7 +714,7 @@
     })
     const cleanup = v._didMount()
     measure = (el: HTMLTableRowElement) => v.measureElement(el)
-    $effect.root(() => {
+    const stopVirtualizer = $effect.root(() => {
       $effect(() => {
         void stacked
         v.setOptions({ ...v.options, count: shown.length, paddingStart: padStart })
@@ -662,7 +724,7 @@
       })
       $effect(() => {
         void stacked
-        void st.view
+        void rowHeight
         v.measure()
       })
     })
@@ -671,54 +733,72 @@
       mode: () => (document.documentElement.dataset.motion as 'full' | 'reduced' | 'off') ?? 'full',
       enabled: () => prefs().get('motion.flash') !== 'off',
     })
+    // Flash the mounted viewport only. The virtualizer also renders a buffer
+    // outside it, where an animation would be over before the user could see it.
+    flashVisible = (changes) => {
+      const host = scrollEl ?? cardsEl
+      if (!host?.isConnected) return false
+      let flashed = false
+      for (const row of host.querySelectorAll<HTMLElement>('[data-url]')) {
+        const url = row.dataset.url!
+        const changed = changes.get(url)
+        if (!changed) continue
+        const i = Number(row.dataset.index)
+        if (scrollEl && v.range && (i < v.range.startIndex || i > v.range.endIndex)) continue
+        if (cardsEl) {
+          const rect = row.getBoundingClientRect()
+          if (rect.bottom < 0 || rect.top >= innerHeight) continue
+        }
+        const cells = changed.map((col) => row.querySelector<HTMLElement>(`[data-col="${col}"]`))
+        flasher.flash(
+          row,
+          cells.filter((x): x is HTMLElement => !!x),
+        )
+        flashed ||= flasher.isFlashing(row)
+        if (offscreen.get(url) === changed) offscreen.delete(url)
+      }
+      return flashed
+    }
+    const ageTimer = setInterval(() => {
+      if (!document.hidden) clock = nowS()
+    }, 1000)
     // screen readers hear the live changes at the visitor's level (preferences › live announcements)
     const announcer = appAnnouncer((k) => prefs().get(k))
     region(document)
     applyPatches = (patches, how) => {
       if (!how && orderHold.defers()) {
-        deferred = [...deferred, ...patches].slice(-500)
+        // A refresh can include the entire directory. This wait only lasts
+        // until the in-flight flash ends, so retain every row in the batch.
+        deferred = [...deferred, ...patches]
         return
       }
       if (!how && deferred.length) {
         patches = [...deferred, ...patches] // oldest first: a newer report must win
         deferred = []
       }
-      const idx = byKey(providerRows)
-      const changes: { key: string; changed: string[] }[] = []
       const heard: LiveChange[] = []
+      const at = { multiplier: multiplier(), now: nowS() }
+      let merged = false
       for (const p of patches) {
         const k = relayKey(p.url)
-        const cur = idx.get(k)
+        const cur = providers.get(k)
         if (!cur) continue
+        const { row, changed } = mergePatch(cur, p, at)
+        if (row === cur || (!changed.length && !p.reports)) continue
         if (p.reports?.length) liveKeys.add(k)
-        const { row, changed } = mergePatch(cur, p, { multiplier: multiplier(), now: nowS() })
-        if (!changed.length) continue
-        idx.set(k, row)
-        changes.push({ key: k, changed })
-        heard.push({ host: row.host, state: row.state, was: cur.state, open: row.rtt.open })
+        providers.set(k, row)
+        merged = true
+        if (changed.length)
+          heard.push({ host: row.host, state: row.state, was: cur.state, open: row.rtt.open })
       }
       if (!how) announcer.report(heard)
-      if (!changes.length) return
-      if (how !== 'quiet') frozen ??= shown.map((r) => relayKey(r.url))
-      providerRows = [...idx.values()]
-      paintRows()
-      if (how === 'quiet') return
-      // the reports since the build, read once on load, are not live changes: no flash (and none on first render)
-      if (!how)
-        queueMicrotask(() => {
-          for (const c of changes) {
-            const row = (scrollEl ?? cardsEl)?.querySelector<HTMLElement>(`[data-key="${CSS.escape(c.key)}"]`)
-            if (!row) continue
-            const cells = c.changed
-              .flatMap((k) => CELL_OF[k] ?? [])
-              .map((col) => row.querySelector<HTMLElement>(`[data-col="${col}"]`))
-            flasher.flash(
-              row,
-              cells.filter((x): x is HTMLElement => !!x),
-            )
-          }
-        })
-      orderHold.touch(!how)
+      if (!merged) return
+      // Place fresh results immediately, even when a live report beat the
+      // initial lookup. A replay of already visible observations is a no-op
+      // and must not move the row under the pointer or keyboard focus.
+      if (how === 'caughtUp' && heard.length) thaw()
+      providerRows = [...providers.values()]
+      paintRows($localMonitor, how ?? 'live')
     }
     let stopLive = () => {}
     // the live reports come from the monitors the visitor chose on /monitors/, else the build's defaults
@@ -731,10 +811,7 @@
         stopLive = startLive(
           getRuntime(),
           liveRelays,
-          (patches) => {
-            if (paused) queue = [...queue, ...patches].slice(-500)
-            else applyPatches(patches)
-          },
+          receive,
           undefined,
           liveAuthors(prefs().get('monitors.selected'), defaultMonitors),
           () => ({ freqs, multiplier: multiplier() }),
@@ -763,7 +840,7 @@
     localMonitor.setCatalog(relays)
     let initialLocal = true
     const offLocal = localMonitor.subscribe((state) => {
-      if (!paused) paintRows(state, !initialLocal)
+      if (!paused) paintRows(state, initialLocal ? 'quiet' : 'live')
       initialLocal = false
     })
     let chainId = 0
@@ -806,12 +883,12 @@
         sourceNote = out.skipped.length || out.source === 'local' ? out.note : ''
         if (!out.patches.length) return
         // server-judged rows drop their per-monitor reports, so the visitor's multiplier never re-filters them
-        applyPatches(
+        const patches =
           out.source === 'rest' || out.source === 'cvm'
             ? out.patches.map((x) => ({ ...x, reports: [] }))
-            : out.patches,
-          'caughtUp',
-        )
+            : out.patches
+        if (periodic) receive(patches)
+        else applyPatches(patches, 'caughtUp')
       })
     }
     runChain()
@@ -836,10 +913,12 @@
         runChain()
     })
     return () => {
+      stopVirtualizer()
       cleanup()
       chainId++
       lookup?.abort()
       clearInterval(retry)
+      clearInterval(ageTimer)
       offLocal()
       orderHold.stop()
       offSelection()
@@ -857,20 +936,52 @@
   }
 </script>
 
+{#snippet listButtons(url: string)}
+  {@const saved = favorites.size > 0 && favorites.has(listAddress(url) ?? '')}
+  <span class="relay-actions">
+    <AddButton {url} />
+    <button
+      type="button"
+      class="iconbtn xs favorite"
+      disabled={saved}
+      data-add-favorites={url}
+      popovertarget="account-loading"
+      title={saved ? 'in favorites · edit with +' : 'add to favorites'}
+      aria-label={saved ? `${url} is in favorites` : `add ${url} to favorites`}
+      aria-haspopup="dialog"><UiIcon name="favorite" /></button
+    >
+  </span>
+{/snippet}
+
+{#snippet selectAllBox()}
+  <input
+    type="checkbox"
+    aria-label="select all matching relays"
+    title="select all matching relays"
+    disabled={!shown.length}
+    checked={!!shown.length && selectedHere === shown.length}
+    indeterminate={selectedHere > 0 && selectedHere < shown.length}
+    onchange={(e) => selectAll(e.currentTarget.checked)}
+  />
+{/snippet}
+
+{#snippet rowBox(r: SnapshotRelay)}
+  <td class="chk"
+    ><input
+      type="checkbox"
+      aria-label={`select ${r.host}`}
+      checked={selectedSet.has(r.url)}
+      onchange={(e) =>
+        (selected = e.currentTarget.checked ? [...selected, r.url] : selected.filter((u) => u !== r.url))}
+    /></td
+  >
+{/snippet}
+
 <div class="app-head">
   <div class="app-row">
     <h1 class="px-h1 app-title" data-reveal="0">relays</h1>
     <div class="preset-bar" role="group" aria-label="presets">
-      {#each presetList.filter((p) => p.pinned) as p (p.id)}
-        <button
-          class={['chip', !p.builtin && 'mine']}
-          aria-pressed={st.preset === p.id}
-          title={p.builtin ? 'built-in preset' : 'your preset'}
-          onclick={() => applyPreset(p.id)}
-          >{p.name}{#if st.preset === p.id && !presetClean}<span class="dirty" title="edited">•</span
-            >{/if}</button
-        >
-      {/each}
+      <PresetChips presets={pinned} {counts} active={st.preset} dirty={!presetClean} apply={applyPreset} />
       <div class="anchor">
         <button
           class="chip ghost"
@@ -889,6 +1000,7 @@
     </div>
   </div>
   <div class="app-row">
+    {#if stacked && st.view === 'table'}{@render selectAllBox()}{/if}
     <label class="search-field sm"
       ><UiIcon name="search" /><input
         type="search"
@@ -923,8 +1035,8 @@
       </div>
     </div>
     <span class="spacer"></span>
-    <button class="btn live queue-btn" hidden={!queue.length} onclick={applyQueue}
-      >{queue.length} updates — apply</button
+    <button class="btn live queue-btn" hidden={!queue.size} onclick={applyQueue}
+      >{queue.size} {queue.size === 1 ? 'update' : 'updates'} — apply</button
     >
     <button
       class="btn ghost sm"
@@ -1371,7 +1483,7 @@
           >
           <thead>
             <tr>
-              <th class="chk" scope="col" data-reveal="1"><span class="sr-only">select</span></th>
+              <th class="chk" scope="col" data-reveal="1">{@render selectAllBox()}</th>
               {#each cols as c (c.key)}
                 {@const sorted = st.sort?.key === c.key}
                 <th
@@ -1402,7 +1514,7 @@
           {#if padTop}<tr class="vspacer" aria-hidden="true"
               ><td {colspan} style:height={`${padTop}px`}></td></tr
             >{/if}
-          {#each items as it (it.key)}
+          {#each items as it (shown[it.index]?.url ?? it.key)}
             {@const r = shown[it.index]}
             {#if r}
               {@const t = tint(r.url)}
@@ -1411,12 +1523,14 @@
                   data-reveal="2"
                   tabindex="-1"
                   class:offline={r.state === 'offline'}
+                  class:selected={selectedSet.has(r.url)}
                   data-key={relayKey(r.url)}
                   data-url={r.url}
                   data-index={it.index}
                   aria-rowindex={it.index + 2}
                   use:measured
                 >
+                  {@render rowBox(r)}
                   <td class="mrow"
                     ><a href={relayPath(r.url)} class="host-link m1 rc" style:--rc-h={t.h} style:--rc-j={t.j}
                       ><RelayIdent url={r.url} /><span class="ellipsis grow">{r.host}</span><span
@@ -1424,9 +1538,12 @@
                       ></a
                     >
                     <div class="m2">
-                      <span data-col="open">{fmtMs(r.rtt.open)}</span> ms · {r.software.family ?? 'unknown'} ·
-                      {(r.cc ?? '—').toLowerCase()} · {r.seenBy}/{checkers}
-                      <AddButton url={r.url} />
+                      <span class="ellipsis grow"
+                        ><span data-col="open">{fmtMs(r.rtt.open)}</span> ms · {r.software.family ??
+                          'unknown'} ·
+                        {(r.cc ?? '—').toLowerCase()} · {r.seenBy}/{checkers}</span
+                      >
+                      {@render listButtons(r.url)}
                     </div></td
                   >
                 </tr>
@@ -1435,25 +1552,15 @@
                   data-reveal="2"
                   tabindex="-1"
                   class:offline={r.state === 'offline'}
-                  class:selected={selected.includes(r.url)}
+                  class:selected={selectedSet.has(r.url)}
                   data-key={relayKey(r.url)}
                   data-url={r.url}
                   data-index={it.index}
                   aria-rowindex={it.index + 2}
                   style:--rc-h={t.h}
                   style:--rc-j={t.j}
-                  use:measured
                 >
-                  <td class="chk"
-                    ><input
-                      type="checkbox"
-                      aria-label={`select ${r.host}`}
-                      checked={selected.includes(r.url)}
-                      onchange={(e) => {
-                        if (!toggleSelect(r.url, e.currentTarget.checked)) e.currentTarget.checked = false
-                      }}
-                    /></td
-                  >
+                  {@render rowBox(r)}
                   {#each cols as c (c.key)}
                     <td class={[c.num && 'num', c.key === 'host' && 'host']} data-col={c.key}>
                       {#if c.key === 'host'}<span class="row relay-name-actions"
@@ -1464,7 +1571,7 @@
                             style:--rc-j={t.j}
                             ><RelayIdent url={r.url} /><span class="ellipsis host-name">{r.host}</span></a
                           >
-                          <AddButton url={r.url} /></span
+                          {@render listButtons(r.url)}</span
                         >
                       {:else if c.key === 'state'}<span class="state {r.state}">{r.state}</span>
                       {:else if c.key === 'open'}{fmtMs(r.rtt.open)}
@@ -1484,7 +1591,11 @@
                           >{:else if r.requirements.auth}<span class="badge">auth</span>{:else}<span
                             class="badge-quiet">open</span
                           >{/if}
-                      {:else if c.key === 'uptime'}<UptimeCell pct={r.uptime30d} days={r.uptimeDays} />
+                      {:else if c.key === 'uptime'}<UptimeCell
+                          pct={r.uptime30d}
+                          days={r.uptimeDays}
+                          deferHits
+                        />
                       {:else if c.key === 'seen'}{#if localResult($localMonitor, r.url)}<a
                             href="/monitors/local/"
                             title="checked by local tests">{r.seenBy}/{checkers}</a
@@ -1507,7 +1618,11 @@
               ><td {colspan}
                 ><div class="empty">
                   <div>no relays match these filters.</div>
-                  <button class="btn" onclick={() => applyPreset('all')}>clear filters</button>
+                  <button
+                    class="btn"
+                    onclick={() => push({ filter: { mode: 'and', items: [] }, preset: 'all', q: '' })}
+                    >clear filters</button
+                  >
                 </div></td
               ></tr
             >
@@ -1527,10 +1642,9 @@
       >
         {#each shown.slice(0, 90) as r (r.url)}
           {@const t = tint(r.url)}
-          <div class="relay-card-wrap">
+          <div class="relay-card-wrap" data-reveal="2">
             <a
               class="card"
-              data-reveal="2"
               href={relayPath(r.url)}
               data-url={r.url}
               data-key={relayKey(r.url)}
@@ -1551,7 +1665,7 @@
                     {#if c.key === 'uptime'}
                       <div class="cf wide" data-field="uptime">
                         <dt>{c.label}</dt>
-                        <dd><UptimeCell pct={r.uptime30d} days={r.uptimeDays} /></dd>
+                        <dd><UptimeCell pct={r.uptime30d} days={r.uptimeDays} deferHits /></dd>
                       </div>
                     {:else}
                       {@const v = cardValue(c, r)}
@@ -1571,7 +1685,7 @@
                 </dl>
               {/if}
             </a>
-            <AddButton url={r.url} />
+            {@render listButtons(r.url)}
           </div>
         {/each}
       </div>
@@ -1613,9 +1727,8 @@
               <div class="series-row" style:--rc-h={t.h} style:--rc-j={t.j}>
                 <i class="swatch" style:background={color}></i>
                 <div class="row">
-                  <a class="ellipsis rc" href={relayPath(f.row.url)}>{f.row.host}</a><AddButton
-                    url={f.row.url}
-                  />
+                  <a class="ellipsis rc" href={relayPath(f.row.url)}>{f.row.host}</a>
+                  {@render listButtons(f.row.url)}
                 </div>
                 <span class="bar" style:width={`${f.width}%`} style:background={color}></span>
                 <span class="num muted">{fmtN(f.row.rtt.open)} ms</span>
@@ -1703,13 +1816,4 @@
   {/if}
 </div>
 
-<div class="compare-bar" hidden={!selected.length}>
-  <span class="sel-info" id="compare-why"
-    >{selected.length} selected (max 4){#if !compareTo}{' · '}{selected.length < 2
-        ? 'select one more to compare'
-        : 'these addresses can’t be compared'}{/if}</span
-  >
-  {#if compareTo}<a class="btn" href={compareTo} onclick={() => keepSelection(selected)}>compare</a
-    >{:else}<button class="btn" disabled aria-describedby="compare-why">compare</button>{/if}
-  <button class="btn ghost" onclick={() => (selected = [])}>clear</button>
-</div>
+<SelectionBar {selected} clear={() => (selected = [])} />

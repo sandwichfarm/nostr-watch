@@ -1,0 +1,37 @@
+[
+  { "text": "Overview", "items": [{ "text": "What NIP-66 defines", "link": "/" }] },
+  {
+    "text": "Concepts",
+    "items": [
+      { "text": "Monitors, reports and consumers", "link": "/concepts/monitors-reports-consumers" },
+      { "text": "Liveness and freshness", "link": "/concepts/liveness" },
+      { "text": "Combining reports", "link": "/concepts/combining-reports" },
+      { "text": "Trust and failure modes", "link": "/concepts/trust" }
+    ]
+  },
+  {
+    "text": "Reference",
+    "items": [
+      { "text": "Kind 30166, relay discovery", "link": "/reference/30166" },
+      { "text": "Kind 10166, monitor announcement", "link": "/reference/10166" },
+      { "text": "Tag index", "link": "/reference/tags" },
+      { "text": "Networks and relay URLs", "link": "/reference/networks-urls" },
+      { "text": "Filters", "link": "/reference/filters" }
+    ]
+  },
+  {
+    "text": "Extensions",
+    "items": [
+      { "text": "Kind 1066, check history", "link": "/extensions/1066" },
+      { "text": "The C change index", "link": "/extensions/change-index" }
+    ]
+  },
+  {
+    "text": "Implementing",
+    "items": [
+      { "text": "Monitor requirements", "link": "/implementing/monitors" },
+      { "text": "Client requirements", "link": "/implementing/clients" },
+      { "text": "Ambiguities and observed variation", "link": "/implementing/ambiguities" }
+    ]
+  }
+]

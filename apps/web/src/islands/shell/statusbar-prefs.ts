@@ -1,6 +1,7 @@
 // The prefs-backed parts of the status bar, loaded at idle by statusbar.ts (or on first use of a control):
 // source dots, motion/skin quick switches, the source popover and the preferences drawer. The Svelte
 // components themselves load only when their popover/drawer opens.
+import { cssRect } from '../../prefs/scale'
 import { prefs, REGISTRY, SOURCES, applyPrefsToRoot, type PrefKey } from '../../prefs/index.ts'
 import { localMonitor, type LocalState } from '../../local/monitor.ts'
 import { cycle, sourceDots } from './statusbar-logic.ts'
@@ -99,7 +100,7 @@ function installProbeMenu(bar: HTMLElement, trigger: HTMLButtonElement, doc: Doc
   const link = panel.firstElementChild
   let revision = 0
   let dispose: (() => void) | undefined
-  const place = () => panel.style.setProperty('--probe-x', `${trigger.getBoundingClientRect().left}px`)
+  const place = () => panel.style.setProperty('--probe-x', `${cssRect(trigger).left}px`)
   const hide = () => panel.hidePopover()
   const onFocus = (event: FocusEvent) => {
     if (event.target !== trigger && !panel.contains(event.target as Node)) hide()

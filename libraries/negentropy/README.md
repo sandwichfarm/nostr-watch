@@ -1,15 +1,15 @@
-# @nostrwatch/negentropy-utils
+# @nostrwatch/negentropy
 
 Utilities for [NIP-77](https://github.com/nostr-protocol/nips/blob/master/77.md) Negentropy set reconciliation between Nostr clients and relays.
 
-[![npm version](https://img.shields.io/npm/v/@nostrwatch/negentropy-utils?style=flat-square&label=npm)](https://www.npmjs.com/package/@nostrwatch/negentropy-utils)
+[![npm version](https://img.shields.io/npm/v/@nostrwatch/negentropy?style=flat-square&label=npm)](https://www.npmjs.com/package/@nostrwatch/negentropy)
 [![License](https://img.shields.io/github/license/sandwichfarm/nostr-watch?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/status-alpha-orange?style=flat-square)](https://github.com/sandwichfarm/nostr-watch)
 [![Runtime](https://img.shields.io/badge/runtime-node%20%7C%20browser-blue?style=flat-square)](https://github.com/sandwichfarm/nostr-watch)
 
 ## Overview
 
-`@nostrwatch/negentropy-utils` implements the [NIP-77](https://github.com/nostr-protocol/nips/blob/master/77.md) Negentropy protocol — a set reconciliation algorithm that efficiently identifies which Nostr events (signed JSON objects that are the fundamental unit of the Nostr protocol) a client and relay do not have in common. Instead of transferring full event lists, Negentropy uses fingerprint-based range comparisons to minimize data transferred during sync. The package provides `ClientHandler` for use in Nostr clients and `ServerHandler` for use in relay implementations, both operating over a pluggable `Transport` interface.
+`@nostrwatch/negentropy` implements the [NIP-77](https://github.com/nostr-protocol/nips/blob/master/77.md) Negentropy protocol — a set reconciliation algorithm that efficiently identifies which Nostr events (signed JSON objects that are the fundamental unit of the Nostr protocol) a client and relay do not have in common. Instead of transferring full event lists, Negentropy uses fingerprint-based range comparisons to minimize data transferred during sync. The package provides `ClientHandler` for use in Nostr clients and `ServerHandler` for use in relay implementations, both operating over a pluggable `Transport` interface.
 
 ## Prerequisites
 
@@ -18,21 +18,21 @@ Node.js >=20 and pnpm >=9.
 ## Installation
 
 ```sh
-pnpm add @nostrwatch/negentropy-utils
+pnpm add @nostrwatch/negentropy
 ```
 
 Or with npm:
 
 ```sh
-npm install @nostrwatch/negentropy-utils
+npm install @nostrwatch/negentropy
 ```
 
 ## Quick Start
 
 ```ts
-import {ClientHandler} from '@nostrwatch/negentropy-utils'
-import {WebSocketTransport} from '@nostrwatch/negentropy-utils/transports/WebSocket'
-import type {RecordItem} from '@nostrwatch/negentropy-utils'
+import {ClientHandler} from '@nostrwatch/negentropy'
+import {BrowserWebSocketTransport} from '@nostrwatch/negentropy/transports/WebSocket'
+import type {RecordItem} from '@nostrwatch/negentropy'
 
 // Local event records (timestamp + 32-byte ID)
 const localRecords: RecordItem[] = [
@@ -41,7 +41,7 @@ const localRecords: RecordItem[] = [
 ]
 
 const ws = new WebSocket('wss://relay.damus.io')
-const transport = new WebSocketTransport(ws)
+const transport = new BrowserWebSocketTransport(ws)
 
 // Subscribe to kind 1 events and start sync
 const client = new ClientHandler(localRecords, transport, {kinds: [1]}, 'sync-1')
@@ -76,7 +76,7 @@ class ClientHandler {
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `records` | `RecordItem[]` | Local event records to synchronize |
-| `transport` | `Transport` | Message transport (e.g., `WebSocketTransport`) |
+| `transport` | `Transport` | Message transport (e.g., `BrowserWebSocketTransport`) |
 | `filter` | `object` | Nostr filter (e.g., `{kinds: [1]}`) scoping which events to sync |
 | `subscriptionId` | `string` | Unique identifier for this sync session |
 
@@ -155,7 +155,7 @@ No agent skills defined yet for this package.
 
 ## Related Packages
 
-- [`@nostrwatch/worker-relay`](../../libraries/worker-relay/README.md) — in-browser relay; negentropy-utils can be used with it for client-side event sync
+- [`@nostrwatch/worker-relay`](../../libraries/worker-relay/README.md) — in-browser relay; negentropy can be used with it for client-side event sync
 - [`@nostrwatch/route66`](../../libraries/route66/README.md) — relay monitoring library that uses negentropy for event set synchronization
 
 ## License

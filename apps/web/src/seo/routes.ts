@@ -17,6 +17,8 @@ export const RELAY_TABS = [
   { sub: 'geo', label: 'geo' },
 ] as const
 export type RelayTab = (typeof RELAY_TABS)[number]['sub']
+/** The audit page is empty until a visitor runs one in their browser, so it is noindex and not in the sitemap. */
+export const isIndexedTab = (sub: RelayTab): boolean => sub !== 'audit'
 
 export const npub = (hex: string): string => npubEncode(hex)
 

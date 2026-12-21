@@ -12,8 +12,10 @@ import './hero.css'
 import './relay-section.css'
 import { relayPath } from '../domain/relay-path.ts'
 import { text } from '../domain/format.ts'
-import { RELAY_TABS, type RelayTab } from '../seo/routes.ts'
-import { metaText } from '../seo/meta.ts'
+import { RELAY_TABS, isIndexedTab, type RelayTab } from '../seo/routes.ts'
+import { config } from '../config/index.ts'
+import { relayCopy } from '../seo/copy.ts'
+import { breadcrumbLd } from '../seo/meta.ts'
 import { getSnapshot } from '../data/snapshot.ts'
 import { fmtN, heroOf } from './relay-view.ts'
 import type { SnapshotRelay } from '../snapshot/schema.ts'
@@ -29,13 +31,20 @@ const overview = relayPath(r.url, '')!
 const label = RELAY_TABS.find((t) => t.sub === sub)!.label
 const hero = heroOf(r, snap)
 const tint = relayTint(r.url)
-const ms = (v: number | null) => (v == null ? '—' : String(v))
-const description =
-  metaText(r.description) ||
-  `${r.url}: ${r.state}, open ${ms(r.rtt.open)} ms, ${r.nips.length} NIPs, seen by ${r.seenBy} NIP-66 monitors.`
+const trail: [string, string][] = [
+  ['relays', '/relays/'],
+  [text(r.host, 200), overview],
+  ...(sub ? [[label, path] as [string, string]] : []),
+]
 ---
 
-<App title={`${r.url}${sub ? ` · ${label}` : ''}`} {description} path={path} section="relays">
+<App
+  {...relayCopy(r, sub)}
+  path={path}
+  section="relays"
+  noindex={!isIndexedTab(sub)}
+  jsonld={breadcrumbLd(config.site.url, trail)}
+>
   <nav class="crumb" aria-label="breadcrumb" data-reveal="0">
     <a href="/relays/">relays</a><span class="sep" aria-hidden="true">/</span>
     {

@@ -130,6 +130,20 @@ export function withoutRelay(list: List, url: string) {
   return { ...list, entries: list.entries.filter((e) => e.url !== url) }
 }
 
+/** Add a selection in one edit. An existing entry keeps its read/write marker. */
+export function withRelays(list: List, inputs: readonly string[], access: Access = 'both'): List {
+  const entries = [...list.entries]
+  const known = new Set(entries.map((entry) => entry.url))
+  for (const input of inputs) {
+    const url = listAddress(input)
+    if (!url) throw new Error('enter a relay URL beginning with wss:// or ws://')
+    if (known.has(url)) continue
+    known.add(url)
+    entries.push({ url, access: list.kind === RELAYS ? access : 'both' })
+  }
+  return { ...list, entries }
+}
+
 export type Cipher = {
   encrypt: (pubkey: string, plaintext: string) => Promise<string>
   decrypt: (pubkey: string, ciphertext: string) => Promise<string>

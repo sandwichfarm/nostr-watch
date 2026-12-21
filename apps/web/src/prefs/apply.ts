@@ -27,6 +27,7 @@ export function applyPrefsToRoot(
     const density = String(p['appearance.density'])
     if (density === 'auto') delete root.dataset.density
     else root.dataset.density = density
+    root.dataset.scale = p['appearance.scale'] === 'off' ? 'off' : 'auto'
     root.dataset.motion = resolveMotion(p['motion.mode'], mm)
     applyDisplay(p['appearance.display'], doc)
     root.toggleAttribute('data-relay-colors', p['appearance.relayColors'] !== false)

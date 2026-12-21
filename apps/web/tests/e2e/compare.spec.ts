@@ -63,7 +63,7 @@ test('select, compare, and Back to the same filter and selection', async ({ page
   const bar = page.locator('.compare-bar')
   await boxes.nth(0).check()
   await expect(bar.getByRole('button', { name: 'compare' })).toBeDisabled()
-  await expect(bar).toContainText('1 selected (max 4) · select one more to compare')
+  await expect(bar).toContainText('1 selected · select one more to compare')
   await boxes.nth(1).check()
   const filtered = page.url()
   await bar.getByRole('link', { name: 'compare' }).click()

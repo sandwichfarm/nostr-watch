@@ -11,6 +11,7 @@ import { parseCvm } from '../../sources/browser-config.ts'
 import { healthLog } from '../../sources/health-log.ts'
 import { verifyEvent } from 'applesauce-core/helpers/event'
 import Account from './Account.svelte'
+import { listAction, listTriggers } from './list-action.ts'
 import LocalAction from './LocalAction.svelte'
 import { probeTarget } from '../../local/targets.ts'
 import { dVariants } from '../relay/checks-model.ts'
@@ -107,11 +108,11 @@ export function installPersonal() {
   // The native popover records a press even before this deferred module loads.
   const loading = header.querySelector<HTMLElement>('#account-loading')
   const initialOpen = !!loading?.showPopover && loading.matches(':popover-open')
-  const initialRelay = document.activeElement?.closest<HTMLElement>('[data-add-relay]')?.dataset.addRelay
+  const initialAction = listAction(document.activeElement?.closest<HTMLElement>(listTriggers))
   header.replaceChildren()
   mount(Account, {
     target: header,
-    props: { indexers: (header.dataset.indexers ?? '').split(','), initialOpen, initialRelay },
+    props: { indexers: (header.dataset.indexers ?? '').split(','), initialOpen, initialAction },
   })
   watchSources(header)
   let current: ReturnType<typeof mount> | undefined

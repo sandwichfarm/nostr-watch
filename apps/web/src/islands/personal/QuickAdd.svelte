@@ -8,15 +8,21 @@
     listKey,
     newSet,
     withRelay,
+    withRelays,
     withoutRelay,
     type Access,
   } from '../../personal/lists.ts'
   import { text } from '../../domain/format.ts'
   import AccessPicker from './AccessPicker.svelte'
+  import type { ListAction } from './list-action.ts'
 
-  let { url, close, write = false }: { url: string; close: () => void; write?: boolean } = $props()
+  let { action, close }: { action: ListAction; close: () => void } = $props()
+  const url = $derived(action.urls[0] ?? '')
+  const addOnly = $derived(action.bulk || action.favorites)
+  const addresses = $derived(new Set(action.urls))
+  let expanded = $state(false)
   let choice = $state<string>()
-  const key = $derived(choice ?? (write ? listKey(RELAYS) : listKey(SET, FAVORITES)))
+  const key = $derived(choice ?? (action.write ? listKey(RELAYS) : listKey(SET, FAVORITES)))
   let name = $state('')
   let selectedAccess = $state<Access>()
   let message = $state('')
@@ -24,11 +30,13 @@
   let busy = $state(false)
   const lists = $derived($personal.network?.lists ?? [])
   const list = $derived(lists.find((l) => l.key === key))
-  const included = $derived(list?.entries.find((e) => e.url === url))
+  const included = $derived(!addOnly ? list?.entries.find((e) => e.url === url) : undefined)
+  const saved = $derived(list?.entries.filter((e) => addresses.has(e.url)).length ?? 0)
+  const alreadySaved = $derived(addOnly && saved === addresses.size)
   // Upgrading a read relay to a write destination retains the user's existing read access.
   const access = $derived(
     selectedAccess ??
-      (write && list?.kind === RELAYS
+      (action.write && list?.kind === RELAYS
         ? included?.access === 'read'
           ? 'both'
           : 'write'
@@ -46,10 +54,15 @@
     try {
       const selected = list ?? newSet(name, lists)
       const draft = selected.kind === PRIVATE ? await personal.openPrivate(selected) : selected
-      if (draft.kind === PRIVATE && draft.entries.some((e) => e.url === url))
-        throw new Error('already in private relays')
       const verb = changing ? 'updated' : included ? 'removed from' : 'added to'
-      const next = included && !changing ? withoutRelay(draft, url) : withRelay(draft, url, access)
+      const next =
+        addOnly || draft.kind === PRIVATE
+          ? withRelays(draft, action.urls, access)
+          : included && !changing
+            ? withoutRelay(draft, url)
+            : withRelay(draft, url, access)
+      if (!included && next.entries.length === draft.entries.length)
+        throw new Error(`already in ${text(draft.name)}`)
       const count = await personal.publish(next)
       message = `${verb} ${text(next.name)} · accepted by ${count} ${count === 1 ? 'relay' : 'relays'}`
     } catch (e) {
@@ -61,38 +74,63 @@
 </script>
 
 <div class="quick">
-  <h2 class="px-h1">add to a list</h2>
-  <code>{url}</code>
+  <h2 class="px-h1">{action.favorites ? 'add to favorites' : 'add to a list'}</h2>
+  {#if action.urls.length > 1}
+    <details bind:open={expanded}>
+      <summary>{action.urls.length} selected relays</summary>
+      {#if expanded}<div class="addresses">
+          {#each action.urls as address (address)}
+            <code>{address}</code>
+          {/each}
+        </div>{/if}
+    </details>
+  {:else if url}
+    <code>{url}</code>
+  {/if}
+  {#if action.skipped}
+    <div class="warn-text" role="alert">
+      {action.skipped} invalid {action.skipped === 1 ? 'address' : 'addresses'} excluded
+    </div>
+  {/if}
   {#if message}
     <p class="ok-text" role="status">{message}</p>
   {:else}
-    <div class="options" role="group" aria-label="choose a relay list">
-      {#each lists as option (option.key)}
-        <button aria-pressed={key === option.key} disabled={busy} onclick={() => select(option.key)}>
-          <span class="ellipsis">{text(option.name)}</span>
-          <span class="muted"
-            >{option.kind === PRIVATE
-              ? 'encrypted'
-              : option.entries.some((e) => e.url === url)
-                ? '✓ saved'
-                : option.entries.length}</span
-          >
-        </button>
-      {/each}
-      <button aria-pressed={!key} disabled={busy} onclick={() => select('')}>+ new relay set</button>
-    </div>
-    {#if !key}<input
-        class="in"
-        placeholder="set name"
-        aria-label="set name"
-        bind:value={name}
-        maxlength="80"
-      />{/if}
-    {#if list?.kind === RELAYS}<AccessPicker
-        value={access}
-        change={(v) => (selectedAccess = v)}
-        disabled={busy}
-      />{/if}
+    {#if !action.favorites}
+      <div class="options" role="group" aria-label="choose a relay list">
+        {#each lists as option (option.key)}
+          <button aria-pressed={key === option.key} disabled={busy} onclick={() => select(option.key)}>
+            <span class="ellipsis">{text(option.name)}</span>
+            <span class="muted"
+              >{option.kind === PRIVATE
+                ? 'encrypted'
+                : !action.bulk && option.entries.some((e) => e.url === url)
+                  ? '✓ saved'
+                  : option.entries.length}</span
+            >
+          </button>
+        {/each}
+        <button aria-pressed={!key} disabled={busy} onclick={() => select('')}>+ new relay set</button>
+      </div>
+      {#if !key}<input
+          class="in"
+          placeholder="set name"
+          aria-label="set name"
+          bind:value={name}
+          maxlength="80"
+        />{/if}
+      {#if list?.kind === RELAYS}<AccessPicker
+          value={access}
+          change={(v) => (selectedAccess = v)}
+          disabled={busy}
+        />{/if}
+    {/if}
+    {#if addOnly && saved}
+      <div class="muted">
+        {alreadySaved
+          ? `already in ${text(list!.name)}`
+          : `${action.urls.length - saved} new · ${saved} already saved`}
+      </div>
+    {/if}
     <div class="muted">
       {$personal.readOnly
         ? 'sign in with a signer to edit lists'
@@ -111,6 +149,8 @@
       <button
         class="btn primary"
         disabled={busy ||
+          !url ||
+          alreadySaved ||
           $personal.saving ||
           !$personal.ready ||
           $personal.readOnly ||
@@ -140,6 +180,18 @@
   .quick > * {
     min-width: 0;
   }
+  summary {
+    cursor: pointer;
+    color: var(--fg);
+  }
+  .addresses {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+    /* plain dvh: this sheet is inlined under the 4 KB limit; zoomed, the list grows and the dialog scrolls */
+    max-height: 20dvh;
+    overflow: auto;
+  }
   code {
     overflow-wrap: anywhere;
     color: var(--muted);
@@ -147,7 +199,7 @@
   }
   .options {
     display: grid;
-    max-height: 44dvh;
+    max-height: calc(44 * var(--dvh));
     overflow-y: auto;
     gap: 3px;
   }

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('home renders', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nostr.watch · relay network status')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nostr.watch · live nostr relay status')
 })
 
 test('the skip link is visually hidden until it takes keyboard focus', async ({ page }) => {

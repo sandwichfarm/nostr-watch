@@ -9,7 +9,32 @@ import { judgeReports, mergeReports, type RelayRow as SnapshotRelay } from '../.
 import type { Judge } from '../../sources/nip66.ts'
 
 /** Keys whose change flashes a cell (the old trigger watched lastSeen; fields flash individually). */
-export const WATCHED = ['state', 'rtt', 'nips', 'seenBy', 'lastSeen', 'software'] as const
+export const WATCHED = [
+  'state',
+  'rtt',
+  'nips',
+  'seenBy',
+  'lastSeen',
+  'software',
+  'requirements',
+  'network',
+  'cc',
+] as const
+
+export function changedFields(row: SnapshotRelay, next: SnapshotRelay) {
+  return WATCHED.filter((k) => row[k] !== next[k] && JSON.stringify(row[k]) !== JSON.stringify(next[k]))
+}
+
+/** A paused table needs at most one patch per known relay, even across a
+ * full directory refresh. Keep each monitor's newest observation. */
+export function queuedPatch(prev: RelayPatch | undefined, incoming: RelayPatch): RelayPatch {
+  if (!prev) return incoming
+  const older = incoming.lastSeen !== undefined && incoming.lastSeen < (prev.lastSeen ?? 0)
+  const next = older ? prev : { ...prev, ...incoming }
+  if (incoming.reports?.length && prev.reports?.length)
+    return { ...next, reports: mergeReports(prev.reports, incoming.reports) }
+  return next
+}
 
 /**
  * Apply a patch; return the merged row and the watched keys that actually changed. A patch with NIP-66 reports
@@ -21,12 +46,21 @@ export function mergePatch(
   p: RelayPatch,
   at?: { multiplier: number; now: number },
 ): { row: SnapshotRelay; changed: string[] } {
+  // The stream can overtake a paginated catch-up. An older observation can
+  // fill a gap in the monitor history, but must not roll back live measurements.
+  if (p.lastSeen !== undefined && p.lastSeen < row.lastSeen) {
+    if (!p.reports?.length || !row.reports?.length) return { row, changed: [] }
+    p = { url: p.url, reports: p.reports }
+  }
   if (p.reports?.length && at) {
     const reports = mergeReports(row.reports, p.reports)
     p = { ...p, ...judgeReports(reports, at.multiplier, at.now), reports }
   }
   const next: SnapshotRelay = {
     ...row,
+    ...(p.network ? { network: p.network } : {}),
+    ...(p.requirements ? { requirements: p.requirements } : {}),
+    ...(p.cc ? { cc: p.cc } : {}),
     ...(p.state ? { state: p.state } : {}),
     ...(p.rtt ? { rtt: p.rtt } : {}),
     ...(p.nips ? { nips: p.nips } : {}),
@@ -35,7 +69,7 @@ export function mergePatch(
     ...(p.software ? { software: { ...row.software, ...p.software } } : {}),
     ...(p.reports ? { reports: p.reports } : {}),
   }
-  const changed = WATCHED.filter((k) => JSON.stringify(row[k]) !== JSON.stringify(next[k]))
+  const changed = changedFields(row, next)
   return { row: next, changed }
 }
 

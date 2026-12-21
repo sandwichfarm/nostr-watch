@@ -65,8 +65,7 @@ trawler:
   db:
     path: ./trawler.db
     enableWAL: true
-  relaysPerBatch: 5
-  concurrency: 2
+  concurrency: 3
   seed:
     interval: 60000
     sources: ["config"]
@@ -83,8 +82,8 @@ trawler:
 | `logLevel` | `info` | Logging verbosity (`debug`, `info`, `warn`, `error`) |
 | `trawler.db.path` | `./trawler.db` | SQLite database file path |
 | `trawler.db.enableWAL` | `true` | Enable Write-Ahead Logging for better concurrent access |
-| `trawler.relaysPerBatch` | `5` | Number of relays processed per crawl batch |
-| `trawler.concurrency` | `2` | Maximum concurrent relay checks |
+| `trawler.relaysPerBatch` | `1` | Ignored: the trawler always fetches one relay per job |
+| `trawler.concurrency` | `3` | Maximum concurrent relay checks |
 | `trawler.seed.interval` | `60000` | Seed list refresh interval in milliseconds |
 | `trawler.seed.sources` | `["config"]` | Seed sources (e.g., `config`, `api`, `events`) |
 | `trawler.seed.options.allowedNetworks` | `["clearnet"]` | Network types accepted from seed sources (`clearnet`, `tor`, `i2p`, `fips`) |

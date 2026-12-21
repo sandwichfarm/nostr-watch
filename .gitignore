@@ -34,3 +34,7 @@ scripts/deploy/gui-scp.sh
 .memory
 .worktrees
 */.vitepress
+
+# docs.nostr.watch build output and VitePress caches (docs/scripts/build.mjs)
+docs/dist/
+docs/.cache/

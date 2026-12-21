@@ -79,6 +79,7 @@ describe('PrefsPanel', () => {
     expect(labels('appearance')).toEqual([
       'theme',
       'density',
+      'scale',
       'skin',
       'type',
       'headings',

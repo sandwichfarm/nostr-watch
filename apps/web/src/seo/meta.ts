@@ -23,18 +23,60 @@ export interface PageMeta {
   jsonld?: Record<string, unknown> | Record<string, unknown>[]
 }
 
+const CONTEXT = 'https://schema.org'
+const orgId = (site: string) => canonical(site, '/#organization')
+
 export function websiteLd(site: string, name: string) {
-  return { '@context': 'https://schema.org', '@type': 'WebSite', name, url: canonical(site, '/') }
+  return {
+    '@context': CONTEXT,
+    '@type': 'WebSite',
+    '@id': canonical(site, '/#website'),
+    name,
+    alternateName: ['nostr watch', 'nostrwatch'],
+    description: 'Live status, uptime and latency of nostr relays, from monitors around the world.',
+    url: canonical(site, '/'),
+    inLanguage: 'en',
+    publisher: { '@id': orgId(site) },
+  }
+}
+
+export function organizationLd(site: string, name: string) {
+  return {
+    '@context': CONTEXT,
+    '@type': 'Organization',
+    '@id': orgId(site),
+    name,
+    url: canonical(site, '/'),
+    logo: canonical(site, '/icon-512.png'),
+    sameAs: ['https://github.com/sandwichfarm/nostr-watch'],
+  }
+}
+
+/** The visible breadcrumb of a page, as [label, path] from its section down to the page itself. */
+export function breadcrumbLd(site: string, trail: [name: string, path: string][]) {
+  return {
+    '@context': CONTEXT,
+    '@type': 'BreadcrumbList',
+    itemListElement: trail.map(([name, path], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: canonical(site, path),
+    })),
+  }
 }
 
 export function datasetLd(site: string, name: string, description: string, path: string, modified: number) {
   return {
-    '@context': 'https://schema.org',
+    '@context': CONTEXT,
     '@type': 'Dataset',
     name,
     description,
     url: canonical(site, path),
     dateModified: new Date(modified * 1000).toISOString(),
+    keywords: ['nostr', 'nostr relays', 'relay status', 'relay uptime', 'relay latency', 'NIP-66'],
+    isAccessibleForFree: true,
+    creator: { '@id': orgId(site) },
     distribution: [
       {
         '@type': 'DataDownload',

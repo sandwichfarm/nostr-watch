@@ -28,6 +28,7 @@ import { EASE, TIME, type Dir } from './tokens'
 import { lateralEnter, lateralExit, lateralParts, lateralSign } from './lateral'
 import { keepRootAttrs } from './carry'
 import { scaled } from './speed'
+import { uiZoom } from '../prefs/scale'
 import type { LoaderNav } from './loader/index'
 
 type Timeline = ReturnType<Gsap['timeline']>
@@ -49,7 +50,7 @@ type NavEvent = Event & {
   loader?: () => Promise<void>
   swap?: () => void
   newDocument?: Document
-  viewTransition?: { skipTransition?: () => void }
+  viewTransition?: { skipTransition?: () => void; ready?: Promise<void> }
 }
 export type RouterDeps = {
   doc?: Document
@@ -223,7 +224,8 @@ export function installChoreoRouter(deps: RouterDeps) {
   let ptr: { x: number; y: number; at: number } | null = null
   const onPointer = (ev: Event) => {
     const p = ev as PointerEvent
-    ptr = { x: p.clientX, y: p.clientY, at: now() }
+    const z = uiZoom(doc) // pointer coordinates are visual px; the geometry is layout px
+    ptr = { x: p.clientX / z, y: p.clientY / z, at: now() }
   }
   doc.addEventListener('pointerdown', onPointer, { capture: true, passive: true })
 
@@ -271,28 +273,38 @@ export function installChoreoRouter(deps: RouterDeps) {
 
   const onPrep = (ev: Event) => {
     const e = ev as NavEvent
+    const token = ++seq
     const m = deps.mode()
     dir = dirOf(e)
     slide = dir === 'lateral' ? lateralSign(e.sourceElement) : 0
     origin = originOf(ptr, e.sourceElement, now(), geo)
     navigated = true
+    awaiting = null
+    pending?.drop()
+    pending = null
     if (m === 'off' || concept() === 'none' || !e.loader) return
     const orig = e.loader
     e.loader = async () => {
+      if (token !== seq) return orig()
       // armed at the click: it mounts only if the next page is still not here after its delay, behind the exit
-      pending?.drop()
       const nav = deps.loader?.begin({ still: m === 'reduced', speed: speed() }) ?? null
       pending = nav
       try {
-        await choreographed(orig)
-      } finally {
-        nav?.ready() // arrived (or failed): never mount, or fade out into the enter
+        // Start the network request before measuring and animating the outgoing table.
+        await Promise.all([orig(), choreographed()])
+        // The HTML can arrive well before the new page can paint. onLoad ends the loader
+        // when the view is ready. Bound it even if Astro abandons the swap.
+        if (nav) later(() => nav.ready(), capMs())
+      } catch (error) {
+        if (token === seq) seq++
+        nav?.ready()
+        throw error
       }
     }
-    const choreographed = async (orig: () => Promise<void>) => {
+    const choreographed = async () => {
       const G = await deps.loadG()
+      if (token !== seq) return // an interrupted download must not freeze the next page
       lastG = G
-      seq++
       enter?.pause() // interrupted: whatever is entering freezes and exits from there (no snap)
       enter = null
       rebuild = null
@@ -337,7 +349,6 @@ export function installChoreoRouter(deps: RouterDeps) {
         }
         later(() => ghost?.el === old && dropGhost(G), capMs())
       }
-      await orig()
     }
   }
 
@@ -359,6 +370,8 @@ export function installChoreoRouter(deps: RouterDeps) {
       }
       return
     }
+    // Skipping the browser's animation rejects its ready promise with AbortError.
+    void e.viewTransition?.ready?.catch(() => {})
     e.viewTransition?.skipTransition?.()
     const sheets = Array.from(doc.head.querySelectorAll('link[rel="stylesheet"], style'))
     // the leaving page's own links stay where they are (no reload); its <style>s are put back (parsed at once)
@@ -389,10 +402,16 @@ export function installChoreoRouter(deps: RouterDeps) {
     doc.documentElement.classList.remove('nw-pre-enter', 'nw-held')
   }
   const onLoad = async () => {
+    const token = seq
     const main = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
     const m = deps.mode()
-    if (!main || m === 'off' || concept() === 'none') return unhold()
-    if (navigated) {
+    const nav = pending
+    if (!main || m === 'off' || concept() === 'none') {
+      nav?.ready()
+      return unhold()
+    }
+    const focusTitle = () => {
+      if (!navigated) return
       const h = main.querySelector<HTMLElement>('h1') ?? main
       if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1')
       h.focus({ preventScroll: true })
@@ -401,12 +420,16 @@ export function installChoreoRouter(deps: RouterDeps) {
     try {
       G = await deps.loadG()
     } catch (err) {
-      unhold()
+      nav?.ready()
+      if (token === seq) unhold()
       throw err
     }
+    if (token !== seq) return
     lastG = G
     if (m === 'reduced') {
+      nav?.ready()
       unhold()
+      focusTitle()
       G.fromTo(
         main,
         { opacity: 0 },
@@ -420,32 +443,40 @@ export function installChoreoRouter(deps: RouterDeps) {
       slide
         ? lateralEnter(G, main, slide, sp)
         : enterTimeline(G, main, { dir, concept: c, geo, origin: navigated ? origin : null, speed: sp })
-    unhold() // same task as the build below, which applies the hidden state: nothing paints in between
-    const tl = build()
-    track(tl)
-    rebuild = () => {
-      // islands replaced part of the page before the enter began: build it again on the live DOM. Ending the
-      // old one first clears its hidden state from the nodes that stayed, in the same task (nothing paints).
-      enter?.progress(1).kill()
+    const prepare = () => {
+      unhold()
+      focusTitle()
       track(build())
+      rebuild = () => {
+        enter?.progress(1).kill()
+        track(build())
+      }
     }
     started = false
     const ex = ghost?.tl
     // the enter starts once the exit has used its concept's share (cascade half; scan none: with the band)
     const share = slide ? TIME.enterAfterExit : overlapOf(c)
     const wait = ex ? Math.max(0, exitSeconds(ex) * share - (now() - ghost!.startedAt) / 1000) : 0
-    const token = seq
     const begin = () => {
       if (token !== seq || !enter || started) return
       started = true
       enter.play()
     }
-    if (!deps.awaitIslands || !main.querySelector(deps.awaitIslands)) return void G.delayedCall(wait, begin)
-    // hold the start until that island has mounted (adoptHook rebuilds the enter on it, then releases), or the cap
+    const waiting = deps.awaitIslands && main.querySelector(deps.awaitIslands)
+    // A soft swap already holds the incoming main hidden. Avoid laying out and building
+    // an entire animation for a static table that is about to be replaced.
+    const deferBuild = waiting && held
     const t0 = now()
+    if (!deferBuild) prepare()
+    if (!waiting) {
+      nav?.ready()
+      return void G.delayedCall(wait, begin)
+    }
     const release = () => {
       if (awaiting !== release) return // a later navigation's wait, or already released
       awaiting = null
+      if (deferBuild) prepare()
+      nav?.ready()
       G.delayedCall(Math.max(0, wait - (now() - t0) / 1000), begin)
     }
     awaiting = release
@@ -473,7 +504,8 @@ export function installChoreoRouter(deps: RouterDeps) {
       return adoptInto(el)
     } finally {
       // the stand-in is gone: the held enter starts (on the rebuilt timeline when there was one)
-      if (awaiting && !doc.querySelector(`${sel}:not(.choreo-ghost) ${deps.awaitIslands}`)) awaiting()
+      if (awaiting && !doc.querySelector(`${sel}:not(.choreo-ghost)`)?.querySelector(deps.awaitIslands!))
+        awaiting()
     }
   }
   const adoptInto = (el: HTMLElement): boolean => {

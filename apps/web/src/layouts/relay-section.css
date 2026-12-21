@@ -127,7 +127,7 @@
   font: 12px/18px var(--font-data);
   overflow: auto;
   /* Reserve the document viewport while the live response replaces the snapshot. */
-  height: clamp(320px, 55vh, 480px);
+  height: clamp(320px, 55 * var(--vh), 480px);
 }
 .relay-body .json-view .jl {
   display: block;
@@ -305,7 +305,7 @@
 }
 .relay-body .map.fit {
   aspect-ratio: auto;
-  height: clamp(160px, 28vh, 260px);
+  height: clamp(160px, 28 * var(--vh), 260px);
 }
 .relay-body .geo-empty {
   border: 1px solid var(--border);

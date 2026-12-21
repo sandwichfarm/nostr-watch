@@ -1,58 +1,113 @@
 name: Docs Deploy
 
+# Builds docs.nostr.watch (the portal plus the guide, developer and protocol suites in docs/), checks
+# it, and publishes the static files. The target is any S3-compatible static storage; its address and
+# credentials are settings of the `docs.nostr.watch` environment (DEPLOY_S3_*).
+
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - 'docs/**'
-      - 'libraries/*/README.md'
-      - 'apps/*/README.md'
-      - 'internal/*/README.md'
-      - 'libraries/*/package.json'
-      - 'apps/*/package.json'
-      - 'internal/*/package.json'
-      - '.github/workflows/docs-deploy.yml'
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancelled halfway through an upload.
+concurrency:
+  group: docs-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: docs.nostr.watch
+    timeout-minutes: 30
+    environment:
+      name: docs.nostr.watch
+      url: https://docs.nostr.watch
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22.15.0
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4
         with:
           version: 11
 
-      - name: Install
-        run: pnpm install --frozen-lockfile
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
 
-      - name: Build Docs
+      # The docs need only the root devDependencies (VitePress), not the workspace packages.
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter @nostrwatch/monorepo
+
+      - name: Build
         run: pnpm docs:build
 
-      - name: Check Artifact Size
-        run: du -sh docs/.vitepress/dist
+      - name: Check
+        run: pnpm docs:check
 
-      - name: Deploy to Bunny
-        uses: R-J-dev/bunny-deploy@v2.1.1
-        with:
-          access-key: ${{ secrets.BUNNY_API_KEY }}
-          directory-to-upload: "./docs/.vitepress/dist"
-          storage-endpoint: ${{ secrets.BUNNY_DOCS_STORAGE_ENDPOINT }}
-          storage-zone-name: ${{ secrets.BUNNY_DOCS_STORAGE_ZONE_NAME }}
-          storage-zone-password: ${{ secrets.BUNNY_DOCS_STORAGE_ZONE_PASSWORD }}
-          concurrency: "50"
-          enable-delete-action: true
-          enable-purge-pull-zone: true
-          pull-zone-id: ${{ secrets.BUNNY_DOCS_PULL_ZONE_ID }}
-          replication-timeout: "15000"
-          request-timeout: "30000"
-          retry-limit: "5"
+      # Nothing may link to a file that isn't there yet: hashed assets go first, then the pages, and the
+      # entry pages last. Markdown twins and text files get their own content types. Stale files are
+      # deleted at the end; old hashed assets stay for readers who still have an earlier page open.
+      - name: Publish
+        working-directory: docs/dist
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.DEPLOY_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DEPLOY_S3_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ secrets.DEPLOY_S3_ENDPOINT }}
+          AWS_DEFAULT_REGION: ${{ vars.DEPLOY_S3_REGION }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          AWS_RETRY_MODE: standard
+          AWS_MAX_ATTEMPTS: '8'
+          BUCKET: ${{ secrets.DEPLOY_S3_BUCKET }}
+        run: |
+          : "${BUCKET:?DEPLOY_S3_BUCKET is not set}"
+          aws configure set default.s3.max_concurrent_requests 32
+          aws configure set default.s3.addressing_style path
+          entry=(--exclude index.html --exclude guide/index.html --exclude dev/index.html --exclude protocol/index.html)
+          typed=(--exclude '*.md' --exclude '*.txt')
+          # 1. assets: hashed bundles, fonts, images
+          for s in guide dev protocol; do
+            aws s3 sync "$s/assets" "s3://$BUCKET/$s/assets" --only-show-errors
+          done
+          aws s3 sync . "s3://$BUCKET" --only-show-errors --exclude '*' --include 'fonts/*' --include '*/img/*' --include 'favicon.svg' --include 'portal.css' --include 'portal.js'
+          # 2. Markdown twins and text files, with their content types
+          aws s3 sync . "s3://$BUCKET" --only-show-errors --exclude '*' --include '*.md' \
+            --content-type 'text/markdown; charset=utf-8'
+          aws s3 sync . "s3://$BUCKET" --only-show-errors --exclude '*' --include '*.txt' --exclude build-id.txt \
+            --content-type 'text/plain; charset=utf-8'
+          # 3. pages, then the entry pages
+          aws s3 sync . "s3://$BUCKET" --only-show-errors "${typed[@]}" "${entry[@]}"
+          aws s3 sync . "s3://$BUCKET" --only-show-errors "${typed[@]}"
+          # 4. the build id last: the check below waits for it
+          aws s3 cp build-id.txt "s3://$BUCKET/build-id.txt" --only-show-errors \
+            --content-type 'text/plain; charset=utf-8' --cache-control 'no-cache'
+          # 5. delete what this build no longer has (hashed assets are kept). Everything else is already
+          #    up to date, so this pass uploads nothing and keeps the content types set above.
+          aws s3 sync . "s3://$BUCKET" --only-show-errors \
+            --exclude 'guide/assets/*' --exclude 'dev/assets/*' --exclude 'protocol/assets/*' --delete
+
+      - name: Check the live site
+        run: |
+          base=https://docs.nostr.watch
+          for _ in $(seq 1 30); do
+            got=$(curl -fsS --max-time 20 "$base/build-id.txt?t=$(date +%s)" | tr -d '[:space:]') || got=
+            [ "$got" = "$GITHUB_SHA" ] && break
+            sleep 10
+          done
+          if [ "$got" != "$GITHUB_SHA" ]; then
+            echo "::error::docs.nostr.watch serves build ${got:-nothing}, not $GITHUB_SHA"
+            exit 1
+          fi
+          for path in / /guide/ /dev/ /protocol/ /guide/tor-relays.html /dev/data/read-reports.html /protocol/reference/30166.html; do
+            curl -fsS --max-time 20 -o /dev/null "$base$path" || { echo "::error::$base$path does not load"; exit 1; }
+          done
+          type=$(curl -fsS --max-time 20 -o /dev/null -w '%{content_type}' "$base/guide/tor-relays.md")
+          case "$type" in
+            text/markdown*) ;;
+            *) echo "::error::$base/guide/tor-relays.md is served as '$type'"; exit 1 ;;
+          esac
+          echo "live: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

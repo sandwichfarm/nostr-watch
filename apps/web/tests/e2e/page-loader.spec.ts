@@ -157,6 +157,38 @@ test.describe('loading graphic between pages (qol #16)', () => {
     expect(cspErrors).toEqual([])
   })
 
+  test('relays to monitors keeps the loader up while the table data and scene are still downloading', async ({
+    page,
+  }) => {
+    await prefsWith(page, {
+      'motion.loaderStyle': 'hairlines',
+      'motion.loaderDelay': 100,
+      'table.live': false,
+    })
+    await page.goto('/relays/?e2e&motion=full')
+    await expect(page.locator('[data-testid="relays-scroll"] tbody tr[data-key]').first()).toBeVisible()
+    await ready(page)
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    for (const pattern of ['**/monitors/data.json', '**/_astro/loader-hairlines.*.js'])
+      await page.route(pattern, async (route) => {
+        await held
+        await route.continue()
+      })
+    await page.locator('.shell-header .nav a[href="/monitors/"]').click()
+    await page.waitForURL('**/monitors/')
+    const host = page.locator(LOADER)
+    await expect(host).toHaveCSS('opacity', '1')
+    expect(await host.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('10px')
+    await expect(page.locator('[data-static-table="monitors"]').first()).toBeAttached()
+    release()
+    await expect(page.locator('[data-static-table="monitors"]')).toHaveCount(0)
+    await expect(page.locator('[data-table-island-host="monitors"] .dt')).toBeVisible()
+    await expect(host).toHaveCount(0)
+    await ready(page)
+    expect((await seen(page)).attached).toBe(1)
+  })
+
   test('a fast page shows none and fetches none of its code', async ({ page }) => {
     await page.goto('/?e2e&motion=full')
     await ready(page)

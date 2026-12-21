@@ -9,7 +9,7 @@ test.describe('plain static host', () => {
     })
     const page = await ctx.newPage()
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('nostr.watch · relay network status')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('nostr.watch · live nostr relay status')
     await ctx.close()
   })
 

@@ -6,6 +6,7 @@ export const SIMPLE_REDIRECTS: Record<string, string> = {
   'relays/geography': '/relays/',
   'relays/isps': '/relays/?group=isp',
   'relays/software': '/software/',
+  'relays/find': '/relays/',
 }
 
 /** njump target for an old `/note/<id>` path, or null. Validated: note1/nevent1 bech32 or 64-hex only. */

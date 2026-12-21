@@ -26,20 +26,23 @@ export function createFlasher(deps: Deps) {
   let scheduled = false
   let tick = 0
 
-  const restart = (el: HTMLElement, cls: string) => {
-    el.classList.remove(cls)
-    void el.offsetWidth // restart the CSS animation on re-flash
-    el.classList.add(cls)
-  }
   const flushNow = () => {
     scheduled = false
     const id = ++tick
+    // Reset every repeated flash together. A burst used to force a layout for
+    // every single row and cell, even on their first flash.
+    let restart: HTMLElement | undefined
+    for (const row of queue.keys()) {
+      if (!row.isConnected || !flashing.has(row)) continue
+      row.classList.remove(ROW_CLASS)
+      row.querySelectorAll(`.${FIELD_CLASS}`).forEach((c) => c.classList.remove(FIELD_CLASS))
+      restart = row
+    }
+    if (restart) void restart.offsetWidth
     for (const [row, cells] of queue) {
       if (!row.isConnected) continue
-      restart(row, ROW_CLASS)
-      // a re-flash drops the marks of the flash it replaces: only this report's values are tinted
-      row.querySelectorAll(`.${FIELD_CLASS}`).forEach((c) => c.classList.remove(FIELD_CLASS))
-      cells.forEach((c) => restart(c, FIELD_CLASS))
+      row.classList.add(ROW_CLASS)
+      cells.forEach((c) => c.classList.add(FIELD_CLASS))
       flashing.add(row)
       until.set(row, id)
       later(() => {

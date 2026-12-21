@@ -1,0 +1,40 @@
+[
+  {
+    "text": "Start",
+    "items": [
+      { "text": "Guide home", "link": "/" },
+      { "text": "Take the tour", "link": "/tour" }
+    ]
+  },
+  {
+    "text": "Pick relays",
+    "items": [
+      { "text": "How to choose Nostr relays", "link": "/choose-relays" },
+      { "text": "Find a relay", "link": "/find-relays" },
+      { "text": "Find fast relays near you", "link": "/fast-relays" },
+      { "text": "Compare relays", "link": "/compare-relays" },
+      { "text": "Find Tor relays", "link": "/tor-relays" },
+      { "text": "Find I2P and FIPS relays", "link": "/i2p-fips-relays" }
+    ]
+  },
+  {
+    "text": "Use them",
+    "items": [
+      { "text": "Manage your relay lists", "link": "/relay-lists" },
+      { "text": "Check if a relay is down", "link": "/relay-down" },
+      { "text": "Test relays from your browser", "link": "/test-relays" },
+      { "text": "Fix missing posts and replies", "link": "/missing-posts" },
+      { "text": "Choose which monitors you trust", "link": "/monitors" }
+    ]
+  },
+  {
+    "text": "Understand",
+    "items": [
+      { "text": "What is a Nostr relay?", "link": "/what-is-a-relay" },
+      { "text": "Inbox and outbox relays", "link": "/inbox-outbox" },
+      { "text": "Public, paid and private relays", "link": "/paid-private-relays" },
+      { "text": "How relays are checked", "link": "/how-relays-are-checked" },
+      { "text": "Glossary", "link": "/glossary" }
+    ]
+  }
+]

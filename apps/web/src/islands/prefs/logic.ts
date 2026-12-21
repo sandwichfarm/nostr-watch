@@ -63,6 +63,16 @@ export const PANEL: readonly PanelGroup[] = [
         ],
       },
       {
+        key: 'appearance.scale',
+        label: 'scale',
+        desc: 'auto: enlarge everything to fill screens bigger than a laptop. off: browser zoom only.',
+        kind: 'seg',
+        options: [
+          ['auto', 'auto'],
+          ['off', 'off'],
+        ],
+      },
+      {
         key: 'appearance.skin',
         label: 'skin',
         desc: 'how blocks look: colour, borders, corners, depth.',

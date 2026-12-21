@@ -4,7 +4,12 @@
   // day stays inspectable: a transparent per-day hit area inside its run carries the tooltip (and, on the full
   // size strip, keyboard focus).
   import { uptimeCell, uptimeRuns } from './svg'
-  let { days, small = false }: { days: (number | null)[]; small?: boolean } = $props()
+  let {
+    days,
+    small = false,
+    deferHits = false,
+  }: { days: (number | null)[]; small?: boolean; deferHits?: boolean } = $props()
+  let inspecting = $state(false)
   const pct = $derived.by(() => {
     const v = days.filter((d): d is number => d != null)
     return v.length ? (v.reduce((a, b) => a + b, 0) / v.length) * 100 : null
@@ -23,9 +28,19 @@
 </script>
 
 {#if small}
-  <span class="uptime sm" role="img" aria-label={label} data-runs={runs.length}>
+  <!-- A virtualized table needs the coloured runs immediately. Its transparent
+       day targets are only needed while a pointer is inside this particular strip. -->
+  <span
+    class="uptime sm"
+    role="img"
+    aria-label={label}
+    data-runs={runs.length}
+    onpointerenter={() => (inspecting = true)}
+    onpointerleave={() => (inspecting = false)}
+  >
     {#each runs as run (run.start)}<span class="run {run.status}" style:flex-grow={run.days.length}
-        >{#each run.days as i (i)}<i class={uptimeCell(days[i])} title={tip(i)}></i>{/each}</span
+        >{#if !deferHits || inspecting}{#each run.days as i (i)}<i class={uptimeCell(days[i])} title={tip(i)}
+            ></i>{/each}{/if}</span
       >{/each}
   </span>
 {:else}

@@ -4,11 +4,16 @@ import App from '../../layouts/App.astro'
 import RelayTable from '../../layouts/RelayTable.astro'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { browserCvm, config } from '../../config/index.ts'
-import { defaultRows } from '../../table/fields.ts'
+import { defaultRows, relayFields } from '../../table/fields.ts'
+import { RELAY_FILTERS } from '../../table/presets.ts'
+import { createPresetCounter } from '../../table/preset-counts.ts'
+import PresetChips from '../../islands/relays/PresetChips.svelte'
+import { relaysCopy } from '../../seo/copy.ts'
 import { datasetLd } from '../../seo/meta.ts'
 const snap = getSnapshot()
-const title = 'Relays'
-const description = `${snap.network.online} online of ${snap.network.relays} nostr relays observed by NIP-66 monitors: latency, software, NIPs and uptime.`
+const presets = RELAY_FILTERS.filter((p) => p.pinned)
+const counts = createPresetCounter(presets, relayFields())(snap.relays)
+const { title, description } = relaysCopy(snap.network)
 // "seen n/8": the nostr.watch monitor pool, as in the status bar's monitors segment
 const nw = snap.monitors.filter((m) => m.nostrwatch)
 const pool = (nw.length ? nw : snap.monitors).length
@@ -22,7 +27,7 @@ const pool = (nw.length ? nw : snap.monitors).length
   fixed
   bleed
   shown={{ n: snap.relays.length, total: snap.network.relays, noun: 'relays' }}
-  jsonld={datasetLd(config.site.url, 'nostr relays', description, '/relays/', snap.meta.snapshotAt)}
+  jsonld={datasetLd(config.site.url, 'Nostr relay list', description, '/relays/', snap.meta.snapshotAt)}
 >
   <div
     class="relays-host"
@@ -40,7 +45,12 @@ const pool = (nw.length ? nw : snap.monitors).length
   >
     <!-- the complete no-JS page; the island replaces it with the same chrome plus the live, virtualised table -->
     <div class="app-head" data-static-relays>
-      <div class="app-row"><h1 class="px-h1 app-title">relays</h1></div>
+      <div class="app-row">
+        <h1 class="px-h1 app-title">relays</h1>
+        <div class="preset-bar" role="group" aria-label="presets">
+          <PresetChips {presets} {counts} active="online" />
+        </div>
+      </div>
     </div>
     <div class="viewhost" data-view="table" data-static-relays>
       <RelayTable
@@ -53,8 +63,10 @@ const pool = (nw.length ? nw : snap.monitors).length
 
 <script>
   import { deferIslands } from '../../layouts/idle.ts'
-  deferIslands('[data-relays-island]', () =>
-    import('../../islands/relays/mount.ts').then((m) => m.installRelaysIslands()),
+  deferIslands(
+    '[data-relays-island]',
+    () => import('../../islands/relays/mount.ts').then((m) => m.installRelaysIslands()),
+    document.documentElement.classList.contains('nw-held') ? 'now' : 'idle',
   )
 </script>
 
@@ -93,9 +105,17 @@ const pool = (nw.length ? nw : snap.monitors).length
     height: 14px;
   }
   @media (max-width: 559px) {
-    :where(.relays-host .search-field) {
+    .relays-host .app-row:nth-child(2) {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+    .relays-host .search-field.sm {
       min-width: 0;
-      flex: 1 1 100%;
+      flex: 1 1 96px;
+    }
+    .relays-host .filter-chips {
+      order: 1;
+      flex: 1 0 100%;
     }
   }
   :where(.relays-host .viewhost) {
@@ -109,6 +129,7 @@ const pool = (nw.length ? nw : snap.monitors).length
   :where(.relays-host .compare-bar) {
     flex: none;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     padding: 6px 0 0;
@@ -123,6 +144,55 @@ const pool = (nw.length ? nw : snap.monitors).length
   .relays-host .compare-bar[hidden] {
     display: none;
   }
+  .relays-host :is(.chk, .app-row) input[type='checkbox'] {
+    accent-color: var(--primary);
+    vertical-align: middle;
+    cursor: pointer;
+  }
+  .relay-actions {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+  }
+  .relay-actions .favorite:is(:hover, :focus-visible, :disabled) {
+    color: var(--primary-text);
+  }
+  .relay-actions .favorite:disabled {
+    cursor: default;
+  }
+  .relay-actions .favorite:disabled svg {
+    fill: currentColor;
+  }
+  .relays-host .relay-name-actions {
+    gap: 4px;
+  }
+  .relays-host .host-name {
+    max-width: min(40 * var(--vw), 32ch);
+  }
+  .relays-host .m2 {
+    align-items: center;
+  }
+  @media (max-width: 559px) {
+    .relays-host .compare-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .relays-host .compare-bar .sel-info {
+      grid-column: 1 / -1;
+      font-size: 12px;
+    }
+    .relays-host .compare-bar .btn {
+      justify-content: center;
+    }
+    .relays-host .compare-bar [data-add-selection] {
+      grid-row: 2;
+    }
+    .relays-host .relay-actions .iconbtn {
+      width: 30px;
+      height: 28px;
+    }
+  }
   :where(.relays-host .grid-2 > *) {
     min-width: 0;
   }
@@ -133,12 +203,17 @@ const pool = (nw.length ? nw : snap.monitors).length
     display: grid;
   }
   .relay-card-wrap .top {
-    padding-inline-end: 24px;
+    padding-inline-end: 46px;
   }
-  .relay-card-wrap .list-add {
+  .relay-card-wrap .relay-actions {
     position: absolute;
     top: 7px;
     right: 6px;
+  }
+  @media (max-width: 559px) {
+    .relay-card-wrap .top {
+      padding-inline-end: 60px;
+    }
   }
   .relays-host .dt col.chk-col {
     width: 34px;

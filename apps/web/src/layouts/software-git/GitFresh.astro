@@ -14,6 +14,12 @@ const { weeks: _, ...live } = git
 
 {
   git.ngit && (
-    <p class="git-fresh" role="status" data-git-live={JSON.stringify({ git: live, versions })} hidden />
+    <p
+      class="git-fresh"
+      role="status"
+      data-reveal="0"
+      data-git-live={JSON.stringify({ git: live, versions })}
+      hidden
+    />
   )
 }

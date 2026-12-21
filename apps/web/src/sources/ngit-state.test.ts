@@ -49,6 +49,7 @@ describe('readNgitState', () => {
       { ...newer, sig: 'nonsense' },
       { ...newer, tags: null },
       { ...newer, tags: [['d', 'relay'], null] },
+      { ...newer, tags: [null, ['d', 'relay']] },
       real,
     ])
     expect((await readNgitState(p, src))?.id).toBe(real.id)

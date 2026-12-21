@@ -30,7 +30,7 @@ export async function readNgitState(
     [{ kinds: [NGIT_STATE], authors: [src.pubkey], '#d': [src.identifier] }],
     (e) => {
       if (e.kind !== NGIT_STATE || e.pubkey !== src.pubkey) return
-      if (!Array.isArray(e.tags) || e.tags.find((t) => t[0] === 'd')?.[1] !== src.identifier) return
+      if (!Array.isArray(e.tags) || e.tags.find((t) => t?.[0] === 'd')?.[1] !== src.identifier) return
       if (newest && !supersedes(e, newest)) return
       newest = verified(e) ?? newest
     },

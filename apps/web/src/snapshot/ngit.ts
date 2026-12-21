@@ -1,11 +1,12 @@
 import { nip19, verifyEvent } from 'nostr-tools'
+import { NGIT_STATE, stateRefs, supersedes } from '../domain/ngit-state.ts'
 import type { RawEvent } from './schema.ts'
 
 // Git repositories that live on nostr (NIP-34, ngit). A relay that reports a gitworkshop.dev page or a nostr://
 // remote names a repository by its maintainer and identifier; its announcement (kind 30617) lists the https clone
 // URLs (grasp servers and mirrors) and its state (kind 30618) the refs. scripts/software-git.ts clones from those.
 
-export const NIP34 = { announcement: 30617, state: 30618 } as const
+export const NIP34 = { announcement: 30617, state: NGIT_STATE } as const
 /** relays that carry NIP-34 events when an address names none */
 export const NGIT_RELAYS = [
   'wss://relay.ngit.dev',
@@ -93,6 +94,8 @@ export interface NgitRepo {
   tags: Record<string, string>
   /** the default branch's head from the state event */
   head: string | null
+  /** the state event these refs come from, when there is one */
+  state: { id: string; created_at: number } | null
 }
 
 // verify a fresh copy: nostr-tools caches a passed check on the event object, and a copy would carry it along
@@ -124,32 +127,18 @@ export function readNgit(events: RawEvent[], pubkey: string, identifier: string)
           e.tags.some((t) => t[0] === 'd' && t[1] === identifier) &&
           verified(e),
       )
-      .sort((a, b) => b.created_at - a.created_at)[0]
+      .sort((a, b) => (supersedes(a, b) ? -1 : supersedes(b, a) ? 1 : 0))[0]
   const ann = pick(NIP34.announcement)
   if (!ann) return null
   const https = (v: string) => /^https:\/\/[^\s"'<>]+$/i.test(v)
   const state = pick(NIP34.state)
-  const tags: Record<string, string> = {}
-  let head: string | null = null
-  if (state) {
-    const refs = new Map(
-      state.tags.filter((t) => t[0]?.startsWith('refs/') && t[1]).map((t) => [t[0]!, t[1]!]),
-    )
-    // an annotated tag's peeled entry (refs/tags/v1^{}) names its commit, and wins over the tag object
-    for (const [ref, sha] of refs) {
-      if (!ref.startsWith('refs/tags/') || !/^[0-9a-f]{40}$/.test(sha)) continue
-      const name = ref.slice(10).replace(/\^\{\}$/, '')
-      if (ref.endsWith('^{}') || !(name in tags)) tags[name] = sha
-    }
-    const headRef = state.tags.find((t) => t[0] === 'HEAD')?.[1]?.replace(/^ref:\s*/, '')
-    const h = headRef ? refs.get(headRef) : undefined
-    head = h && /^[0-9a-f]{40}$/.test(h) ? h : null
-  }
+  const refs = stateRefs(state?.tags ?? [])
   return {
     clone: [...new Set(tagValues(ann, 'clone').filter(https))],
     web: [...new Set(tagValues(ann, 'web').filter(https))],
     relays: [...new Set(tagValues(ann, 'relays').flatMap((r) => wss(r) ?? []))],
-    tags,
-    head,
+    tags: Object.fromEntries(refs.tags),
+    head: refs.head,
+    state: state ? { id: state.id, created_at: state.created_at } : null,
   }
 }

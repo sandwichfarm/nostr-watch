@@ -1,6 +1,7 @@
 ---
 // The release timeline: releases as ticks along time, each commit relays run as a stem at its commit date
-// (height = relays, square root). Filled stems are releases, hollow ones builds of a commit. Static SVG.
+// (height = relays, square root). Filled stems are releases, hollow ones builds of a commit. Static SVG; the browser
+// redraws it when a later state of the repository arrives (git-live.ts › drawTimeline), so the two match.
 import { gitDate, relaysN, timeline, type GitModel, type SoftwareGit } from '../../domain/software-git.ts'
 import { text } from '../../domain/format.ts'
 interface Props {
@@ -16,7 +17,15 @@ const { model, git, w, h, since, labels = true, label } = Astro.props
 const t = timeline(model, git, { w, h, since, labels })
 ---
 
-<svg class="git-timeline" viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={label}>
+<svg
+  class="git-timeline"
+  viewBox={`0 0 ${w} ${h}`}
+  width="100%"
+  role="img"
+  aria-label={label}
+  data-git="timeline"
+  data-since={since}
+>
   {
     t.years.map((y) => (
       <g class="year">

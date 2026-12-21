@@ -3,24 +3,37 @@
 // commits, with a link to the family's releases and commits page.
 import GitAgo from './GitAgo.astro'
 import GitCommits from './GitCommits.astro'
+import GitFresh from './GitFresh.astro'
 import GitLag from './GitLag.astro'
 import GitTimeline from './GitTimeline.astro'
 import GitWeeks from './GitWeeks.astro'
-import { countOf, gitDate, relaysN, type GitModel, type SoftwareGit } from '../../domain/software-git.ts'
+import {
+  GIT_ROWS,
+  countOf,
+  gitDate,
+  latestLine,
+  releasesLine,
+  summarySince,
+  type GitModel,
+  type SoftwareGit,
+} from '../../domain/software-git.ts'
 import { text } from '../../domain/format.ts'
-import { fmtN } from '../../domain/monitor-view.ts'
 import './software-git.css'
 interface Props {
   git: SoftwareGit
   model: GitModel
   name: string
   href: string
+  /** relays per reported version */
+  versions: Record<string, number>
 }
-const { git, model, name, href } = Astro.props
+const { git, model, name, href, versions } = Astro.props
 const latest = model.latest
-const pct = (n: number) => (model.total ? ((n / model.total) * 100).toFixed(1) : '0.0')
 // the summary's timeline shows about the last 13 months
-const since = git.fetchedAt - 400 * 86400
+const since = summarySince(git)
+const recent = model.builds.some((b) => b.at >= since)
+// a repository on nostr can gain its first release or build while the page is open: its empty parts wait, hidden
+const live = !!git.ngit
 ---
 
 <section class="section git-summary" aria-labelledby="sw-source">
@@ -28,41 +41,44 @@ const since = git.fetchedAt - 400 * 86400
     <h2 class="px-label" id="sw-source" data-reveal="1">source</h2>
     <a class="end" href={href}>releases &amp; commits →</a>
   </div>
+  <GitFresh {git} {versions} />
   <div class="grid-2">
     <div class="panel" data-reveal="card">
       <div class="panel-head">
         <h3 class="px-label">releases</h3>
-        <span class="end"
-          >{countOf(model.releases.length, 'release')}{
-            model.prereleases ? ` · ${countOf(model.prereleases, 'pre-release')}` : ''
-          }</span
-        >
+        <span class="end" data-git="releases-count">{releasesLine(model)}</span>
       </div>
       {
-        latest ? (
+        (latest || live) && (
           <>
-            <div class="git-latest">
-              <span class="px-kpi">{text(latest.name, 40)}</span>
+            <div class="git-latest" data-git="latest" hidden={!latest}>
+              <span class="px-kpi">{latest ? text(latest.name, 40) : ''}</span>
               <span class="muted">
-                latest · {gitDate(latest.at)} · <GitAgo at={latest.at} />
+                {latest && (
+                  <>
+                    latest · {gitDate(latest.at)} · <GitAgo at={latest.at} />
+                  </>
+                )}
               </span>
             </div>
-            <p class="git-line muted">
-              {relaysN(model.lag.latest)} ({pct(model.lag.latest)}%) run it
-              {model.lag.ahead > 0 && <> · {relaysN(model.lag.ahead)} run a newer commit</>}
-              {model.medianAge !== null && (
-                <> · the median deployment is {fmtN(model.medianAge)} days behind head</>
-              )}
+            <p class="git-line muted" data-git="latest-line" hidden={!latest}>
+              {latest ? latestLine(model) : ''}
             </p>
           </>
-        ) : (
-          <p class="git-line muted">{name} has no release tags yet.</p>
+        )
+      }
+      {
+        !latest && (
+          <p class="git-line muted" data-git="no-release">
+            {name} has no release tags yet.
+          </p>
         )
       }
       <GitLag {model} />
       {
-        model.builds.some((b) => b.at >= since) && (
+        (recent || live) && (
           <div
+            hidden={!recent}
             class="git-mini git-scroll"
             tabindex="0"
             role="region"
@@ -83,9 +99,14 @@ const since = git.fetchedAt - 400 * 86400
     <div class="panel" data-reveal="card">
       <div class="panel-head">
         <h3 class="px-label">recent commits</h3>
-        <span class="end">{countOf(git.commitCount, 'commit')} · last <GitAgo at={git.head.at} /></span>
+        <span class="end"
+          ><span data-git="commit-count">{countOf(git.commitCount, 'commit')}</span> · last <GitAgo
+            at={git.head.at}
+            hook="head-at"
+          /></span
+        >
       </div>
-      <GitCommits {git} {model} n={6} />
+      <GitCommits {git} {model} n={GIT_ROWS.summaryCommits} />
       <div class="panel-head git-sub">
         <h3 class="px-label">commits per week</h3>
         <span class="end">52 weeks · <i class="git-rel-key"></i> release</span>

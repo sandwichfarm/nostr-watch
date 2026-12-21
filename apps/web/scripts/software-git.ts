@@ -34,7 +34,14 @@ import {
   readSoftwareGit,
   softwareGitSchema,
 } from '../src/snapshot/software-git.ts'
-import { repoAddress, versionHashes, type SoftwareGit } from '../src/domain/software-git.ts'
+import {
+  cleanName,
+  clip,
+  repoAddress,
+  versionHashes,
+  type NgitSource,
+  type SoftwareGit,
+} from '../src/domain/software-git.ts'
 import { NGIT_RELAYS, NIP34, ngitAddress, readNgit, type NgitAddress } from '../src/snapshot/ngit.ts'
 import { applesauceIo, type RelayIo } from '../src/snapshot/nip66/io.ts'
 import { resolveNip05 } from '../src/security/nip05-resolve.ts'
@@ -167,15 +174,15 @@ async function sync(clone: string): Promise<string> {
   return dir
 }
 
-// untrusted text: no control characters, capped
-const clip = (s: string, n: number) =>
-  s
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .trim()
-    .slice(0, n)
 const SEP = '\u001f'
 
-async function read(dir: string, web: string, hashes: string[], now: number): Promise<SoftwareGit> {
+/** The repository's git data, and the names of all its tags (`tags` holds the newest). */
+async function read(
+  dir: string,
+  web: string,
+  hashes: string[],
+  now: number,
+): Promise<{ git: SoftwareGit; names: string[] }> {
   const log = async (args: string[]) =>
     (await git(['log', `--format=%H${SEP}%ct${SEP}%an${SEP}%s`, ...args], dir))
       .split('\n')
@@ -192,7 +199,7 @@ async function read(dir: string, web: string, hashes: string[], now: number): Pr
   const commits = await log(['-n', String(GIT_LIMITS.commits), 'HEAD'])
   const head = commits[0]
   if (!head) throw new Error('no commits')
-  const tags = (
+  const refs = (
     await git(
       [
         'for-each-ref',
@@ -204,10 +211,11 @@ async function read(dir: string, web: string, hashes: string[], now: number): Pr
   )
     .split('\n')
     .filter(Boolean)
+  const tags = refs
     .flatMap((l) => {
       const [name, type, sha, ct, dtype, dsha, dct] = l.split(SEP)
       const c = type === 'commit' ? { sha, at: ct } : dtype === 'commit' ? { sha: dsha, at: dct } : null
-      return c && name ? [{ name: clip(name, GIT_LIMITS.name), sha: c.sha!, at: Number(c.at) }] : []
+      return c && name ? [{ name: cleanName(name), sha: c.sha!, at: Number(c.at) }] : []
     })
     .sort((a, b) => b.at - a.at)
     .slice(0, GIT_LIMITS.tags)
@@ -229,7 +237,10 @@ async function read(dir: string, web: string, hashes: string[], now: number): Pr
       // not in this repository: a fork, a local build
     }
   }
-  return { repo: web, fetchedAt: now, head, commitCount: count, tags, commits, weeks, resolved }
+  return {
+    git: { repo: web, fetchedAt: now, head, commitCount: count, tags, commits, weeks, resolved },
+    names: refs.map((l) => cleanName(l.split(SEP)[0]!)),
+  }
 }
 
 async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
@@ -244,8 +255,11 @@ async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
 const now = Math.floor(Date.now() / 1000)
 // one job per repository: a forge URL clones directly; a NIP-34 address (gitworkshop.dev, nostr://) clones from
 // the https URLs its announcement lists
-/** where to clone from; for a NIP-34 repository also its state event's tags (name → commit), signed by the maintainer */
-type Source = { clones: string[]; stateTags?: Record<string, string> }
+/**
+ * where to clone from; for a NIP-34 repository also its state event's tags (name → commit), signed by the maintainer,
+ * and what the browser needs to read a later state
+ */
+type Source = { clones: string[]; stateTags?: Record<string, string>; ngit?: NgitSource }
 type Job = { web: string; families: Software[]; clones: () => Promise<Source> }
 const jobs = new Map<string, Job>()
 const relay: { io: RelayIo | null } = { io: null }
@@ -295,7 +309,7 @@ async function stateTags(dir: string, tags: Record<string, string>): Promise<Sof
       const [full, ct] = (await git(['log', '-1', '--format=%H %ct', `${sha}^{commit}`], dir))
         .trim()
         .split(' ')
-      if (full && ct) out.push({ name: clip(name, GIT_LIMITS.name), sha: full, at: Number(ct) })
+      if (full && ct) out.push({ name: cleanName(name), sha: full, at: Number(ct) })
     } catch {
       // the clone lacks this commit
     }
@@ -317,7 +331,22 @@ async function ngitClones(n: NgitAddress): Promise<Source> {
   const relays = [...new Set([...n.relays, ...NGIT_RELAYS])]
   const events = (await Promise.all(relays.map((r) => io.req(r, filter, 10_000)))).flatMap((r) => r.events)
   const repo = readNgit(events, pubkey, n.identifier)
-  return repo ? { clones: repo.clone, stateTags: repo.tags } : { clones: [] }
+  if (!repo) return { clones: [] }
+  // visitors' browsers open these, so only relays on public hosts; the usual ones when the repository names none
+  const named = [...new Set([...n.relays, ...repo.relays])]
+  const open = (
+    await Promise.all(named.map(async (r) => ((await publicHost(new URL(r).hostname)) ? [r] : [])))
+  ).flat()
+  return {
+    clones: repo.clone,
+    stateTags: repo.tags,
+    ngit: {
+      pubkey,
+      identifier: n.identifier,
+      relays: (open.length ? open : NGIT_RELAYS).slice(0, GIT_LIMITS.relays),
+      ...(repo.state ? { state: repo.state } : {}),
+    },
+  }
 }
 
 const families: Record<string, SoftwareGit> = {}
@@ -334,9 +363,20 @@ await pool([...jobs.values()], 6, async ({ web, families: fams, clones }) => {
         if (!(await cloneable(clone))) throw new Error(`not cloneable: ${clone}`)
         const dir = await sync(clone)
         const hashes = versionHashes(fams.flatMap((f) => Object.keys(f.versions)))
-        const g = await read(dir, web, hashes, now)
+        const { git: g, names } = await read(dir, web, hashes, now)
         // a NIP-34 repository's releases are the tags its maintainer's state event lists, dated from the clone
-        if (src.stateTags && Object.keys(src.stateTags).length) g.tags = await stateTags(dir, src.stateTags)
+        const listed = Object.keys(src.stateTags ?? {})
+        if (src.stateTags && listed.length) g.tags = await stateTags(dir, src.stateTags)
+        if (src.ngit) {
+          const shown = new Set(g.tags.map((t) => t.name))
+          const rest = new Set(
+            (listed.length ? listed.map(cleanName) : names).filter((t) => t && !shown.has(t)),
+          )
+          g.ngit = {
+            ...src.ngit,
+            ...(rest.size ? { known: [...rest].slice(0, GIT_LIMITS.known) } : {}),
+          }
+        }
         read_ = softwareGitSchema.parse(g)
         break
       } catch (e) {

@@ -5,9 +5,13 @@ import { gitDate } from '../../domain/software-git.ts'
 interface Props {
   at: number
   class?: string
+  /** names the element for git-live.ts */
+  hook?: string
 }
-const { at, class: cls } = Astro.props
+const { at, class: cls, hook } = Astro.props
 const date = gitDate(at)
 ---
 
-<time class={cls} datetime={new Date(at * 1000).toISOString()} data-ago title={date}>{date}</time>
+<time class={cls} datetime={new Date(at * 1000).toISOString()} data-ago data-git={hook} title={date}
+  >{date}</time
+>

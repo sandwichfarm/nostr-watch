@@ -79,6 +79,7 @@ describe('readNgit', () => {
       relays: ['wss://relay.ngit.dev'],
       tags: { v1: c('c'), v2: c('d') },
       head: c('a'),
+      state: { id: state.id, created_at: 100 },
     })
   })
   it('ignores events from anyone else, another repo or with a bad signature', () => {

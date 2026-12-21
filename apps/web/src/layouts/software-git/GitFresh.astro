@@ -1,0 +1,25 @@
+---
+// The line that says what is newer than the page: empty and hidden until a later state of the repository arrives
+// (git-live.ts), and only on the pages of repositories that live on nostr. It carries what the browser needs to
+// read that state and redraw the views.
+import type { SoftwareGit } from '../../domain/software-git.ts'
+interface Props {
+  git: SoftwareGit
+  /** relays per reported version */
+  versions: Record<string, number>
+}
+const { git, versions } = Astro.props
+const { weeks: _, ...live } = git
+---
+
+{
+  git.ngit && (
+    <p
+      class="git-fresh"
+      role="status"
+      data-reveal="0"
+      data-git-live={JSON.stringify({ git: live, versions })}
+      hidden
+    />
+  )
+}

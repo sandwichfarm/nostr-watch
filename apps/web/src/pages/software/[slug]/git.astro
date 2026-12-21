@@ -8,6 +8,7 @@ import App from '../../../layouts/App.astro'
 import Glyph from '../../../ui/Glyph.astro'
 import GitAgo from '../../../layouts/software-git/GitAgo.astro'
 import GitCommits from '../../../layouts/software-git/GitCommits.astro'
+import GitFresh from '../../../layouts/software-git/GitFresh.astro'
 import GitLag from '../../../layouts/software-git/GitLag.astro'
 import GitTimeline from '../../../layouts/software-git/GitTimeline.astro'
 import GitWeeks from '../../../layouts/software-git/GitWeeks.astro'
@@ -20,10 +21,13 @@ import { sectionGrid } from '../../../ui/glyphs.ts'
 import { text } from '../../../domain/format.ts'
 import { fmtN } from '../../../domain/monitor-view.ts'
 import {
+  GIT_ROWS,
   countOf,
   forgeLink,
   gitDate,
   gitModel,
+  gitVitals,
+  pctOf,
   softwareGitPath,
   type SoftwareGit,
 } from '../../../domain/software-git.ts'
@@ -50,36 +54,22 @@ const m = gitModel(s.versions, git)
 const repo = safeHttpUrl(git.repo)
 const repoLabel = text(git.repo.replace(/^https:\/\//, ''), 80)
 const allCommits = safeHttpUrl(forgeLink(git.repo, 'commits') ?? '')
-const pct = (n: number) => (m.total ? ((n / m.total) * 100).toFixed(1) : '—')
-const vitals: { label: string; value: string; unit: string; at?: number }[] = [
-  {
-    label: 'latest release',
-    value: m.latest ? text(m.latest.name, 24) : '—',
-    unit: m.latest ? '' : 'no release tags',
-    at: m.latest?.at,
-  },
-  { label: 'on the latest', value: pct(m.lag.latest), unit: '%' },
-  { label: 'newer than it', value: pct(m.lag.ahead), unit: '%' },
-  {
-    label: 'median deployment',
-    value: m.medianAge === null ? '—' : fmtN(m.medianAge),
-    unit: 'days behind head',
-  },
-  { label: 'traced to the repo', value: pct(m.traced), unit: '%' },
-]
+const vitals = gitVitals(m)
+// a repository on nostr can gain its first release or build while the page is open: its empty parts wait, hidden
+const live = !!git.ngit
 const relMax = Math.max(1, ...m.rows.map((r) => r.exact + r.after))
-const rows = m.rows.slice(0, 15).map((r) => ({
+const rows = m.rows.slice(0, GIT_ROWS.releases).map((r) => ({
   ...r,
   tagHref: safeHttpUrl(forgeLink(git.repo, 'tag', r.name) ?? ''),
   shaHref: safeHttpUrl(forgeLink(git.repo, 'commit', r.sha) ?? ''),
 }))
-const untraced = m.untraced.slice(0, 10)
+const untraced = m.untraced.slice(0, GIT_ROWS.untraced)
 const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
 ---
 
 <App
   title={`${name} releases & commits · nostr relay software`}
-  description={`${name}: ${countOf(m.releases.length, 'release')} and ${countOf(git.commitCount, 'commit')}, set beside the versions ${fmtN(m.total)} relays run. ${pct(m.lag.latest)}% run the latest release.`}
+  description={`${name}: ${countOf(m.releases.length, 'release')} and ${countOf(git.commitCount, 'commit')}, set beside the versions ${fmtN(m.total)} relays run. ${pctOf(m, m.lag.latest)}% run the latest release.`}
   {path}
   section="software"
   jsonld={breadcrumbLd(config.site.url, [
@@ -99,9 +89,9 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
       <h1 class="px-h1">{name} <span class="muted">· releases &amp; commits</span></h1>
       <span class="hero-facts">
         <span class="muted"
-          >{countOf(git.commitCount, 'commit')} · {countOf(git.tags.length, 'tag')} · last commit <GitAgo
-            at={git.head.at}
-          /></span
+          ><span data-git="commit-count">{countOf(git.commitCount, 'commit')}</span> · <span
+            data-git="tag-count">{countOf(git.tags.length, 'tag')}</span
+          > · last commit <GitAgo at={git.head.at} hook="head-at" /></span
         >
         {
           repo && (
@@ -117,10 +107,11 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
     </div>
   </div>
   <hr class="rule" data-reveal="0" />
+  <GitFresh {git} versions={s.versions} />
   <div class="vitals section" data-reveal="vitals">
     {
       vitals.map((v) => (
-        <div class="tile">
+        <div class="tile" data-git-vital={v.key}>
           <div class="px-label git-vlabel">{v.label}</div>
           <span class="px-kpi">{v.value}</span>{' '}
           <span class="unit muted">{v.at ? <GitAgo at={v.at} /> : v.unit}</span>
@@ -129,8 +120,8 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
     }
   </div>
   {
-    m.builds.length > 0 && (
-      <section class="section">
+    (m.builds.length > 0 || live) && (
+      <section class="section" hidden={!m.builds.length}>
         <div class="section-head">
           <h2 class="px-label" data-reveal="1">
             deployments on the release timeline
@@ -174,9 +165,9 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
       <GitLag model={m} />
       <div class="panel-head git-sub">
         <h3 class="px-label">deployment age · days behind head</h3>
-        <span class="end">{fmtN(m.traced)} traced</span>
+        <span class="end" data-git="traced">{fmtN(m.traced)} traced</span>
       </div>
-      <div class="hbars">
+      <div class="hbars" data-git="ages">
         {
           m.ages.map((a) => (
             <div class="hbar">
@@ -198,30 +189,32 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
         <h2 class="px-label">not found in the repo</h2>
         <span class="end">forks, local builds, custom version strings</span>
       </div>
-      {
-        untraced.length ? (
-          <div class="hbars git-untraced">
-            {untraced.map((t) => (
-              <div class="hbar">
-                <span class="lbl" title={text(t.version, 120)}>
-                  {text(t.version, 40)}
-                </span>
-                <div class="track">
-                  <div class="fill alt" style={`width: ${(t.relays / untracedMax) * 100}%`} />
+      <div data-git="untraced">
+        {
+          untraced.length ? (
+            <div class="hbars git-untraced">
+              {untraced.map((t) => (
+                <div class="hbar">
+                  <span class="lbl" title={text(t.version, 120)}>
+                    {text(t.version, 40)}
+                  </span>
+                  <div class="track">
+                    <div class="fill alt" style={`width: ${(t.relays / untracedMax) * 100}%`} />
+                  </div>
+                  <span class="num muted">{fmtN(t.relays)}</span>
                 </div>
-                <span class="num muted">{fmtN(t.relays)}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p class="git-line muted">Every reported version matches a release or a commit in the repo.</p>
-        )
-      }
+              ))}
+            </div>
+          ) : (
+            <p class="git-line muted">Every reported version matches a release or a commit in the repo.</p>
+          )
+        }
+      </div>
     </div>
   </div>
   {
-    rows.length > 0 && (
-      <section class="section">
+    (rows.length > 0 || live) && (
+      <section class="section" hidden={!rows.length}>
         <div class="section-head">
           <h2 class="px-label" data-reveal="1">
             releases
@@ -249,7 +242,7 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody data-git="releases">
               {rows.map((r) => (
                 <tr>
                   <td>
@@ -309,10 +302,17 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
           )
         }
       </div>
-      <GitCommits {git} model={m} n={15} />
+      <GitCommits {git} model={m} n={GIT_ROWS.commits} />
     </div>
   </div>
 </App>
+
+<script>
+  import { deferIslands } from '../../../layouts/idle.ts'
+  deferIslands('[data-git-live]', () =>
+    import('../../../layouts/software-git/git-live.ts').then((m) => m.installGitLive()),
+  )
+</script>
 
 <style is:global>
   :root .vitals > .tile {

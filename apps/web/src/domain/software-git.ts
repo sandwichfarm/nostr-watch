@@ -2,6 +2,8 @@
 // beside the versions its relays report. Each reported version is traced to the repo: an exact release tag, a
 // build of a commit (git describe, Go pseudo-version, a bare hash), or nothing the repo knows. Pure: no I/O.
 
+import { num, text } from './format.ts'
+
 /** A commit as the views use it: full hash, commit time (unix s). */
 export interface GitCommitRef {
   sha: string
@@ -13,6 +15,18 @@ export interface GitTag extends GitCommitRef {
 export interface GitCommit extends GitCommitRef {
   author: string
   subject: string
+}
+/** A repository that lives on nostr (NIP-34): what a browser needs to read its newest state. */
+export interface NgitSource {
+  /** the maintainer whose state counts */
+  pubkey: string
+  identifier: string
+  /** the relays that carry it, from its announcement and its address */
+  relays: string[]
+  /** the state event this git data was made from; absent when the relays had none */
+  state?: { id: string; created_at: number }
+  /** names of tags the repository had that `tags` leaves out, so they are never taken for new ones */
+  known?: string[]
 }
 /** What the build read from one family's repository. */
 export interface SoftwareGit {
@@ -31,7 +45,23 @@ export interface SoftwareGit {
   weeks: number[]
   /** short hashes the reported versions name → the commit they resolve to; absent when the repo lacks them */
   resolved: Record<string, GitCommitRef>
+  /** only for a repository on nostr */
+  ngit?: NgitSource
 }
+
+/** What the model and the timeline are computed from. */
+export type GitFacts = Pick<SoftwareGit, 'fetchedAt' | 'tags' | 'resolved'> & { head: GitCommitRef }
+
+/** Untrusted one-line text: no control characters, trimmed, at most `n` characters. */
+export const clip = (s: string, n: number): string =>
+  s
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, n)
+/** Characters kept of a tag name. */
+export const TAG_NAME_MAX = 80
+/** A tag's name as the git data keeps it. */
+export const cleanName = (s: string): string => clip(s, TAG_NAME_MAX)
 
 /** What a version string names: a tag-like version, a commit hash, or both (git describe). */
 export interface VersionRef {
@@ -102,7 +132,7 @@ export interface Trace {
  * release; a hash the repo resolves is a commit build; a version-like string or hash the repo doesn't know is
  * untraced (a fork, a local build); an empty or placeholder string is unreported.
  */
-export function traceVersion(version: string, relays: number, git: SoftwareGit): Trace {
+export function traceVersion(version: string, relays: number, git: GitFacts): Trace {
   const ref = versionRef(version)
   const base = { version, relays, dirty: ref.dirty }
   const tags = new Map(git.tags.map((t) => [tagKey(t.name), t]))
@@ -192,7 +222,7 @@ export function releaseTags(tags: readonly GitTag[]): GitTag[] {
 }
 
 /** The family's deployments against its repo: what runs, how current it is, and where it sits on the timeline. */
-export function gitModel(versions: Record<string, number>, git: SoftwareGit): GitModel {
+export function gitModel(versions: Record<string, number>, git: GitFacts): GitModel {
   const releases = releaseTags(git.tags)
   const latest = releases[0] ?? null
   const traces = Object.entries(versions)
@@ -256,6 +286,64 @@ export function gitModel(versions: Record<string, number>, git: SoftwareGit): Gi
     untraced: traces.filter((t) => t.kind === 'untraced'),
   }
 }
+
+/** The rows the releases & commits page shows of each list. */
+export const GIT_ROWS = { releases: 15, untraced: 10, commits: 15, summaryCommits: 6 } as const
+
+export interface GitVital {
+  key: 'latest' | 'on' | 'ahead' | 'median' | 'traced'
+  label: string
+  value: string
+  unit: string
+  /** shown as an age instead of the unit */
+  at?: number
+}
+/** A part of the family's relays in percent; `none` when it has no relays. */
+export const pctOf = (m: GitModel, n: number, none = '—'): string =>
+  m.total ? ((n / m.total) * 100).toFixed(1) : none
+
+/** The releases & commits page's five figures. */
+export const gitVitals = (m: GitModel): GitVital[] => [
+  {
+    key: 'latest',
+    label: 'latest release',
+    value: m.latest ? text(m.latest.name, 24) : '—',
+    unit: m.latest ? '' : 'no release tags',
+    ...(m.latest ? { at: m.latest.at } : {}),
+  },
+  { key: 'on', label: 'on the latest', value: pctOf(m, m.lag.latest), unit: '%' },
+  { key: 'ahead', label: 'newer than it', value: pctOf(m, m.lag.ahead), unit: '%' },
+  {
+    key: 'median',
+    label: 'median deployment',
+    value: m.medianAge === null ? '—' : num(m.medianAge),
+    unit: 'days behind head',
+  },
+  { key: 'traced', label: 'traced to the repo', value: pctOf(m, m.traced), unit: '%' },
+]
+
+/** The summary's line under the latest release: who runs it, who is ahead of it, and how old deployments are. */
+export const latestLine = (m: GitModel): string =>
+  [
+    `${relaysN(m.lag.latest)} (${pctOf(m, m.lag.latest, '0.0')}%) run it`,
+    ...(m.lag.ahead > 0 ? [`${relaysN(m.lag.ahead)} run a newer commit`] : []),
+    ...(m.medianAge !== null ? [`the median deployment is ${num(m.medianAge)} days behind head`] : []),
+  ].join(' · ')
+
+/** "24 releases · 2 pre-releases" */
+export const releasesLine = (m: GitModel): string =>
+  `${countOf(m.releases.length, 'release')}${m.prereleases ? ` · ${countOf(m.prereleases, 'pre-release')}` : ''}`
+
+/** The lag bar's parts: the positions some relays are in, with their share. */
+export const lagParts = (m: GitModel): { key: Lag; label: string; n: number; pct: number }[] =>
+  LAGS.filter((l) => m.lag[l.key] > 0).map((l) => ({
+    ...l,
+    n: m.lag[l.key],
+    pct: (m.lag[l.key] / (m.total || 1)) * 100,
+  }))
+
+/** Where the summary's timeline starts: about 13 months before the repository was read. */
+export const summarySince = (git: Pick<SoftwareGit, 'fetchedAt'>): number => git.fetchedAt - 400 * DAY
 
 /** The forge's page for a commit or a tag, for the hosts whose URL shapes are known; null elsewhere. */
 export function forgeLink(repo: string, kind: 'commit' | 'tag' | 'commits', ref = ''): string | null {
@@ -362,7 +450,7 @@ export interface Timeline {
  */
 export function timeline(
   m: GitModel,
-  git: SoftwareGit,
+  git: GitFacts,
   { w, h, since, labels = true }: { w: number; h: number; since?: number; labels?: boolean },
 ): Timeline {
   const left = 34

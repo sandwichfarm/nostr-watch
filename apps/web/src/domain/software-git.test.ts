@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   forgeLink,
-  gitAge,
   gitModel,
+  releaseTags,
   repoAddress,
   timeline,
   traceVersion,
@@ -118,6 +118,16 @@ describe('gitModel', () => {
   })
 })
 
+describe('releaseTags', () => {
+  it('leaves out other components’ tags when most tags are plain versions', () => {
+    const t = (name: string, at: number) => ({ name, sha: sha('a'), at })
+    expect(
+      releaseTags([t('v2', 3), t('tool-v1', 4), t('v1', 1), t('v1.1-rc1', 2)]).map((x) => x.name),
+    ).toEqual(['v2', 'v1'])
+    expect(releaseTags([t('pkg@2', 2), t('pkg@1', 1)]).map((x) => x.name)).toEqual(['pkg@2', 'pkg@1'])
+  })
+})
+
 describe('timeline', () => {
   it('keeps marks inside the chart and never overlaps two labels on a row', () => {
     const m = gitModel({ '1.2.0': 10, '1.0.0': 1, 'v1.1.0': 2 }, git)
@@ -165,7 +175,7 @@ describe('repoAddress', () => {
   })
 })
 
-describe('forgeLink and gitAge', () => {
+describe('forgeLink', () => {
   it('links commits and tags on known forges only', () => {
     expect(forgeLink('https://github.com/a/b', 'commit', 'abc')).toBe('https://github.com/a/b/commit/abc')
     expect(forgeLink('https://gitlab.com/a/b', 'tag', 'v1')).toBe('https://gitlab.com/a/b/-/tags/v1')
@@ -174,11 +184,5 @@ describe('forgeLink and gitAge', () => {
       'https://github.com/a/b/releases/tag/a%2F..%2Fx',
     )
     expect(forgeLink('https://example.org/a/b', 'commit', 'abc')).toBeNull()
-  })
-  it('ages coarsely', () => {
-    expect(gitAge(T0, T0 + 3600)).toBe('today')
-    expect(gitAge(T0, T0 + 12 * DAY)).toBe('12 d ago')
-    expect(gitAge(T0, T0 + 120 * DAY)).toBe('4 mo ago')
-    expect(gitAge(T0, T0 + 800 * DAY)).toBe('2.2 y ago')
   })
 })

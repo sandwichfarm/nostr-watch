@@ -1,6 +1,6 @@
 ---
 // Commits per week for the 52 weeks up to when the repository was read, with each release in that span marked.
-import { gitDate, isPrerelease, type SoftwareGit } from '../../domain/software-git.ts'
+import { gitDate, releaseTags, type SoftwareGit } from '../../domain/software-git.ts'
 import { text } from '../../domain/format.ts'
 interface Props {
   git: SoftwareGit
@@ -13,7 +13,7 @@ const WEEK = 7 * 86400
 const start = git.fetchedAt - N * WEEK
 const max = Math.max(1, ...git.weeks)
 const bw = W / N
-const releases = git.tags.filter((t) => !isPrerelease(t.name) && t.at > start && t.at <= git.fetchedAt)
+const releases = releaseTags(git.tags).filter((t) => t.at > start && t.at <= git.fetchedAt)
 const total = git.weeks.reduce((a, b) => a + b, 0)
 ---
 

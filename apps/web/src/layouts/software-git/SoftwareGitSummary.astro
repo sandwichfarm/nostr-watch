@@ -1,18 +1,12 @@
 ---
 // The software page's source section: the latest release and how current the deployments are beside the latest
 // commits, with a link to the family's releases and commits page.
+import GitAgo from './GitAgo.astro'
 import GitCommits from './GitCommits.astro'
 import GitLag from './GitLag.astro'
 import GitTimeline from './GitTimeline.astro'
 import GitWeeks from './GitWeeks.astro'
-import {
-  countOf,
-  gitAge,
-  gitDate,
-  relaysN,
-  type GitModel,
-  type SoftwareGit,
-} from '../../domain/software-git.ts'
+import { countOf, gitDate, relaysN, type GitModel, type SoftwareGit } from '../../domain/software-git.ts'
 import { text } from '../../domain/format.ts'
 import { fmtN } from '../../domain/monitor-view.ts'
 import './software-git.css'
@@ -50,7 +44,7 @@ const since = git.fetchedAt - 400 * 86400
             <div class="git-latest">
               <span class="px-kpi">{text(latest.name, 40)}</span>
               <span class="muted">
-                latest · {gitDate(latest.at)} · {gitAge(latest.at, git.fetchedAt)}
+                latest · {gitDate(latest.at)} · <GitAgo at={latest.at} />
               </span>
             </div>
             <p class="git-line muted">
@@ -89,9 +83,7 @@ const since = git.fetchedAt - 400 * 86400
     <div class="panel" data-reveal="card">
       <div class="panel-head">
         <h3 class="px-label">recent commits</h3>
-        <span class="end"
-          >{countOf(git.commitCount, 'commit')} · last {gitAge(git.head.at, git.fetchedAt)}</span
-        >
+        <span class="end">{countOf(git.commitCount, 'commit')} · last <GitAgo at={git.head.at} /></span>
       </div>
       <GitCommits {git} {model} n={6} />
       <div class="panel-head git-sub">

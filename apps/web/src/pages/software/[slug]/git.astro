@@ -6,6 +6,7 @@
 import type { GetStaticPaths } from 'astro'
 import App from '../../../layouts/App.astro'
 import Glyph from '../../../ui/Glyph.astro'
+import GitAgo from '../../../layouts/software-git/GitAgo.astro'
 import GitCommits from '../../../layouts/software-git/GitCommits.astro'
 import GitLag from '../../../layouts/software-git/GitLag.astro'
 import GitTimeline from '../../../layouts/software-git/GitTimeline.astro'
@@ -21,7 +22,6 @@ import { fmtN } from '../../../domain/monitor-view.ts'
 import {
   countOf,
   forgeLink,
-  gitAge,
   gitDate,
   gitModel,
   softwareGitPath,
@@ -51,11 +51,12 @@ const repo = safeHttpUrl(git.repo)
 const repoLabel = text(git.repo.replace(/^https:\/\//, ''), 80)
 const allCommits = safeHttpUrl(forgeLink(git.repo, 'commits') ?? '')
 const pct = (n: number) => (m.total ? ((n / m.total) * 100).toFixed(1) : '—')
-const vitals: { label: string; value: string; unit: string }[] = [
+const vitals: { label: string; value: string; unit: string; at?: number }[] = [
   {
     label: 'latest release',
     value: m.latest ? text(m.latest.name, 24) : '—',
-    unit: m.latest ? gitAge(m.latest.at, git.fetchedAt) : 'no release tags',
+    unit: m.latest ? '' : 'no release tags',
+    at: m.latest?.at,
   },
   { label: 'on the latest', value: pct(m.lag.latest), unit: '%' },
   { label: 'newer than it', value: pct(m.lag.ahead), unit: '%' },
@@ -98,9 +99,9 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
       <h1 class="px-h1">{name} <span class="muted">· releases &amp; commits</span></h1>
       <span class="hero-facts">
         <span class="muted"
-          >{countOf(git.commitCount, 'commit')} · {countOf(git.tags.length, 'tag')} · last commit {
-            gitAge(git.head.at, git.fetchedAt)
-          }</span
+          >{countOf(git.commitCount, 'commit')} · {countOf(git.tags.length, 'tag')} · last commit <GitAgo
+            at={git.head.at}
+          /></span
         >
         {
           repo && (
@@ -121,7 +122,8 @@ const untracedMax = Math.max(1, ...untraced.map((t) => t.relays))
       vitals.map((v) => (
         <div class="tile">
           <div class="px-label git-vlabel">{v.label}</div>
-          <span class="px-kpi">{v.value}</span> <span class="unit muted">{v.unit}</span>
+          <span class="px-kpi">{v.value}</span>{' '}
+          <span class="unit muted">{v.at ? <GitAgo at={v.at} /> : v.unit}</span>
         </div>
       ))
     }

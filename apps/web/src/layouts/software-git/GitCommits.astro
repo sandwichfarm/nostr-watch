@@ -1,14 +1,8 @@
 ---
 // The default branch's latest commits; a commit some relays run says how many.
-import {
-  forgeLink,
-  gitAge,
-  gitDate,
-  relaysN,
-  type GitModel,
-  type SoftwareGit,
-} from '../../domain/software-git.ts'
+import { forgeLink, relaysN, type GitModel, type SoftwareGit } from '../../domain/software-git.ts'
 import { text } from '../../domain/format.ts'
+import GitAgo from './GitAgo.astro'
 import { safeHttpUrl } from '../../security/urls.ts'
 interface Props {
   git: SoftwareGit
@@ -44,9 +38,7 @@ const rows = git.commits.slice(0, n).map((c) => ({
         ) : (
           <span />
         )}
-        <span class="when muted" title={gitDate(c.at)}>
-          {gitAge(c.at, git.fetchedAt)}
-        </span>
+        <GitAgo class="when muted" at={c.at} />
       </li>
     ))
   }

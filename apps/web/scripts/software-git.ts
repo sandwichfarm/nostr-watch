@@ -4,6 +4,9 @@
  * treeless bare clone in .cache/software-git/ (fetched again on later builds), and writes its tags, latest commits,
  * weekly commit counts and the commits its reported versions name to .cache/software-git.json.
  *
+ * A NIP-34 repository (a gitworkshop.dev page or a nostr:// remote) is found on nostr: its maintainer's announcement
+ * (kind 30617) names the https clone URLs, tried in order.
+ *
  * Repository URLs come from relays, so they are untrusted: https only, no credentials or ports, a public address,
  * no redirects, no prompts, a time limit and a size cap per repository. Never fails the build: a repository that
  * can't be read keeps what an earlier build read, else the family shows no git section.
@@ -32,6 +35,9 @@ import {
   softwareGitSchema,
 } from '../src/snapshot/software-git.ts'
 import { repoAddress, versionHashes, type SoftwareGit } from '../src/domain/software-git.ts'
+import { NGIT_RELAYS, NIP34, ngitAddress, readNgit, type NgitAddress } from '../src/snapshot/ngit.ts'
+import { applesauceIo, type RelayIo } from '../src/snapshot/nip66/io.ts'
+import { resolveNip05 } from '../src/security/nip05-resolve.ts'
 
 const web = fileURLToPath(new URL('../', import.meta.url))
 const arg = (name: string) => {
@@ -236,26 +242,109 @@ async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
 }
 
 const now = Math.floor(Date.now() / 1000)
-const byClone = new Map<string, { web: string; families: Software[] }>()
+// one job per repository: a forge URL clones directly; a NIP-34 address (gitworkshop.dev, nostr://) clones from
+// the https URLs its announcement lists
+/** where to clone from; for a NIP-34 repository also its state event's tags (name → commit), signed by the maintainer */
+type Source = { clones: string[]; stateTags?: Record<string, string> }
+type Job = { web: string; families: Software[]; clones: () => Promise<Source> }
+const jobs = new Map<string, Job>()
+const relay: { io: RelayIo | null } = { io: null }
+const add = (key: string, web: string, s: Software, clones: Job['clones']) => {
+  const j = jobs.get(key) ?? { web, families: [], clones }
+  j.families.push(s)
+  jobs.set(key, j)
+}
 for (const s of snap.software) {
-  const a = repoAddress(familyRepo(s))
-  if (!a) continue
-  const e = byClone.get(a.clone) ?? { web: a.web, families: [] }
-  e.families.push(s)
-  byClone.set(a.clone, e)
+  const url = familyRepo(s)
+  const n = ngitAddress(url)
+  if (n && url) {
+    add(
+      `ngit ${n.pubkey ?? n.nip05} ${n.identifier}`,
+      url.replace(/^nostr:\/\//i, 'https://gitworkshop.dev/'),
+      s,
+      () => ngitClones(n),
+    )
+    continue
+  }
+  const a = repoAddress(url)
+  if (a) add(a.clone, a.web, s, async () => ({ clones: [a.clone] }))
+}
+
+/** A clone URL the build may fetch: https, no credentials, port or query, a public host. */
+async function cloneable(u: string): Promise<boolean> {
+  try {
+    const x = new URL(u)
+    return (
+      x.protocol === 'https:' &&
+      !x.username &&
+      !x.password &&
+      !x.port &&
+      !x.search &&
+      (await publicHost(x.hostname))
+    )
+  } catch {
+    return false
+  }
+}
+
+/** The state event's tags that name a commit in the clone, with its commit time, newest first. */
+async function stateTags(dir: string, tags: Record<string, string>): Promise<SoftwareGit['tags']> {
+  const out: SoftwareGit['tags'] = []
+  for (const [name, sha] of Object.entries(tags)) {
+    try {
+      const [full, ct] = (await git(['log', '-1', '--format=%H %ct', `${sha}^{commit}`], dir))
+        .trim()
+        .split(' ')
+      if (full && ct) out.push({ name: clip(name, GIT_LIMITS.name), sha: full, at: Number(ct) })
+    } catch {
+      // the clone lacks this commit
+    }
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, GIT_LIMITS.tags)
+}
+
+async function ngitClones(n: NgitAddress): Promise<Source> {
+  let pubkey = n.pubkey
+  if (!pubkey && n.nip05) {
+    const domain = n.nip05.split('@').pop()!
+    if (!(await publicHost(domain))) return { clones: [] }
+    pubkey = await resolveNip05(n.nip05, { timeoutMs: 8000 })
+  }
+  if (!pubkey) return { clones: [] }
+  relay.io ??= applesauceIo(undefined, 8000)
+  const io = relay.io
+  const filter = { kinds: [NIP34.announcement, NIP34.state], authors: [pubkey], '#d': [n.identifier] }
+  const relays = [...new Set([...n.relays, ...NGIT_RELAYS])]
+  const events = (await Promise.all(relays.map((r) => io.req(r, filter, 10_000)))).flatMap((r) => r.events)
+  const repo = readNgit(events, pubkey, n.identifier)
+  return repo ? { clones: repo.clone, stateTags: repo.tags } : { clones: [] }
 }
 
 const families: Record<string, SoftwareGit> = {}
 let ok = 0
 let kept = 0
 let failed = 0
-await pool([...byClone], 6, async ([clone, { web, families: fams }]) => {
+await pool([...jobs.values()], 6, async ({ web, families: fams, clones }) => {
   try {
-    if (!(await publicHost(new URL(clone).hostname))) throw new Error('not a public host')
-    const dir = await sync(clone)
-    const hashes = versionHashes(fams.flatMap((f) => Object.keys(f.versions)))
-    const g = softwareGitSchema.parse(await read(dir, web, hashes, now))
-    for (const f of fams) families[f.family] = g
+    let read_: SoftwareGit | null = null
+    let last: unknown = new Error('no clone URL')
+    const src = await clones()
+    for (const clone of src.clones) {
+      try {
+        if (!(await cloneable(clone))) throw new Error(`not cloneable: ${clone}`)
+        const dir = await sync(clone)
+        const hashes = versionHashes(fams.flatMap((f) => Object.keys(f.versions)))
+        const g = await read(dir, web, hashes, now)
+        // a NIP-34 repository's releases are the tags its maintainer's state event lists, dated from the clone
+        if (src.stateTags && Object.keys(src.stateTags).length) g.tags = await stateTags(dir, src.stateTags)
+        read_ = softwareGitSchema.parse(g)
+        break
+      } catch (e) {
+        last = e
+      }
+    }
+    if (!read_) throw last
+    for (const f of fams) families[f.family] = read_
     ok++
   } catch (e) {
     // keep an earlier build's read of this repository, if any
@@ -272,6 +361,7 @@ await pool([...byClone], 6, async ([clone, { web, families: fams }]) => {
     if (process.env.NW_SOFTWARE_GIT_DEBUG) console.log(`software-git: ${web}: ${(e as Error).message}`)
   }
 })
+relay.io?.close()
 
 writeFileSync(outPath, JSON.stringify({ v: 1, families }))
 console.log(

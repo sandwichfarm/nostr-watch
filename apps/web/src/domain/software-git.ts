@@ -180,9 +180,20 @@ export const AGE_BUCKETS: readonly [number, number, string][] = [
   [730, Infinity, '2 y+'],
 ]
 
+const VERSIONED = /^v?\d/i
+/**
+ * A repo's releases: its tags that aren't pre-releases, newest first. When most of them are plain versions
+ * ("1.2.0", "v3.3.0"), tags of other components in the same repo ("grasp-audit-v0.3.0") are left out.
+ */
+export function releaseTags(tags: readonly GitTag[]): GitTag[] {
+  const stable = tags.filter((t) => !isPrerelease(t.name))
+  const versioned = stable.filter((t) => VERSIONED.test(t.name))
+  return (versioned.length >= stable.length * 0.6 ? versioned : stable).slice().sort((a, b) => b.at - a.at)
+}
+
 /** The family's deployments against its repo: what runs, how current it is, and where it sits on the timeline. */
 export function gitModel(versions: Record<string, number>, git: SoftwareGit): GitModel {
-  const releases = git.tags.filter((t) => !isPrerelease(t.name)).sort((a, b) => b.at - a.at)
+  const releases = releaseTags(git.tags)
   const latest = releases[0] ?? null
   const traces = Object.entries(versions)
     .map(([v, n]) => traceVersion(v, n, git))
@@ -302,14 +313,6 @@ export function repoAddress(url: string | null | undefined): { clone: string; we
 }
 
 const DAY_S = 86400
-/** A coarse age for release and commit times: "today", "12 d ago", "4 mo ago", "2.1 y ago". */
-export function gitAge(at: number, now: number): string {
-  const d = Math.max(0, Math.floor((now - at) / DAY_S))
-  if (d < 1) return 'today'
-  if (d < 60) return `${d} d ago`
-  if (d < 730) return `${Math.round(d / 30.44)} mo ago`
-  return `${(d / 365.25).toFixed(1)} y ago`
-}
 
 /** A commit or release date as YYYY-MM-DD (utc). */
 export const gitDate = (at: number): string => new Date(at * 1000).toISOString().slice(0, 10)

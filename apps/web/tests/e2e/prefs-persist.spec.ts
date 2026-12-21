@@ -28,7 +28,10 @@ test('a chosen skin keeps its stylesheet across a soft navigation', async ({ pag
   await page.goto('/about/')
   const sheet = page.locator('head link[data-skin-css="paper"]')
   await expect(sheet).toHaveCount(1)
-  await page.getByRole('navigation', { name: 'primary' }).getByRole('link', { name: /relays/ }).click()
+  await page
+    .getByRole('navigation', { name: 'primary' })
+    .getByRole('link', { name: /relays/ })
+    .click()
   await page.waitForURL('**/relays/')
   await expect(page.locator('main:not(.choreo-ghost) h1')).toBeVisible()
   // the router pins the leaving page's sheets during its exit: the bug showed once that ghost was dropped

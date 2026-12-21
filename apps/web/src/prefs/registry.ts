@@ -140,6 +140,16 @@ export const REGISTRY = [
     attr: 'density',
   },
   {
+    key: 'appearance.scale',
+    group: 'appearance',
+    label: 'Scale',
+    type: 'enum',
+    options: ['auto', 'off'],
+    default: 'auto', // auto = enlarge the whole page on viewports larger than a laptop's (prefs/scale.ts)
+    url: { param: 'scale', persist: false },
+    attr: 'scale',
+  },
+  {
     key: 'motion.mode',
     group: 'motion',
     label: 'Animation',

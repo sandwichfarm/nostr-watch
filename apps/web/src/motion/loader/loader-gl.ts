@@ -5,6 +5,7 @@
 // tests/e2e/page-loader.spec.ts (jsdom has no WebGL).
 import { OrthographicCamera, Scene, WebGLRenderer, type Object3D } from 'three'
 import type { SceneHandle, SceneOpts } from './index'
+import { uiZoom } from '../../prefs/scale'
 
 /** seconds into the animation the first (and the still) frame shows: the scene is already busy */
 export const WARM = 2.4
@@ -58,7 +59,7 @@ export function stage(
   const resize = () => {
     const cw = Math.max(1, host.clientWidth)
     const ch = Math.max(1, host.clientHeight)
-    const dpr = ratio(globalThis.devicePixelRatio || 1)
+    const dpr = ratio((globalThis.devicePixelRatio || 1) * (typeof document === 'undefined' ? 1 : uiZoom())) // the page zoom enlarges the canvas too
     if (cw === w && ch === h) return
     w = cw
     h = ch

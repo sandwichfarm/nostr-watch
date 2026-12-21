@@ -257,7 +257,8 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     width: min(440px, 94vw);
-    max-height: 92dvh;
+    /* % of the viewport (a modal dialog is fixed): right under the large-screen zoom without a token */
+    max-height: 92%;
     box-shadow: 0 18px 52px #0004;
   }
   .account-dialog::backdrop {

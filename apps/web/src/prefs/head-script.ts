@@ -5,6 +5,7 @@
 import { REGISTRY, type BoolDef, type EnumDef } from './registry'
 import { STORAGE_KEY } from './store'
 import { DEFAULT_SKIN } from '../styles/skins'
+import { SCALE_REF, bootScale, fitScale } from './scale-boot'
 
 export type BootEntry = { k: string; a: string; p?: string; s?: boolean; o: readonly string[]; d: string }
 export type BootBool = { k: string; a: string; d: boolean }
@@ -109,4 +110,4 @@ export function bootPrefs(
 
 /** The exact inline script text: a build-time constant with no user data. Layouts inline it in <head>
  * (see README for the one sanctioned way); security/csp.ts hashes this same string for `script-src`. */
-export const HEAD_SCRIPT = `(${bootPrefs.toString()})(${JSON.stringify(BOOT_CONFIG)},document,(function(){try{return localStorage}catch(e){return null}})(),location.search,window.matchMedia?function(q){return window.matchMedia(q)}:null);`
+export const HEAD_SCRIPT = `(${bootPrefs.toString()})(${JSON.stringify(BOOT_CONFIG)},document,(function(){try{return localStorage}catch(e){return null}})(),location.search,window.matchMedia?function(q){return window.matchMedia(q)}:null);(${bootScale.toString()})(${JSON.stringify(SCALE_REF)},${fitScale.toString()},window,document.documentElement);`

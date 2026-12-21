@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cssRect, cssViewport } from '../../prefs/scale.ts'
   import { numMode } from '../../prefs/modes.svelte.ts'
   // The monitors page (mockups js/pages/monitors.js): the .app-head (title, schedule statline, table/map switch;
   // the "in use" note and the hide-inactive toggle, then filter), the monitors table.dt (MonitorsTable) and the map
@@ -257,10 +258,10 @@
   /** Open the filter builder under its button (js/table.js › placeUnder). */
   function openPop(e: MouseEvent) {
     if (pop) return void (pop = false)
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const r = cssRect(e.currentTarget as HTMLElement) // layout px: popAt is the popover's inline top/left
     popAt = {
       top: Math.round(r.bottom + 6),
-      left: Math.round(Math.max(8, Math.min(r.left, innerWidth - 648))),
+      left: Math.round(Math.max(8, Math.min(r.left, cssViewport().w - 648))),
     }
     pop = true
   }

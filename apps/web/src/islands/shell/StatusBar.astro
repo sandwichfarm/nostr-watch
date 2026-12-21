@@ -201,10 +201,10 @@ const DOCS = [
   #probe-options {
     inset-block-start: auto;
     right: auto;
-    left: clamp(8px, var(--probe-x, 8px), 100vw - 284px);
+    left: clamp(8px, var(--probe-x, 8px), 100 * var(--vw) - 284px);
     margin: 0;
     padding: 0;
-    width: min(276px, 100vw - 16px);
+    width: min(276px, 100 * var(--vw) - 16px);
     overflow: visible;
     background: var(--surface);
     color: var(--fg);
@@ -215,7 +215,7 @@ const DOCS = [
   }
   @media (min-width: 540px) {
     #probe-options {
-      left: clamp(8px, var(--probe-x, 8px), 100vw - 518px);
+      left: clamp(8px, var(--probe-x, 8px), 100 * var(--vw) - 518px);
     }
   }
   @supports not selector(:popover-open) {

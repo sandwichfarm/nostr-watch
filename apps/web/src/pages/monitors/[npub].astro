@@ -240,7 +240,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   }
   .geo-block .map.fit {
     aspect-ratio: auto;
-    height: clamp(160px, 28vh, 260px);
+    height: clamp(160px, 28 * var(--vh), 260px);
   }
   .panel > .geo-empty {
     border: 1px solid var(--border);

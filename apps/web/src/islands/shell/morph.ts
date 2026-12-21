@@ -5,6 +5,14 @@ import { invert, shouldMorph, type Rect } from './morph-logic.ts'
 
 let pending: { key: string; rect: Rect } | null = null
 
+/** The rect in layout px: the transform below is scaled by the large-screen zoom (prefs/scale.ts › cssRect,
+ * inlined because this module loads on every page and that one doesn't have to). */
+function rectOf(el: Element): Rect {
+  const r = el.getBoundingClientRect()
+  const z = (document.documentElement as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1
+  return { left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z }
+}
+
 document.addEventListener('click', (e) => {
   const a = (e.target as Element | null)?.closest?.('a[href]')
   const el =
@@ -20,11 +28,7 @@ document.addEventListener('click', (e) => {
     (e as MouseEvent).ctrlKey
   )
     return
-  const r = el.getBoundingClientRect()
-  pending = {
-    key: el.dataset.morphKey ?? '',
-    rect: { left: r.left, top: r.top, width: r.width, height: r.height },
-  }
+  pending = { key: el.dataset.morphKey ?? '', rect: rectOf(el) }
 })
 
 document.addEventListener('astro:page-load', () => {
@@ -36,8 +40,7 @@ document.addEventListener('astro:page-load', () => {
     (n) => n.dataset.morphKey === p.key,
   )
   if (!target || typeof target.animate !== 'function') return
-  const r = target.getBoundingClientRect()
-  const from = invert(p.rect, { left: r.left, top: r.top, width: r.width, height: r.height })
+  const from = invert(p.rect, rectOf(target))
   if (!from) return
   target.style.transformOrigin = '0 0'
   target.animate([{ transform: from }, { transform: 'none' }], {

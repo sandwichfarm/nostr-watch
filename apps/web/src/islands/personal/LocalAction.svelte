@@ -6,7 +6,7 @@
   import { ago } from '../../domain/format.ts'
   import { timeMode } from '../../prefs/modes.svelte.ts'
   import { applyMeasurements } from './measurements.ts'
-  import AddButton from './AddButton.svelte'
+  import RelayActions from '../../ui/RelayActions.svelte'
 
   let { url }: { url: string } = $props()
   const result = $derived(localResult($localMonitor, url))
@@ -29,7 +29,7 @@
 </script>
 
 <div class="local-action row" bind:this={action}>
-  <AddButton {url} label />
+  <RelayActions {url} label />
   {#if !blocked}
     <button
       class="btn xs"

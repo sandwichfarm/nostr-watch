@@ -3,7 +3,7 @@ import { monitorFill } from '../sources/monitors.ts'
 // Home (mockups home.html, js/pages/home.js): vitals, the monitors napplet beside top movers, the live strip, the
 // section entries and the relay presets. Everything renders from the build snapshot; the live strip takes new
 // NIP-66 reports at idle (layouts/home-live.ts) and the napplet mounts when visible (napplets/mount.ts).
-import AddButton from '../islands/personal/AddButton.svelte'
+import RelayActions from '../ui/RelayActions.svelte'
 import App from '../layouts/App.astro'
 import VitalsStrip from '../ui/VitalsStrip.svelte'
 import Sparkline from '../ui/Sparkline.svelte'
@@ -145,7 +145,7 @@ const ENTRIES: [Section, string, string, string][] = [
             movers.map((m) => {
               const t = moverText(m.delta)
               return (
-                <div class="mover-line">
+                <div class="mover-line" data-act-row>
                   <>
                     <a class="mover" href={hrefOf(m.url)}>
                       <span class={t.tone === 'ok' ? 'ok-text' : 'bad-text'}>{m.delta < 0 ? '↑' : '↓'}</span>
@@ -155,7 +155,7 @@ const ENTRIES: [Section, string, string, string][] = [
                       <Sparkline values={m.spark} width={80} height={16} />
                       <span class={`num mv-num ${t.tone === 'ok' ? 'ok-text' : 'bad-text'}`}>{t.text}</span>
                     </a>
-                    <AddButton url={m.url} />
+                    <RelayActions url={m.url} />
                   </>
                 </div>
               )
@@ -169,7 +169,7 @@ const ENTRIES: [Section, string, string, string][] = [
         }
         {
           offline.map((r) => (
-            <div class="mover-line">
+            <div class="mover-line" data-act-row>
               <>
                 <a class="mover" href={hrefOf(r.url)}>
                   <span class="bad-text">↓</span>
@@ -177,7 +177,7 @@ const ENTRIES: [Section, string, string, string][] = [
                   <span class="state offline">offline</span>
                   <span class="num muted mv-num">{r.ago}</span>
                 </a>
-                <AddButton url={r.url} />
+                <RelayActions url={r.url} />
               </>
             </div>
           ))
@@ -204,7 +204,7 @@ const ENTRIES: [Section, string, string, string][] = [
     <div class="livefeed" aria-live="off">
       {
         feed.map((e) => (
-          <div class="ev" data-reveal="2" data-url={e.url} data-at={e.at}>
+          <div class="ev" data-act-row data-reveal="2" data-url={e.url} data-at={e.at}>
             <span class="muted num">{clock(e.at)}</span>
             <a class="ellipsis rc host" href={hrefOf(e.url)} style={tint(e.url)}>
               {text(e.host, 200)}
@@ -214,7 +214,7 @@ const ENTRIES: [Section, string, string, string][] = [
             <span class="muted ellipsis hide-sm">
               {e.seenBy.length ? `seen by ${e.seenBy.join(', ')}` : ''}
             </span>
-            <AddButton url={e.url} />
+            <RelayActions url={e.url} />
           </div>
         ))
       }

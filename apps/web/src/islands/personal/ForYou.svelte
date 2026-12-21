@@ -8,7 +8,7 @@
   import { relayPath } from '../../domain/relay-path.ts'
   import { text } from '../../domain/format.ts'
   import RelayIdent from '../../ui/RelayIdent.svelte'
-  import AddButton from './AddButton.svelte'
+  import RelayActions from '../../ui/RelayActions.svelte'
   import Avatar from './Avatar.svelte'
 
   let { network }: { network: Network } = $props()
@@ -133,7 +133,7 @@
       ><tr
         ><th>relay</th><th>used by</th><th class="num">readers</th><th class="num">writers</th><th class="num"
           >more reach</th
-        ><th>your lists</th><th>local tests</th><th><span class="sr-only">add</span></th></tr
+        ><th>your lists</th><th>local tests</th></tr
       ></thead
     >
     <tbody>
@@ -141,8 +141,10 @@
         {@const local = localResult($localMonitor, r.url)}
         <tr>
           <td class="host"
-            ><a href={relayPath(r.url)}
-              ><RelayIdent url={r.url} /><span class="ellipsis">{r.url.replace(/^wss?:\/\//, '')}</span></a
+            ><span class="row relay-name-actions"
+              ><a href={relayPath(r.url)}
+                ><RelayIdent url={r.url} /><span class="ellipsis">{r.url.replace(/^wss?:\/\//, '')}</span></a
+              ><RelayActions url={r.url} /></span
             ></td
           >
           <td data-label="used by">
@@ -195,7 +197,6 @@
                     : 'probe'}{/if}</button
               >{/if}
           </td>
-          <td><AddButton url={r.url} /></td>
         </tr>
       {:else}
         <tr

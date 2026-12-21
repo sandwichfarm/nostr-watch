@@ -23,7 +23,7 @@
   import LocalLatency from './LocalLatency.svelte'
   import { localMonitor } from '../../local/monitor.ts'
   import { applyMeasurements } from '../personal/measurements.ts'
-  import AddButton from '../personal/AddButton.svelte'
+  import RelayActions from '../../ui/RelayActions.svelte'
 
   let {
     relay: r,
@@ -203,10 +203,11 @@
           {#if c.more}<span class="end"><a href={c.more}>all →</a></span>{/if}
         </div>
         {#each c.list as x (x.url)}
-          <div class="peer">
+          <div class="peer" data-act-row>
             <span class={`state ${x.state}`}></span>
-            <AddButton url={x.url} />
-            <a class="ellipsis grow" href={x.href}>{text(x.host, 120)}</a>
+            <span class="row grow relay-name-actions"
+              ><a class="ellipsis" href={x.href}>{text(x.host, 120)}</a><RelayActions url={x.url} /></span
+            >
             <span class="muted num">{fmtN(x.open)}</span>
           </div>
         {:else}<p class="muted">none found</p>{/each}

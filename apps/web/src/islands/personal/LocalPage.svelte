@@ -11,7 +11,7 @@
   import { relayPath } from '../../domain/relay-path.ts'
   import { personal } from '../../personal/session.ts'
   import { formatEvery } from '../../local/every.ts'
-  import AddButton from './AddButton.svelte'
+  import RelayActions from '../../ui/RelayActions.svelte'
   import CheckEvery from './CheckEvery.svelte'
   import ListPicker from './ListPicker.svelte'
   import RelayIdent from '../../ui/RelayIdent.svelte'
@@ -237,8 +237,10 @@
         {#each rows.slice(0, limit) as p (p.url)}
           <tr>
             <td class="host"
-              ><a href={relayPath(p.url)}
-                ><RelayIdent url={p.url} /><span class="ellipsis">{p.url.slice(6)}</span></a
+              ><span class="row relay-name-actions"
+                ><a href={relayPath(p.url)}
+                  ><RelayIdent url={p.url} /><span class="ellipsis">{p.url.slice(6)}</span></a
+                ><RelayActions url={p.url} /></span
               ></td
             >
             <td
@@ -264,7 +266,7 @@
                   class="btn ghost xs"
                   disabled={$localMonitor.pending > 0 && localMonitor.busy(p.url)}
                   onclick={() => check(p.url)}>recheck</button
-                ><AddButton url={p.url} />
+                >
               </div></td
             >
           </tr>

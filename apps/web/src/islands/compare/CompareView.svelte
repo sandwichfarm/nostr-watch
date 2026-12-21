@@ -14,7 +14,7 @@
   import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   import { relayKey, type RelayPatch } from '../../sources/contract.ts'
   import type { RelayRow } from '../../table/row.ts'
-  import AddButton from '../personal/AddButton.svelte'
+  import RelayActions from '../../ui/RelayActions.svelte'
   import {
     currentPatches,
     liveRelay,
@@ -347,7 +347,7 @@
                     onclick={() => remove(c.url)}><UiIcon name="x" /></button
                   >
                 </div>
-                <AddButton url={c.url} label />
+                <RelayActions url={c.url} label />
               </th>
             {/each}
           </tr>

@@ -149,23 +149,6 @@ const pool = (nw.length ? nw : snap.monitors).length
     vertical-align: middle;
     cursor: pointer;
   }
-  .relay-actions {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-  }
-  .relay-actions .favorite:is(:hover, :focus-visible, :disabled) {
-    color: var(--primary-text);
-  }
-  .relay-actions .favorite:disabled {
-    cursor: default;
-  }
-  .relay-actions .favorite:disabled svg {
-    fill: currentColor;
-  }
-  .relays-host .relay-name-actions {
-    gap: 4px;
-  }
   .relays-host .host-name {
     max-width: min(40 * var(--vw), 32ch);
   }

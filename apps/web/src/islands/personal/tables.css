@@ -105,7 +105,7 @@
   }
   .dt.network-table td:nth-child(7) {
     grid-row: 1;
-    grid-column: 3;
+    grid-column: 3/5;
     text-align: right;
   }
   .dt.network-table td:nth-child(6) {

@@ -13,6 +13,7 @@ import { verifyEvent } from 'applesauce-core/helpers/event'
 import Account from './Account.svelte'
 import { listAction, listTriggers } from './list-action.ts'
 import LocalAction from './LocalAction.svelte'
+import { installRelayMarks } from './relay-marks.ts'
 import { probeTarget } from '../../local/targets.ts'
 import { dVariants } from '../relay/checks-model.ts'
 import { TEST_OVERRIDES, testRelayOverride } from '../relay/test-overrides.ts'
@@ -115,6 +116,7 @@ export function installPersonal() {
     props: { indexers: (header.dataset.indexers ?? '').split(','), initialOpen, initialAction },
   })
   watchSources(header)
+  installRelayMarks()
   let current: ReturnType<typeof mount> | undefined
   let generation = 0
   const load = async () => {

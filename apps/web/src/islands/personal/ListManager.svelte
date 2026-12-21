@@ -16,11 +16,14 @@
   import { relayPath } from '../../domain/relay-path.ts'
   import RelayIdent from '../../ui/RelayIdent.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
-  import AddButton from './AddButton.svelte'
+  import RelayActions from '../../ui/RelayActions.svelte'
   import AccessPicker from './AccessPicker.svelte'
 
   let { network }: { network: Network } = $props()
-  let key = $state(listKey(RELAYS))
+  // ?list= opens one list (the relay lists review links each list here).
+  const linked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('list')
+  // svelte-ignore state_referenced_locally
+  let key = $state(linked && network.lists.some((l) => l.key === linked) ? linked : listKey(RELAYS))
   let url = $state('')
   let name = $state('')
   let access = $state<Access>('both')
@@ -225,13 +228,13 @@
           </p>{/if}
         <div class="members">
           {#each list.entries as entry (entry.url)}
-            <div class="row member">
+            <div class="row member" data-act-row>
               <RelayIdent url={entry.url} />
               {#if list.kind === PRIVATE}
                 <code class="grow">{entry.url}</code>
               {:else}
                 <a class="grow" href={relayPath(entry.url)}>{entry.url}</a>
-                <AddButton url={entry.url} />
+                <RelayActions url={entry.url} />
               {/if}
               {#if list.kind === RELAYS}
                 <AccessPicker

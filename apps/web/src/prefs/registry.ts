@@ -4,6 +4,7 @@ import { DEFAULT_SKIN, DISPLAYS, FONTS, SKINS } from '../styles/skins'
 import { sanitizePresetsDoc } from '../table/presets-doc.ts'
 import { PRESETS_KEY } from '../table/presets.ts'
 import { MULTIPLIER } from '../domain/freshness.ts'
+import { DEFAULT_FACTS, FACT_KEYS } from '../domain/agreement.ts'
 import { EVERY } from '../local/every.ts'
 import { PROBE_MODES } from '../local/modes.ts'
 import { SPEED_KEYS, SPEED_MS } from '../motion/speed.ts'
@@ -281,6 +282,15 @@ export const REGISTRY = [
     min: 1,
     max: 20,
     default: 3,
+  },
+  {
+    // the facts a monitor's agreement score counts (domain/agreement.ts › FACTS); an empty list counts none (—)
+    key: 'monitors.agreement',
+    group: 'monitors',
+    label: 'Agreement counts',
+    type: 'list',
+    options: FACT_KEYS,
+    default: DEFAULT_FACTS,
   },
   {
     // NIP-66 only (domain/freshness.ts): the API and CVM judge freshness server-side and are never re-filtered.

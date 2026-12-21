@@ -21706,7 +21706,65 @@
    ],
    "announced": 1795018601,
    "relaysSeen": 182,
-   "lastReport": 1797503905
+   "lastReport": 1797503905,
+   "agreement": {
+    "open": [
+     74,
+     182
+    ],
+    "read": [
+     59,
+     148
+    ],
+    "owner": [
+     117,
+     117
+    ],
+    "nips": [
+     168,
+     168
+    ],
+    "restrictions": [
+     171,
+     171
+    ],
+    "software": [
+     167,
+     167
+    ],
+    "version": [
+     167,
+     167
+    ],
+    "topics": [
+     4,
+     4
+    ],
+    "languages": [
+     6,
+     6
+    ],
+    "network": [
+     182,
+     182
+    ],
+    "isp": [
+     181,
+     181
+    ],
+    "asn": [
+     181,
+     181
+    ],
+    "ip": [
+     182,
+     182
+    ],
+    "country": [
+     181,
+     181
+    ]
+   }
   },
   {
    "pubkey": "9ba046db56b8e6682c48af8d6425ffe80430a3cd0854d95381af27c5d27ca0f7",
@@ -21729,7 +21787,65 @@
    ],
    "announced": 1795018378,
    "relaysSeen": 179,
-   "lastReport": 1797503774
+   "lastReport": 1797503774,
+   "agreement": {
+    "open": [
+     116,
+     179
+    ],
+    "read": [
+     91,
+     146
+    ],
+    "owner": [
+     115,
+     115
+    ],
+    "nips": [
+     167,
+     167
+    ],
+    "restrictions": [
+     168,
+     168
+    ],
+    "software": [
+     166,
+     166
+    ],
+    "version": [
+     166,
+     166
+    ],
+    "topics": [
+     4,
+     4
+    ],
+    "languages": [
+     6,
+     6
+    ],
+    "network": [
+     179,
+     179
+    ],
+    "isp": [
+     177,
+     177
+    ],
+    "asn": [
+     177,
+     177
+    ],
+    "ip": [
+     178,
+     178
+    ],
+    "country": [
+     177,
+     177
+    ]
+   }
   },
   {
    "pubkey": "9ba0ce3dcc28c26da0d0d87fa460c78b602a180b61eb70b62aba04505c6331f4",
@@ -21752,7 +21868,65 @@
    ],
    "announced": 1795018830,
    "relaysSeen": 180,
-   "lastReport": 1797503864
+   "lastReport": 1797503864,
+   "agreement": {
+    "open": [
+     122,
+     180
+    ],
+    "read": [
+     83,
+     146
+    ],
+    "owner": [
+     117,
+     117
+    ],
+    "nips": [
+     169,
+     169
+    ],
+    "restrictions": [
+     170,
+     170
+    ],
+    "software": [
+     168,
+     168
+    ],
+    "version": [
+     168,
+     168
+    ],
+    "topics": [
+     4,
+     4
+    ],
+    "languages": [
+     6,
+     6
+    ],
+    "network": [
+     180,
+     180
+    ],
+    "isp": [
+     177,
+     177
+    ],
+    "asn": [
+     177,
+     177
+    ],
+    "ip": [
+     179,
+     179
+    ],
+    "country": [
+     177,
+     177
+    ]
+   }
   },
   {
    "pubkey": "9ba1d7892cd057f5aca5d629a5a601f64bc3e0f1fc6ed9c939845e25d5e1e254",
@@ -21775,7 +21949,65 @@
    ],
    "announced": 1795018941,
    "relaysSeen": 177,
-   "lastReport": 1797503878
+   "lastReport": 1797503878,
+   "agreement": {
+    "open": [
+     149,
+     177
+    ],
+    "read": [
+     117,
+     143
+    ],
+    "owner": [
+     112,
+     112
+    ],
+    "nips": [
+     164,
+     164
+    ],
+    "restrictions": [
+     165,
+     165
+    ],
+    "software": [
+     163,
+     163
+    ],
+    "version": [
+     163,
+     163
+    ],
+    "topics": [
+     4,
+     4
+    ],
+    "languages": [
+     6,
+     6
+    ],
+    "network": [
+     177,
+     177
+    ],
+    "isp": [
+     176,
+     176
+    ],
+    "asn": [
+     176,
+     176
+    ],
+    "ip": [
+     176,
+     176
+    ],
+    "country": [
+     176,
+     176
+    ]
+   }
   },
   {
    "pubkey": "9ba6484003e8e88600f97ebffd897b2fe82753082e8e0cd8ea19aac0ff2b712b",
@@ -21798,7 +22030,65 @@
    ],
    "announced": 1795018709,
    "relaysSeen": 173,
-   "lastReport": 1797503865
+   "lastReport": 1797503865,
+   "agreement": {
+    "open": [
+     116,
+     173
+    ],
+    "read": [
+     83,
+     141
+    ],
+    "owner": [
+     109,
+     109
+    ],
+    "nips": [
+     161,
+     161
+    ],
+    "restrictions": [
+     162,
+     162
+    ],
+    "software": [
+     160,
+     160
+    ],
+    "version": [
+     161,
+     161
+    ],
+    "topics": [
+     4,
+     4
+    ],
+    "languages": [
+     6,
+     6
+    ],
+    "network": [
+     173,
+     173
+    ],
+    "isp": [
+     171,
+     171
+    ],
+    "asn": [
+     171,
+     171
+    ],
+    "ip": [
+     173,
+     173
+    ],
+    "country": [
+     171,
+     171
+    ]
+   }
   },
   {
    "pubkey": "9bac3d58ef5a34c7c4a9b05b07c98e4afc56655542387b4d36c9d270f898592e",
@@ -21820,7 +22110,65 @@
    ],
    "announced": 1795517493,
    "relaysSeen": 177,
-   "lastReport": 1797503790
+   "lastReport": 1797503790,
+   "agreement": {
+    "open": [
+     81,
+     177
+    ],
+    "read": [
+     62,
+     142
+    ],
+    "owner": [
+     115,
+     115
+    ],
+    "nips": [
+     164,
+     165
+    ],
+    "restrictions": [
+     166,
+     166
+    ],
+    "software": [
+     165,
+     165
+    ],
+    "version": [
+     164,
+     164
+    ],
+    "topics": [
+     4,
+     4
+    ],
+    "languages": [
+     6,
+     6
+    ],
+    "network": [
+     177,
+     177
+    ],
+    "isp": [
+     174,
+     174
+    ],
+    "asn": [
+     174,
+     174
+    ],
+    "ip": [
+     176,
+     176
+    ],
+    "country": [
+     174,
+     174
+    ]
+   }
   },
   {
    "pubkey": "9bb7cd94d7b688a4070205d9fb5e9cca6bd781fe7cabe780e19fdd23a036e0a1",
@@ -21843,7 +22191,65 @@
    ],
    "announced": 1795018496,
    "relaysSeen": 181,
-   "lastReport": 1797503886
+   "lastReport": 1797503886,
+   "agreement": {
+    "open": [
+     102,
+     181
+    ],
+    "read": [
+     73,
+     147
+    ],
+    "owner": [
+     116,
+     116
+    ],
+    "nips": [
+     167,
+     167
+    ],
+    "restrictions": [
+     170,
+     170
+    ],
+    "software": [
+     166,
+     166
+    ],
+    "version": [
+     166,
+     166
+    ],
+    "topics": [
+     4,
+     4
+    ],
+    "languages": [
+     6,
+     6
+    ],
+    "network": [
+     181,
+     181
+    ],
+    "isp": [
+     180,
+     180
+    ],
+    "asn": [
+     180,
+     180
+    ],
+    "ip": [
+     181,
+     181
+    ],
+    "country": [
+     180,
+     180
+    ]
+   }
   },
   {
    "pubkey": "9bbbb845e5b6c831c29789900769843ab43bb5047abe697870cb50b6fc9bf923",
@@ -21866,7 +22272,65 @@
    ],
    "announced": 1795019056,
    "relaysSeen": 145,
-   "lastReport": 1797503944
+   "lastReport": 1797503944,
+   "agreement": {
+    "open": [
+     86,
+     145
+    ],
+    "read": [
+     68,
+     116
+    ],
+    "owner": [
+     102,
+     102
+    ],
+    "nips": [
+     133,
+     133
+    ],
+    "restrictions": [
+     134,
+     134
+    ],
+    "software": [
+     132,
+     132
+    ],
+    "version": [
+     132,
+     132
+    ],
+    "topics": [
+     2,
+     2
+    ],
+    "languages": [
+     5,
+     5
+    ],
+    "network": [
+     145,
+     145
+    ],
+    "isp": [
+     145,
+     145
+    ],
+    "asn": [
+     145,
+     145
+    ],
+    "ip": [
+     118,
+     145
+    ],
+    "country": [
+     118,
+     145
+    ]
+   }
   },
   {
    "pubkey": "00bd2fde7ae7b83c1cc249a7f29e7336aca5171f2dd7430f38de57150c3fa6f2",

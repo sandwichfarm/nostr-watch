@@ -14,6 +14,7 @@ export type RowKind =
   | 'delay'
   | 'probes'
   | 'every'
+  | 'facts'
 export type PanelRow = {
   key: string
   label: string
@@ -294,6 +295,13 @@ export const PANEL: readonly PanelGroup[] = [
           ['auto', 'auto'],
           ['custom', 'custom'],
         ],
+      },
+      {
+        key: 'monitors.agreement',
+        label: 'agreement',
+        desc: 'which facts a monitor’s agreement score counts: each is how often its reports match the other monitors’ for the same relays. ip address and country are off by default: relays behind a cdn answer from a different place for each monitor.',
+        kind: 'facts',
+        wide: true,
       },
       {
         key: 'nip66.freshness',

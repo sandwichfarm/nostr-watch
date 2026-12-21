@@ -136,6 +136,14 @@ export const monitorSchema = z
     /** a monitor outside the build's set: the relays it currently reports, as [url, its open RTT]. They're kept here
         and not in the relays' observations, so they never count towards a relay's state, RTT or seenBy. */
     reports: z.array(z.tuple([z.string(), ms])).optional(),
+    /** how often this monitor's reports match the other monitors' on the same relays, per fact (domain/agreement.ts
+        › FACTS): [agreed, compared]. Absent when it shares no fact with another monitor, and in older snapshots. */
+    agreement: z
+      .record(
+        z.string().regex(/^[a-z]+$/),
+        z.tuple([z.number().int().nonnegative(), z.number().int().positive()]),
+      )
+      .optional(),
   })
   .strict()
 

@@ -24,6 +24,14 @@ import {
   shortKey,
 } from '../../domain/monitor-view.ts'
 import { histogram } from '../../table/relay-views.ts'
+import {
+  DEFAULT_FACTS,
+  FACTS,
+  FACT_GROUPS,
+  agreementLabel,
+  combine,
+  type Tallies,
+} from '../../domain/agreement.ts'
 import { placeOf } from '../../napplets/policy.ts'
 import type { SnapshotMonitor } from '../../snapshot/schema.ts'
 import '../../layouts/hero.css'
@@ -38,6 +46,11 @@ const name = text(m.name ?? shortKey(key), 80)
 const st = monitorState(m, now, config.nip66.freshnessMultiplier)
 const stats = monitorStats(snap.relays, m.pubkey, m.reports)
 const relaysSeen = relaysSeenBy(m)
+// per-fact agreement from the build; a snapshot without it still has the open RTT against the network's
+const tallies: Tallies =
+  (m.agreement as Tallies | undefined) ?? (stats.openTally ? { open: stats.openTally } : {})
+const agreement = combine(tallies, DEFAULT_FACTS)
+const pct = (t: readonly [number, number]) => Math.round((t[0] / t[1]) * 100)
 const defaults = new Set(config.monitors.defaults)
 const nw = snap.monitors.filter((x) => defaults.has(x.pubkey))
 const pool = (nw.length ? nw : snap.monitors).length
@@ -51,7 +64,7 @@ const noun = 'relays this monitor reached'
 const places = [...located.map((r) => placeOf(r.geo, r.url, r.state)), placeOf(m.geo, m.pubkey, 'monitor')]
   .filter(Boolean)
   .join(' ')
-const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
+const vitals: { label: string; value: string; unit?: string; at?: number; agree?: boolean }[] = [
   {
     label: 'last report',
     value: m.lastReport ? ago(m.lastReport * 1000, now * 1000) : '—',
@@ -60,7 +73,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   { label: 'relays seen', value: fmtN(relaysSeen) },
   { label: 'relays listed', value: fmtN(stats.seen.length) },
   { label: 'median open', value: fmtN(stats.median), unit: 'ms' },
-  { label: 'agreement', value: stats.agreement === null ? '—' : stats.agreement.toFixed(2) },
+  { label: 'agreement', value: agreementLabel(agreement), agree: true },
 ]
 ---
 
@@ -106,7 +119,7 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
         <div class="tile">
           <div class="px-label tile-label">{v.label}</div>
           <div>
-            <span class="px-kpi">
+            <span class="px-kpi" data-agreement-score={v.agree ? '' : undefined}>
               {v.at ? (
                 <time datetime={new Date(v.at * 1000).toISOString()} data-ago>
                   {v.value}
@@ -135,6 +148,53 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
       <div class="sched" data-cells>
         {cells.map((c) => <i class={c || undefined} title={SCHED_TITLE[c]} />)}
       </div>
+    </div>
+  </section>
+  <section class="section" data-agreement data-tallies={JSON.stringify(tallies)}>
+    <div class="section-head">
+      <h2 class="px-label">agreement · how often its reports match the other monitors’</h2>
+      <span class="end muted"
+        >score <b class="agree-score" data-agreement-score>{agreementLabel(agreement)}</b> · the mean of the facts
+        switched on</span
+      >
+    </div>
+    <div class="panel agree-grid">
+      {
+        FACT_GROUPS.map((g) => (
+          <div class="agree-col">
+            <h3 class="px-label faint">{g.label}</h3>
+            {FACTS.filter((f) => f.group === g.id).map((f) => {
+              const t = tallies[f.key]
+              const on = (DEFAULT_FACTS as string[]).includes(f.key)
+              return (
+                <div class:list={['agree-row', { off: !on, none: !t }]} data-fact={f.key} title={f.hint}>
+                  <button
+                    type="button"
+                    class="toggle"
+                    role="switch"
+                    aria-checked={on ? 'true' : 'false'}
+                    aria-label={`count ${f.label}`}
+                    data-fact-toggle={f.key}
+                  />
+                  <span class="agree-name">{f.label}</span>
+                  {t ? (
+                    <>
+                      <span class="agree-bar" aria-hidden="true">
+                        <i style={`width:${pct(t)}%`} />
+                      </span>
+                      <span class="agree-val num" title={`${fmtN(t[0])} of ${fmtN(t[1])} relays match`}>
+                        {fmtN(t[0])}/{fmtN(t[1])}
+                      </span>
+                    </>
+                  ) : (
+                    <span class="agree-val faint">not compared</span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        ))
+      }
     </div>
   </section>
   <div class="grid-2 section">
@@ -228,7 +288,9 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   import { installRelayHead } from '../../layouts/relay-head.ts'
   import { installRelayDt } from '../../layouts/relay-dt.ts'
   import { deferIslands } from '../../layouts/idle.ts'
+  import { installAgreement } from '../../layouts/monitor-agreement.ts'
   installRelayHead()
+  installAgreement()
   installRelayDt()
   deferIslands('[data-slot-mount]', () => import('../../napplets/mount.ts'), 'visible')
 </script>
@@ -254,6 +316,51 @@ const vitals: { label: string; value: string; unit?: string; at?: number }[] = [
   }
   .grid-2 > * {
     min-width: 0;
+  }
+  .agree-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 6px 28px;
+  }
+  .agree-col h3 {
+    margin: 0 0 6px;
+  }
+  .agree-row {
+    display: grid;
+    grid-template-columns: auto 9ch 1fr auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 26px;
+    font-size: 12.5px;
+  }
+  .agree-row.off .agree-name,
+  .agree-row.off .agree-val,
+  .agree-row.none .agree-name {
+    color: var(--faint);
+  }
+  .agree-row.none .agree-val {
+    grid-column: 3 / 5;
+  }
+  .agree-bar {
+    height: 6px;
+    background: var(--mark-off);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .agree-bar i {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+  }
+  .agree-row.off .agree-bar i {
+    background: var(--faint);
+  }
+  .agree-val {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .agree-score {
+    color: var(--fg);
   }
   .sched i.unk {
     background: var(--mark-off);

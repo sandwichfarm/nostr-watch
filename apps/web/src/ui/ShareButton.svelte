@@ -25,9 +25,9 @@
   let btn: HTMLButtonElement | undefined = $state()
   let bubble: HTMLDivElement | undefined = $state()
   let field: HTMLInputElement | undefined = $state()
-  let state = $state<'idle' | 'copied' | 'shared' | 'failed'>('idle')
+  let phase = $state<'idle' | 'copied' | 'shared' | 'failed'>('idle')
   let url = $state('')
-  let at = $state({ top: 0, right: 0 })
+  let at = $state({ top: 0, right: 0, max: 360 })
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const mac =
@@ -35,12 +35,14 @@
 
   const close = () => {
     clearTimeout(timer)
-    state = 'idle'
+    phase = 'idle'
   }
   const place = () => {
     if (!btn) return
     const r = btn.getBoundingClientRect()
-    at = { top: r.bottom + 6, right: Math.max(8, innerWidth - r.right) }
+    const right = Math.max(8, innerWidth - r.right)
+    // anchored at the button's right edge: never wider than the room to its left
+    at = { top: r.bottom + 6, right, max: Math.min(360, innerWidth - right - 8) }
   }
 
   async function onclick() {
@@ -49,7 +51,7 @@
     const outcome = await shareLink(url, shareTitle ?? document.title)
     if (outcome === 'cancelled') return close()
     place()
-    state = outcome
+    phase = outcome
     if (outcome === 'failed') {
       // nothing reached the clipboard: hand the link over, selected
       queueMicrotask(() => field?.select())
@@ -59,18 +61,18 @@
   }
 
   const onkeydown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && state !== 'idle') {
+    if (e.key === 'Escape' && phase !== 'idle') {
       close()
       btn?.focus()
     }
   }
   const onpointerdown = (e: PointerEvent) => {
     const t = e.target as Node
-    if (state !== 'idle' && !bubble?.contains(t) && !btn?.contains(t)) close()
+    if (phase !== 'idle' && !bubble?.contains(t) && !btn?.contains(t)) close()
   }
   // a fixed bubble would drift from its button when any scroller moves: a passing note just goes
   $effect(() => {
-    if (state !== 'copied' && state !== 'shared') return
+    if (phase !== 'copied' && phase !== 'shared') return
     const off = () => close()
     addEventListener('scroll', off, { capture: true, passive: true })
     return () => removeEventListener('scroll', off, { capture: true })
@@ -85,34 +87,35 @@
   class={[
     cls,
     'share-btn',
-    state === 'copied' || state === 'shared' ? 'done' : '',
-    state === 'failed' && 'fail',
+    phase === 'copied' || phase === 'shared' ? 'done' : '',
+    phase === 'failed' && 'fail',
   ]}
   aria-label={label}
-  title={state === 'idle' ? title : undefined}
-  aria-expanded={state === 'failed'}
-  {onclick}><UiIcon name={state === 'copied' || state === 'shared' ? 'check' : 'share'} /></button
+  title={phase === 'idle' ? title : undefined}
+  aria-expanded={phase === 'failed'}
+  {onclick}><UiIcon name={phase === 'copied' || phase === 'shared' ? 'check' : 'share'} /></button
 >
 <!-- announced to screen readers whatever the visitor's eyes are on -->
 <span class="sr-only" role="status" aria-live="polite"
-  >{state === 'copied'
+  >{phase === 'copied'
     ? 'link copied'
-    : state === 'shared'
+    : phase === 'shared'
       ? 'link shared'
-      : state === 'failed'
+      : phase === 'failed'
         ? 'copy failed'
         : ''}</span
 >
-{#if state !== 'idle'}
+{#if phase !== 'idle'}
   <div
     bind:this={bubble}
-    class={['share-bubble', state]}
-    role={state === 'failed' ? 'dialog' : undefined}
-    aria-label={state === 'failed' ? 'copy this link' : undefined}
+    class={['share-bubble', phase]}
+    role={phase === 'failed' ? 'dialog' : undefined}
+    aria-label={phase === 'failed' ? 'copy this link' : undefined}
     style:top={`${at.top}px`}
     style:right={`${at.right}px`}
+    style:max-width={`${at.max}px`}
   >
-    {#if state === 'failed'}
+    {#if phase === 'failed'}
       <div class="sb-head">
         <span>Copy this link</span>
         <button class="iconbtn xs" aria-label="close" onclick={close}><UiIcon name="x" /></button>
@@ -128,9 +131,9 @@
       <span class="sb-hint">press <kbd>{mac ? '⌘' : 'Ctrl'}</kbd> <kbd>C</kbd> to copy</span>
     {:else}
       <div class="sb-head ok">
-        <UiIcon name="check" /><span>{state === 'shared' ? 'Link shared' : 'Link copied'}</span>
+        <UiIcon name="check" /><span>{phase === 'shared' ? 'Link shared' : 'Link copied'}</span>
       </div>
-      {#if state === 'copied'}<span class="sb-url" title={url}>{short(url)}</span>{/if}
+      {#if phase === 'copied'}<span class="sb-url" title={url}>{short(url)}</span>{/if}
     {/if}
   </div>
 {/if}
@@ -166,7 +169,7 @@
     animation: sb-in var(--dur-s, 0.15s) ease-out;
   }
   .share-bubble.failed {
-    width: min(360px, calc(100vw - 16px));
+    width: 360px;
   }
   .sb-head {
     display: flex;

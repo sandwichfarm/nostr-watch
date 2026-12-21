@@ -1,0 +1,76 @@
+name: web deploy (nsite)
+
+# Builds apps/web with live relay data and publishes it as the root nsite of the signing key.
+# Files go to the Blossom servers in apps/web/.nsite/config.json. The site manifest goes to
+# wss://nsite.run only, because it is the only relay that accepts a manifest with this many path tags.
+# Profile, relay list and server list events are not published.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/napplets/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/web-nsite.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, never cancelled halfway through an upload. A newer push waits its turn.
+concurrency:
+  group: web-nsite
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # The same filtered install as web CI: an unfiltered one compiles packages the site never uses.
+      - name: Install
+        working-directory: .
+        run: pnpm install --frozen-lockfile --filter "@nostrwatch/web..." --filter "@nostrwatch/napplets..."
+
+      - name: Build workspace dependencies and napplets
+        run: |
+          pnpm --filter "@nostrwatch/web^..." build
+          pnpm --filter @nostrwatch/napplets build
+
+      # The default (production) profile: the snapshot comes from live relays. The build fails if none
+      # can be read, so a deploy never ships the test fixture.
+      - name: Build the site
+        run: pnpm build
+
+      - name: Static-only guard
+        run: |
+          node scripts/static-guard.mjs
+          test -s dist/index.html && test -s dist/404.html && test -s dist/.well-known/nostr.json
+          echo "files: $(find dist -type f | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Relays and Blossom servers come from the config, so a local `nsyte deploy` behaves the same.
+      # The relays input repeats the manifest relay so nothing else is ever used, whatever the config says.
+      - name: Deploy to nsite
+        uses: sandwichfarm/nsite-action@v0.7.0
+        with:
+          version: v0.29.2
+          directory: ./apps/web/dist
+          nbunksec: ${{ secrets.NBUNKSEC }}
+          config_path: apps/web/.nsite/config.json
+          relays: wss://nsite.run
+          concurrency: '8'

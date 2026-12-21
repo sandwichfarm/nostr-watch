@@ -1,10 +1,7 @@
 {
   "fallback": "404.html",
   "relays": [
-    "wss://relay.nosto.re",
-    "wss://relay.nsite.lol",
-    "wss://relay.damus.io",
-    "wss://nos.lol"
+    "wss://nsite.run"
   ],
   "servers": [
     "https://nostr.download",

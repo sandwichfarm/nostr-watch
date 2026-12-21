@@ -58,9 +58,7 @@
   import { stamp } from '../../domain/format.ts'
   import { numMode, timeMode } from '../../prefs/modes.svelte.ts'
   import { relayTint, relayTintColor } from '../../domain/pastel.ts'
-  import AddButton from '../personal/AddButton.svelte'
-  import { personal } from '../../personal/session.ts'
-  import { FAVORITES, SET, listAddress, listKey } from '../../personal/lists.ts'
+  import RelayActions from '../../ui/RelayActions.svelte'
   import SelectionBar from './SelectionBar.svelte'
   import { localMonitor, localResult } from '../../local/monitor.ts'
   import { withLocal } from '../../local/rows.ts'
@@ -248,11 +246,6 @@
   // svelte-ignore state_referenced_locally
   let selected: string[] = $state.raw(takeSelection(withLocal(relays, $localMonitor))) // Back from /compare/ finds the selection again
   const selectedSet = $derived(new Set(selected))
-  const favorites = $derived(
-    new Set(
-      $personal.network?.lists.find((l) => l.key === listKey(SET, FAVORITES))?.entries.map((e) => e.url),
-    ),
-  )
   let paused = $state(false)
   const queue = new SvelteMap<string, RelayPatch>()
   let copied = $state(false)
@@ -1078,7 +1071,6 @@
 </script>
 
 {#snippet listButtons(url: string)}
-  {@const saved = favorites.size > 0 && favorites.has(listAddress(url) ?? '')}
   <span class="relay-actions">
     <button
       type="button"
@@ -1087,17 +1079,7 @@
       aria-label={copiedUrl === url ? `copied ${url}` : `copy ${url}`}
       onclick={() => copyUrl(url)}><UiIcon name={copiedUrl === url ? 'check' : 'copy'} /></button
     >
-    <AddButton {url} />
-    <button
-      type="button"
-      class="iconbtn xs favorite"
-      disabled={saved}
-      data-add-favorites={url}
-      popovertarget="account-loading"
-      title={saved ? 'in favorites · edit with +' : 'add to favorites'}
-      aria-label={saved ? `${url} is in favorites` : `add ${url} to favorites`}
-      aria-haspopup="dialog"><UiIcon name="favorite" /></button
-    >
+    <RelayActions {url} />
   </span>
 {/snippet}
 
@@ -1921,7 +1903,7 @@
       >
         {#each shown.slice(0, 90) as r (r.url)}
           {@const t = tint(r.url)}
-          <div class="relay-card-wrap" data-reveal="2">
+          <div class="relay-card-wrap" data-reveal="2" data-act-card>
             <a
               class={['card', bannerOf(r) && 'has-banner']}
               href={relayPath(r.url)}
@@ -2006,7 +1988,7 @@
             {#each charts.fastest as f (f.row.url)}
               {@const t = tint(f.row.url)}
               {@const color = relayColors ? relayTintColor(f.row.url, scheme) : 'var(--muted)'}
-              <div class="series-row" style:--rc-h={t.h} style:--rc-j={t.j}>
+              <div class="series-row" data-act-row style:--rc-h={t.h} style:--rc-j={t.j}>
                 <i class="swatch" style:background={color}></i>
                 <div class="row">
                   <a class="ellipsis rc" href={relayPath(f.row.url)}>{f.row.host}</a>

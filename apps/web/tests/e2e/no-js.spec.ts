@@ -31,3 +31,9 @@ test('key pages render without JavaScript', async ({ page }) => {
   await page.goto('/monitors/')
   await expect(page.locator('[data-static-table="monitors"] tbody tr').first()).toBeVisible()
 })
+
+test('both of the home page’s tabs show their content without JavaScript', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#changes a.change').first()).toBeVisible()
+  await expect(page.locator('#movers')).toBeVisible()
+})

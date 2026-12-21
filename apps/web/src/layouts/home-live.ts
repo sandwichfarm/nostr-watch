@@ -6,11 +6,13 @@
 // burst written straight through would churn the rows faster than they can be read. Only the newest pending reports
 // are kept (as many as there are rows). `pause` stops new reports from entering, as in the mockup, and drops the
 // pending ones; `resume` lets them in again.
+import { retargetActions } from '../islands/personal/relay-actions.ts'
 import type { NostrEvent } from 'applesauce-core/helpers'
 import { verifyEvent } from 'applesauce-core/helpers/event'
 import { getRuntime, type Runtime } from '../runtime/store.ts'
 import { KIND_DISCOVERY, patchesFrom30166 } from '../sources/nip66.ts'
 import { liveAuthors, parseFill } from '../sources/monitors.ts'
+import { wireChanges } from './home-changes.ts'
 import { watchNip66 } from '../sources/nip66-watch.ts'
 import { normalizeRelayUrl, relayPath } from '../domain/relay-path.ts'
 import { relayTint } from '../domain/pastel.ts'
@@ -72,10 +74,7 @@ export function paintRow(row: HTMLElement, e: FeedEntry): void {
   const a = link as HTMLAnchorElement
   a.href = relayPath(e.url) ?? `/relays/_/?url=${encodeURIComponent(e.url)}`
   a.textContent = e.host
-  if (add) {
-    add.dataset.addRelay = e.url
-    add.setAttribute('aria-label', `add ${e.url} to a list`)
-  }
+  if (add) retargetActions(add, e.url)
   const t = relayTint(e.url)
   a.style.setProperty('--rc-h', String(t.h))
   a.style.setProperty('--rc-j', t.j.toFixed(3))
@@ -104,6 +103,26 @@ function readRow(row: HTMLElement): FeedEntry | null {
   }
 }
 
+export interface LiveSource {
+  relays: string[]
+  /** the monitors to read; empty means all */
+  authors: string[]
+}
+/** Where the page's live reads go and whose events count, from the strip's attributes; null when live data is off. */
+export function liveSource(host: HTMLElement): LiveSource | null {
+  const relays = (TEST_OVERRIDES && testRelayOverride(location.search)) || relaysOf(host.dataset.live)
+  const p = prefs()
+  const enabled = p.get('sources.enabled') as string[]
+  if (!relays.length || p.get('table.live') === false || !enabled.includes('nip66')) return null
+  const authors = liveAuthors(
+    p.get('monitors.selected'),
+    (host.dataset.monitors ?? '').split(','),
+    parseFill(host.dataset.monitorFill),
+    p.get('monitors.minActive'),
+  )
+  return { relays, authors }
+}
+
 /** Wire one strip: the pause button now, the live subscription when live data is on. Returns a stop function. */
 export function wireStrip(
   host: HTMLElement,
@@ -129,18 +148,11 @@ export function wireStrip(
   btn?.addEventListener('click', onPause)
   const stopBtn = () => btn?.removeEventListener('click', onPause)
 
-  const relays = (TEST_OVERRIDES && testRelayOverride(location.search)) || relaysOf(host.dataset.live)
+  const source = liveSource(host)
+  if (!rows.length || !source) return () => (stopBtn(), delete host.dataset.wired)
+  const { relays, authors } = source
   const p = prefs()
-  const enabled = p.get('sources.enabled') as string[]
-  if (!rows.length || !relays.length || p.get('table.live') === false || !enabled.includes('nip66'))
-    return () => (stopBtn(), delete host.dataset.wired)
   const names = parseNames(host.dataset.names)
-  const authors = liveAuthors(
-    p.get('monitors.selected'),
-    (host.dataset.monitors ?? '').split(','),
-    parseFill(host.dataset.monitorFill),
-    p.get('monitors.minActive'),
-  )
   const flasher = createFlasher({
     mode: () => (document.documentElement.dataset.motion as FlashMode) || 'full',
     enabled: () => p.get('motion.flash') !== 'off',
@@ -222,7 +234,11 @@ export function installHomeLive(doc: Document = document): void {
     stops.forEach((s) => s())
     stops = [...doc.querySelectorAll<HTMLElement>('[data-home-live]')]
       .filter((el) => !el.closest('.choreo-ghost')) // not a leaving page's inert copy
-      .map((el) => wireStrip(el))
+      .flatMap((el) => {
+        const changes = el.closest('main')?.querySelector<HTMLElement>('#changes')
+        const source = changes && liveSource(el)
+        return [wireStrip(el), ...(source ? [wireChanges(changes, source)] : [])]
+      })
   }
   run()
   doc.addEventListener('astro:page-load', run)

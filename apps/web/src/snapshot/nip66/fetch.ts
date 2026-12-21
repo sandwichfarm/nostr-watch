@@ -1,6 +1,7 @@
 import { verifyEvent } from 'applesauce-core/helpers'
 import { parseFrequency, windowOf } from '../../domain/freshness.ts'
 import type { RawEvent } from '../schema.ts'
+import { changesFilter, changeTags } from '../changes.ts'
 import { collect, pageReq, pooled } from './collect.ts'
 import { applesauceIo, type Filter, type RelayIo } from './io.ts'
 
@@ -124,6 +125,8 @@ function newestVerified(
  * 1. Monitors: every 10166 on the seeds and indexers, then on the relays the monitors list in their NIP-65 (10002).
  * 2. Reports: every 30166 by those monitors, with no `since` (addressable: one per monitor and relay), from the seeds
  *    and the monitors' relays. NIP-77 where offered, REQ paging otherwise.
+ *    The relay changes (1066 with a `C` tag) are asked for alongside: a handful of events, so they never wait for or
+ *    depend on the full history below.
  * 3. History: 1066 transitions over the uptime range and heartbeats over the RTT range plus one cycle of each
  *    monitor's own cadence; 1166 network snapshots (rstate) over the same.
  * 4. Profiles (kind 0) for monitors and operators.
@@ -232,6 +235,18 @@ export async function fetchNip66(o: FetchOptions): Promise<FetchResult> {
       return { events: [...announcements.values()], degraded, relays: [], historyRelays: [], counts: {} }
     }
 
+    // the checks that saw a change, from every relay the monitors use
+    const history = new Map<string, RawEvent>()
+    const changes = pooled(relays, o.concurrency, async (url) => {
+      const filter = { ...changesFilter(now), authors: monitors }
+      const r = await pageReq(io, url, filter, { timeoutMs: budget(), untilS: now + 600, maxPages: 20 })
+      r.notes.forEach(note)
+      // a relay that ignores the tag filter answers with every check: those belong to the history pass
+      const found = r.events.filter((e) => e.kind === KIND.history && changeTags(e.tags).length > 0)
+      for (const e of found) history.set(e.id, e)
+      log(`nip66: ${url} ${found.length} checks with changes${r.complete ? '' : ' (partial)'}`)
+    })
+
     // 2. reports
     const reports = new Map<string, RawEvent>()
     const stats: RelayStat[] = await pooled(o.reports === false ? [] : relays, o.concurrency, async (url) => {
@@ -325,7 +340,7 @@ export async function fetchNip66(o: FetchOptions): Promise<FetchResult> {
     const freqOf = new Map(
       monitors.map((pk) => [pk, parseFrequency(tag(announcements.get(pk)!, 'frequency'))!]),
     )
-    const history = new Map<string, RawEvent>()
+    await changes
     if (historyRelays.length) {
       const jobs: { url: string; filter: Filter }[] = []
       for (const url of historyRelays) {

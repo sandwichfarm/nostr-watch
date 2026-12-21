@@ -248,11 +248,10 @@
 
 /* live strip (home) */
 .livefeed { display: grid; }
-.livefeed .ev { display: grid; grid-template-columns: 72px minmax(140px, 1.2fr) 90px 70px minmax(0, 1.5fr); gap: 12px; align-items: center; padding: 5px 10px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
-.livefeed .ev:has(.list-add) { position: relative; padding-right: 34px; }
-.livefeed .ev .list-add { position: absolute; right: 4px; }
+.livefeed .ev { display: grid; grid-template-columns: 72px minmax(140px, 1.2fr) 90px 70px minmax(0, 1.5fr) 84px; gap: 12px; align-items: center; padding: 5px 10px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
 .livefeed .ev:last-child { border-bottom: 0; }
-@media (max-width: 839px) { .livefeed .ev { grid-template-columns: 62px minmax(0, 1fr) auto 56px; gap: 8px; } .livefeed .ev .hide-sm { display: none; } }
+.livefeed .ev > .relay-actions { justify-self: end; }
+@media (max-width: 839px) { .livefeed .ev { grid-template-columns: 62px minmax(0, 1fr) auto 56px 76px; gap: 8px; } .livefeed .ev .hide-sm { display: none; } }
 
 /* preference rows */
 .pref { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
@@ -474,3 +473,40 @@ select.in { padding-right: 4px; }
 .subnav .spacer { flex: 1; }
 .subnav .out { font-size: 12.5px; }
 @media (max-width: 559px) { .subnav .out, .subnav .spacer { display: none; } }
+
+/* relay actions (ui/RelayActions.svelte): add to a list, favorite, and the lists marker, the same
+   wherever a relay is listed. relay-marks.ts sets [data-on] on a saved star and on the marker. */
+.relay-actions { display: inline-flex; align-items: center; flex: none; gap: 1px; }
+.relay-actions .favorite:is(:hover, :focus-visible), .relay-actions [data-on] { color: var(--primary-text); }
+.relay-actions .favorite[data-on] svg { fill: currentColor; }
+.relay-actions .on-lists[hidden] { display: none; }
+.relay-actions .iconbtn.on-lists[data-count] { display: inline-flex; align-items: center; width: auto; padding: 0 5px 0 4px; gap: 3px; }
+.relay-actions .on-lists::after { content: attr(data-count); font: 11px/1 var(--font-num); }
+.relay-actions.labeled { flex-wrap: wrap; gap: 4px; }
+/* a relay's name with its actions right after it */
+.relay-name-actions { gap: 4px; min-width: 0; }
+.relay-name-actions > a { min-width: 0; }
+
+/* hover radius: in a list of rows, a row's actions show at full strength under the pointer and fade over the
+   next four rows each way (80, 60, 40, 20 %); farther rows hide them. Saved markers always stay visible, and so
+   does everything on touch screens. A row is a table row or any element marked [data-act-row]; a card
+   ([data-act-card]) shows its own on hover. Labelled actions (a relay's own page, compare) never fade. */
+@media (hover: hover) {
+  :is(tr, [data-act-row]) { --act-o: 0; }
+  :is(tr, [data-act-row]):is(:hover, :focus-within) { --act-o: 1; }
+  :is(tr, [data-act-row]):hover + :is(tr, [data-act-row]),
+  :is(tr, [data-act-row]):has(+ :is(tr, [data-act-row]):hover) { --act-o: 0.8; }
+  :is(tr, [data-act-row]):hover + * + :is(tr, [data-act-row]),
+  :is(tr, [data-act-row]):has(+ * + :is(tr, [data-act-row]):hover) { --act-o: 0.6; }
+  :is(tr, [data-act-row]):hover + * + * + :is(tr, [data-act-row]),
+  :is(tr, [data-act-row]):has(+ * + * + :is(tr, [data-act-row]):hover) { --act-o: 0.4; }
+  :is(tr, [data-act-row]):hover + * + * + * + :is(tr, [data-act-row]),
+  :is(tr, [data-act-row]):has(+ * + * + * + :is(tr, [data-act-row]):hover) { --act-o: 0.2; }
+  [data-act-card] { --act-o: 0; }
+  [data-act-card]:is(:hover, :focus-within) { --act-o: 1; }
+  :is(tr, [data-act-row], [data-act-card]) .relay-actions:not(.labeled) > :not([data-on]) {
+    opacity: var(--act-o);
+    transition: opacity 120ms ease-out;
+  }
+  :is(tr, [data-act-row], [data-act-card]) .relay-actions:focus-within > * { opacity: 1; }
+}

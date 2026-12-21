@@ -103,6 +103,7 @@ relaymon:
   # delta:
   #   enabled: false
   #   max_retries: 10  # Stop publishing delta events after N offline retries
+  #   dns_addresses: false  # Emit deltas for resolved IP address changes (noisy with round-robin DNS)
   #   periods:
   #     enabled: false
   #     definitions:

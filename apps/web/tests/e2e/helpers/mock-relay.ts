@@ -1,15 +1,16 @@
 // A minimal NIP-01 relay on 127.0.0.1 for e2e: answers REQ with EOSE, then pushes events the test publishes
-// to every open subscription whose filter matches (kinds, #d, since). Events are really signed (the app's
+// to every open subscription whose filter matches (kinds, #d, #C, since). Events are really signed (the app's
 // store verifies them).
 import { WebSocketServer, type WebSocket } from 'ws'
 import { finalizeEvent, generateSecretKey, type NostrEvent } from 'applesauce-core/helpers'
 
 // authors are not matched on purpose: specs push reports from the mock's own key to pages that ask for other monitors
-type Filter = { kinds?: number[]; since?: number; '#d'?: string[] }
+type Filter = { kinds?: number[]; since?: number; '#d'?: string[]; '#C'?: string[] }
 const matches = (f: Filter, e: NostrEvent) =>
   (!f.kinds || f.kinds.includes(e.kind)) &&
   (f.since === undefined || e.created_at >= f.since) &&
-  (!f['#d'] || e.tags.some((t) => t[0] === 'd' && f['#d']!.includes(t[1]!)))
+  (!f['#d'] || e.tags.some((t) => t[0] === 'd' && f['#d']!.includes(t[1]!))) &&
+  (!f['#C'] || e.tags.some((t) => t[0] === 'C' && f['#C']!.includes(t[1]!)))
 
 export type MockRelay = {
   url: string

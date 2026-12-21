@@ -25,6 +25,15 @@
   let loading: Promise<Sigport> | undefined
   const profile = $derived($personal.network?.profile)
   let ProbeConsent = $state<typeof import('./ProbeConsent.svelte').default>()
+  let RelayLists = $state<typeof import('./RelayLists.svelte').default>()
+  let listsError = $state('')
+  // The lists review loads on its first use.
+  $effect(() => {
+    if (RelayLists || !pending?.manage) return
+    void import('./RelayLists.svelte')
+      .then((component) => (RelayLists = component.default))
+      .catch(() => (listsError = 'your lists could not load. close this panel and retry.'))
+  })
 
   $effect(() => {
     if (ProbeConsent || !$localMonitor.consent) return
@@ -153,7 +162,13 @@
 <dialog
   class="account-dialog"
   bind:this={dialog}
-  aria-label={profile && pending ? (pending.favorites ? 'add to favorites' : 'add to a list') : 'sign in'}
+  aria-label={profile && pending
+    ? pending.manage
+      ? 'your lists'
+      : pending.favorites
+        ? 'add to favorites'
+        : 'add to a list'
+    : 'sign in'}
   onclose={() => {
     pending = undefined
     host?.replaceChildren()
@@ -165,7 +180,16 @@
 >
   <div class="dialog-inner">
     <button class="iconbtn xs dismiss" aria-label="close dialog" onclick={close}><UiIcon name="x" /></button>
-    {#if profile && pending}
+    {#if profile && pending?.manage && pending.urls[0]}
+      {#if RelayLists}
+        <RelayLists
+          url={pending.urls[0]}
+          {close}
+          add={() => (pending = { ...pending!, manage: false, favorites: false })}
+        />
+      {:else if listsError}<p class="warn-text sigport" style:padding-top="48px" role="alert">{listsError}</p>
+      {:else}<p class="sigport" style:padding-top="48px" role="status">opening your lists…</p>{/if}
+    {:else if profile && pending}
       {#key pending}<QuickAdd action={pending} {close} />{/key}
     {:else}
       <div class="signin-panel" bind:this={host}></div>

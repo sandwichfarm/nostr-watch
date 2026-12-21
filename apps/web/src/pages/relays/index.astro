@@ -149,23 +149,6 @@ const pool = (nw.length ? nw : snap.monitors).length
     vertical-align: middle;
     cursor: pointer;
   }
-  .relay-actions {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-  }
-  .relay-actions .favorite:is(:hover, :focus-visible, :disabled) {
-    color: var(--primary-text);
-  }
-  .relay-actions .favorite:disabled {
-    cursor: default;
-  }
-  .relay-actions .favorite:disabled svg {
-    fill: currentColor;
-  }
-  .relays-host .relay-name-actions {
-    gap: 4px;
-  }
   .relays-host .host-name {
     max-width: min(45 * var(--vw), 48ch);
   }
@@ -205,6 +188,13 @@ const pool = (nw.length ? nw : snap.monitors).length
   .relay-card-wrap .top {
     padding-inline-end: 70px;
   }
+  .relay-card-wrap:has(.relay-actions[data-on]) .top {
+    padding-inline-end: 84px;
+  }
+  /* the copy button and the shared list buttons (ui/RelayActions.svelte) sit in one row: only the outer one floats */
+  .relay-actions .relay-actions {
+    position: static !important;
+  }
   .relay-card-wrap .relay-actions {
     position: absolute;
     top: 7px;
@@ -213,6 +203,9 @@ const pool = (nw.length ? nw : snap.monitors).length
   @media (max-width: 559px) {
     .relay-card-wrap .top {
       padding-inline-end: 92px;
+    }
+    .relay-card-wrap:has(.relay-actions[data-on]) .top {
+      padding-inline-end: 104px;
     }
   }
   .relays-host .dt col.chk-col {

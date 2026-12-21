@@ -15,11 +15,21 @@ export function safeJsonLd(data: unknown): string {
     .replace(/\u2029/g, '\\u2029')
 }
 
+/** A page's own social image (a site path): a relay's banner (large card) or icon (`small`: a summary card). */
+export interface PageImage {
+  src: string
+  width: number
+  height: number
+  alt: string
+  small?: boolean
+}
+
 export interface PageMeta {
   title: string
   description: string
   path: string
   noindex?: boolean
+  image?: PageImage
   jsonld?: Record<string, unknown> | Record<string, unknown>[]
 }
 

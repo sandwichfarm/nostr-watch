@@ -12,6 +12,7 @@ import { operatorRelays, operatorSummary } from '../domain/operator-view.ts'
 import { familyRelays, softwareListFields } from '../domain/software-view.ts'
 import * as md from './md.ts'
 import { envelope } from './json.ts'
+import { relayMediaOf } from '../data/relay-media.ts'
 
 /** A monitor as its twins carry it: without `reports`, which only its HTML page needs (thousands of entries). */
 const monitorFacts = ({ reports: _, ...m }: Snapshot['monitors'][number]) => m
@@ -79,6 +80,8 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
             reportsN: r.observations.length,
             ...(r.observations.length ? { monitor: lastMonitor(r.observations) } : {}),
             ...(r.info ? { info: r.info } : {}),
+            // the build's copies of the relay's icon and banner (served paths, never the operator's URLs)
+            ...relayMediaOf(r),
             // NIP-66 snapshots only: what the browser needs to re-judge freshness with the visitor's multiplier
             ...(snap.meta.mode === 'nip66' || snap.meta.source === 'fixture'
               ? {

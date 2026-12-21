@@ -71,3 +71,42 @@
     width: 100%;
   }
 }
+
+/* the relay's own words (NIP-11 name and description) under the hero line */
+.relay-hero .hero-about {
+  display: grid;
+  gap: 2px;
+  max-width: 80ch;
+}
+.relay-hero .hero-name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+.relay-hero .hero-desc {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.relay-hero .hero-mark {
+  width: 44px;
+  height: 44px;
+}
+/* the relay's banner, faint behind the hero (as on the old site): the image under a surface tint */
+.relay-hero.has-banner {
+  padding: 14px;
+  margin: 0 -14px;
+  border-radius: var(--radius);
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--bg) 88%, transparent),
+      color-mix(in srgb, var(--bg) 88%, transparent)
+    ),
+    var(--banner);
+  background-size: cover;
+  background-position: center;
+}

@@ -13,7 +13,7 @@ import { MULTIPLIER, ageOf, parseFrequency, relayLiveness, verdict } from '../do
 import { networkOf } from '../domain/relay-network.ts'
 export { networkOf }
 import { deriveHistory } from './history.ts'
-import { relayInfo } from './relay-info.ts'
+import { relayInfo, relayMedia } from './relay-info.ts'
 
 const HEX64 = /^[0-9a-f]{64}$/
 const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz'
@@ -339,6 +339,7 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       lastSeen: latest.created_at,
       state,
       info: relayInfo(info, hasInfo, g),
+      ...(hasInfo && relayMedia(info) ? { media: relayMedia(info) } : {}),
     })
   }
 

@@ -13,6 +13,8 @@ export type TableState = {
   view: View
   preset: string | null
   q: string
+  /** the relays' NIP-11 banners as faint row and card backgrounds */
+  banners: boolean
 }
 export const MAX_PARAM = 2048
 
@@ -24,6 +26,7 @@ export const defaultState = (): TableState => ({
   view: 'table',
   preset: null,
   q: '',
+  banners: false,
 })
 
 const b64e = (s: string) =>
@@ -45,6 +48,7 @@ export function encodeState(s: TableState): URLSearchParams {
   if (s.view !== 'table') p.set('view', s.view)
   if (s.preset) p.set('preset', s.preset)
   if (s.q) p.set('q', s.q)
+  if (s.banners) p.set('bg', '1')
   return p
 }
 
@@ -85,5 +89,44 @@ export function decodeState<R>(
   const preset = get('preset')
   if (preset && /^[a-z0-9-]{1,40}$/.test(preset)) s.preset = preset
   s.q = (get('q') ?? '').slice(0, 128)
+  s.banners = get('bg') === '1'
   return s
+}
+
+/** The query keys that carry table state (and a preset import): a URL with any of them is a deliberate view. */
+export const STATE_KEYS = ['f', 'sort', 'cols', 'fields', 'view', 'preset', 'q', 'bg', 'import'] as const
+export const hasState = (p: URLSearchParams) => STATE_KEYS.some((k) => p.has(k))
+
+type KV = {
+  getItem(k: string): string | null
+  setItem(k: string, v: string): void
+  removeItem?(k: string): void
+}
+/** Where the last way a visitor looked at a table is kept, per table. */
+export const rememberKey = (ns: string) => `nw.view.${ns}.v1`
+
+/**
+ * The state a table opens with: the URL's when it carries any (a shared link always wins), else the one the visitor
+ * left the table in last time, else nothing (the table's defaults). Returns query params for decodeState.
+ */
+export function openingParams(url: URLSearchParams, storage: KV | null, ns: string): URLSearchParams {
+  if (hasState(url)) return url
+  try {
+    const saved = storage?.getItem(rememberKey(ns))
+    if (saved && saved.length <= 8192) return new URLSearchParams(saved)
+  } catch {
+    /* storage blocked */
+  }
+  return url
+}
+
+/** Keep the table's current state for the next visit (an empty state forgets it). */
+export function rememberState(storage: KV | null, ns: string, params: URLSearchParams) {
+  try {
+    const q = params.toString()
+    if (q) storage?.setItem(rememberKey(ns), q)
+    else storage?.removeItem?.(rememberKey(ns))
+  } catch {
+    /* quota or privacy mode */
+  }
 }

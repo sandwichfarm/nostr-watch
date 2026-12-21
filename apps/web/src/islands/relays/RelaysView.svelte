@@ -27,13 +27,23 @@
   import { createPresetCounter, relaySearch } from '../../table/preset-counts.ts'
   import PresetChips from './PresetChips.svelte'
   import { OPS, OP_LABEL, countRules, isGroup, ruleText, type Group, type Rule } from '../../table/query.ts'
-  import { decodeState, encodeState, type TableState, type View } from '../../table/url-state.ts'
+  import {
+    decodeState,
+    encodeState,
+    openingParams,
+    rememberState,
+    type TableState,
+    type View,
+  } from '../../table/url-state.ts'
   import {
     createPresets,
     DEFAULT_CARD_FIELDS,
     type ColumnPreset,
     type FilterPreset,
+    type PresetView,
   } from '../../table/presets.ts'
+  import { copyText } from '../../ui/copy.ts'
+  import { cssRelayMedia } from '../../security/urls.ts'
   import {
     SHARE_COLORS,
     countBy,
@@ -62,7 +72,7 @@
   import { cssRect, cssViewport } from '../../prefs/scale.ts'
   import { getRuntime } from '../../runtime/store.ts'
   import { relayKey, type RelayPatch } from '../../sources/contract.ts'
-  import RelayIdent from '../../ui/RelayIdent.svelte'
+  import RelayMark from '../../ui/RelayMark.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
   import UptimeStrip from '../../ui/UptimeStrip.svelte'
   import UptimeCell from '../../ui/UptimeCell.svelte'
@@ -217,6 +227,13 @@
     return v == null ? null : c.unit ? `${v} ${c.unit}` : v
   }
   let setsVersion = $state(0)
+  /** the visitor's own column and card field sets, for the presets manager */
+  const mySets = $derived.by(() => {
+    void setsVersion
+    return [...presets.columnSets('table'), ...presets.columnSets('cards')]
+      .filter((c) => !c.builtin)
+      .map((c) => ({ ...c }))
+  })
   const colSets = $derived.by(() => {
     void setsVersion
     // copies: a rename changes a stored preset in place, and the list must see the new name
@@ -317,8 +334,10 @@
     if ('sort' in next || 'filter' in next || 'q' in next || 'view' in next) thaw() // the visitor's own change shows at once
     st = { ...st, ...next }
     const isDefault = st.sort?.key === DEFAULT_SORT.key && st.sort.dir === DEFAULT_SORT.dir
-    const q = encodeState(isDefault ? { ...st, sort: null } : st).toString()
+    const params = encodeState(isDefault ? { ...st, sort: null } : st)
+    const q = params.toString()
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`)
+    rememberState(store, 'relays', params) // the next visit opens the table as it was left
   }
   const sortBy = (key: string) =>
     push({
@@ -328,9 +347,46 @@
           : { key, dir: key === DEFAULT_SORT.key ? DEFAULT_SORT.dir : 'asc' },
     })
   const setView = (view: View) => push({ view })
+  /** A preset sets the filter, and the layout, columns, card fields and banners when it carries a view. */
   const applyPreset = (id: string) => {
     const p = presets.filters().find((x) => x.id === id)
-    if (p) push({ filter: structuredClone($state.snapshot(p.filter)) as Group, preset: p.id })
+    if (!p) return
+    push({
+      filter: structuredClone($state.snapshot(p.filter)) as Group,
+      preset: p.id,
+      ...viewPatch(p.view),
+    })
+  }
+  function viewPatch(v: PresetView | undefined): Partial<TableState> {
+    if (!v) return {}
+    return {
+      ...(v.layout ? { view: v.layout } : {}),
+      ...(v.cols ? { cols: [...v.cols] } : {}),
+      ...(v.fields ? { fields: [...v.fields] } : {}),
+      ...('banners' in v || v.layout ? { banners: !!v.banners } : {}),
+    }
+  }
+  /** the view as it is now, for "save this view" and "attach the current view" */
+  const currentView = (): PresetView => ({
+    layout: cards ? 'cards' : 'table',
+    ...(cards ? { fields: [...picked] } : { cols: [...picked] }),
+    ...(st.banners ? { banners: true } : {}),
+  })
+  /** a preset's view in words: "cards · 4 fields · banners" */
+  function viewText(v: PresetView | undefined): string {
+    if (!v) return 'filters only'
+    const set = (keys: string[] | undefined, view: 'table' | 'cards') =>
+      keys
+        ? (presets.columnSets(view).find((c) => c.cols.join() === keys.join())?.name ??
+          `${keys.length} ${view === 'cards' ? 'fields' : 'columns'}`)
+        : null
+    return [
+      v.layout ?? null,
+      v.layout === 'cards' ? set(v.fields, 'cards') : set(v.cols, 'table'),
+      v.banners ? 'banners' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
   }
   const setFilter = (filter: Group) => push({ filter })
   const updateRule = (i: number, patch: Partial<Rule>) =>
@@ -415,30 +471,19 @@
   let viewForm = $state(false)
   let viewName = $state('')
   let viewMsg = $state('')
+  /** "save this view": one preset that carries the filter and the view (layout, these columns or card fields,
+      banners). Applying it later restores all of it; the presets manager can change or detach the view. */
   function saveView() {
     const n = viewName.trim()
     if (!n) return
     const filter = $state.snapshot(st.filter) as Group
-    const set = [...picked]
-    const view = cards ? 'cards' : 'table'
-    const fdup = presets.duplicateOf(filter)
-    const sdup = presets.duplicateSetOf(set, view)
-    if (fdup && sdup) return void (dupNote = { where: 'view', preset: fdup, set: sdup })
-    const said: string[] = []
-    if (fdup) said.push(`the filters match ${whose(fdup)}`)
-    else {
-      const p = presets.saveFilter(n, filter)
-      presetList = presets.filters().map((p) => ({ ...p }))
-      push({ preset: p.id })
-      said.push(`filters saved as preset “${n}”`)
-    }
-    if (sdup) said.push(`the ${pickerName} match ${whose(sdup)}`)
-    else {
-      presets.saveColumns(n, set, view)
-      setsVersion++
-      said.push(`${pickerName} saved as set “${n}”`)
-    }
-    viewMsg = `${said.join('; ')}.`
+    const view = currentView()
+    const dup = presets.duplicateOf(filter, view)
+    if (dup) return void (dupNote = { where: 'view', preset: dup })
+    const p = presets.saveFilter(n, filter, view)
+    presetList = presets.filters().map((p) => ({ ...p }))
+    push({ preset: p.id })
+    viewMsg = `saved view “${n}”: these filters, ${viewText(p.view)}. It's in the preset bar.`
     viewName = ''
     viewForm = false
   }
@@ -472,6 +517,44 @@
     set?: ColumnPreset
   } | null = $state(null)
   let notice = $state('')
+  /** the presets manager's view picker: detach, the current view, or any table or card set */
+  const viewOptions = $derived.by((): RichOption[] => {
+    void setsVersion
+    return [
+      { value: 'none', label: 'filters only', group: 'view' },
+      {
+        value: 'current',
+        label: 'the current view',
+        desc: `${cards ? 'cards' : 'table'} · ${picked.length} ${pickerName}${st.banners ? ' · banners' : ''}`,
+        group: 'view',
+      },
+      ...presets
+        .columnSets('table')
+        .map((c) => ({ value: c.id, label: `table · ${c.name}`, group: 'table column sets' })),
+      ...presets
+        .columnSets('cards')
+        .map((c) => ({ value: c.id, label: `cards · ${c.name}`, group: 'card field sets' })),
+    ]
+  })
+  function attachView(p: FilterPreset, v: string) {
+    const set = [...presets.columnSets('table'), ...presets.columnSets('cards')].find((c) => c.id === v)
+    const next: PresetView | null =
+      v === 'none'
+        ? null
+        : v === 'current'
+          ? currentView()
+          : set
+            ? set.view === 'cards'
+              ? { layout: 'cards', fields: [...set.cols] }
+              : { layout: 'table', cols: [...set.cols] }
+            : (p.view ?? null)
+    const clash = presets.attach(p.id, next)
+    presetList = presets.filters().map((p) => ({ ...p }))
+    pmMsg = clash ? `That would copy ${whose(clash)}; nothing changed.` : ''
+    if (!clash && st.preset === p.id) applyPreset(p.id)
+  }
+  /** the presets manager's last word (an attachment refused as a copy) */
+  let pmMsg = $state('')
   const whose = (p: { builtin?: boolean; name: string }) =>
     `${p.builtin ? 'the built-in' : 'your'} preset “${p.name}”`
   function openDup() {
@@ -522,6 +605,35 @@
     cur.splice(i, 1)
     cur.splice(j, 0, k)
     setPicked(cur)
+  }
+  /** move a shown column (or card field) to the first or last place */
+  const moveColTo = (k: string, where: 'top' | 'bottom') => {
+    const rest = picked.filter((c) => c !== k)
+    if (k === 'host' || !picked.includes(k)) return
+    // the relay column stays first in the table
+    const head = !cards && rest[0] === 'host' ? ['host'] : []
+    const body = head.length ? rest.slice(1) : rest
+    setPicked(where === 'top' ? [...head, k, ...body] : [...head, ...body, k])
+  }
+  /** drag-and-drop reordering of the shown columns: the dragged key lands before the one it's dropped on */
+  let dragKey = $state('')
+  let dropKey = $state('')
+  const dropCol = (target: string) => {
+    const k = dragKey
+    dragKey = dropKey = ''
+    if (!k || k === target || k === 'host') return
+    const cur = picked.filter((c) => c !== k)
+    let i = cur.indexOf(target)
+    if (i < 0) return
+    if (!cards && i === 0 && cur[0] === 'host') i = 1
+    cur.splice(i, 0, k)
+    setPicked(cur)
+  }
+  /** the column picker's filter */
+  let colQuery = $state('')
+  const colMatch = (c: Column) => {
+    const q = colQuery.trim().toLowerCase()
+    return !q || `${c.label} ${c.title ?? ''} ${c.key}`.toLowerCase().includes(q)
   }
   const saveCols = () => {
     if (!colSetName.trim()) return
@@ -582,11 +694,36 @@
       if (providers.has(key)) queue.set(key, queuedPatch(queue.get(key), p))
     }
   }
-  const share = () => {
-    void navigator.clipboard?.writeText(location.href).catch(() => {})
-    copied = true
-    setTimeout(() => (copied = false), 1600)
+  /** Copy the link to this view, and say so where the visitor is looking (the button's own label). */
+  let shareMsg = $state('')
+  let shareTimer: ReturnType<typeof setTimeout> | undefined
+  const share = async () => {
+    const ok = await copyText(location.href)
+    copied = ok
+    shareMsg = ok ? 'link copied' : 'copy failed: use the address bar'
+    clearTimeout(shareTimer)
+    shareTimer = setTimeout(() => ((copied = false), (shareMsg = '')), 2200)
   }
+  /** the relay whose url was just copied from its row or card */
+  let copiedUrl = $state('')
+  let copyTimer: ReturnType<typeof setTimeout> | undefined
+  const copyUrl = async (url: string) => {
+    if (!(await copyText(url))) return
+    copiedUrl = url
+    clearTimeout(copyTimer)
+    copyTimer = setTimeout(() => (copiedUrl = ''), 1600)
+  }
+  /** a relay's NIP-11 name when it says more than the host does (not empty, not the host, not a placeholder) */
+  const nameOf = (r: SnapshotRelay): string | null => {
+    const n = r.name?.trim()
+    if (!n || n.length > 80) return null
+    const low = n.toLowerCase()
+    if (low === r.host.toLowerCase() || /^unnamed\b/.test(low) || low === 'relay') return null
+    return n
+  }
+  /** the row's or card's banner, faint behind its content, when the visitor turned banners on */
+  const bannerOf = (r: SnapshotRelay) =>
+    st.banners && r.banner ? cssRelayMedia(r.banner) || undefined : undefined
   /** Row click opens the relay through its link, so the client router (and its morph) handles it. */
   const openRow = (e: Event) => {
     if ((e.target as HTMLElement).closest('input, a, button')) return
@@ -663,7 +800,11 @@
   })
 
   onMount(() => {
-    st = initialState(new URLSearchParams(location.search))
+    // a link with table state wins; else the table opens as the visitor left it (url-state.ts › openingParams)
+    const here = new URLSearchParams(location.search)
+    const opening = openingParams(here, store, 'relays')
+    st = initialState(opening)
+    if (opening !== here) push({})
     const imp = presets.importParam(new URLSearchParams(location.search).get('import'))
     if (imp) {
       presetList = presets.filters().map((p) => ({ ...p }))
@@ -939,6 +1080,13 @@
 {#snippet listButtons(url: string)}
   {@const saved = favorites.size > 0 && favorites.has(listAddress(url) ?? '')}
   <span class="relay-actions">
+    <button
+      type="button"
+      class={['iconbtn xs copy-url', copiedUrl === url && 'done']}
+      title={copiedUrl === url ? 'copied' : 'copy relay url'}
+      aria-label={copiedUrl === url ? `copied ${url}` : `copy ${url}`}
+      onclick={() => copyUrl(url)}><UiIcon name={copiedUrl === url ? 'check' : 'copy'} /></button
+    >
     <AddButton {url} />
     <button
       type="button"
@@ -1046,6 +1194,17 @@
       ><UiIcon name={paused ? 'play' : 'pause'} /><span class="lbl">{paused ? 'resume' : 'pause'}</span
       ></button
     >
+    {#if st.view === 'table' || st.view === 'cards'}
+      <button
+        class="btn ghost sm"
+        aria-pressed={st.banners}
+        title={st.banners
+          ? 'hide relay banners behind rows'
+          : "show each relay's banner faintly behind its row"}
+        onclick={() => push({ banners: !st.banners })}
+        ><UiIcon name="image" /><span class="lbl">banners</span></button
+      >
+    {/if}
     <div class="anchor">
       <button
         class="btn ghost sm"
@@ -1057,10 +1216,13 @@
       >
     </div>
     <button
-      class="btn ghost sm"
-      aria-label="copy link to this view"
-      title={copied ? 'link copied' : 'copy link to this view'}
-      onclick={share}><UiIcon name="share" /></button
+      class={['btn ghost sm share-btn', copied && 'done']}
+      aria-label={shareMsg || 'copy link to this view'}
+      title={shareMsg || 'copy link to this view'}
+      onclick={share}
+      ><UiIcon name={copied ? 'check' : 'share'} />{#if shareMsg}<span class="share-msg" role="status"
+          >{shareMsg}</span
+        >{/if}</button
     >
   </div>
   {#if sourceNote}
@@ -1248,6 +1410,10 @@
       <h3 class="px-label">presets</h3>
       <span class="spacer"></span><span class="muted">pinned ones show in the bar</span>
     </div>
+    <p class="muted pm-intro">
+      A preset picks relays (its filters). Give one of yours a view and it also opens in that layout with
+      those columns or card fields.
+    </p>
     <div class="pm-list">
       {#each presetList as p, i (p.id)}
         <div class={['pm-row', st.preset === p.id && 'active']}>
@@ -1315,9 +1481,53 @@
               }}><UiIcon name="x" /></button
             >
           {/if}
+          <div class="pm-view">
+            <span class="faint">view</span>
+            {#if p.builtin}
+              <span class="muted">{viewText(p.view)}</span>
+            {:else}
+              <RichSelect
+                label={`view attached to ${p.name}`}
+                options={viewOptions}
+                value=""
+                placeholder={viewText(p.view)}
+                onchange={(v) => attachView(p, v)}
+              />
+            {/if}
+          </div>
         </div>
       {/each}
     </div>
+    {#if pmMsg}<p class="muted pm-msg" role="status">{pmMsg}</p>{/if}
+    {#if mySets.length}
+      <div class="pop-head pm-sets-head"><h3 class="px-label">your column and field sets</h3></div>
+      <div class="pm-list pm-sets">
+        {#each mySets as c (c.id)}
+          <div class="pm-set">
+            <span class="faint">{c.view === 'cards' ? 'cards' : 'table'}</span>
+            <input
+              class="in xs pm-name"
+              value={c.name}
+              maxlength="40"
+              aria-label={`rename set ${c.name}`}
+              onchange={(e) => {
+                presets.rename(c.id, e.currentTarget.value.trim() || c.name)
+                setsVersion++
+              }}
+            />
+            <span class="faint pm-n">{c.cols.length}</span>
+            <button
+              class="iconbtn xs"
+              aria-label={`delete set ${c.name}`}
+              onclick={() => {
+                presets.remove(c.id)
+                setsVersion++
+              }}><UiIcon name="x" /></button
+            >
+          </div>
+        {/each}
+      </div>
+    {/if}
     <div class="pop-foot">
       <span class="muted">presets live in this browser (export with the share link)</span>
       <span class="spacer"></span>
@@ -1345,8 +1555,8 @@
         actions={[
           {
             id: 'from-view',
-            label: 'create preset → from current view',
-            desc: `this filter (${countRules(st.filter)} rule${countRules(st.filter) === 1 ? '' : 's'}) and these ${pickerName}`,
+            label: 'save this view as a preset',
+            desc: `this filter (${countRules(st.filter)} rule${countRules(st.filter) === 1 ? '' : 's'}), layout and ${pickerName}, in one preset`,
             run: () => {
               viewForm = true
               viewMsg = ''
@@ -1358,7 +1568,7 @@
           },
           {
             id: 'new-filters',
-            label: 'create preset → new filters…',
+            label: 'new preset from filters…',
             desc: 'pick fields, set conditions, name it, save',
             run: startGuide,
           },
@@ -1379,8 +1589,9 @@
         }}
       >
         <span class="muted"
-          >save this filter ({countRules(st.filter)} rule{countRules(st.filter) === 1 ? '' : 's'}) and these {pickerName}
-          as</span
+          >save this view: the filters ({countRules(st.filter)} rule{countRules(st.filter) === 1 ? '' : 's'}),
+          the
+          {cards ? 'cards' : 'table'} layout and these {pickerName}{st.banners ? ', with banners' : ''}, as</span
         >
         <input
           class="in xs"
@@ -1398,8 +1609,35 @@
     {/if}
     {#if viewMsg}<p class="muted cp-made" role="status">{viewMsg}</p>{/if}
     {#snippet colRow(c: Column, on: boolean)}
-      <div class={['cp-row', !on && 'off']} data-col-key={c.key}>
-        <span class="grip" aria-hidden="true"></span>
+      {@const movable = on && c.key !== 'host'}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class={['cp-row', !on && 'off', dragKey === c.key && 'dragging', dropKey === c.key && 'over']}
+        data-col-key={c.key}
+        draggable={movable && !colQuery.trim()}
+        ondragstart={(e) => {
+          dragKey = c.key
+          e.dataTransfer?.setData('text/plain', c.key)
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+        }}
+        ondragover={(e) => {
+          if (!on || !dragKey) return
+          e.preventDefault()
+          dropKey = c.key
+        }}
+        ondragleave={() => dropKey === c.key && (dropKey = '')}
+        ondrop={(e) => {
+          e.preventDefault()
+          dropCol(c.key)
+        }}
+        ondragend={() => (dragKey = dropKey = '')}
+      >
+        <span
+          class={['grip', movable && 'live']}
+          title={movable ? 'drag to reorder' : undefined}
+          aria-hidden="true"
+          >{#if movable}<UiIcon name="grip" />{/if}</span
+        >
         <label class="row grow" title={c.title}
           ><input
             type="checkbox"
@@ -1408,24 +1646,55 @@
             onchange={() => toggleCol(c.key)}
           />{c.label}{#if c.unit}<span class="faint">{` ${c.unit}`}</span>{/if}</label
         >
-        {#if on && c.key !== 'host'}
-          <div class="seg-ctl xs" role="group" aria-label={`${c.label} order`}>
-            <button aria-label="move left" title="move earlier" onclick={() => moveCol(c.key, -1)}>↑</button>
-            <button aria-label="move right" title="move later" onclick={() => moveCol(c.key, 1)}>↓</button>
+        {#if movable}
+          <div class="cp-move" role="group" aria-label={`${c.label} order`}>
+            <button
+              class="iconbtn xs"
+              aria-label={`move ${c.label} to the top`}
+              title="move to the top"
+              onclick={() => moveColTo(c.key, 'top')}><UiIcon name="top" /></button
+            >
+            <button
+              class="iconbtn xs"
+              aria-label={`move ${c.label} up`}
+              title="move up"
+              onclick={() => moveCol(c.key, -1)}><UiIcon name="up" /></button
+            >
+            <button
+              class="iconbtn xs"
+              aria-label={`move ${c.label} down`}
+              title="move down"
+              onclick={() => moveCol(c.key, 1)}><UiIcon name="down" /></button
+            >
+            <button
+              class="iconbtn xs"
+              aria-label={`move ${c.label} to the bottom`}
+              title="move to the bottom"
+              onclick={() => moveColTo(c.key, 'bottom')}><UiIcon name="bottom" /></button
+            >
           </div>
         {:else}<span></span>{/if}
-        <span></span>
       </div>
     {/snippet}
+    <label class="search-field sm cp-filter"
+      ><UiIcon name="search" /><input
+        type="search"
+        placeholder={`filter ${pickerName}…`}
+        aria-label={`filter ${pickerName}`}
+        bind:value={colQuery}
+      /></label
+    >
     <div class="cp-list">
       <div class="cp-group px-label" role="presentation">shown</div>
-      {#if cards}<div class="cp-fixed faint">identity is fixed on every card: icon, relay, state</div>{/if}
-      {#each pickedCols as c (c.key)}
+      {#if cards}<div class="cp-fixed faint">
+          identity is fixed on every card: icon, name, relay, state
+        </div>{/if}
+      {#each pickedCols.filter(colMatch) as c (c.key)}
         {@render colRow(c, true)}
       {/each}
       {#each COLUMN_GROUPS as g (g.key)}
         {@const off = g.columns.filter(
-          (c) => !picked.includes(c.key) && !(cards && CARD_FIXED.includes(c.key)),
+          (c) => !picked.includes(c.key) && !(cards && CARD_FIXED.includes(c.key)) && colMatch(c),
         )}
         {#if off.length}
           <div class="cp-group px-label" role="presentation" data-group={g.key}>{g.label}</div>
@@ -1528,14 +1797,17 @@
                   data-url={r.url}
                   data-index={it.index}
                   aria-rowindex={it.index + 2}
+                  class:has-banner={!!bannerOf(r)}
+                  style:--banner={bannerOf(r)}
                   use:measured
                 >
                   {@render rowBox(r)}
                   <td class="mrow"
                     ><a href={relayPath(r.url)} class="host-link m1 rc" style:--rc-h={t.h} style:--rc-j={t.j}
-                      ><RelayIdent url={r.url} /><span class="ellipsis grow">{r.host}</span><span
-                        class="state {r.state}">{r.state}</span
-                      ></a
+                      ><RelayMark url={r.url} icon={r.icon} /><span class="ellipsis grow"
+                        >{#if nameOf(r)}<b class="relay-title">{nameOf(r)}</b>
+                        {/if}{r.host}</span
+                      ><span class="state {r.state}">{r.state}</span></a
                     >
                     <div class="m2">
                       <span class="ellipsis grow"
@@ -1559,6 +1831,8 @@
                   aria-rowindex={it.index + 2}
                   style:--rc-h={t.h}
                   style:--rc-j={t.j}
+                  class:has-banner={!!bannerOf(r)}
+                  style:--banner={bannerOf(r)}
                 >
                   {@render rowBox(r)}
                   {#each cols as c (c.key)}
@@ -1569,7 +1843,12 @@
                             class="host-link rc"
                             style:--rc-h={t.h}
                             style:--rc-j={t.j}
-                            ><RelayIdent url={r.url} /><span class="ellipsis host-name">{r.host}</span></a
+                            ><RelayMark url={r.url} icon={r.icon} /><span class="ellipsis host-name"
+                              >{#if nameOf(r) && !cols.some((x) => x.key === 'name')}<b class="relay-title"
+                                  >{nameOf(r)}</b
+                                >
+                              {/if}{r.host}</span
+                            ></a
                           >
                           {@render listButtons(r.url)}</span
                         >
@@ -1644,20 +1923,23 @@
           {@const t = tint(r.url)}
           <div class="relay-card-wrap" data-reveal="2">
             <a
-              class="card"
+              class={['card', bannerOf(r) && 'has-banner']}
               href={relayPath(r.url)}
               data-url={r.url}
               data-key={relayKey(r.url)}
               style:--rc-h={t.h}
               style:--rc-j={t.j}
+              style:--banner={bannerOf(r)}
             >
               <div class="top">
-                <RelayIdent url={r.url} /><span class="ellipsis grow rc">{r.host}</span><span
-                  class="state {r.state}">{r.state}</span
-                >
+                <RelayMark url={r.url} icon={r.icon} cls="ident card-mark" /><span class="grow card-id rc"
+                  >{#if nameOf(r)}<b class="relay-title ellipsis">{nameOf(r)}</b>{/if}<span class="ellipsis"
+                    >{r.host}</span
+                  ></span
+                ><span class="state {r.state}">{r.state}</span>
               </div>
               {#if picked.includes('description')}<div class="desc" data-field="description">
-                  {r.description || r.name || 'no description in NIP-11.'}
+                  {r.description || 'no description in NIP-11.'}
                 </div>{/if}
               {#if cardList.length}
                 <dl class={['card-fields', cardList.length <= 3 && 'few']}>

@@ -7,22 +7,32 @@ import { identiconCells, relayTintColor } from '../domain/pastel.ts'
 interface Props {
   url: string
   class?: string
+  /** the build's copy of the relay's NIP-11 icon (a /relay-media/ path): shown in place of the identicon */
+  icon?: string | null
 }
-const { url, class: cls = 'avatar' } = Astro.props
+const { url, class: cls = 'avatar', icon = null } = Astro.props
 const cells = identiconCells(url)
 const style = `--id-d: ${relayTintColor(url, 'dark')}; --id-l: ${relayTintColor(url, 'light')}`
 ---
 
-<svg
-  class:list={[cls, 'id-svg']}
-  viewBox="0 0 5 5"
-  shape-rendering="crispEdges"
-  aria-hidden="true"
-  data-seed={url}
-  style={style}
->
-  {cells.map(([x, y]) => <rect x={x} y={y} width="1" height="1" />)}
-</svg>
+{
+  icon ? (
+    <img class:list={[cls, 'relay-icon']} src={icon} alt="" width="56" height="56" decoding="async" />
+  ) : (
+    <svg
+      class:list={[cls, 'id-svg']}
+      viewBox="0 0 5 5"
+      shape-rendering="crispEdges"
+      aria-hidden="true"
+      data-seed={url}
+      style={style}
+    >
+      {cells.map(([x, y]) => (
+        <rect x={x} y={y} width="1" height="1" />
+      ))}
+    </svg>
+  )
+}
 
 <style is:global>
   /* the server-rendered identicon (ui/RelayAvatar.astro) in the relay's colour per scheme */

@@ -66,9 +66,22 @@ const RELAY_TITLES: Record<RelayTab, string> = {
   geo: 'nostr relay location & hosting',
 }
 
-/** What was measured comes first, then the relay's own words where there is room for them. */
-export function relayCopy(r: SnapshotRelay, sub: RelayTab): Copy {
+/** A relay's NIP-11 name when it says more than its host: not empty, not the host, not a software placeholder. */
+export function relayName(r: Pick<SnapshotRelay, 'name' | 'host'>): string | null {
+  const n = metaText(r.name, 80)
+  const low = n.toLowerCase()
+  if (!n || low === r.host.toLowerCase() || /^unnamed\b/.test(low) || low === 'relay') return null
+  return n
+}
+
+/**
+ * A relay page's title and description. The overview leads with the relay's own words: its NIP-11 name in the
+ * title, its description (else a summary written from what was measured, `blurb`) first in the description, the host
+ * always named so relays that share boilerplate text stay distinct. Then what was measured, as room allows.
+ */
+export function relayCopy(r: SnapshotRelay, sub: RelayTab, opts: { blurb?: string | null } = {}): Copy {
   const host = relayLabel(r)
+  const name = relayName(r)
   const open = r.rtt.open === null ? '' : `, ${num(r.rtt.open)} ms to open`
   const family = metaText(r.software.family, 40)
   const country = countryOf(r)
@@ -78,7 +91,12 @@ export function relayCopy(r: SnapshotRelay, sub: RelayTab): Copy {
   const descriptions: Record<RelayTab, () => string> = {
     '': () => {
       const uptime = r.uptime30d == null ? '' : `, ${r.uptime30d}% uptime over 30 days`
-      return `${host} is a nostr relay${runs}${country ? ` in ${country}` : ''}: ${r.state}${open}${uptime}.${own}`
+      const facts = `nostr relay${runs}${country ? ` in ${country}` : ''}: ${r.state}${open}${uptime}.`
+      const who = name ? `${metaText(name, 40)} (${host})` : host
+      if (about) return `${who}: ${metaText(about, 110).replace(/[.!…]?$/, '.')} A ${facts}`
+      const blurb = metaText(opts.blurb, 150)
+      if (blurb) return blurb
+      return `${who} is a ${facts}`
     },
     checks: () =>
       `Open, read and write checks of the nostr relay ${host} from ${count(r.seenBy, 'monitor')}: ${r.state}${open}. Compare each monitor's latest report.`,
@@ -91,5 +109,6 @@ export function relayCopy(r: SnapshotRelay, sub: RelayTab): Copy {
       return `Where the nostr relay ${host} is located${place ? `: ${place}` : ''}. Map, network, and latency by distance from each monitor.`
     },
   }
-  return { title: `${host} · ${RELAY_TITLES[sub]}`, description: metaText(descriptions[sub]()) }
+  const titled = sub === '' && name ? `${metaText(name, 40)} (${host})` : host
+  return { title: `${titled} · ${RELAY_TITLES[sub]}`, description: metaText(descriptions[sub]()) }
 }

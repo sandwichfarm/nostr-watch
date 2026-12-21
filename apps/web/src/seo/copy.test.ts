@@ -11,6 +11,7 @@ const relay = {
   host: 'relay.test',
   proto: 'wss' as const,
   state: 'online' as const,
+  name: null,
   description: 'A small relay.',
   software: { url: null, family: 'strfry', version: '1' },
   cc: 'DE',
@@ -43,12 +44,24 @@ describe('section copy', () => {
 })
 
 describe('relay copy', () => {
-  it('leads with what was measured, then the relay’s own description', () => {
+  it('leads with the relay’s own description, then what was measured', () => {
     expect(relayCopy(relay, '')).toEqual({
       title: 'relay.test · nostr relay status & uptime',
       description:
-        'relay.test is a nostr relay running strfry in Germany: online, 1,234 ms to open, 99.8% uptime over 30 days. A small relay.',
+        'relay.test: A small relay. A nostr relay running strfry in Germany: online, 1,234 ms to open, 99.8% uptime over 30 days.',
     })
+  })
+  it('names the relay in the title and description when its name says more than the host', () => {
+    const named = relayCopy({ ...relay, name: 'Small Relay' }, '')
+    expect(named.title).toBe('Small Relay (relay.test) · nostr relay status & uptime')
+    expect(named.description).toMatch(/^Small Relay \(relay\.test\): A small relay\. /)
+    for (const name of ['relay.test', 'Unnamed nostr-rs-relay', 'relay', ''])
+      expect(relayCopy({ ...relay, name }, '').title).toMatch(/^relay\.test /)
+  })
+  it('uses a generated summary only when the relay has no description', () => {
+    const blurb = 'relay.test is an open nostr relay running strfry in Germany with search and auth support.'
+    expect(relayCopy({ ...relay, description: null }, '', { blurb }).description).toBe(blurb)
+    expect(relayCopy(relay, '', { blurb }).description).not.toBe(blurb)
   })
   it('differs on every tab and stays within the limit', () => {
     const tabs = RELAY_TABS.map((t) => relayCopy({ ...relay, description: 'x '.repeat(400) }, t.sub))
@@ -68,6 +81,7 @@ describe('relay copy', () => {
       rtt: { open: null, read: null, write: null },
     }
     expect(relayCopy(bare, '').description).toBe('relay.test is a nostr relay: online.')
+    expect(relayCopy(bare, '', { blurb: null }).description).toBe('relay.test is a nostr relay: online.')
     for (const t of RELAY_TABS) expect(relayCopy(bare, t.sub).description).not.toMatch(/null|undefined|—/)
   })
   it('uses everyday country names and ends sentences once', () => {

@@ -9,3 +9,4 @@ public/napplets/
 /dist-e2e/
 # the repo-wide **/dist ignore must not hide the build-output test suite
 !/tests/dist/
+public/relay-media/

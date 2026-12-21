@@ -2,14 +2,43 @@
 // reorder, pin and export/import as a URL. Versioned local storage; every input is sanitized.
 import { emptyFilter, sanitizeNode, type FieldLike, type Group } from './query.ts'
 import { DEFAULT_COLUMNS } from './fields.ts'
-import { filterHash, setHash } from './preset-hash.ts'
+import { normaliseView, presetHash, setHash } from './preset-hash.ts'
 
-export type FilterPreset = { id: string; name: string; filter: Group; pinned: boolean; builtin?: boolean }
+/** A preset's attached view: how the rows it selects are shown (layout, the table's columns, the cards' fields,
+    banner backgrounds). Every key is optional: a preset without a view changes the filter only. The lists are
+    stored inline, so deleting the set they came from never breaks the preset, and a share link carries them. */
+export type PresetView = { layout?: SetView; cols?: string[]; fields?: string[]; banners?: boolean }
+export type FilterPreset = {
+  id: string
+  name: string
+  filter: Group
+  pinned: boolean
+  builtin?: boolean
+  view?: PresetView
+}
 /** A column set (the table's columns) or, with `view: 'cards'`, a card field set: the views keep separate sets,
     because a card has fixed identity slots (identicon, host, state) and wants few fields, a table many columns. */
 export type ColumnPreset = { id: string; name: string; cols: string[]; builtin?: boolean; view?: 'cards' }
 export type SetView = 'table' | 'cards'
 const viewOf = (p: { view?: string }): SetView => (p.view === 'cards' ? 'cards' : 'table')
+/** An untrusted attached view, against the table's column keys: undefined when nothing usable is left. */
+export function sanitizeView(raw: unknown, columns: readonly string[]): PresetView | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const o = raw as Record<string, unknown>
+  const keys = (v: unknown) =>
+    Array.isArray(v)
+      ? [...new Set(v.filter((c): c is string => typeof c === 'string' && columns.includes(c)))].slice(0, 80)
+      : undefined
+  const out: PresetView = {}
+  if (o.layout === 'table' || o.layout === 'cards') out.layout = o.layout
+  const cols = keys(o.cols)
+  if (cols?.length) out.cols = cols
+  const fields = keys(o.fields)
+  if (fields) out.fields = fields
+  if (o.banners === true) out.banners = true
+  return normaliseView(out) ? out : undefined
+}
+const hashOfPreset = (p: Pick<FilterPreset, 'filter' | 'view'>) => presetHash(p.filter, p.view)
 /** A save or import that matched an existing preset: that preset, flagged, and nothing stored. */
 export type Saved<T> = T & { duplicate?: true }
 const hashOfSet = (p: ColumnPreset) => setHash(p.cols, viewOf(p))
@@ -174,6 +203,7 @@ export function sanitizeSection<R>(
   const sec: Section = {
     filters: list(o.filters).flatMap((p) => {
       const f = p && sanitizeNode(p.filter, fields)
+      const view = sanitizeView(p.view, columns)
       return f && 'items' in f
         ? [
             {
@@ -181,6 +211,7 @@ export function sanitizeSection<R>(
               name: name(String(p.name ?? '')),
               filter: f,
               pinned: !!p.pinned,
+              ...(view ? { view } : {}),
             },
           ]
         : []
@@ -201,12 +232,9 @@ export function sanitizeSection<R>(
         : []
     }),
   }
-  const seen = new Set([
-    ...builtins.filters.map((p) => filterHash(p.filter)),
-    ...builtins.columns.map(hashOfSet),
-  ])
+  const seen = new Set([...builtins.filters.map(hashOfPreset), ...builtins.columns.map(hashOfSet)])
   const fresh = (h: string) => !seen.has(h) && !!seen.add(h)
-  sec.filters = sec.filters.filter((p) => fresh(filterHash(p.filter)))
+  sec.filters = sec.filters.filter((p) => fresh(hashOfPreset(p)))
   sec.columns = sec.columns.filter((p) => fresh(hashOfSet(p)))
   for (const p of [...sec.filters, ...sec.columns]) p.id = unique(p.id)
   return sec
@@ -261,11 +289,11 @@ export function createPresets<R>(
     /** the sets for one view: table column sets (the default) or card field sets */
     columnSets: (view: SetView = 'table'): ColumnPreset[] =>
       [...BUILTIN_COLUMNS, ...doc.columns].filter((p) => viewOf(p) === view),
-    /** The preset (built-in or yours) whose content matches this filter, whatever its name. */
-    duplicateOf(filter: Group): FilterPreset | undefined {
+    /** The preset (built-in or yours) whose filter and attached view match these, whatever its name. */
+    duplicateOf(filter: Group, view?: PresetView | null): FilterPreset | undefined {
       const f = sanitizeNode(filter, fields)
-      const h = filterHash(f && 'items' in f ? f : emptyFilter())
-      return [...BUILTIN_FILTERS, ...doc.filters].find((p) => filterHash(p.filter) === h)
+      const h = presetHash(f && 'items' in f ? f : emptyFilter(), sanitizeView(view, columns))
+      return [...BUILTIN_FILTERS, ...doc.filters].find((p) => hashOfPreset(p) === h)
     },
     /** The column or card field set whose content matches, whatever its name. */
     duplicateSetOf(cols: string[], view: SetView = 'table'): ColumnPreset | undefined {
@@ -273,15 +301,17 @@ export function createPresets<R>(
       return [...BUILTIN_COLUMNS, ...doc.columns].find((p) => hashOfSet(p) === h)
     },
     /** Saves a filter preset; a copy of an existing one is refused: that one comes back, flagged `duplicate`. */
-    saveFilter(n: string, filter: Group): Saved<FilterPreset> {
+    saveFilter(n: string, filter: Group, view?: PresetView | null): Saved<FilterPreset> {
       const f = sanitizeNode(filter, fields)
-      const dup = this.duplicateOf(filter)
+      const dup = this.duplicateOf(filter, view)
       if (dup) return { ...dup, duplicate: true }
-      const p = {
+      const v = sanitizeView(view, columns)
+      const p: FilterPreset = {
         id: uniq(n, allFilterIds()),
         name: name(n),
         filter: f && 'items' in f ? f : emptyFilter(),
         pinned: true,
+        ...(v ? { view: v } : {}),
       }
       doc.filters.push(p)
       save()
@@ -304,6 +334,20 @@ export function createPresets<R>(
       const [p] = doc.filters.splice(i, 1)
       doc.filters.splice(j, 0, p!)
       save()
+    },
+    /** Attach a view to one of your presets (null detaches it). Refused, with the matching preset returned, when
+        the result would copy another preset. Built-ins keep their filter-only shape. */
+    attach(id: string, view: PresetView | null): FilterPreset | undefined {
+      const p = doc.filters.find((x) => x.id === id)
+      if (!p) return undefined
+      const v = sanitizeView(view, columns)
+      const h = presetHash(p.filter, v)
+      const clash = [...BUILTIN_FILTERS, ...doc.filters].find((x) => x !== p && hashOfPreset(x) === h)
+      if (clash) return clash
+      if (v) p.view = v
+      else delete p.view
+      save()
+      return undefined
     },
     pin(id: string, on: boolean) {
       const p = doc.filters.find((x) => x.id === id)
@@ -333,16 +377,19 @@ export function createPresets<R>(
       const p = [...BUILTIN_FILTERS, ...doc.filters].find((x) => x.id === id)
       if (!p) return null
       const u = new URL(base)
-      u.searchParams.set('import', JSON.stringify({ name: p.name, filter: p.filter }))
+      u.searchParams.set(
+        'import',
+        JSON.stringify({ name: p.name, filter: p.filter, ...(p.view ? { view: p.view } : {}) }),
+      )
       return u.toString()
     },
     importParam(raw: string | null): Saved<FilterPreset> | null {
-      if (!raw || raw.length > 2048) return null
+      if (!raw || raw.length > 4096) return null
       try {
-        const o = JSON.parse(raw) as { name?: string; filter?: unknown }
+        const o = JSON.parse(raw) as { name?: string; filter?: unknown; view?: unknown }
         const f = sanitizeNode(o.filter, fields)
         if (!f || !('items' in f)) return null
-        return this.saveFilter(String(o.name ?? 'imported'), f)
+        return this.saveFilter(String(o.name ?? 'imported'), f, sanitizeView(o.view, columns))
       } catch {
         return null
       }

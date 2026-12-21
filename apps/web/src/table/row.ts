@@ -40,6 +40,9 @@ export type RelayRow = {
   reportsN?: number | null
   monitor?: string | null
   info?: RowInfo | null
+  /** the site's copies of the relay's NIP-11 icon and banner (scripts/relay-media.ts): served paths only */
+  icon?: string | null
+  banner?: string | null
 }
 
 export const LIMIT_KEYS = [
@@ -112,6 +115,9 @@ function infoOf(v: unknown): RowInfo | null {
 }
 
 const STATES: RelayState[] = ['online', 'stale', 'offline']
+/** a copied relay image (snapshot/media.ts › MEDIA_PATH): a row can only point at the site's own copies */
+const MEDIA_PATH = /^\/relay-media\/[0-9a-f]{16}-(?:icon|banner)\.webp$/
+const media = (v: unknown): string | null => (typeof v === 'string' && MEDIA_PATH.test(v) ? v : null)
 
 /** Sanitize one untrusted row (e.g. from the page's data.json twin). Returns null when unusable. */
 export function toRow(raw: unknown): RelayRow | null {
@@ -164,6 +170,8 @@ export function toRow(raw: unknown): RelayRow | null {
     reportsN: count(o.reportsN) ?? null,
     monitor: str(o.monitor, 64),
     info: infoOf(o.info),
+    icon: media(o.icon),
+    banner: media(o.banner),
     reports: Array.isArray(o.reports)
       ? o.reports
           .slice(0, 64)

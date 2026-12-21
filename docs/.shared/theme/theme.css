@@ -120,6 +120,8 @@
   --vp-nav-height: var(--header-h);
   --vp-layout-max-width: 1440px;
   --vp-sidebar-width: 276px;
+  /* the gutter from the window edge to the 1440 px frame's content, shared by header, body and status bar */
+  --frame-pad: max(28px, calc((100% - var(--vp-layout-max-width)) / 2 + 28px));
   --vp-c-bg: var(--bg);
   --vp-c-bg-alt: var(--bg);
   --vp-c-bg-elv: var(--surface);
@@ -205,6 +207,11 @@ body {
 }
 .VPNavBar .wrapper {
   padding: 0 20px !important;
+}
+@media (min-width: 960px) {
+  .VPNavBar .wrapper {
+    padding: 0 var(--frame-pad) !important;
+  }
 }
 .VPNavBar > .wrapper > .container {
   max-width: none !important;
@@ -448,7 +455,7 @@ body {
 }
 @media (min-width: 1440px) {
   .VPSidebar {
-    padding-left: max(28px, calc((100% - var(--vp-layout-max-width)) / 2 + 28px)) !important;
+    padding-left: var(--frame-pad) !important;
     width: calc((100% - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width)) !important;
   }
 }
@@ -518,7 +525,8 @@ body {
 }
 @media (min-width: 1440px) {
   .VPContent.has-sidebar {
-    padding-left: calc((100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width)) !important;
+    padding-left: calc((100% - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width)) !important;
+    padding-right: calc((100% - var(--vp-layout-max-width)) / 2) !important;
   }
 }
 .VPDoc .container {
@@ -547,6 +555,7 @@ body {
   box-sizing: content-box;
 }
 .VPDoc .aside-container {
+  width: var(--toc-w) !important;
   top: var(--header-h) !important;
   padding-top: 28px !important;
   height: calc(100vh - var(--header-h) - var(--status-h)) !important;
@@ -1103,6 +1112,12 @@ body {
   white-space: nowrap;
   background: color-mix(in srgb, var(--bg) 94%, var(--fg));
   border-top: 1px solid var(--rule);
+}
+/* segment text lines up with the header and sidebar; segments keep their own 10 px padding */
+@media (min-width: 960px) {
+  .nw-statusbar {
+    padding: 0 calc(var(--frame-pad) - 10px);
+  }
 }
 .nw-statusbar .seg {
   display: flex;

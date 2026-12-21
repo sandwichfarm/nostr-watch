@@ -3,7 +3,7 @@
  * (`pnpm build` runs it after the snapshot). Reads .cache/snapshot.json, fetches each NIP-11 icon and banner that is
  * due (src/snapshot/media.ts › due), re-encodes it as WebP with sharp and keeps it in .cache/relay-media/, then
  * mirrors the copies to public/relay-media/. Never fails the build: a relay whose image can't be fetched keeps its
- * identicon. Off under NW_PROFILE=test and with NW_RELAY_MEDIA=off (no network).
+ * identicon. NW_SYNTHETIC_DNS=on: the resolver answers with placeholder addresses (› publicTarget). Off under NW_PROFILE=test and with NW_RELAY_MEDIA=off (no network).
  */
 import { lookup } from 'node:dns/promises'
 import {
@@ -23,7 +23,7 @@ import {
   MEDIA_SIZE,
   due,
   mediaFile,
-  privateAddress,
+  publicTarget,
   readManifest,
   sourceKey,
   type MediaKind,
@@ -71,7 +71,9 @@ async function fetchImage(url: string): Promise<Buffer> {
     if (!/^https?:$/.test(u.protocol)) throw new Error('scheme')
     if (/\.(onion|i2p|local|internal)$/i.test(u.hostname)) throw new Error('unreachable network')
     const addrs = await lookup(u.hostname.replace(/^\[|\]$/g, ''), { all: true })
-    if (!addrs.length || addrs.some((a) => privateAddress(a.address))) throw new Error('private address')
+    const found = addrs.map((a) => a.address)
+    if (!publicTarget(u.hostname, found, process.env.NW_SYNTHETIC_DNS === 'on'))
+      throw new Error('private address')
     const res = await fetch(target, {
       redirect: 'manual',
       signal: AbortSignal.timeout(MEDIA_LIMITS.timeoutMs),

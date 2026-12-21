@@ -37,10 +37,14 @@ export function coerce(raw: string, like: unknown, key: string): unknown {
   return raw
 }
 
+// switches the build scripts read themselves (scripts/relay-media.ts, scripts/software-git.ts), not config keys
+const SCRIPT_ENV = new Set(['NW_RELAY_MEDIA', 'NW_SOFTWARE_GIT', 'NW_SOFTWARE_GIT_DEBUG', 'NW_SYNTHETIC_DNS'])
+
 /** Apply NW_A__B__C=value overrides. Segment matching ignores case and underscores. */
 export function applyEnv(base: NwConfig, env: Env): NwConfig {
   let out: NwConfig = base
   for (const [key, raw] of Object.entries(env)) {
+    if (SCRIPT_ENV.has(key)) continue
     if (!key.startsWith('NW_') || key === 'NW_PROFILE' || key.startsWith('NW_CONTRACT_') || raw === undefined)
       continue
     const segs = key.slice(3).split('__')

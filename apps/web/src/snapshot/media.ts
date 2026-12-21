@@ -96,3 +96,34 @@ export function privateAddress(ip: string): boolean {
   if (v6.startsWith('::ffff:')) return privateAddress(v6.slice(7))
   return v6 === '::' || v6 === '::1' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || v6.startsWith('ff')
 }
+
+// names that belong to a machine or a local network, never to the public web
+const LOCAL_NAME =
+  /(?:^|\.)(?:localhost|local|localdomain|internal|intranet|lan|home|corp|private|arpa|test|invalid|onion|i2p)$/
+
+/**
+ * Whether the build may fetch from `host`, given the addresses it resolved to: every one must be public.
+ *
+ * `syntheticDns` (NW_SYNTHETIC_DNS=on) is for a build whose resolver answers every name with a placeholder from
+ * 198.18.0.0/15. Those answers are then accepted for a public-looking name only: an IP address written in the URL,
+ * a local name and every other private range stay refused. The placeholder hides the real address, so whatever
+ * resolves the name for real has to refuse private destinations itself.
+ */
+export function publicTarget(host: string, addresses: string[], syntheticDns = false): boolean {
+  let name: string
+  try {
+    // the URL parser turns every spelling of an IPv4 address (decimal, hex, short) into the dotted form
+    const h = host.replace(/^\[|\]$/g, '')
+    name = new URL(`https://${h.includes(':') ? `[${h}]` : h}`).hostname.replace(/^\[|\]$/g, '')
+  } catch {
+    return false
+  }
+  name = name.replace(/\.$/, '')
+  const literal = name.includes(':') || /^\d+(?:\.\d+){3}$/.test(name)
+  if (literal && privateAddress(name)) return false
+  const placeholders = syntheticDns && !literal && name.includes('.') && !LOCAL_NAME.test(name)
+  return (
+    addresses.length > 0 &&
+    addresses.every((a) => !privateAddress(a) || (placeholders && /^198\.1[89]\.\d+\.\d+$/.test(a)))
+  )
+}

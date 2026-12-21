@@ -68,6 +68,16 @@ describe('env overrides', () => {
     expect(() => resolveConfig({}, { NW_SOURCES__ENABLED: 'ftp' })).toThrow(ConfigError)
   })
 
+  it("leaves the build scripts' own switches alone", () => {
+    const env = {
+      NW_RELAY_MEDIA: 'off',
+      NW_SOFTWARE_GIT: 'off',
+      NW_SOFTWARE_GIT_DEBUG: '1',
+      NW_SYNTHETIC_DNS: 'on',
+    }
+    expect(resolveConfig({}, env)).toEqual(resolveConfig({}, {}))
+  })
+
   it('rejects a default order that uses a disabled source', () => {
     expect(() => resolveConfig({}, { NW_SOURCES__ENABLED: 'nip66' })).toThrow(/"rest" is not enabled/)
   })

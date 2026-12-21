@@ -1,0 +1,45 @@
+---
+// The default branch's latest commits; a commit some relays run says how many.
+import { forgeLink, relaysN, type GitModel, type SoftwareGit } from '../../domain/software-git.ts'
+import { text } from '../../domain/format.ts'
+import GitAgo from './GitAgo.astro'
+import { safeHttpUrl } from '../../security/urls.ts'
+interface Props {
+  git: SoftwareGit
+  model: GitModel
+  n: number
+}
+const { git, model, n } = Astro.props
+const rows = git.commits.slice(0, n).map((c) => ({
+  ...c,
+  href: safeHttpUrl(forgeLink(git.repo, 'commit', c.sha) ?? ''),
+  relays: model.deployed[c.sha] ?? 0,
+}))
+---
+
+<ul class="git-commits">
+  {
+    rows.map((c) => (
+      <li>
+        {c.href ? (
+          <a class="sha" href={c.href} rel="noopener noreferrer" target="_blank">
+            {c.sha.slice(0, 7)}
+          </a>
+        ) : (
+          <span class="sha">{c.sha.slice(0, 7)}</span>
+        )}
+        <span class="subj" title={`${text(c.subject, 160)} · ${text(c.author, 60)}`}>
+          {text(c.subject, 160)}
+        </span>
+        {c.relays > 0 ? (
+          <span class="badge live" title="relays reporting this commit">
+            {relaysN(c.relays)}
+          </span>
+        ) : (
+          <span />
+        )}
+        <GitAgo class="when muted" at={c.at} />
+      </li>
+    ))
+  }
+</ul>

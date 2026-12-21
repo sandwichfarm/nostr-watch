@@ -1,0 +1,49 @@
+---
+// Commits per week for the 52 weeks up to when the repository was read, with each release in that span marked.
+import { gitDate, releaseTags, type SoftwareGit } from '../../domain/software-git.ts'
+import { text } from '../../domain/format.ts'
+interface Props {
+  git: SoftwareGit
+  h: number
+}
+const { git, h } = Astro.props
+const W = 520
+const N = git.weeks.length
+const WEEK = 7 * 86400
+const start = git.fetchedAt - N * WEEK
+const max = Math.max(1, ...git.weeks)
+const bw = W / N
+const releases = releaseTags(git.tags).filter((t) => t.at > start && t.at <= git.fetchedAt)
+const total = git.weeks.reduce((a, b) => a + b, 0)
+---
+
+<svg
+  class="git-weeks"
+  viewBox={`0 0 ${W} ${h}`}
+  preserveAspectRatio="none"
+  width="100%"
+  height={h}
+  role="img"
+  aria-label={`${total} commits in the last 52 weeks`}
+>
+  {
+    git.weeks.map((v, i) => {
+      const bh = v ? Math.max(2, (v / max) * (h - 6)) : 1
+      return (
+        <rect class={v ? 'on' : 'off'} x={i * bw + 1} y={h - bh} width={Math.max(1, bw - 2)} height={bh}>
+          <title>{`week of ${gitDate(start + i * WEEK)} · ${v} commit${v === 1 ? '' : 's'}`}</title>
+        </rect>
+      )
+    })
+  }
+  {
+    releases.map((r) => {
+      const x = ((r.at - start) / (N * WEEK)) * W
+      return (
+        <line class="rel" x1={x} x2={x} y1={0} y2={h}>
+          <title>{`${text(r.name, 80)} · ${gitDate(r.at)}`}</title>
+        </line>
+      )
+    })
+  }
+</svg>

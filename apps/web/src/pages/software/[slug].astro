@@ -24,6 +24,9 @@ import { SHARE_COLORS } from '../../table/relay-views.ts'
 import { safeHttpUrl } from '../../security/urls.ts'
 import { placeOf } from '../../napplets/policy.ts'
 import type { SnapshotSoftware } from '../../snapshot/schema.ts'
+import SoftwareGitSummary from '../../layouts/software-git/SoftwareGitSummary.astro'
+import { softwareGitOf } from '../../data/software-git.ts'
+import { gitModel, softwareGitPath } from '../../domain/software-git.ts'
 import '../../layouts/hero.css'
 
 export const getStaticPaths: GetStaticPaths = () => {
@@ -55,6 +58,9 @@ const places = located
 const hbarMax = (xs: [string, number][]) => Math.max(1, ...xs.map(([, n]) => n))
 const hostMax = hbarMax(sum.hosting)
 const ccMax = hbarMax(sum.cc)
+// the family's repository, when the build could read it (scripts/software-git.ts): its releases and commits
+const git = softwareGitOf(s.family)
+const gitM = git ? gitModel(s.versions, git) : null
 const vitals: { label: string; value: string; unit?: string }[] = [
   { label: 'deployed', value: fmtN(tot) },
   { label: 'online', value: tot ? fmtN(Math.round((sum.online / tot) * 100)) : '—', unit: '%' },
@@ -152,6 +158,7 @@ const vitals: { label: string; value: string; unit?: string }[] = [
       ))
     }
   </div>
+  {git && gitM && <SoftwareGitSummary {git} model={gitM} {name} href={softwareGitPath(softwarePath(s))} />}
   <div class="grid-2 section">
     <div data-reveal="card">
       <div class="panel-head">

@@ -11,7 +11,7 @@
   "scripts": {
     "predev": "node scripts/copy-napplets.mjs --optional",
     "dev": "astro dev --host 127.0.0.1",
-    "prebuild": "node scripts/copy-napplets.mjs && node --experimental-strip-types --no-warnings scripts/snapshot.ts && node --experimental-strip-types --no-warnings scripts/relay-media.ts",
+    "prebuild": "node scripts/copy-napplets.mjs && node --experimental-strip-types --no-warnings scripts/snapshot.ts && node --experimental-strip-types --no-warnings scripts/relay-media.ts && node --experimental-strip-types --no-warnings scripts/software-git.ts",
     "build": "astro build",
     "prebuild:e2e": "node scripts/copy-napplets.mjs && node --experimental-strip-types --no-warnings scripts/snapshot.ts",
     "build:e2e": "PUBLIC_NW_TEST_OVERRIDES=1 astro build --outDir dist-e2e",
@@ -27,6 +27,7 @@
     "snapshot": "node --experimental-strip-types scripts/snapshot.ts",
     "relay-blurbs": "node --experimental-strip-types --no-warnings scripts/relay-blurbs.ts",
     "relay-media": "node --experimental-strip-types --no-warnings scripts/relay-media.ts",
+    "software-git": "node --experimental-strip-types --no-warnings scripts/software-git.ts",
     "fixtures:changes": "node --experimental-strip-types scripts/fixtures-changes.ts",
     "fixtures:snapshot": "node --experimental-strip-types scripts/fixtures-snapshot.ts",
     "fixtures:record": "node --experimental-strip-types scripts/fixtures-record.ts",

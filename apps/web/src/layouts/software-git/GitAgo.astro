@@ -1,0 +1,13 @@
+---
+// A release or commit time: the date is in the page; the browser shows it relative to now in the visitor's time
+// style (prefs/display.ts › retime), so the age is always current.
+import { gitDate } from '../../domain/software-git.ts'
+interface Props {
+  at: number
+  class?: string
+}
+const { at, class: cls } = Astro.props
+const date = gitDate(at)
+---
+
+<time class={cls} datetime={new Date(at * 1000).toISOString()} data-ago title={date}>{date}</time>

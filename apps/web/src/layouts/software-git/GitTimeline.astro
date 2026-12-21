@@ -1,0 +1,59 @@
+---
+// The release timeline: releases as ticks along time, each commit relays run as a stem at its commit date
+// (height = relays, square root). Filled stems are releases, hollow ones builds of a commit. Static SVG.
+import { gitDate, relaysN, timeline, type GitModel, type SoftwareGit } from '../../domain/software-git.ts'
+import { text } from '../../domain/format.ts'
+interface Props {
+  model: GitModel
+  git: SoftwareGit
+  w: number
+  h: number
+  since?: number
+  labels?: boolean
+  label: string
+}
+const { model, git, w, h, since, labels = true, label } = Astro.props
+const t = timeline(model, git, { w, h, since, labels })
+---
+
+<svg class="git-timeline" viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={label}>
+  {
+    t.years.map((y) => (
+      <g class="year">
+        <line x1={y.x} x2={y.x} y1={t.top} y2={t.base} />
+        <text x={y.x + 3} y={t.top + 8}>
+          {y.year}
+        </text>
+      </g>
+    ))
+  }
+  <line class="axis" x1={t.left} x2={w - 10} y1={t.base} y2={t.base}></line>
+  <text class="scale" x={t.left - 6} y={t.top + 8} text-anchor="end">{t.max}</text>
+  <text class="scale" x={t.left - 6} y={t.base} text-anchor="end">0</text>
+  {
+    t.ticks.map((k) => (
+      <g class="tick">
+        <title>{`${text(k.name, 80)} · ${gitDate(k.at)}`}</title>
+        <line x1={k.x} x2={k.x} y1={t.base} y2={t.base + 6} />
+        {k.row !== null && (
+          <text x={k.x} y={t.base + 18 + k.row * 13} text-anchor="middle">
+            {text(k.name, 80)}
+          </text>
+        )}
+      </g>
+    ))
+  }
+  <g class="head">
+    <line x1={t.head} x2={t.head} y1={t.top} y2={t.base}></line>
+    <text x={t.head - 3} y={t.top + 20} text-anchor="end">head</text>
+  </g>
+  {
+    t.marks.map((m) => (
+      <g class={m.release ? 'mark release' : 'mark commit'}>
+        <title>{`${text(m.versions.join(', '), 160)} · ${relaysN(m.relays)} · ${gitDate(m.at)}`}</title>
+        <line x1={m.x} x2={m.x} y1={t.base} y2={m.y} />
+        <circle cx={m.x} cy={m.y} r={m.release ? 4 : 3} />
+      </g>
+    ))
+  }
+</svg>

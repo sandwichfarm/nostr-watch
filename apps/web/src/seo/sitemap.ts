@@ -1,4 +1,6 @@
 import { agentPages } from '../agents/pages.ts'
+import { softwareGitOf } from '../data/software-git.ts'
+import { softwareGitPath } from '../domain/software-git.ts'
 import { relayPath } from '../domain/relay-path.ts'
 import type { Snapshot, SnapshotRelay } from '../snapshot/schema.ts'
 import { canonical } from './meta.ts'
@@ -94,6 +96,11 @@ export function sitemapEntries(snap: Snapshot, maxRelayPages: number): SitemapEn
   const maxDeployed = most(snap.software.map((s) => s.relays))
   for (const s of snap.software)
     rank(softwarePath(s), 0.4 + 0.2 * share(s.relays, maxDeployed), familySeen.get(s.family) ?? null)
+  // a family's releases & commits page ranks just below the family page; its content dates from the repo's head
+  for (const s of snap.software) {
+    const git = softwareGitOf(s.family)
+    if (git) rank(softwareGitPath(softwarePath(s)), 0.3 + 0.2 * share(s.relays, maxDeployed), git.head.at)
+  }
 
   const paths = new Set(agentPages(snap, maxRelayPages).map((p) => p.path))
   return [...paths]

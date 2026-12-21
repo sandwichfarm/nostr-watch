@@ -1,0 +1,1323 @@
+{
+ "v": 1,
+ "families": {
+  "strfry": {
+   "repo": "https://github.com/hoytech/strfry",
+   "fetchedAt": 1797878747,
+   "head": {
+    "sha": "e96f967323b5a8ce375e0f3417d17722d8e15402",
+    "at": 1796747828,
+    "author": "Doug Hoyte",
+    "subject": "Fix crash reported by Nogringo"
+   },
+   "commitCount": 590,
+   "tags": [
+    {
+     "sha": "16c00df04e264f4d68db5e10a48127f015c7824b",
+     "at": 1788534294,
+     "name": "1.1.3"
+    },
+    {
+     "sha": "b98ce3eb4c53c4161f9a9a9bc72ad101e100fcac",
+     "at": 1787839508,
+     "name": "1.1.2"
+    },
+    {
+     "sha": "3fd1bc538e5e4dc2d122041064753be0177748b4",
+     "at": 1784658551,
+     "name": "1.1.1"
+    },
+    {
+     "sha": "f31a1b9df3a6da5fe96a9d61b5e80ed9b582f135",
+     "at": 1773774043,
+     "name": "1.1.0"
+    },
+    {
+     "sha": "aad46960fa12b4e46fd5d89fb7eaa3d097738d6c",
+     "at": 1773700728,
+     "name": "1.1.0-beta5"
+    },
+    {
+     "sha": "93c1bf36504c28f03951399929881aac6f60ef00",
+     "at": 1773436324,
+     "name": "1.1.0-beta4"
+    },
+    {
+     "sha": "566a5e01073b9ed532a36571d996ba2b8851f540",
+     "at": 1773415608,
+     "name": "1.1.0-beta3"
+    },
+    {
+     "sha": "9dda59c5f5011d408e697c1621260410bfe00b13",
+     "at": 1773064061,
+     "name": "1.1.0-beta2"
+    },
+    {
+     "sha": "3aef6bef654128cfeb8298324db9c2d6eba2f86b",
+     "at": 1772749349,
+     "name": "1.1.0-beta1"
+    },
+    {
+     "sha": "542552ab0f5234f808c52c21772b34f6f07bec65",
+     "at": 1736545464,
+     "name": "1.0.4"
+    },
+    {
+     "sha": "f10bdf93376e8e9b8cd94e50c9c4b2510f72714e",
+     "at": 1731529283,
+     "name": "1.0.3"
+    },
+    {
+     "sha": "8aa79e41a19b308aae84cb3c9c43fad7d81557a6",
+     "at": 1729289623,
+     "name": "1.0.2"
+    },
+    {
+     "sha": "980725c2ae1073af58ee6e09090203b3564cccdc",
+     "at": 1726323206,
+     "name": "1.0.1"
+    },
+    {
+     "sha": "2da619ed2338986342c728dd92e9470a8bad662f",
+     "at": 1726203816,
+     "name": "1.0.0"
+    },
+    {
+     "sha": "82226f322921e5416f7698b68965e76683c74545",
+     "at": 1725595832,
+     "name": "1.0.0-beta2"
+    },
+    {
+     "sha": "1f34794945cf380035822278c46070a9923129f3",
+     "at": 1725574013,
+     "name": "1.0.0-beta1"
+    },
+    {
+     "sha": "2007e7f0c265f75611c09ab697ce70df754b611f",
+     "at": 1725572880,
+     "name": "0.9.7"
+    },
+    {
+     "sha": "cec2ba9006e8d20722b945d7147666aba23c5dd1",
+     "at": 1695408575,
+     "name": "0.9.6"
+    },
+    {
+     "sha": "fc9055ebe1d5b9f9258e51fd3834602a95c5ee0e",
+     "at": 1695053154,
+     "name": "0.9.5"
+    },
+    {
+     "sha": "6216920153b6887e0079306e2867b2131b16bb61",
+     "at": 1693662990,
+     "name": "0.9.4"
+    },
+    {
+     "sha": "7c17b066a1b8f04a3ab2d75534e847fddb4df187",
+     "at": 1689935897,
+     "name": "0.9.3"
+    },
+    {
+     "sha": "d83001b40af101ec086208c305265893e2320220",
+     "at": 1686635413,
+     "name": "0.9.2"
+    },
+    {
+     "sha": "4d832684a53d430ddfee877eaa0d17b869ed4cdc",
+     "at": 1686574709,
+     "name": "0.9.1"
+    },
+    {
+     "sha": "01e6421f893b47f1ebcda261989f4069b5eb672d",
+     "at": 1686289760,
+     "name": "0.9.0"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "e96f967323b5a8ce375e0f3417d17722d8e15402",
+     "at": 1796747828,
+     "author": "Doug Hoyte",
+     "subject": "Fix crash reported by Nogringo"
+    },
+    {
+     "sha": "68d832e0baa7c26352b2b29523e689e5109ddba5",
+     "at": 1796747759,
+     "author": "Doug Hoyte",
+     "subject": "bump golpe"
+    },
+    {
+     "sha": "4cd3cf64850caf47dda46c2a2abbbf3525a64d10",
+     "at": 1788538498,
+     "author": "Doug Hoyte",
+     "subject": "don't rely on compiler to auto-derive negentropy storage sub-class, to support clang 16 on OS X"
+    },
+    {
+     "sha": "9d342d691a7426b9215090609cabba266ee9c31c",
+     "at": 1788534814,
+     "author": "Doug Hoyte",
+     "subject": "bump golpe"
+    },
+    {
+     "sha": "c65da4906ca61ee8f810a069bc66039144cececb",
+     "at": 1787936834,
+     "author": "Doug Hoyte",
+     "subject": "bump golpe"
+    },
+    {
+     "sha": "00717d189b8a999ce8a96a0d06af6eed74c3bbab",
+     "at": 1787935805,
+     "author": "Doug Hoyte",
+     "subject": "some more header clean-up"
+    },
+    {
+     "sha": "3a28d875a9841a9c79d7b076774cbd8e008b4d1d",
+     "at": 1787856772,
+     "author": "Doug Hoyte",
+     "subject": "fix build error for tests that directly import Subscription.h"
+    },
+    {
+     "sha": "251e6ac7296fc7dd77c9197396ed3334a89c7f44",
+     "at": 1787839728,
+     "author": "Doug Hoyte",
+     "subject": "Merge branch 'release'"
+    },
+    {
+     "sha": "b98ce3eb4c53c4161f9a9a9bc72ad101e100fcac",
+     "at": 1787839508,
+     "author": "Doug Hoyte",
+     "subject": "changes"
+    },
+    {
+     "sha": "fd307d193ff6ec6df557da0678362b49c9fef2ab",
+     "at": 1787773647,
+     "author": "Doug Hoyte",
+     "subject": "Merge pull request #264 from theAnuragMishra/auth-challenge"
+    },
+    {
+     "sha": "7780ef7454bd3c24d7c6c76cdccc5101ae535782",
+     "at": 1787767726,
+     "author": "Anurag",
+     "subject": "reuse existing session's challenge on repeat AUTH request"
+    },
+    {
+     "sha": "f8a56a85967630a115e3c4367db42d228d7bedf3",
+     "at": 1787235066,
+     "author": "Doug Hoyte",
+     "subject": "use ws module in tests to support old versions of node without native WebSocket"
+    },
+    {
+     "sha": "811d91c33cd7f4ca320bf0485c4c62685fd08b31",
+     "at": 1787234501,
+     "author": "Doug Hoyte",
+     "subject": "Merge pull request #261 from theAnuragMishra/master"
+    },
+    {
+     "sha": "0bc7a4d44a2ca44a364001a6b06a4a0dbf5476e6",
+     "at": 1787179101,
+     "author": "Anurag",
+     "subject": "add JSON::XS install to macos workflow"
+    },
+    {
+     "sha": "488b7c73291e9fc7051da7914fb5363600f62fbe",
+     "at": 1787179101,
+     "author": "Anurag",
+     "subject": "add test database create step"
+    },
+    {
+     "sha": "744ead701c8deeca94293859c53c872c6cac535b",
+     "at": 1787179101,
+     "author": "Anurag",
+     "subject": "move node packages into test directory"
+    },
+    {
+     "sha": "5b0ceff51090ee2018f82fad8f49bc281516b071",
+     "at": 1787179101,
+     "author": "Anurag",
+     "subject": "set relay.nofiles to 0 for test configs"
+    },
+    {
+     "sha": "6067103d79578a3fea8224ae52713cd2aa70f96a",
+     "at": 1787179101,
+     "author": "Anurag",
+     "subject": "switch to npm and add npm ci to workflows"
+    },
+    {
+     "sha": "7cd073d2835b2202770858479a91c0a384e8e610",
+     "at": 1787179100,
+     "author": "Anurag",
+     "subject": "add test steps to workflows"
+    },
+    {
+     "sha": "8354961d5ad800fd465a0458c1f01cf33f82f311",
+     "at": 1787179100,
+     "author": "Anurag",
+     "subject": "write config before calls to addEvent"
+    },
+    {
+     "sha": "d6e04bf13b0dfdc8030cc0723258475320b43da4",
+     "at": 1787160150,
+     "author": "Doug Hoyte",
+     "subject": "Merge branch 'release'"
+    },
+    {
+     "sha": "91aa0190f58358478da7959a1b08cc7b9a4f6b24",
+     "at": 1787160120,
+     "author": "kojira",
+     "subject": "WSConnection: track the reconnect timer so terminate() can cancel it"
+    },
+    {
+     "sha": "80fc3b2800a09693dda6077ec9b61e083b80d191",
+     "at": 1787160108,
+     "author": "kojira",
+     "subject": "Fix WSConnection reconnect stall: don't block the event loop during the reconnect delay"
+    },
+    {
+     "sha": "19da1a24ef1c9423ddf65ce8c67fddf503238087",
+     "at": 1787160034,
+     "author": "Doug Hoyte",
+     "subject": "bump golpe"
+    },
+    {
+     "sha": "2b4ff6c976a992c98849a691101feb14fe557b60",
+     "at": 1787081080,
+     "author": "Doug Hoyte",
+     "subject": "Remove existing negentropy subscription if a new subscription with same sub id is created while old one still processing"
+    },
+    {
+     "sha": "5d89a62aba5c904d8c53791cee3b5c455195a81a",
+     "at": 1787061487,
+     "author": "Doug Hoyte",
+     "subject": "Merge pull request #258 from theAnuragMishra/auth-tests"
+    },
+    {
+     "sha": "467d959727ff373e0199f59f8cda66a90ceb38d7",
+     "at": 1786998732,
+     "author": "Anurag",
+     "subject": "add tests for authed clients"
+    },
+    {
+     "sha": "700c2c3d2c73650e65314b563041c8680972d6c8",
+     "at": 1786997198,
+     "author": "Anurag",
+     "subject": "better handle clients to whom auth challenges have been sent (but not successfully authenticated yet)"
+    },
+    {
+     "sha": "5531b596711238b46ccecc82ff5684808129d929",
+     "at": 1786905398,
+     "author": "Anurag",
+     "subject": "fix and cleanup shouldSendToSubscriber Logic"
+    },
+    {
+     "sha": "1b4a1a970d75de6bc525db8d0d8ebf56fe10b013",
+     "at": 1786903971,
+     "author": "Anurag",
+     "subject": "fix comment and regenerate strfry.conf"
+    }
+   ],
+   "weeks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    34,
+    38,
+    7,
+    12,
+    0,
+    0,
+    3,
+    30,
+    21,
+    25,
+    1,
+    1,
+    0,
+    1,
+    10,
+    2,
+    4,
+    2,
+    0,
+    4,
+    0,
+    7,
+    2,
+    4,
+    8,
+    17,
+    7,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0
+   ],
+   "resolved": {
+    "dc0365e": {
+     "sha": "dc0365e3543067ed66bc3972ecce98fad1a2524e",
+     "at": 1772492411
+    },
+    "e53d8de": {
+     "sha": "e53d8decb36c23aa8d7ce02e7532d92d0fc9a19c",
+     "at": 1773954829
+    },
+    "6fe449f": {
+     "sha": "6fe449fe3450c46c7049befed84e6530692d887c",
+     "at": 1777488117
+    },
+    "1461e6b": {
+     "sha": "1461e6bf5108b061147ef900043eb616e62648c5",
+     "at": 1780407480
+    },
+    "9acdaeb": {
+     "sha": "9acdaeb1f63919184ece5f2dd67af21f1ed62f1b",
+     "at": 1785945800
+    },
+    "9d342d6": {
+     "sha": "9d342d691a7426b9215090609cabba266ee9c31c",
+     "at": 1788534814
+    },
+    "4cd3cf6": {
+     "sha": "4cd3cf64850caf47dda46c2a2abbbf3525a64d10",
+     "at": 1788538498
+    },
+    "e96f967": {
+     "sha": "e96f967323b5a8ce375e0f3417d17722d8e15402",
+     "at": 1796747828
+    }
+   }
+  },
+  "haven": {
+   "repo": "https://github.com/barrydeen/haven",
+   "fetchedAt": 1797878747,
+   "head": {
+    "sha": "59ded4d8c962cd5b83052f031a5a8fae6add2348",
+    "at": 1794684205,
+    "author": "Barry Deen",
+    "subject": "docs: add CHANGELOG.md seeded from release tags (#144)"
+   },
+   "commitCount": 430,
+   "tags": [
+    {
+     "sha": "45d835fbb98e71bf7dc96d073c92a8a9b4555e85",
+     "at": 1772283624,
+     "name": "v1.2.2"
+    },
+    {
+     "sha": "1f81770d3a79f8ebb2f037b37635ab66e02d13d8",
+     "at": 1772189303,
+     "name": "v1.2.1"
+    },
+    {
+     "sha": "95fb1e73aa0821596802dc7acf53dbd0d96e7287",
+     "at": 1771636995,
+     "name": "v1.2.0"
+    },
+    {
+     "sha": "539e379e7edae8eddcc8178400322407f1cc3275",
+     "at": 1771455409,
+     "name": "v1.2.0-rc5"
+    },
+    {
+     "sha": "85e52142de190e93c0c394e76005aa380f474c71",
+     "at": 1771454782,
+     "name": "v1.2.0-rc6"
+    },
+    {
+     "sha": "85e52142de190e93c0c394e76005aa380f474c71",
+     "at": 1771454782,
+     "name": "v1.2.0-rc7"
+    },
+    {
+     "sha": "1c28aa4ba953ead482bfd769eba7b63786bf9a85",
+     "at": 1771378275,
+     "name": "v1.2.0-rc4"
+    },
+    {
+     "sha": "ee9782fa648468d97c762692611f8034d20a6c07",
+     "at": 1771283133,
+     "name": "v1.2.0-rc3"
+    },
+    {
+     "sha": "986c21b79c93779a449a52f6414ea267c83428bb",
+     "at": 1771113345,
+     "name": "v1.2.0-rc2"
+    },
+    {
+     "sha": "0be714c1048beb5482d53cbb72988b87535e3298",
+     "at": 1771019451,
+     "name": "v1.2.0-rc1"
+    },
+    {
+     "sha": "cb9daef00c6b3498642b84c8e7ce0993e5d5ad6c",
+     "at": 1755548397,
+     "name": "v1.1.0"
+    },
+    {
+     "sha": "de0a1ae15912ca9dc86a5c5a0778768ebba2a246",
+     "at": 1753397719,
+     "name": "v1.0.6"
+    },
+    {
+     "sha": "a7912c4b0b341aa9bcbc28564149734181758901",
+     "at": 1739067578,
+     "name": "v1.0.5"
+    },
+    {
+     "sha": "05128ee82f071c51349cfc22f7de07d6aa8ec994",
+     "at": 1738099977,
+     "name": "v1.0.4"
+    },
+    {
+     "sha": "d70cd3147cf8f4f70a2d0172571917d0d4d5c261",
+     "at": 1734961757,
+     "name": "v1.0.3"
+    },
+    {
+     "sha": "e6c9b28a064366055f370124ddbed1c8201f404f",
+     "at": 1730243277,
+     "name": "v1.0.0"
+    },
+    {
+     "sha": "9a5f79540857e016ce5fd29c7d2aec6235378ffb",
+     "at": 1728489019,
+     "name": "v0.4.1"
+    },
+    {
+     "sha": "8586b8795ff20c9fcdbc507f21220d370b04dd11",
+     "at": 1728400671,
+     "name": "v0.2.3"
+    },
+    {
+     "sha": "305c73ccb6c66630143bdcc50ac8d25237b7e074",
+     "at": 1727399383,
+     "name": "v0.2.2"
+    },
+    {
+     "sha": "b7d4b820e0afccd3ce1148118f9700a03d3d5f75",
+     "at": 1727287081,
+     "name": "v0.2.1"
+    },
+    {
+     "sha": "b53bb285e2d87534287ce2c8e617a62e509ebcec",
+     "at": 1727203436,
+     "name": "v0.2.0"
+    },
+    {
+     "sha": "4793abf3edf34e07458e9768bef3f07b14040ad0",
+     "at": 1727110564,
+     "name": "v0.1.0"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "59ded4d8c962cd5b83052f031a5a8fae6add2348",
+     "at": 1794684205,
+     "author": "Barry Deen",
+     "subject": "docs: add CHANGELOG.md seeded from release tags (#144)"
+    },
+    {
+     "sha": "4b41c218318cba1b6ae73977c34a083680f99a66",
+     "at": 1794684198,
+     "author": "Rafael Vieiras",
+     "subject": "feat(db): opt-in BadgerDB memory tuning (BADGER_PROFILE=low-memory) (#137)"
+    },
+    {
+     "sha": "cb39308dac438507c22227315273ab33bd6c7229",
+     "at": 1794684186,
+     "author": "sudocarlos",
+     "subject": "chore(deps): fix known vulnerabilities (#141)"
+    },
+    {
+     "sha": "d5db4a7ac05c2c9f8b418d45ae96900ce8d60dfd",
+     "at": 1794486133,
+     "author": "Barry Deen",
+     "subject": "ci: restore"
+    },
+    {
+     "sha": "7b118a8b72e9e848a5ca8fcf09c6e6f365adc4fe",
+     "at": 1794486122,
+     "author": "Barry Deen",
+     "subject": "ci: refresh build cache"
+    },
+    {
+     "sha": "2647cc983e5703a38cdf986ba58b04a1efe77e0d",
+     "at": 1794456137,
+     "author": "Barry Deen",
+     "subject": "ci: restore"
+    },
+    {
+     "sha": "30cc46bc6d93e44913d3b9124a7fc46911c9be16",
+     "at": 1794456127,
+     "author": "Barry Deen",
+     "subject": "ci: refresh build cache"
+    },
+    {
+     "sha": "6199e50b0e1c59f21b62c5fc8f2f25c40ed395b6",
+     "at": 1794382757,
+     "author": "Barry Deen",
+     "subject": "ci: restore"
+    },
+    {
+     "sha": "d29ae5568a2913df2fa0dade67bfed836f4813e9",
+     "at": 1794382750,
+     "author": "Barry Deen",
+     "subject": "ci: refresh build cache"
+    },
+    {
+     "sha": "81b634e48ee1560e1934273a78b0264e20173f9e",
+     "at": 1794353458,
+     "author": "Barry Deen",
+     "subject": "ci: restore"
+    },
+    {
+     "sha": "e38a2d5e5bfa23b457485913f01f753f3687a457",
+     "at": 1794353447,
+     "author": "Barry Deen",
+     "subject": "ci: refresh build cache"
+    },
+    {
+     "sha": "60b58ea762d40e345bfeb380c6678b50c977f381",
+     "at": 1787759426,
+     "author": "Barry Deen",
+     "subject": "feat(admin): relay management console, notes browser and dashboard (#135)"
+    },
+    {
+     "sha": "b3d2e2a37199df3c7615b9175151570ce28891d9",
+     "at": 1787587239,
+     "author": "Barry Deen",
+     "subject": "feat(deletions): let the relay owner delete any event (#133)"
+    },
+    {
+     "sha": "8d26f9e6dfe4f6e43332d30bbf26064675f08559",
+     "at": 1781796495,
+     "author": "Letdown2491",
+     "subject": "fix(config): fail gracefully on malformed startup config (#129)"
+    },
+    {
+     "sha": "e0ca6e7f1a275be24662ea44cfaa54e47c624530",
+     "at": 1781796465,
+     "author": "Letdown2491",
+     "subject": "Updated README with updated HAVEN Kit details and StartOS package info (#128)"
+    },
+    {
+     "sha": "c8b61d22902ce057b64a8ee2b487ab5d0a7fbd23",
+     "at": 1780964865,
+     "author": "deymosh",
+     "subject": "fix prefix when using .onion relay urls (#125)"
+    },
+    {
+     "sha": "45d835fbb98e71bf7dc96d073c92a8a9b4555e85",
+     "at": 1772283624,
+     "author": "Anthony Accioly",
+     "subject": "chore(config): remove deleted npub from whitelisted_npubs.example.json"
+    },
+    {
+     "sha": "c1dfebae4d2a6910af7600f91b9765fab97ae974",
+     "at": 1772283206,
+     "author": "Anthony Accioly",
+     "subject": "chore: update repository references from bitvora to barrydeen (#123)"
+    },
+    {
+     "sha": "1f81770d3a79f8ebb2f037b37635ab66e02d13d8",
+     "at": 1772189303,
+     "author": "Felix",
+     "subject": "fix(config): quote WOT_REFRESH_INTERVAL value in .env.example (#122)"
+    },
+    {
+     "sha": "f064850ca4af77ed8ba912d1dec287a17375e78b",
+     "at": 1771967367,
+     "author": "Anthony Accioly",
+     "subject": "docs(README): fix broken link syntax in feature complete note"
+    },
+    {
+     "sha": "f7aeb9154e091f49abd242a065698cf93ad80676",
+     "at": 1771967026,
+     "author": "Anthony Accioly",
+     "subject": "docs(README): add feature complete note"
+    },
+    {
+     "sha": "95fb1e73aa0821596802dc7acf53dbd0d96e7287",
+     "at": 1771636995,
+     "author": "Anthony Accioly",
+     "subject": "docs: small improvements to formatting"
+    },
+    {
+     "sha": "5f13d53e214a606d03e1a744d72a4b5513a4179b",
+     "at": 1771636608,
+     "author": "Anthony Accioly",
+     "subject": "docs: review documentation for v1.2.0 release"
+    },
+    {
+     "sha": "3ccce6e113473da3e394740de192c2e491faef3e",
+     "at": 1771629235,
+     "author": "Anthony Accioly",
+     "subject": "feat(config): make blastr timeout configurable"
+    },
+    {
+     "sha": "b844c9e1f075fd43c9e147e82b1695605a290a03",
+     "at": 1771592092,
+     "author": "Anthony Accioly",
+     "subject": "feat(config): add user-agent for relay requests (#117)"
+    },
+    {
+     "sha": "85e52142de190e93c0c394e76005aa380f474c71",
+     "at": 1771454782,
+     "author": "Anthony Accioly",
+     "subject": "feat(policies): modularize relay policies for auth and access control"
+    },
+    {
+     "sha": "5c645530ac085dd78fb0d1b24f873c1efa8f4430",
+     "at": 1771382865,
+     "author": "Anthony Accioly",
+     "subject": "feat(access-control): enforce auth requirement for REQ chat relay"
+    },
+    {
+     "sha": "1c28aa4ba953ead482bfd769eba7b63786bf9a85",
+     "at": 1771378275,
+     "author": "Anthony Accioly",
+     "subject": "chore(config): clarify optional whitelisting and blacklisting file paths"
+    },
+    {
+     "sha": "6757852083f124f57dc0deae1a17fc2389d1ab96",
+     "at": 1771376555,
+     "author": "Anthony Accioly",
+     "subject": "chore(config): update default timeout for owner notes fetch to 60s"
+    },
+    {
+     "sha": "4e6747fc37c2c2e1cac23234d897ad67ca685c0e",
+     "at": 1771376455,
+     "author": "Anthony Accioly",
+     "subject": "refactor(config): remove unused import query interval configuration"
+    }
+   ],
+   "weeks": [
+    2,
+    0,
+    0,
+    1,
+    1,
+    16,
+    10,
+    30,
+    28,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    11,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "resolved": {
+    "8d26f9e6dfe4": {
+     "sha": "8d26f9e6dfe4f6e43332d30bbf26064675f08559",
+     "at": 1781796495
+    }
+   }
+  },
+  "nostream": {
+   "repo": "https://github.com/Cameri/nostream",
+   "fetchedAt": 1797878747,
+   "head": {
+    "sha": "e499afe3caae88b6a272aa55f142ffb0f2a87ae5",
+    "at": 1797868202,
+    "author": "Chappie",
+    "subject": "test(nip05): add a CONNECT proxy helper to the integration harness (#1594)"
+   },
+   "commitCount": 1393,
+   "tags": [
+    {
+     "sha": "309831fb25b3b619e9d5778b7d302ca2c4cc354c",
+     "at": 1797786472,
+     "name": "nostream@3.19.0"
+    },
+    {
+     "sha": "026ef5da2470c7fb0cbb37838db80dacaeb0e178",
+     "at": 1796857693,
+     "name": "nostream@3.18.0"
+    },
+    {
+     "sha": "3526da3a82d556862857b1f9112b62bc73115fe8",
+     "at": 1795975302,
+     "name": "nostream@3.17.1"
+    },
+    {
+     "sha": "778b46c68a1acd68b6e629dc9ba32359f932b5cd",
+     "at": 1795891368,
+     "name": "nostream@3.17.0"
+    },
+    {
+     "sha": "aa3656dccfcdf28b7c6463d86ca04ca213995ead",
+     "at": 1794874019,
+     "name": "nostream@3.16.0"
+    },
+    {
+     "sha": "ba5b94a47cce36b839d7be2d092ff2bc4f5d55b3",
+     "at": 1794627695,
+     "name": "nostream@3.15.3"
+    },
+    {
+     "sha": "d80b3b28366a7a30aec39198ef8fc5dfa5c591df",
+     "at": 1794115217,
+     "name": "nostream@3.15.2"
+    },
+    {
+     "sha": "92a34ad7ecb18e6a9dd46a7eabea5eb6846ba597",
+     "at": 1794083707,
+     "name": "nostream@3.15.1"
+    },
+    {
+     "sha": "e7855cee069b70336a0e9055007a5c8c4e72add4",
+     "at": 1794059602,
+     "name": "nostream@3.15.0"
+    },
+    {
+     "sha": "44f2e7b1cbc1c47acd469bdb62ad49713f16d552",
+     "at": 1793965901,
+     "name": "nostream@3.14.0"
+    },
+    {
+     "sha": "113d759c32745c9afdc7c3deb1c95798b3568217",
+     "at": 1793917306,
+     "name": "nostream-website@1.3.5"
+    },
+    {
+     "sha": "88c48663e285c9e1f4d9b6bb82f7009f693422d1",
+     "at": 1793909760,
+     "name": "nostream@3.13.0"
+    },
+    {
+     "sha": "a409223f8bf27d5b4695205198bb11260787a2dd",
+     "at": 1793762044,
+     "name": "nostream@3.12.1"
+    },
+    {
+     "sha": "df8d3d68fefe7691a3d7256567552982ee249c79",
+     "at": 1793745694,
+     "name": "nostream@3.12.0"
+    },
+    {
+     "sha": "f1545981fe744b59209e56c4ace41c1062b1c9ea",
+     "at": 1793619734,
+     "name": "nostream@3.11.0"
+    },
+    {
+     "sha": "00bf76a47161b638d11272bc9af748a2401e16ec",
+     "at": 1793557807,
+     "name": "nostream@3.10.2"
+    },
+    {
+     "sha": "bc22677aba7bf63507f380d6700031eec6f1920a",
+     "at": 1793487700,
+     "name": "nostream@3.10.1"
+    },
+    {
+     "sha": "2d62766fab5a21a6910f1b8fc794afad8cdeb32e",
+     "at": 1793479113,
+     "name": "nostream@3.10.0"
+    },
+    {
+     "sha": "54c0187b86ff47e0185e0fc8a9acef928b2468b5",
+     "at": 1793473120,
+     "name": "nostream-website@1.3.4"
+    },
+    {
+     "sha": "54c0187b86ff47e0185e0fc8a9acef928b2468b5",
+     "at": 1793473120,
+     "name": "nostream@3.9.0"
+    },
+    {
+     "sha": "75ccb0eaeeedc7379750b99789b3fd6412eb3b43",
+     "at": 1792856501,
+     "name": "nostream-website@1.3.3"
+    },
+    {
+     "sha": "75ccb0eaeeedc7379750b99789b3fd6412eb3b43",
+     "at": 1792856501,
+     "name": "nostream@3.8.0"
+    },
+    {
+     "sha": "689e6faf3767a6994e6f11f3ad57434d746aa955",
+     "at": 1792845972,
+     "name": "nostream-website@1.3.2"
+    },
+    {
+     "sha": "689e6faf3767a6994e6f11f3ad57434d746aa955",
+     "at": 1792845972,
+     "name": "nostream@3.7.0"
+    },
+    {
+     "sha": "b2b45c23bf30de7c9bae696fffdabc4f22f29f56",
+     "at": 1792348470,
+     "name": "nostream-website@1.3.1"
+    },
+    {
+     "sha": "c5f9d74bbb86f64308da96fe4118a2238899bfb1",
+     "at": 1792345434,
+     "name": "nostream-website@1.3.0"
+    },
+    {
+     "sha": "c5f9d74bbb86f64308da96fe4118a2238899bfb1",
+     "at": 1792345434,
+     "name": "nostream@3.6.2"
+    },
+    {
+     "sha": "9a54c3ed4344e642d502976341e98636b1a51cbe",
+     "at": 1792284495,
+     "name": "nostream-website@1.2.5"
+    },
+    {
+     "sha": "e47132f44cdf7772a70db469d4c6ce9f533e0816",
+     "at": 1792246356,
+     "name": "nostream@3.6.1"
+    },
+    {
+     "sha": "355ac37f51191529ccb9ffbfc2f85f5b236d801c",
+     "at": 1792209269,
+     "name": "nostream@3.6.0"
+    },
+    {
+     "sha": "811fbb531431a84aed7a454242de393d6b799f4e",
+     "at": 1792200790,
+     "name": "nostream-website@1.2.4"
+    },
+    {
+     "sha": "4d7d0d04e20da349e86f93081e6254ebeab55947",
+     "at": 1792188724,
+     "name": "nostream-website@1.2.3"
+    },
+    {
+     "sha": "d3651dc94f867c4bdb7d478b2719b81697cf6b11",
+     "at": 1792178372,
+     "name": "nostream-website@1.2.2"
+    },
+    {
+     "sha": "d31f4f8970e04d094e24db7d32c8d0d1cefc4077",
+     "at": 1792170054,
+     "name": "nostream-website@1.2.1"
+    },
+    {
+     "sha": "4f6579ddbcbff9d0894060818381c0d7c6b0bec1",
+     "at": 1792121397,
+     "name": "nostream@3.5.1"
+    },
+    {
+     "sha": "38771406253c78a603a2232736a048142c8d858d",
+     "at": 1792119148,
+     "name": "nostream-website@1.2.0"
+    },
+    {
+     "sha": "d4e894daed84a04e92ea0e9b7834e8c277149d30",
+     "at": 1792114278,
+     "name": "nostream-website@1.1.1"
+    },
+    {
+     "sha": "ed7485638130eac17ccca0c1ce350c342f17ea51",
+     "at": 1792096894,
+     "name": "nostream-website@1.1.0"
+    },
+    {
+     "sha": "ed7485638130eac17ccca0c1ce350c342f17ea51",
+     "at": 1792096894,
+     "name": "nostream@3.5.0"
+    },
+    {
+     "sha": "9bf130b20071cff4cd7aec38d9c2acc329d2ce70",
+     "at": 1792070556,
+     "name": "v3.4.1"
+    },
+    {
+     "sha": "242a3001d77149e4d70151ec03060c4ef44a1547",
+     "at": 1791919912,
+     "name": "v3.4.0"
+    },
+    {
+     "sha": "eba60fccb4c60ee92dccf5440fd276173a0f5b74",
+     "at": 1791637454,
+     "name": "v3.3.0"
+    },
+    {
+     "sha": "15b6dc1da554a125a4215500dbeebcb5244a2b9f",
+     "at": 1790987593,
+     "name": "v3.2.0"
+    },
+    {
+     "sha": "42d74b4b4e2cfc11deb532de5cb1c8b0a709acfa",
+     "at": 1790555829,
+     "name": "v3.1.0"
+    },
+    {
+     "sha": "bf3e3c86072b7e0644bbbd778dbbb28a1be771d9",
+     "at": 1782049928,
+     "name": "v3.0.0"
+    },
+    {
+     "sha": "6a8ccb491973b2470e3b332bef61ed7ea1143091",
+     "at": 1729648319,
+     "name": "v2.1.0"
+    },
+    {
+     "sha": "64d0f79178c2c6c1f2f019783c7ceee428739cbb",
+     "at": 1705101132,
+     "name": "v2.0.0"
+    },
+    {
+     "sha": "4cf24b97a7a00c63472a86c06bf2683b8945f548",
+     "at": 1705039212,
+     "name": "v1.26.0"
+    },
+    {
+     "sha": "a63c035d227238751dddf2b805e26276104bfe5a",
+     "at": 1685021645,
+     "name": "v1.25.2"
+    },
+    {
+     "sha": "79697010969d13da36368cd75c34bc541591a44f",
+     "at": 1684977455,
+     "name": "v1.25.1"
+    },
+    {
+     "sha": "2335a57096f0b12ce5a79aecc6b29538c5afcc3e",
+     "at": 1684854874,
+     "name": "v1.25.0"
+    },
+    {
+     "sha": "054b110d5d4c5c14185adfe586d8b0359f8d1259",
+     "at": 1684519267,
+     "name": "v1.24.1"
+    },
+    {
+     "sha": "123db2c0e72c9a48e6b874c2766dc3ba83c6b6cf",
+     "at": 1684163836,
+     "name": "v1.24.0"
+    },
+    {
+     "sha": "62c1dbe22c86bb77a5cfdbbafca543fef712c789",
+     "at": 1683935877,
+     "name": "v1.23.0"
+    },
+    {
+     "sha": "d80342837a3701e2a435464531242fef12bfd6ac",
+     "at": 1676958587,
+     "name": "v1.22.6"
+    },
+    {
+     "sha": "6335496bf964b73ca727ba5059f4b53ca3823cdd",
+     "at": 1676913709,
+     "name": "v1.22.5"
+    },
+    {
+     "sha": "8727120f0816fc643d4f00d9d1a5870538b6cfd9",
+     "at": 1676487324,
+     "name": "v1.22.4"
+    },
+    {
+     "sha": "9f56750f4987b09be296897b16c53fa2c7b8878d",
+     "at": 1676436506,
+     "name": "v1.22.3"
+    },
+    {
+     "sha": "1722b0eaf1ed6381d0340a736981105a4632e712",
+     "at": 1676062781,
+     "name": "v1.22.2"
+    },
+    {
+     "sha": "49bc63c03d9dd37c1ddb9f78377cd8b686d3f92b",
+     "at": 1675574493,
+     "name": "v1.22.1"
+    }
+   ],
+   "commits": [
+    {
+     "sha": "e499afe3caae88b6a272aa55f142ffb0f2a87ae5",
+     "at": 1797868202,
+     "author": "Chappie",
+     "subject": "test(nip05): add a CONNECT proxy helper to the integration harness (#1594)"
+    },
+    {
+     "sha": "9662196c71bd23f58b58b5bae8c637c65e6abc98",
+     "at": 1797867718,
+     "author": "Chappie",
+     "subject": "fix(handler): refuse banned events in report, DVM and contact-list strategies (#1585)"
+    },
+    {
+     "sha": "2e9673710c0cc910b04da7f85f988e7ebb695ddd",
+     "at": 1797799264,
+     "author": "Priyanshubhartistm",
+     "subject": "test(nip05): wait for the tunnel to end before comparing its payload"
+    },
+    {
+     "sha": "309831fb25b3b619e9d5778b7d302ca2c4cc354c",
+     "at": 1797786472,
+     "author": "Chappie",
+     "subject": "chore: release new version 🚀 (#1484)"
+    },
+    {
+     "sha": "d97c9772c9e9f1424f40b69f97a4dc703a911223",
+     "at": 1797758317,
+     "author": "Priyanshubhartistm",
+     "subject": "test(nip05): compare the whole tunnel payload in the CONNECT proxy spec"
+    },
+    {
+     "sha": "b1abb5ac34bdede2246693966e2a79de8108f99d",
+     "at": 1797757186,
+     "author": "Priyanshubhartistm",
+     "subject": "test(nip05): assert the exact tunnel payload in the CONNECT proxy spec"
+    },
+    {
+     "sha": "3fcea7f5fd8365b51ed0263a6ff1d8909394e2bc",
+     "at": 1797756317,
+     "author": "Priyanshu Bharti",
+     "subject": "Merge branch 'main' into fix/banned-event-reply-strategies"
+    },
+    {
+     "sha": "af99ad7d6603387d9e8a3b3c5200a6547ad7ea31",
+     "at": 1797756282,
+     "author": "Priyanshubhartistm",
+     "subject": "fix(test): forward early tunnel bytes in the CONNECT proxy helper"
+    },
+    {
+     "sha": "973d0fd779201fd910de1a095a60c065d96dbf0f",
+     "at": 1797755222,
+     "author": "Priyanshubhartistm",
+     "subject": "test(nip05): add a CONNECT proxy helper to the integration harness"
+    },
+    {
+     "sha": "dd8ad55677b445bb16c1a339d90c345198de6262",
+     "at": 1797744372,
+     "author": "github-actions[bot]",
+     "subject": "chore: release nostream@3.19.0"
+    },
+    {
+     "sha": "c37b9141630a6dc0129adbe9ba8503bec5b0aed7",
+     "at": 1797744341,
+     "author": "Ricardo Cabral",
+     "subject": "fix(cli): cherry-pick stop env and config dash-value fixes (#1590)"
+    },
+    {
+     "sha": "9671116db3a5f85d89703c13f52c2e792d2a3c42",
+     "at": 1797738583,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): preserve the local overlay across restart and update"
+    },
+    {
+     "sha": "5708889d2a1fef45ca74644d5022ce1ffd2a391d",
+     "at": 1797738377,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): detect and stop the local overlay during cleanup"
+    },
+    {
+     "sha": "ba65731529c9638d4b3b965650b77dd29a7f1333",
+     "at": 1797738173,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): scope docker cleanup to running overlays"
+    },
+    {
+     "sha": "2f8bdf4ad7acf5ac8ef14f39c73f3308756e07cc",
+     "at": 1797737955,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): match Compose env and project rules for nginx restarts"
+    },
+    {
+     "sha": "38540bd8afb889526d1b41fc5c77ed57f0ef5c6b",
+     "at": 1797737201,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): resolve nginx settings from .env for restart preflight"
+    },
+    {
+     "sha": "95a710adebc1103ebe3db485f8c938899f2315c1",
+     "at": 1797736888,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): scope overlay detection and preflight nginx restarts"
+    },
+    {
+     "sha": "c441778c44017d9e4c3f232e3b85e4bc73534e4b",
+     "at": 1797736258,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): preserve running overlays across restart and fail fast in clean"
+    },
+    {
+     "sha": "4ef57179b8c322e14398e28e0c05297447c69262",
+     "at": 1797735750,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): keep restart and update stop fail-fast"
+    },
+    {
+     "sha": "209e4190744dd643fe9c67043aa1db097ba2c308",
+     "at": 1797735209,
+     "author": "chappie-daemon",
+     "subject": "fix(cli): keep a literal --help value after --"
+    },
+    {
+     "sha": "8806dba9ee0c4c84fa1d2078af0250cab96d5155",
+     "at": 1797734910,
+     "author": "WildTrio",
+     "subject": "fix(cli): let config set take a value that starts with -"
+    },
+    {
+     "sha": "d29a080c0c8cc6d4827c930103cdbff56bbaae29",
+     "at": 1797734910,
+     "author": "WildTrio",
+     "subject": "fix(cli): let stop run without the nginx overlay's variables"
+    },
+    {
+     "sha": "2ef63fdd1c332b2ca3f800cb7e286aa2f2fcdc65",
+     "at": 1797667750,
+     "author": "Priyanshubhartistm",
+     "subject": "fix(handler): keep acknowledging a superseded contact list"
+    },
+    {
+     "sha": "3e61777dc6bfbe38f0276a4dd8dab1e6e8c96348",
+     "at": 1797665015,
+     "author": "Priyanshubhartistm",
+     "subject": "fix(handler): refuse banned events in report, DVM and contact-list strategies"
+    },
+    {
+     "sha": "500182b198b0f717c96b50db5aa833f47a74ed62",
+     "at": 1797631610,
+     "author": "Ricardo Cabral",
+     "subject": "fix(admin): keep a saved settings change when the audit log write fails (#1575)"
+    },
+    {
+     "sha": "26d4a6842efa06e0abd5d7a8864fd05b28a53d69",
+     "at": 1797631120,
+     "author": "Ricardo Cabral",
+     "subject": "ci: report Coveralls coverage from unit tests only (#1583)"
+    },
+    {
+     "sha": "df89f3993c064fc2fb39fe4267ac25c81eceb429",
+     "at": 1797629381,
+     "author": "chappie-daemon",
+     "subject": "ci: report Coveralls coverage from unit tests only"
+    },
+    {
+     "sha": "46a7d8f576c2163e0e17ef43e8941aebaf28f32c",
+     "at": 1797535371,
+     "author": "Priyanshubhartistm",
+     "subject": "fix(admin): keep a saved settings change when the audit log write fails"
+    },
+    {
+     "sha": "0e73c2b8d8cfe0892c541e86b613ffaf00047907",
+     "at": 1797521927,
+     "author": "Ricardo Cabral",
+     "subject": "feat(admin): manage banned events over NIP-86 (#1492)"
+    },
+    {
+     "sha": "c9d7778bb852804acef2c3457cc1a953cd782a55",
+     "at": 1797513508,
+     "author": "Priyanshu Bharti",
+     "subject": "Merge branch 'main' into feat/nip86-event-moderation"
+    }
+   ],
+   "weeks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    20,
+    55,
+    24,
+    11,
+    8,
+    0,
+    2,
+    9,
+    0,
+    0,
+    4,
+    7,
+    5,
+    2,
+    7,
+    4,
+    1,
+    2,
+    13,
+    8,
+    7,
+    3,
+    6,
+    8,
+    5,
+    6,
+    10,
+    48,
+    27,
+    80,
+    98,
+    59,
+    111,
+    77,
+    69,
+    52,
+    62
+   ],
+   "resolved": {}
+  }
+ }
+}

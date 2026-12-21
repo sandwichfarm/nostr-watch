@@ -8,6 +8,7 @@ import type {
 import { monitorPath, operatorPath, softwarePath } from '../seo/routes.ts'
 import { relayPath } from '../domain/relay-path.ts'
 import { relaysSeenBy } from '../domain/monitor-view.ts'
+import { LAGS, gitDate, type GitModel, type SoftwareGit } from '../domain/software-git.ts'
 
 /** Markdown-escape untrusted text (relay-provided names, descriptions) and clamp it to one line. */
 export function mdText(v: unknown, max = 300): string {
@@ -100,6 +101,39 @@ export const softwareMd = (s: SnapshotSoftware, snap: Snapshot) =>
   )
     .map(([v, n]) => `- ${mdText(v)}: ${n}`)
     .join('\n')}\n`
+
+/** A family's releases and commits page: the repo, how current the deployments are, releases, latest commits. */
+export function softwareGitMd(s: SnapshotSoftware, git: SoftwareGit, m: GitModel, snap: Snapshot): string {
+  const pct = (n: number) => (m.total ? `${((n / m.total) * 100).toFixed(1)}%` : '—')
+  return [
+    header(`Software ${mdText(s.family)} · releases & commits`, snap),
+    `- repository: ${git.repo}`,
+    `- read: ${when(git.fetchedAt)}`,
+    `- commits: ${git.commitCount}`,
+    `- latest release: ${m.latest ? `${mdText(m.latest.name)} (${gitDate(m.latest.at)})` : '—'}`,
+    `- traced to the repo: ${m.traced} of ${m.total} relays`,
+    '',
+    '## How current the deployments are',
+    '',
+    ...LAGS.map((l) => `- ${l.label}: ${m.lag[l.key]} (${pct(m.lag[l.key])})`),
+    '',
+    '## Releases',
+    '',
+    '| release | date | commit | on release | builds after |',
+    '| --- | --- | --- | --- | --- |',
+    ...m.rows.map(
+      (r) => `| ${mdText(r.name, 80)} | ${gitDate(r.at)} | ${r.sha.slice(0, 7)} | ${r.exact} | ${r.after} |`,
+    ),
+    '',
+    '## Recent commits',
+    '',
+    ...git.commits.map(
+      (c) =>
+        `- ${c.sha.slice(0, 7)} ${gitDate(c.at)} ${mdText(c.subject, 160)}${m.deployed[c.sha] ? ` (${m.deployed[c.sha]} relays)` : ''}`,
+    ),
+    '',
+  ].join('\n')
+}
 
 export const homeMd = (snap: Snapshot) =>
   `${header('nostr.watch', snap)}\n- relays observed: ${snap.network.relays}\n- online: ${snap.network.online}\n- monitors: ${snap.network.monitors}\n- operators: ${snap.network.operators}\n- software families: ${snap.network.software}\n\nSee /relays/, /monitors/, /operators/, /software/ and /llms.txt.\n`

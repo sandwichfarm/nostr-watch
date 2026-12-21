@@ -20,6 +20,24 @@ test('a chosen skin persists and is applied before first paint', async ({ page }
   await expect(page.locator('html')).toHaveAttribute('data-skin', 'paper')
 })
 
+test('a chosen skin keeps its stylesheet across a soft navigation', async ({ page }) => {
+  await page.goto('/preferences/')
+  await page.locator('[data-pref="appearance.skin"] .skin-pick button', { hasText: 'paper' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'paper')
+  // a hard load: the head script links the chosen skin's sheet, and no page's markup has it
+  await page.goto('/about/')
+  const sheet = page.locator('head link[data-skin-css="paper"]')
+  await expect(sheet).toHaveCount(1)
+  await page.getByRole('navigation', { name: 'primary' }).getByRole('link', { name: /relays/ }).click()
+  await page.waitForURL('**/relays/')
+  await expect(page.locator('main:not(.choreo-ghost) h1')).toBeVisible()
+  // the router pins the leaving page's sheets during its exit: the bug showed once that ghost was dropped
+  await expect(page.locator('.choreo-ghost')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'paper')
+  await expect(sheet).toHaveCount(1)
+})
+
 test('preferences export and reset work', async ({ page }) => {
   await page.goto('/preferences/')
   const density = page.locator('[data-pref="appearance.density"]')

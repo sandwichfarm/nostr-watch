@@ -104,7 +104,7 @@ describe('RelaysView', () => {
     await fireEvent.click(ui.getByTitle('pause live updates in the table'))
     expect(ui.getByText('resume')).toBeTruthy()
     await fireEvent.click(ui.getByTitle('pause live updates in the table'))
-    await fireEvent.click(ui.getByRole('button', { name: 'copy link to this view' }))
+    await fireEvent.click(ui.getByRole('button', { name: 'share link to this view' }))
     for (const v of ['cards', 'charts', 'map', 'table']) {
       await fireEvent.click(ui.getByRole('button', { name: new RegExp(`^${v}$`) }))
       await tick()

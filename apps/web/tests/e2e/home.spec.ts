@@ -112,3 +112,76 @@ test('the entry cards open their sections', async ({ page }) => {
   await entries.filter({ hasText: 'operators' }).click()
   await page.waitForURL('**/operators/')
 })
+
+test('recent changes is the open tab, and top movers is one click or arrow key away', async ({ page }) => {
+  await page.goto(`/?nw-test-relay=${encodeURIComponent(relay.url)}`)
+  const changes = page.getByRole('tab', { name: 'recent changes' })
+  const movers = page.getByRole('tab', { name: 'top movers' })
+  await expect(changes).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#movers')).toBeHidden()
+  // the fixture's checks with changes (scripts/fixtures-changes.ts): three relays changed; nostr.now's document only
+  // failed to load once, and search.nos.today rolled its upgrade back
+  const rows = page.getByRole('tabpanel', { name: 'recent changes' }).locator('a.change')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toContainText('plebchain.club')
+  await expect(rows.first()).toContainText('version 0.7.1.0340 → 0.7.1.0344')
+  await expect(rows.first()).toHaveAttribute('href', '/relays/wss/plebchain.club/')
+  await expect(page.locator('#changes')).not.toContainText(/nostr\.now|search\.nos\.today/)
+  // ages follow the visitor's time style, like the rest of the site
+  const when = rows.first().locator('time')
+  await expect(when).toHaveAttribute('datetime', '2026-12-17T08:39:04.000Z')
+  await page.evaluate(() => (document.documentElement.dataset.time = 'utc'))
+  await expect(when).toHaveText('2026-12-17 08:39 utc')
+  await page.evaluate(() => (document.documentElement.dataset.time = 'relative'))
+
+  const height = () => page.locator('.panel:has(#changes)').evaluate((el: HTMLElement) => el.offsetHeight)
+  const before = await height()
+  await movers.click()
+  await expect(page.getByRole('tabpanel', { name: 'top movers' })).toBeVisible()
+  await expect(page.locator('#changes')).toBeHidden()
+  await expect(page.locator('[data-tab-note="movers"]')).toBeVisible()
+  await expect(page.locator('[data-tab-note="changes"]')).toBeHidden()
+  expect(await height()).toBe(before)
+
+  await movers.press('ArrowLeft')
+  await expect(changes).toBeFocused()
+  await expect(page.locator('#changes')).toBeVisible()
+  await expect(page.locator('#movers')).toBeHidden()
+})
+
+test('recent changes follow the monitors live, from the checks that carry a change', async ({ page }) => {
+  const check = (url: string, ago: number, ...tags: string[][]) =>
+    relay.publish({
+      kind: 1066,
+      created_at: now() - ago,
+      tags: [['r', url], ...tags, ['client', '@nostrwatch/relaymon']],
+    })
+  // stored before the visit: two steps of one upgrade, and an ordinary check
+  const { pubkey } = check('wss://up.example/', 7200, ['C', 'version', '1.0', '1.1'])
+  check('wss://up.example/', 3600, ['C', 'version', '1.1', '1.2'], ['C', 'nips', '[1,9]', '[1,42]'])
+  check('wss://quiet.example/', 60, ['version', '9'])
+  await page.addInitScript(
+    (pk) => localStorage.setItem('nw.prefs.v1', JSON.stringify({ 'monitors.selected': [pk] })),
+    pubkey,
+  )
+  await page.goto(`/?nw-test-relay=${encodeURIComponent(relay.url)}`)
+  const rows = page.locator('#changes a.change')
+  // the fixture's rows are older than a day by now, so only what the relay holds is left
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toHaveAttribute('href', '/relays/wss/up.example/')
+  await expect(rows.first()).toContainText('version 1.0 → 1.2')
+  await expect(rows.first()).toContainText('nips +42 −9')
+  await expect(page.locator('#changes [data-add-relay]')).toHaveAttribute(
+    'data-add-relay',
+    'wss://up.example',
+  )
+
+  check('wss://new.example/', 1, ['C', 'self', '', 'a'.repeat(64)])
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('self key aaaaaaaa…aaaa added')
+
+  // rolled back: nothing changed over the day
+  check('wss://new.example/', 0, ['C', 'self', 'a'.repeat(64), ''])
+  await expect(rows).toHaveCount(1)
+  await expect(page.locator('#changes')).not.toContainText('quiet.example')
+})

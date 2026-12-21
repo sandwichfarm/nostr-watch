@@ -1,0 +1,40 @@
+---
+// One relay in the home page's recent changes. Also the template that layouts/home-changes.ts clones for changes that
+// arrive live, so both have the same markup: without a `row` every value is empty.
+import AddButton from '../islands/personal/AddButton.svelte'
+import { agoS, type ChangeRow } from '../domain/home-view.ts'
+import { text } from '../domain/format.ts'
+import { relayPath } from '../domain/relay-path.ts'
+import { relayTint } from '../domain/pastel.ts'
+interface Props {
+  row?: ChangeRow
+  /** the snapshot's time, which the age counts from */
+  now?: number
+}
+const { row, now = 0 } = Astro.props
+const url = row?.url ?? ''
+const href = row ? (relayPath(url) ?? `/relays/_/?url=${encodeURIComponent(url)}`) : '/relays/'
+const tint = relayTint(url)
+---
+
+<div class="mover-line" data-url={url} data-at={row?.at ?? 0}>
+  <a class="mover change" {href}>
+    <span class="ellipsis rc grow" style={`--rc-h: ${tint.h}; --rc-j: ${tint.j.toFixed(3)}`}
+      >{text(row?.host ?? '', 200)}</span
+    >
+    <span class="ellipsis what" data-raw>
+      {
+        row?.parts.map((p, i) => (
+          <span title={p.title}>
+            {i > 0 && ' · '}
+            <span class="muted">{p.label}</span> {p.text}
+          </span>
+        ))
+      }
+    </span>
+    <time class="num muted when nowrap" datetime={new Date((row?.at ?? 0) * 1000).toISOString()} data-ago
+      >{row ? agoS(now - row.at) : ''}</time
+    >
+  </a>
+  <AddButton {url} />
+</div>

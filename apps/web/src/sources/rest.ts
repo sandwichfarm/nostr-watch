@@ -7,7 +7,7 @@ import {
   type RelayPatch,
 } from './contract.ts'
 import { CAPABILITIES } from './matrix.ts'
-import { softwareFamily } from '../snapshot/aggregate.ts'
+import { softwareFamily } from '../domain/software-view.ts'
 
 /** rstate's per-field aggregate: `{ value, support, sampleSize }`. */
 type Agg<T> = { value?: T } | undefined

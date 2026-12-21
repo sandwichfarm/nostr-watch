@@ -10,6 +10,8 @@ import {
   type SnapshotSoftware,
 } from './schema.ts'
 import { MULTIPLIER, ageOf, parseFrequency, relayLiveness, verdict } from '../domain/freshness.ts'
+import { softwareFamily } from '../domain/software-view.ts'
+import { deriveChanges } from './changes.ts'
 import { networkOf } from '../domain/relay-network.ts'
 export { networkOf }
 import { deriveHistory } from './history.ts'
@@ -77,13 +79,6 @@ export function decodeGeohash(hash: string): [number, number] | null {
 
 const longestGeohash = (e: RawEvent) =>
   tagValues(e, 'g').sort((a, b) => b.length - a.length || (a < b ? -1 : 1))[0]
-
-export function softwareFamily(url: string | null | undefined): string | null {
-  if (!url) return null
-  const m = /(?:github|gitlab)\.com\/[^/]+\/([^/#?]+)/.exec(url)
-  const name = (m ? m[1]! : url.replace(/\/+$/, '').split('/').pop()!).toLowerCase().replace(/\.git$/, '')
-  return name.replace(/[^a-z0-9.-]/g, '-').slice(0, 40) || null
-}
 
 export function median(xs: number[]): number | null {
   if (xs.length === 0) return null
@@ -450,6 +445,18 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       monitors: hist.trendMonitors.length,
     }
 
+  // absent when there was no history to read: that isn't "nothing changed"
+  const listed = new Map(kept.map((r) => [relayUrlKey(r.url)!, r.url]))
+  const changes =
+    hist && hist.source !== 'none'
+      ? deriveChanges({
+          events,
+          monitors: frequency,
+          now,
+          url: (u) => listed.get(relayUrlKey(u) ?? '') ?? null,
+        })
+      : null
+
   return parseSnapshot({
     snapshotVersion: SNAPSHOT_VERSION,
     meta: {
@@ -500,6 +507,7 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
     monitors: monitorList,
     operators,
     software,
+    ...(changes ? { changes } : {}),
   })
 }
 

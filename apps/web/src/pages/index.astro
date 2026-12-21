@@ -5,11 +5,13 @@ import { monitorFill } from '../sources/monitors.ts'
 // NIP-66 reports at idle (layouts/home-live.ts) and the napplet mounts when visible (napplets/mount.ts).
 import RelayActions from '../ui/RelayActions.svelte'
 import App from '../layouts/App.astro'
+import ChangeRow from '../layouts/ChangeRow.astro'
 import VitalsStrip from '../ui/VitalsStrip.svelte'
 import Sparkline from '../ui/Sparkline.svelte'
 import Glyph from '../ui/Glyph.astro'
 import { sectionGrid, type Section } from '../ui/glyphs.ts'
 import { getSnapshot } from '../data/snapshot.ts'
+import { softwareFamily } from '../domain/software-view.ts'
 import { config } from '../config/index.ts'
 import { homeCopy } from '../seo/copy.ts'
 import { datasetLd } from '../seo/meta.ts'
@@ -22,10 +24,12 @@ import {
   homeCounts,
   historyNote,
   moverText,
+  noChanges,
   topMovers,
   trendOf,
   monitorNames,
   offlineRelays,
+  recentChanges,
   recentReports,
   scheduleCounts,
 } from '../domain/home-view.ts'
@@ -59,6 +63,7 @@ const NO_SPARK = `no 24 h series: ${trendsFrom}`
 const onlineTrend = trendOf(n.trends?.online, 'good', `24 h change in relays online, ${trendsFrom}`)
 const openTrend = trendOf(n.trends?.medianOpen, 'bad', `24 h change in median open rtt (ms), ${trendsFrom}`)
 const movers = topMovers(snap.relays, 16)
+const changes = recentChanges(snap.changes, softwareFamily)
 const ENTRIES: [Section, string, string, string][] = [
   ['relays', 'find a relay', '/relays/', `${fmtN(n.relays)} observed`],
   ['monitors', 'monitors', '/monitors/', `${n.monitors} announced`],
@@ -136,10 +141,40 @@ const ENTRIES: [Section, string, string, string][] = [
     </div>
     <div class="panel fill" data-reveal="2">
       <div class="panel-head">
-        <h2 class="px-label">top movers · 24h</h2>
-        <span class="end" title={moversFrom} data-provenance={prov.history?.source ?? 'none'}>open rtt</span>
+        <h2 class="px-label">
+          <span class="panel-tabs" role="tablist" aria-label="relay activity" data-panel-tabs>
+            <button type="button" role="tab" id="tab-changes" aria-controls="changes" aria-selected="true"
+              >recent changes</button
+            >
+            <button
+              type="button"
+              role="tab"
+              id="tab-movers"
+              aria-controls="movers"
+              aria-selected="false"
+              tabindex="-1">top movers</button
+            >
+          </span>
+        </h2>
+        <span class="end">
+          <span data-tab-note="changes">last 24h</span>
+          <span
+            data-tab-note="movers"
+            title={moversFrom}
+            data-provenance={prov.history?.source ?? 'none'}
+            hidden>open rtt · 24h</span
+          >
+        </span>
       </div>
-      <div class="movers">
+      <div class="movers" id="changes" role="tabpanel" aria-labelledby="tab-changes">
+        {changes.map((row) => <ChangeRow {row} now={at} />)}
+        <div class="mover none" hidden={changes.length > 0}>
+          <span class="faint">—</span>
+          <span class="muted ellipsis grow">{noChanges(snap.changes)}</span>
+        </div>
+        <template><ChangeRow /></template>
+      </div>
+      <div class="movers" id="movers" role="tabpanel" aria-labelledby="tab-movers" hidden>
         {
           movers.length ? (
             movers.map((m) => {
@@ -243,8 +278,17 @@ const ENTRIES: [Section, string, string, string][] = [
       </div>
     </div>
   </section>
+  <noscript>
+    <style is:inline>
+      #movers[hidden] {
+        display: grid !important;
+      }
+    </style>
+  </noscript>
   <script>
     import { deferIslands } from '../layouts/idle.ts'
+    import { installPanelTabs } from '../layouts/panel-tabs.ts'
+    installPanelTabs()
     deferIslands('[data-slot-mount]', () => import('../napplets/mount.ts'), 'visible')
     deferIslands(
       '[data-home-live]',
@@ -289,9 +333,59 @@ const ENTRIES: [Section, string, string, string][] = [
   .mover .mv-num {
     min-width: 60px;
   }
+  /* the tabs take the head's own label style, so they follow every skin; the underline says which is open */
+  .panel-tabs {
+    display: inline-flex;
+    gap: var(--sp-3);
+  }
+  .panel-tabs [role='tab'] {
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 2px 0;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .panel-tabs [role='tab'][aria-selected='true'] {
+    border-bottom-color: currentColor;
+  }
+  .panel-tabs [role='tab']:hover {
+    text-decoration: underline;
+  }
+  /* the panel's height is fixed, and every change should be reachable */
+  .panel.fill #changes {
+    overflow-y: auto;
+  }
+  .change .grow {
+    flex: 1 1 38%;
+  }
+  .change .what {
+    flex: 1 1 62%;
+    min-width: 0;
+  }
+  .change .when {
+    flex: none;
+    min-width: 60px;
+  }
   @media (max-width: 559px) {
     .mover .spark {
       display: none;
+    }
+    /* the relay and the time, with what changed under them */
+    .change {
+      flex-wrap: wrap;
+      gap: 0 10px;
+    }
+    .change .grow {
+      flex: 1 1 0;
+    }
+    .change .what {
+      order: 1;
+      flex: 1 0 100%;
     }
   }
   .entries {

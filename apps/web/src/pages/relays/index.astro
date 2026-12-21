@@ -71,6 +71,116 @@ const pool = (nw.length ? nw : snap.monitors).length
 </script>
 
 <style is:global>
+  /* relay names, banners, copy feedback, the column picker and the presets manager (only this page uses them) */
+  .pm-intro,
+  .pm-msg {
+    margin: 0 0 8px;
+    font-size: 11.5px;
+  }
+  .pm-view {
+    grid-column: 2 / -1;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 11.5px;
+    min-width: 0;
+  }
+  .pm-view select {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1;
+  }
+  .pm-sets-head {
+    margin-top: 10px;
+  }
+  .pm-set {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 30px 22px;
+    gap: 6px;
+    align-items: center;
+    padding: 2px 4px;
+    font-size: 11.5px;
+  }
+  .cp-row .grip.live {
+    cursor: grab;
+  }
+  .cp-move {
+    display: inline-flex;
+    gap: 0;
+  }
+  .cp-move .iconbtn {
+    width: 22px;
+    height: 20px;
+  }
+  .cp-move .iconbtn svg {
+    width: 12px;
+    height: 12px;
+  }
+  .cp-filter {
+    display: flex;
+    width: 100%;
+    margin: 0 0 8px;
+  }
+  /* a relay's NIP-11 name: bold, in the relay's own colour (it sits inside the .rc link) */
+  .relay-title {
+    font-weight: 700;
+  }
+  .dt td.host .relay-title,
+  .mrow .relay-title {
+    margin-right: 6px;
+  }
+  .card .card-id {
+    display: grid;
+    min-width: 0;
+    line-height: 16px;
+  }
+  .card .card-id .relay-title + .ellipsis {
+    font-size: 11.5px;
+    opacity: 0.85;
+    font-weight: 400;
+  }
+  .card .top .card-mark {
+    width: 22px;
+    height: 22px;
+  }
+  /* the relay's banner behind its row or card (table toolbar › banners): the image under a surface tint, so it shows
+     at about 8% and the text keeps its contrast. Set as --banner: url("/relay-media/…") (a same-origin copy). */
+  .dt tbody tr.has-banner {
+    background-image:
+      linear-gradient(
+        color-mix(in srgb, var(--surface) 92%, transparent),
+        color-mix(in srgb, var(--surface) 92%, transparent)
+      ),
+      var(--banner);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .dt tbody tr.has-banner:hover td:not(:first-child) {
+    background-color: color-mix(in srgb, var(--fg) 4%, transparent);
+  }
+  .card.has-banner {
+    background-image:
+      linear-gradient(var(--flash-bg), var(--flash-bg)),
+      linear-gradient(
+        color-mix(in srgb, var(--surface) 90%, transparent),
+        color-mix(in srgb, var(--surface) 90%, transparent)
+      ),
+      var(--banner);
+    background-size: auto, auto, cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  /* copy feedback: the button says it worked where the visitor clicked */
+  .copy-url.done,
+  .share-btn.done {
+    color: var(--live);
+  }
+  .share-btn .share-msg {
+    margin-left: 6px;
+    font-size: 11.5px;
+  }
+
   /* the relays page (mockups relays.html): the island's nodes are the host's children, so the host is the
      fixed viewport's flex column that the shell's .app-head / .viewhost rules expect */
   .app-main > .relays-host {

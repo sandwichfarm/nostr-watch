@@ -21,6 +21,7 @@
   import { relayTint } from '../../domain/pastel.ts'
   import { relayPath } from '../../domain/relay-path'
   import { RELAY_TABS, monitorPath, type RelayTab } from '../../seo/routes.ts'
+  import Updates from './Updates.svelte'
   import { fmtN, heroOf, historyView, monitorName } from '../../layouts/relay-view.ts'
   import LocalAction from '../personal/LocalAction.svelte'
   import { localMonitor, localResult } from '../../local/monitor.ts'
@@ -89,6 +90,14 @@
   const hero = $derived(got ? heroOf(got.relay, got.snap) : null)
   const tint = $derived(relayTint(shown))
   const names = $derived(new Map(got?.snap.monitors.map((m) => [m.pubkey, m])))
+  const updates = $derived({
+    relays,
+    monitors: monitors.split(',').filter(Boolean),
+    names: Object.fromEntries(
+      (got?.snap.monitors ?? []).flatMap((m) => (m.name ? [[m.pubkey, m.name.slice(0, 60)]] : [])),
+    ),
+    island: false,
+  })
   const note = $derived(complete ? historyNote(got?.snap.meta.provenance?.history) : 'reading history…')
   const path = $derived(target?.ok ? relayPath(target.url, sub)! : '')
   const tabs = $derived(
@@ -429,8 +438,20 @@
                 </dd>{/each}
             </dl>
           </section>
+        {:else if sub === 'updates'}
+          {#key relays}
+            <Updates
+              url={shown}
+              mode="page"
+              relays={updates.relays}
+              monitors={updates.monitors}
+              names={updates.names}
+              version={relay?.software.version ?? patch?.software?.version ?? null}
+              nips={(relay?.nips ?? patch?.nips ?? []).length}
+            />
+          {/key}
         {:else if relay && got}
-          <Overview {relay} snap={got.snap} {note} {now} />
+          <Overview {relay} snap={got.snap} {note} {now} {updates} />
         {:else}
           <div class="vitals">
             {#each vitals as [k, v] (k)}
@@ -440,6 +461,16 @@
               </div>
             {/each}
           </div>
+          {#if canConnect}
+            <div class="section">
+              {#key relays}<Updates
+                  url={shown}
+                  relays={updates.relays}
+                  monitors={updates.monitors}
+                  names={updates.names}
+                />{/key}
+            </div>
+          {/if}
         {/if}
       </section>
     {:else if !complete}

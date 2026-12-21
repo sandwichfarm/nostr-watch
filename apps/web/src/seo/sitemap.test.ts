@@ -55,7 +55,9 @@ describe('sitemap entries', () => {
     const paths = entries.map((e) => e.path)
     expect(new Set(paths).size).toBe(paths.length)
     const pages = agentPages(snap, 100).map((p) => p.path)
-    expect(new Set(paths)).toEqual(new Set(pages.filter((p) => !p.endsWith('/audit/'))))
+    expect(new Set(paths)).toEqual(
+      new Set(pages.filter((p) => !p.endsWith('/audit/') && !p.endsWith('/updates/'))),
+    )
     expect(paths.filter((p) => p === '/software/small-one/')).toHaveLength(1)
   })
   it('follows the dataset and the page cap', () => {

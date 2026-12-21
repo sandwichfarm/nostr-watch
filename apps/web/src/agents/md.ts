@@ -44,6 +44,22 @@ export function relayMd(r: SnapshotRelay, snap: Snapshot, sub = ''): string {
         `| ${o.monitor.slice(0, 12)} | ${ms(o.open)} | ${ms(o.read)} | ${ms(o.write)} | ${when(o.at)} |`,
       )
   }
+  if (sub === 'updates') {
+    const mine = (snap.changes ?? []).filter((c) => c.url === r.url)
+    lines.push('', 'Updates monitors reported in the last 24 hours (the HTML page lists every update):')
+    if (!mine.length) lines.push('', 'none')
+    else {
+      lines.push('', '| field | change | at |', '|---|---|---|')
+      for (const c of mine) {
+        const nips = [...(c.added ?? []).map((n) => `+${n}`), ...(c.removed ?? []).map((n) => `−${n}`)]
+        const change =
+          c.field === 'nips'
+            ? nips.join(' ') || 'changed'
+            : `${mdText(c.from ?? '') || '—'} → ${mdText(c.to ?? '') || '—'}`
+        lines.push(`| ${c.field} | ${change} | ${when(c.at)} |`)
+      }
+    }
+  }
   return `${lines.join('\n')}\n`
 }
 

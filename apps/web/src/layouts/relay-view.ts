@@ -8,6 +8,22 @@ import { relayPath } from '../domain/relay-path.ts'
 import { uptimeCell } from '../ui/svg.ts'
 import type { Observation, Snapshot, SnapshotMonitor, SnapshotRelay } from '../snapshot/schema.ts'
 
+/** Where a relay's updates are read in the browser (islands/relay/Updates.svelte): the NIP-66 relays, the default
+ * monitors and their names. */
+export function updatesSource(
+  snap: Snapshot,
+  relays: readonly string[],
+  defaults: readonly string[],
+): { relays: string[]; monitors: string[]; names: Record<string, string> } {
+  const byPk = new Map(snap.monitors.map((m) => [m.pubkey, m]))
+  const names: Record<string, string> = {}
+  for (const pk of defaults) {
+    const name = byPk.get(pk)?.name
+    if (name) names[pk] = name.slice(0, 60)
+  }
+  return { relays: [...relays], monitors: [...defaults], names }
+}
+
 /** The NIPs the overview's nips tile draws as cells (mockups js/pages/relay.js › nipCells). */
 export const NIP_CELLS = [1, 2, 4, 9, 11, 17, 40, 42, 45, 50, 59, 65, 70, 77] as const
 

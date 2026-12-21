@@ -51,8 +51,8 @@ describe('seo', () => {
       if (/relays\/wss?\/|npub1|software\/[^/]+\//.test(f)) expect(html, f).toContain('"BreadcrumbList"')
     }
   })
-  it('audit pages are noindex', () => {
-    const audits = pages.filter(({ f }) => /\/audit\/index\.html$/.test(f))
+  it('audit and updates pages are noindex', () => {
+    const audits = pages.filter(({ f }) => /\/(audit|updates)\/index\.html$/.test(f))
     expect(audits.length).toBeGreaterThan(10)
     expect(audits.filter(({ html }) => !isNoindex(html))).toEqual([])
   })

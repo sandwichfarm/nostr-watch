@@ -24,6 +24,7 @@
   import { localMonitor } from '../../local/monitor.ts'
   import { applyMeasurements } from '../personal/measurements.ts'
   import RelayActions from '../../ui/RelayActions.svelte'
+  import Updates from './Updates.svelte'
 
   let {
     relay: r,
@@ -31,6 +32,7 @@
     peers = null,
     note,
     now,
+    updates = null,
   }: {
     relay: SnapshotRelay
     snap: Snapshot
@@ -39,6 +41,8 @@
     note: string
     /** ms */
     now: number
+    /** where the updates panel reads from; `island`: the build renders a placeholder that mount.ts fills */
+    updates?: { relays: string[]; monitors: string[]; names: Record<string, string>; island: boolean } | null
   } = $props()
 
   // A live overview can mount after a check has already finished.
@@ -194,6 +198,24 @@
   </section>
 </div>
 
+{#if updates}
+  <div class="section">
+    {#if updates.island}
+      <div
+        data-updates-island
+        data-mode="panel"
+        data-relay={r.url}
+        data-live={updates.relays.join(',')}
+        data-monitors={updates.monitors.join(',')}
+        data-names={JSON.stringify(updates.names)}
+      >
+        <Updates url={r.url} start={false} />
+      </div>
+    {:else}
+      <Updates url={r.url} relays={updates.relays} monitors={updates.monitors} names={updates.names} />
+    {/if}
+  </div>
+{/if}
 {#if cols.length}
   <div class="grid-3 section">
     {#each cols as c (c.label)}

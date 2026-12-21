@@ -66,7 +66,7 @@ function valid(field: ChangeField, v: string): boolean {
   return (field !== 'pubkey' && field !== 'self') || v === '' || HEX64.test(v)
 }
 
-type Pair = { field: ChangeField; from?: string; to?: string }
+export type Pair = { field: ChangeField; from?: string; to?: string }
 
 /** An event's `C` tags. One with a value its field can't have is dropped; one without values is a change all the same. */
 export function changeTags(tags: readonly string[][]): Pair[] {
@@ -79,7 +79,7 @@ export function changeTags(tags: readonly string[][]): Pair[] {
 
 const shown = (v: string) => text(v, MAX_VALUE) || null
 
-function toChange(p: Pair): Pick<RelayChange, 'from' | 'to' | 'added' | 'removed'> {
+export function toChange(p: Pair): Pick<RelayChange, 'from' | 'to' | 'added' | 'removed'> {
   if (p.field === 'nips') {
     if (p.from === undefined || p.to === undefined) return {}
     const [from, to] = [nipList(p.from)!, nipList(p.to)!]

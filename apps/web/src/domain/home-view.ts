@@ -262,7 +262,7 @@ const arrow = (
   return from === undefined ? `now ${show(to)}` : `${show(from)} → ${show(to)}`
 }
 
-function changePart(c: ChangeLike, family: (url: string) => string | null): ChangePart | null {
+export function changePart(c: ChangeLike, family: (url: string) => string | null): ChangePart | null {
   const label = CHANGE_LABEL[c.field]
   if (c.field === 'nips') {
     if (!c.added && !c.removed) return { label, text: 'changed', title: `${label}: changed` }

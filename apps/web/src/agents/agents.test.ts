@@ -17,7 +17,7 @@ describe('agent twins', () => {
     const paths = pages.map((p) => p.path)
     for (const p of ['/', '/relays/', '/monitors/', '/operators/', '/software/', '/sources/', '/about/'])
       expect(paths).toContain(p)
-    expect(paths.filter((p) => p.startsWith('/relays/ws'))).toHaveLength(25)
+    expect(paths.filter((p) => p.startsWith('/relays/ws'))).toHaveLength(30)
     expect(new Set(paths).size).toBe(paths.length)
   })
   it('renders every page in both formats', () => {

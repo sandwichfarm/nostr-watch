@@ -27,7 +27,14 @@ const SECTIONS: Record<string, number> = {
 /** Pages whose content is the snapshot itself. */
 const SNAPSHOT_PAGES = new Set(['/', '/relays/', '/monitors/', '/operators/', '/software/'])
 /** How far a relay's sub-pages rank below its overview. */
-const TAB_STEP: Record<RelayTab, number> = { '': 0, checks: 0.2, info: 0.2, geo: 0.3, audit: 0.3 }
+const TAB_STEP: Record<RelayTab, number> = {
+  '': 0,
+  checks: 0.2,
+  info: 0.2,
+  geo: 0.3,
+  audit: 0.3,
+  updates: 0.3,
+}
 
 const round = (n: number) => Math.round(Math.min(1, Math.max(0.1, n)) * 10) / 10
 /** n's share of max on a log scale, 0 to 1: relay counts are dominated by a few very large groups. */

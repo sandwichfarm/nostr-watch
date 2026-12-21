@@ -26,7 +26,8 @@
     "build:test": "npm run build && node test-build.mjs && node test-build.cjs",
     "clean": "rm -rf dist",
     "test": "deno test --allow-read",
-    "test:all": "npm test && npm run build:test"
+    "test:all": "npm test && npm run build:test",
+    "prepublishOnly": "npm run build"
   },
   "keywords": [
     "nostr",

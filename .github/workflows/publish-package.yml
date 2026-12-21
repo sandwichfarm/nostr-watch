@@ -23,6 +23,12 @@ jobs:
         with:
           node-version: 22.15.0
 
+      # Node 22.15 ships npm 10, which cannot do trusted publishing (OIDC needs npm >= 11.5.1).
+      # changesets publishes with npm, not pnpm, for a package it detects as Deno (one with a
+      # deno.lock, such as relay-chronicle), so npm must be new enough too.
+      - name: Update npm for trusted publishing
+        run: npm install -g npm@^11.5.1
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -45,8 +51,8 @@ jobs:
           commit: "chore: version packages"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # No NPM_TOKEN: changesets/action then skips writing an .npmrc token and
-          # pnpm publish exchanges the GitHub OIDC token with npm (trusted publishing).
+          # No NPM_TOKEN: changesets/action then skips writing an .npmrc token, and pnpm or
+          # npm publish exchanges the GitHub OIDC token with npm (trusted publishing).
           # scripts/npm/trust.sh adds this workflow as the trusted publisher of every package.
 
       - name: Create GitHub Releases

@@ -137,6 +137,7 @@ describe('layout px helpers', () => {
 describe('head script', () => {
   it('inlines the scale step self-contained', () => {
     expect(HEAD_SCRIPT).toContain('--ui-zoom')
-    expect(HEAD_SCRIPT).toContain(JSON.stringify(SCALE_REF))
+    expect(HEAD_SCRIPT).toContain('(function bootScale(')
+    expect(HEAD_SCRIPT).toContain('{w:1720,h:960,minW:1280,minH:720,max:3}')
   })
 })

@@ -43,6 +43,7 @@
     type PresetView,
   } from '../../table/presets.ts'
   import { copyText } from '../../ui/copy.ts'
+  import ShareButton from '../../ui/ShareButton.svelte'
   import { cssRelayMedia } from '../../security/urls.ts'
   import {
     SHARE_COLORS,
@@ -248,7 +249,6 @@
   const selectedSet = $derived(new Set(selected))
   let paused = $state(false)
   const queue = new SvelteMap<string, RelayPatch>()
-  let copied = $state(false)
   let scheme: 'dark' | 'light' = $state('dark')
   /** preferences › relay colours: the chart series take the relay's own colour, or one neutral colour */
   let relayColors = $state(true)
@@ -686,16 +686,6 @@
       const key = relayKey(p.url)
       if (providers.has(key)) queue.set(key, queuedPatch(queue.get(key), p))
     }
-  }
-  /** Copy the link to this view, and say so where the visitor is looking (the button's own label). */
-  let shareMsg = $state('')
-  let shareTimer: ReturnType<typeof setTimeout> | undefined
-  const share = async () => {
-    const ok = await copyText(location.href)
-    copied = ok
-    shareMsg = ok ? 'link copied' : 'copy failed: use the address bar'
-    clearTimeout(shareTimer)
-    shareTimer = setTimeout(() => ((copied = false), (shareMsg = '')), 2200)
   }
   /** the relay whose url was just copied from its row or card */
   let copiedUrl = $state('')
@@ -1197,15 +1187,11 @@
         ><UiIcon name="cols" /><span class="lbl">{pickerName}</span></button
       >
     </div>
-    <button
-      class={['btn ghost sm share-btn', copied && 'done']}
-      aria-label={shareMsg || 'copy link to this view'}
-      title={shareMsg || 'copy link to this view'}
-      onclick={share}
-      ><UiIcon name={copied ? 'check' : 'share'} />{#if shareMsg}<span class="share-msg" role="status"
-          >{shareMsg}</span
-        >{/if}</button
-    >
+    <ShareButton
+      link={() => location.href}
+      label="share link to this view"
+      title="share a link to this view: filters, sort, columns and view"
+    />
   </div>
   {#if sourceNote}
     <!-- the current-state chain passed over a source ahead of the one serving: say which, and why -->
@@ -1444,15 +1430,13 @@
               presetList = presets.filters().map((p) => ({ ...p }))
             }}>↓</button
           >
-          <button
+          <ShareButton
             class="iconbtn xs"
-            aria-label="copy share link"
-            title="copy a link that imports this preset"
-            onclick={() =>
-              navigator.clipboard
-                ?.writeText(presets.exportUrl(p.id, location.origin + location.pathname) ?? '')
-                .catch(() => {})}><UiIcon name="share" /></button
-          >
+            link={() => presets.exportUrl(p.id, location.origin + location.pathname)}
+            label="copy share link"
+            title="share a link that imports this preset"
+            shareTitle={`${p.name} · nostr.watch`}
+          />
           {#if p.builtin}<span></span>{:else}
             <button
               class="iconbtn xs"

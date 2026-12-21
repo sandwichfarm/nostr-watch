@@ -41,7 +41,7 @@ export function parseRelayUrl(input: unknown): ParsedRelay | null {
 export function relayPath(url: unknown, sub = ''): string | null {
   const p = parseRelayUrl(url)
   if (!p) return null
-  if (sub && !/^(checks|info|audit|geo)$/.test(sub)) return null
+  if (sub && !/^(checks|info|audit|geo|updates)$/.test(sub)) return null
   return `/relays/${p.proto}/${p.host}/${p.path ? `${p.path}/` : ''}${sub ? `${sub}/` : ''}`
 }
 
@@ -51,7 +51,7 @@ export function relayFromPath(path: unknown): string | null {
   const m = /^\/relays\/(wss?)\/(.+?)\/?$/.exec(path)
   if (!m) return null
   const parts = m[2]!.split('/')
-  if (parts.length > 1 && /^(checks|info|audit|geo)$/.test(parts[parts.length - 1]!)) parts.pop()
+  if (parts.length > 1 && /^(checks|info|audit|geo|updates)$/.test(parts[parts.length - 1]!)) parts.pop()
   return normalizeRelayUrl(`${m[1]}://${parts.join('/')}`)
 }
 

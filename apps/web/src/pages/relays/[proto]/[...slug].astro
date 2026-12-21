@@ -6,6 +6,8 @@ import RelayChecks from '../../../layouts/relay/RelayChecks.astro'
 import RelayGeo from '../../../layouts/relay/RelayGeo.astro'
 import Nip11Live from '../../../islands/relay/Nip11Live.svelte'
 import Audit from '../../../islands/relay/Audit.svelte'
+import Updates from '../../../islands/relay/Updates.svelte'
+import { updatesSource } from '../../../layouts/relay-view.ts'
 import { getSnapshot } from '../../../data/snapshot.ts'
 import { config } from '../../../config/index.ts'
 import { RELAY_TABS, pagedRelays, relayParams, type RelayTab } from '../../../seo/routes.ts'
@@ -26,6 +28,14 @@ const known = {
   version: r.software.version,
   nips: r.nips,
 }
+const updates =
+  sub === 'updates'
+    ? updatesSource(
+        getSnapshot(),
+        config.sources.enabled.includes('nip66') ? config.sources.nip66.relays : [],
+        config.monitors.defaults,
+      )
+    : null
 const requirements = { auth: r.requirements.auth, payment: r.requirements.payment, pow: r.requirements.pow }
 ---
 
@@ -47,13 +57,30 @@ const requirements = { auth: r.requirements.auth, payment: r.requirements.paymen
     )
   }
   {sub === 'geo' && <RelayGeo relay={r} />}
+  {
+    updates && (
+      <div
+        data-updates-island
+        data-reveal="card"
+        data-mode="page"
+        data-relay={r.url}
+        data-live={updates.relays.join(',')}
+        data-monitors={updates.monitors.join(',')}
+        data-names={JSON.stringify(updates.names)}
+        data-version={r.software.version ?? ''}
+        data-nips={r.nips.length}
+      >
+        <Updates url={r.url} mode="page" version={r.software.version} nips={r.nips.length} start={false} />
+      </div>
+    )
+  }
 </RelaySection>
 
 <script>
   import { deferIslands } from '../../../layouts/idle.ts'
   import { queuePresses } from '../../../layouts/press-queue.ts'
   deferIslands(
-    '[data-audit-island],[data-nip11-island],[data-checks-island],[data-history-part]',
+    '[data-audit-island],[data-nip11-island],[data-checks-island],[data-history-part],[data-updates-island]',
     () => import('../../../islands/relay/mount').then((m) => m.installRelayIslands()),
     'idle',
     document,

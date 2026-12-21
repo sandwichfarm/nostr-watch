@@ -11,6 +11,7 @@ import Audit from './Audit.svelte'
 import Nip11Live from './Nip11Live.svelte'
 import FallbackLive from './FallbackLive.svelte'
 import Checks from './Checks.svelte'
+import Updates from './Updates.svelte'
 import { parseChecks, relaysOf } from './checks-model'
 import type { KnownNip11 } from './relay-models'
 import { TEST_OVERRIDES, testRelayOverride } from './test-overrides'
@@ -61,6 +62,21 @@ export function parseKnown(raw: string | undefined): {
   }
 }
 
+/** The page's `data-names` (monitor pubkey → name); malformed → empty. */
+export function parseNames(raw: string | undefined): Record<string, string> {
+  try {
+    const v: unknown = JSON.parse(raw ?? '{}')
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+    return Object.fromEntries(
+      Object.entries(v).flatMap(([k, n]) =>
+        /^[0-9a-f]{64}$/.test(k) && typeof n === 'string' && n ? [[k, n.slice(0, 60)]] : [],
+      ),
+    )
+  } catch {
+    return {}
+  }
+}
+
 export function mountRelayIslands(root: ParentNode = document): number {
   let count = 0
   const once = (el: Element, make: () => Mounted) => {
@@ -99,6 +115,26 @@ export function mountRelayIslands(root: ParentNode = document): number {
     el.dataset.checksLive = relays.length ? 'on' : 'off'
     const network = /^[a-z0-9_-]{1,20}$/.test(el.dataset.network ?? '') ? el.dataset.network : ''
     once(el, () => mount(Checks, { target: el, props: { url, network, initial, relays } }))
+  })
+  root.querySelectorAll<HTMLElement>('[data-updates-island]').forEach((el) => {
+    const url = el.dataset.relay
+    if (!isAuditableRelayUrl(url)) return
+    const relays = (TEST_OVERRIDES && testRelayOverride(location.search)) || relaysOf(el.dataset.live)
+    const monitors = (el.dataset.monitors ?? '').split(',').filter((m) => /^[0-9a-f]{64}$/.test(m))
+    once(el, () =>
+      mount(Updates, {
+        target: el,
+        props: {
+          url,
+          mode: el.dataset.mode === 'page' ? 'page' : 'panel',
+          relays,
+          monitors,
+          names: parseNames(el.dataset.names),
+          version: str(el.dataset.version, 60),
+          nips: Math.max(0, Number(el.dataset.nips) || 0),
+        },
+      }),
+    )
   })
   root.querySelectorAll<HTMLElement>('[data-fallback-live]').forEach((el) => {
     once(el, () =>

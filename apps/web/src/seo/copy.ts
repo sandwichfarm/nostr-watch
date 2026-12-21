@@ -64,6 +64,7 @@ const RELAY_TITLES: Record<RelayTab, string> = {
   info: 'nostr relay info & supported NIPs',
   audit: 'nostr relay NIP audit',
   geo: 'nostr relay location & hosting',
+  updates: 'nostr relay software, NIP and key updates',
 }
 
 /** A relay's NIP-11 name when it says more than its host: not empty, not the host, not a software placeholder. */
@@ -103,6 +104,8 @@ export function relayCopy(r: SnapshotRelay, sub: RelayTab, opts: { blurb?: strin
     info: () =>
       `NIP-11 information for the nostr relay ${host}${runs}: ${count(r.nips.length, 'supported NIP')}, limits, contact and policies.${own}`,
     audit: () => `Test which NIPs the nostr relay ${host} implements correctly, from your own browser.`,
+    updates: () =>
+      `What changed on the nostr relay ${host} over time, as NIP-66 monitors saw it: software and version updates, supported NIPs, keys and name.`,
     geo: () => {
       const isp = metaText(r.isp, 50).replace(/\.$/, '')
       const place = [country, isp && `hosted by ${isp}`].filter(Boolean).join(', ')

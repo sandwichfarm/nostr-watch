@@ -4,7 +4,7 @@ import Overview from '../../islands/relay/Overview.svelte'
 import { config } from '../../config/index.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { historyNote } from '../../domain/home-view.ts'
-import { peersOf } from '../relay-view.ts'
+import { peersOf, updatesSource } from '../relay-view.ts'
 import type { SnapshotRelay } from '../../snapshot/schema.ts'
 
 const { relay: r } = Astro.props as { relay: SnapshotRelay }
@@ -27,4 +27,12 @@ const snap = getSnapshot()
   peers={peersOf(r, snap)}
   note={historyNote(snap.meta.provenance?.history)}
   now={snap.meta.snapshotAt * 1000}
+  updates={{
+    ...updatesSource(
+      snap,
+      config.sources.enabled.includes('nip66') ? config.sources.nip66.relays : [],
+      config.monitors.defaults,
+    ),
+    island: true,
+  }}
 />

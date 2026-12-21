@@ -223,6 +223,9 @@ export interface PeriodConfig {
 export interface DeltaConfig {
   enabled: boolean;
   max_retries?: number; // Stop publishing delta events after N offline retries
+  // Emit deltas when a relay's resolved IP addresses change. Off by default:
+  // relays behind rotating address pools change them on most checks.
+  dns_addresses?: boolean;
   periods?: PeriodConfig; // Period aggregate configuration
 }
 

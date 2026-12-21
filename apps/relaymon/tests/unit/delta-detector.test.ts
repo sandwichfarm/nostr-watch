@@ -463,3 +463,54 @@ deltaTest("Delta Detector: ASN and geohash tracking", () => {
 });
 
 console.log("Delta detector tests completed");
+
+deltaTest("Delta Detector: live stats counters produce no deltas", () => {
+  const previous = createMockRelayInfo({
+    stats: { uptime_secs: 100, messages: { in: 5 }, written_at: 1700000000 },
+  } as Partial<RelayInfo>);
+  const current = createMockRelayInfo({
+    stats: { uptime_secs: 160, messages: { in: 9 }, written_at: 1700000060 },
+  } as Partial<RelayInfo>);
+
+  assertEquals(detectDeltas(previous, current), []);
+  assert(
+    !detectDeltas(null, current).some((d) => d.key.includes("stats")),
+    "First check should not report stats either",
+  );
+});
+
+deltaTest("Delta Detector: absolute created_at limits derived from now are ignored", () => {
+  const now = 1_800_000_000;
+  const previous = createMockRelayInfo({
+    limitation: { created_at_lower_limit: now - 60 - 86400, created_at_upper_limit: now - 60 + 900 },
+  } as Partial<RelayInfo>);
+  const current = createMockRelayInfo({
+    limitation: { created_at_lower_limit: now - 86400, created_at_upper_limit: now + 900 },
+  } as Partial<RelayInfo>);
+
+  assertEquals(detectDeltas(previous, current, now), []);
+});
+
+deltaTest("Delta Detector: relative created_at limits still compare", () => {
+  const previous = createMockRelayInfo({
+    limitation: { created_at_lower_limit: 86400 },
+  } as Partial<RelayInfo>);
+  const current = createMockRelayInfo({
+    limitation: { created_at_lower_limit: 3600 },
+  } as Partial<RelayInfo>);
+
+  const deltas = detectDeltas(previous, current, 1_800_000_000);
+  assertEquals(deltas, [{
+    key: "limitation.created_at_lower_limit",
+    value: "3600",
+    type: "change",
+  }]);
+});
+
+deltaTest("Delta Detector: relay_countries is not treated as a volatile counter", () => {
+  const previous = createMockRelayInfo({ relay_countries: ["US"] } as Partial<RelayInfo>);
+  const current = createMockRelayInfo({ relay_countries: ["DE"] } as Partial<RelayInfo>);
+
+  const keys = detectDeltas(previous, current).map((d) => d.key).sort();
+  assertEquals(keys, ["+relay_countries", "-relay_countries"]);
+});

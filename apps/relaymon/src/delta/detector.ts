@@ -1,5 +1,6 @@
 import type { RelayInfo } from "../types/relay.ts";
 import { getLogger } from "../utils/logger.ts";
+import { isVolatileNip11Key } from "../utils/nip11.ts";
 
 const logger = getLogger("DeltaDetector");
 
@@ -101,6 +102,38 @@ function flattenObject(
   return flattened;
 }
 
+const CREATED_AT_LIMITS = new Set([
+  "limitation.created_at_lower_limit",
+  "limitation.created_at_upper_limit",
+]);
+const YEAR_SECONDS = 365 * 24 * 60 * 60;
+
+/**
+ * Whether a flattened key holds a value that changes on every request rather
+ * than a change to the relay. DNS and geo keys are never NIP-11 fields.
+ */
+function isVolatile(key: string, value: unknown, now: number): boolean {
+  const top = key.split(".")[0];
+  if (top === "dns" || top === "geo") return false;
+  if (isVolatileNip11Key(top)) return true;
+  // NIP-11 defines these as offsets in seconds. Some relays serve an absolute
+  // timestamp computed from "now" instead, which differs on every request.
+  return CREATED_AT_LIMITS.has(key) && typeof value === "number" &&
+    Math.abs(value - now) < YEAR_SECONDS;
+}
+
+function comparableFields(
+  state: RelayInfo,
+  complexArrays: string[],
+  now: number,
+): Record<string, unknown> {
+  const flat = flattenObject(state, "", complexArrays);
+  for (const [key, value] of Object.entries(flat)) {
+    if (isVolatile(key, value, now)) delete flat[key];
+  }
+  return flat;
+}
+
 /**
  * Compare two arrays and return added/removed elements
  */
@@ -149,11 +182,13 @@ function valueToString(value: unknown): string {
  * Detect deltas between two relay states
  * @param previousState The previous state (null if first check)
  * @param currentState The current state
+ * @param now Check time in unix seconds, for timestamp-valued limits
  * @returns Array of delta objects
  */
 export function detectDeltas(
   previousState: RelayInfo | null,
-  currentState: RelayInfo
+  currentState: RelayInfo,
+  now: number = Math.floor(Date.now() / 1000),
 ): Delta[] {
   const deltas: Delta[] = [];
 
@@ -167,7 +202,7 @@ export function detectDeltas(
 
   // If no previous state, all current values are additions
   if (!previousState) {
-    const flatCurrent = flattenObject(currentState, "", complexArrayFields);
+    const flatCurrent = comparableFields(currentState, complexArrayFields, now);
     for (const [key, value] of Object.entries(flatCurrent)) {
       if (value !== undefined && value !== null) {
         deltas.push({
@@ -182,8 +217,8 @@ export function detectDeltas(
   }
 
   // Flatten both states for comparison
-  const flatPrevious = flattenObject(previousState, "", complexArrayFields);
-  const flatCurrent = flattenObject(currentState, "", complexArrayFields);
+  const flatPrevious = comparableFields(previousState, complexArrayFields, now);
+  const flatCurrent = comparableFields(currentState, complexArrayFields, now);
 
   // Find all keys
   const allKeys = new Set([

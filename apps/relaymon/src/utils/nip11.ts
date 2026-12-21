@@ -45,6 +45,17 @@ const VOLATILE_SUBSTRINGS: string[] = [
 ];
 
 /**
+ * Whether a top-level NIP-11 key holds a per-request value (exact keys and
+ * prefixes only). The "count" substring rule is left out: it would also match
+ * relay_countries, which is real data.
+ */
+export function isVolatileNip11Key(key: string): boolean {
+  const k = key.toLowerCase();
+  return k === "stats" || VOLATILE_KEYS.has(k) ||
+    VOLATILE_PREFIXES.some((prefix) => k.startsWith(prefix));
+}
+
+/**
  * Strip volatile fields from a NIP-11 info object so that two check cycles
  * of the same server produce the same hash.
  *

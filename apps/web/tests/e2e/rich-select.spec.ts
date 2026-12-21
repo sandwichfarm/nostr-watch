@@ -2,6 +2,11 @@ import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from '@playwright/test'
 import { useRelaySnapshot } from './helpers/snapshot'
 
+// these specs expect /relays/ to open with its defaults: forget the view a previous step left (url-state.ts › rememberState)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('nw.view.relays.v1'))
+})
+
 test.beforeEach(useRelaySnapshot)
 
 // qol item 13: the shared rich dropdown (src/ui/RichSelect.svelte) in the relays toolbar: the column/field set
@@ -85,7 +90,7 @@ test('filter builder: the field and operator pickers are rich dropdowns', async 
   expect(await serious(page, '[aria-label="filter builder"]')).toEqual([])
 })
 
-test('action: create preset → from current view saves the filter and the columns, once', async ({ page }) => {
+test('action: save this view as a preset saves the filter and the columns, once', async ({ page }) => {
   await load(page, `?f=${f([{ f: 'nips', op: 'all', v: [11, 59] }])}&cols=host,state,open,nips`)
   await page.getByRole('button', { name: 'columns' }).click()
   const dlg = page.getByRole('dialog', { name: 'columns' })
@@ -93,29 +98,23 @@ test('action: create preset → from current view saves the filter and the colum
   await trigger.click()
   const lb = page.getByRole('listbox', { name: 'column set', exact: true })
   await expect(lb.getByRole('group', { name: 'create preset' })).toBeVisible()
-  await lb.getByRole('option', { name: /from current view/ }).click()
+  await lb.getByRole('option', { name: /save this view/ }).click()
   const name = dlg.getByRole('textbox', { name: 'new preset name' })
   await expect(name).toBeFocused()
   await name.fill('nips 11+59')
   await dlg.getByRole('button', { name: 'create' }).click()
-  await expect(dlg.getByRole('status')).toContainText('filters saved as preset “nips 11+59”')
-  await expect(dlg.getByRole('status')).toContainText('columns saved as set “nips 11+59”')
+  await expect(dlg.getByRole('status')).toContainText('saved view “nips 11+59”')
   await expect(page.getByRole('button', { name: 'nips 11+59' })).toHaveAttribute('aria-pressed', 'true')
-  await trigger.click()
-  await expect(lb.getByRole('group', { name: 'yours' }).locator('[data-value]')).toContainText(['nips 11+59'])
-  await page.keyboard.press('Escape')
 
   // the same view again is refused (item 14), naming both matches
   await trigger.click()
-  await lb.getByRole('option', { name: /from current view/ }).click()
+  await lb.getByRole('option', { name: /save this view/ }).click()
   await dlg.getByRole('textbox', { name: 'new preset name' }).fill('copy')
   await dlg.getByRole('button', { name: 'create' }).click()
-  await expect(dlg.getByRole('status')).toContainText(
-    'This matches your preset “nips 11+59” and your preset “nips 11+59”',
-  )
+  await expect(dlg.getByRole('status')).toContainText('This matches your preset “nips 11+59”; it was not')
 })
 
-test('action: create preset → new filters… guides field, condition, name, save; cancel restores', async ({
+test('action: new preset from filters… guides field, condition, name, save; cancel restores', async ({
   page,
 }) => {
   await load(page)
@@ -125,7 +124,7 @@ test('action: create preset → new filters… guides field, condition, name, sa
     await page.getByRole('combobox', { name: 'column set', exact: true }).click()
     await page
       .getByRole('listbox', { name: 'column set', exact: true })
-      .getByRole('option', { name: /new filters/ })
+      .getByRole('option', { name: /from filters/ })
       .click()
   }
   await open()

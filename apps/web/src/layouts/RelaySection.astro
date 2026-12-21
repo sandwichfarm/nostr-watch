@@ -18,6 +18,10 @@ import { relayCopy } from '../seo/copy.ts'
 import { breadcrumbLd } from '../seo/meta.ts'
 import { getSnapshot } from '../data/snapshot.ts'
 import { fmtN, heroOf } from './relay-view.ts'
+import { relayMediaOf } from '../data/relay-media.ts'
+import { relayBlurb } from '../data/relay-blurbs.ts'
+import { cssRelayMedia } from '../security/urls.ts'
+import { relayName } from '../seo/copy.ts'
 import type { SnapshotRelay } from '../snapshot/schema.ts'
 
 interface Props {
@@ -31,6 +35,9 @@ const overview = relayPath(r.url, '')!
 const label = RELAY_TABS.find((t) => t.sub === sub)!.label
 const hero = heroOf(r, snap)
 const tint = relayTint(r.url)
+const media = relayMediaOf(r)
+const name = relayName(r)
+const about = r.description?.trim() || null
 const trail: [string, string][] = [
   ['relays', '/relays/'],
   [text(r.host, 200), overview],
@@ -39,7 +46,12 @@ const trail: [string, string][] = [
 ---
 
 <App
-  {...relayCopy(r, sub)}
+  {...relayCopy(r, sub, { blurb: relayBlurb(r.url) })}
+  image={media.banner
+    ? { src: media.banner, width: 1200, height: 630, alt: `${name ?? r.host} banner` }
+    : media.icon
+      ? { src: media.icon, width: 128, height: 128, alt: `${name ?? r.host} icon`, small: true }
+      : undefined}
   path={path}
   section="relays"
   noindex={!isIndexedTab(sub)}
@@ -61,9 +73,13 @@ const trail: [string, string][] = [
       )
     }
   </nav>
-  <header class="relay-hero" data-reveal="title">
+  <header
+    class:list={['relay-hero', media.banner && 'has-banner']}
+    style={media.banner ? `--banner: ${cssRelayMedia(media.banner)}` : undefined}
+    data-reveal="title"
+  >
     <div class="hero-line" data-morph="relay-hero">
-      <RelayAvatar url={r.url} />
+      <RelayAvatar url={r.url} icon={media.icon} />
       <h1
         class:list={[r.host.length > 22 ? 'px-h2' : 'px-h1', 'ellipsis', 'rc']}
         title={r.host}
@@ -83,6 +99,18 @@ const trail: [string, string][] = [
         }
       </span>
     </div>
+    {
+      (name || about) && (
+        <div class="hero-about" style={`--rc-h: ${tint.h}; --rc-j: ${tint.j.toFixed(3)}`}>
+          {name && <p class="hero-name rc">{text(name, 120)}</p>}
+          {about && (
+            <p class="hero-desc prose" data-nip11-description>
+              {text(about, 400)}
+            </p>
+          )}
+        </div>
+      )
+    }
     <div class="hero-sub" data-reveal="toolbar">
       <code class="relay-url">{text(r.url, 200)}</code>
       <button type="button" class="copy" data-copy={r.url} aria-label="copy relay url"

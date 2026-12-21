@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cssImageUrl, safeHref, safeInternalHref } from './urls'
+import { cssImageUrl, cssRelayMedia, safeHref, safeInternalHref } from './urls'
 
 const PAYLOAD = 'http://x" onerror="alert(1)" x="'
 
@@ -61,5 +61,28 @@ describe('cssImageUrl', () => {
     null,
   ])('rejects %s', (u) => {
     expect(cssImageUrl(u)).toBe('')
+  })
+})
+
+describe('cssRelayMedia', () => {
+  it('wraps a copied relay image path in url()', () => {
+    expect(cssRelayMedia('/relay-media/0123456789abcdef-banner.webp')).toBe(
+      "url('/relay-media/0123456789abcdef-banner.webp')",
+    )
+    expect(cssRelayMedia('/relay-media/0123456789abcdef-icon.webp')).toBe(
+      "url('/relay-media/0123456789abcdef-icon.webp')",
+    )
+  })
+  it('refuses anything that is not exactly a copy path', () => {
+    for (const v of [
+      'https://evil.example/x.webp',
+      "/relay-media/0123456789abcdef-banner.webp') ; x: url('",
+      '/relay-media/../secret.webp',
+      '/relay-media/0123456789abcdef-banner.png',
+      '',
+      null,
+      42,
+    ])
+      expect(cssRelayMedia(v)).toBe('')
   })
 })

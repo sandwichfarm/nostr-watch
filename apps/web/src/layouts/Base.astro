@@ -16,7 +16,7 @@ import { canonical, metaText, organizationLd, safeJsonLd, websiteLd, type PageMe
 interface Props extends PageMeta {
   fixed?: boolean
 }
-const { title, description, path, noindex = false, jsonld, fixed = false } = Astro.props
+const { title, description, path, noindex = false, jsonld, image, fixed = false } = Astro.props
 const site = config.site.url
 const fullTitle = `${title} · ${config.site.name}`
 const summary = metaText(description)
@@ -70,15 +70,18 @@ const twinBase = path.endsWith('/') ? path : `${path}/`
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={summary} />
     <meta property="og:url" content={canonical(site, path)} />
-    <meta property="og:image" content={canonical(site, '/og-card.png')} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="nostr.watch: nostr relays, watched live" />
+    <meta property="og:image" content={canonical(site, image?.src ?? '/og-card.png')} />
+    <meta property="og:image:width" content={String(image?.width ?? 1200)} />
+    <meta property="og:image:height" content={String(image?.height ?? 630)} />
+    <meta
+      property="og:image:alt"
+      content={metaText(image?.alt ?? 'nostr.watch: nostr relays, watched live', 120)}
+    />
     <meta property="og:locale" content="en_US" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content={image?.small ? 'summary' : 'summary_large_image'} />
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={summary} />
-    <meta name="twitter:image" content={canonical(site, '/og-card.png')} />
+    <meta name="twitter:image" content={canonical(site, image?.src ?? '/og-card.png')} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

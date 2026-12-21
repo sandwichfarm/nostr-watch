@@ -2,6 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { startMockRelay, type MockRelay } from './helpers/mock-relay'
 import { mockApi } from './helpers/mock-api'
 
+// these specs expect /relays/ to open with its defaults: forget the view a previous step left (url-state.ts › rememberState)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('nw.view.relays.v1'))
+})
+
 // The default order of /relays/ is last seen, newest first: the same on the static page and in the island, left out
 // of the URL, and calm under live reports (islands/relays/order-hold.ts).
 let relay: MockRelay

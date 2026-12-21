@@ -35,3 +35,10 @@ export function cssImageUrl(input: unknown): string {
   const safe = safeImageUrl(input)
   return safe === '' ? '' : `url('${safe}')`
 }
+
+/** A copied relay image (scripts/relay-media.ts): a same-origin `/relay-media/<hash>-<kind>.webp` path, nothing else. */
+const RELAY_MEDIA = /^\/relay-media\/[0-9a-f]{16}-(?:icon|banner)\.webp$/
+/** CSS `url()` for a copied relay image; '' for anything that isn't exactly that shape. */
+export function cssRelayMedia(path: unknown): string {
+  return typeof path === 'string' && RELAY_MEDIA.test(path) ? `url('${path}')` : ''
+}

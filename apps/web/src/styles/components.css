@@ -82,6 +82,8 @@
 .ident { width: 14px; height: 14px; flex: none; image-rendering: pixelated; }
 .avatar { width: 28px; height: 28px; border-radius: 4px; flex: none; image-rendering: pixelated; border: 1px solid var(--border); }
 .avatar.lg { width: 56px; height: 56px; }
+/* a relay's own icon (the build's same-origin copy): a photo, not pixel art */
+.relay-icon { image-rendering: auto; object-fit: cover; border-radius: 3px; background: var(--surface-2, transparent); }
 
 /* data table */
 .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: auto; position: relative; }
@@ -350,7 +352,7 @@ select.in { padding-right: 4px; }
 .cp-list { display: grid; gap: 1px; max-height: min(60 * var(--vh), 520px); overflow-y: auto; overscroll-behavior: contain; }
 .cp-group { padding: 8px 4px 2px; color: var(--faint); }
 .cp-group:first-child { padding-top: 0; }
-.cp-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 3px 4px; border-radius: var(--radius-s); border-top: 2px solid transparent; }
+.cp-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 3px 4px; border-radius: var(--radius-s); border-top: 2px solid transparent; }
 .cp-row[draggable='true'] { cursor: grab; }
 .cp-row.dragging { opacity: .4; }
 .cp-row.over { border-top-color: var(--primary); }

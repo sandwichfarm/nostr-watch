@@ -712,6 +712,9 @@
      "admission": "212121000 msats"
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://raw.githubusercontent.com/Spl0itable/nosflare/main/images/flare.png"
    }
   },
   {
@@ -838,6 +841,9 @@
      "admission": "420000 msats"
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://raw.githubusercontent.com/jspeigner/bitstackapp/main/images/flare.png"
    }
   },
   {
@@ -1071,6 +1077,9 @@
      "subid": 50
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/72x72/2744.png"
    }
   },
   {
@@ -2365,6 +2374,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://mlrfbrwtol0a.i.optimole.com/w:422/h:422/q:mauto/f:best/https://janx.com/wp-content/uploads/2025/08/end-the-fed.png"
    }
   },
   {
@@ -2491,6 +2503,9 @@
      "upper": 1797589703
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://relay-dev.gulugulu.moe/assets/images/gulugulu-logo-fill.webp"
    }
   },
   {
@@ -2634,6 +2649,10 @@
      "admission": "199000 msats"
     },
     "geohash": "gcpvj0e55"
+   },
+   "media": {
+    "icon": "https://nostream.your-domain.com/icon.png",
+    "banner": "https://nostream.your-domain.com/banner.png"
    }
   },
   {
@@ -2860,6 +2879,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dpz83dffm"
+   },
+   "media": {
+    "icon": "https://i.nostr.build/6G6wW.gif"
    }
   },
   {
@@ -3312,6 +3334,10 @@
     "banner": true,
     "opValid": true,
     "geohash": "dr701xs6w"
+   },
+   "media": {
+    "icon": "https://dl.vanderwarker.family/images/nostr/ai/Gemini_Generated_Image_cqqqm0cqqqm0cqqq.jpg",
+    "banner": "https://example.com/banner.png"
    }
   },
   {
@@ -3438,6 +3464,9 @@
      "upper": 0
     },
     "geohash": "dpz83dffm"
+   },
+   "media": {
+    "icon": "https://og.coop/public/img/og-icon-gold.svg"
    }
   },
   {
@@ -3670,6 +3699,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://shawnyeager.com/assets/img/monk.webp"
    }
   },
   {
@@ -3795,6 +3827,9 @@
      "upper": 1797589984
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://relay.gulugulu.moe/assets/images/gulugulu-logo-fill.webp"
    }
   },
   {
@@ -3903,6 +3938,10 @@
     "banner": true,
     "opValid": false,
     "geohash": "dr725du03"
+   },
+   "media": {
+    "icon": "https://pbs.twimg.com/profile_images/1925832842707075072/06eaDMfM_400x400.jpg",
+    "banner": "https://paywithflash.com/wp-content/uploads/2024/10/Votre-texte-de-paragraphe-1-.jpg"
    }
   },
   {
@@ -4016,6 +4055,10 @@
     "banner": true,
     "opValid": true,
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://i.postimg.cc/nc0y4v2n/avatar.jpg",
+    "banner": "https://i.postimg.cc/nc0y4v2n/avatar.jpg"
    }
   },
   {
@@ -4828,6 +4871,9 @@
      "message": 131072
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://bithome.site/assets/zahir-icon.png"
    }
   },
   {
@@ -5182,6 +5228,9 @@
      "message": 262144
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://media.libernet.app/static/img/logo-relay.jpg"
    }
   },
   {
@@ -5982,6 +6031,10 @@
      "admission": "111000 msats"
     },
     "geohash": "9yzgg3x3q"
+   },
+   "media": {
+    "icon": "https://i.nostr.build/bv0VwxgESMt3JIsL.jpg",
+    "banner": "https://i.nostr.build/bv0VwxgESMt3JIsL.jpg"
    }
   },
   {
@@ -6106,6 +6159,10 @@
      "upper": 900
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://syb.lol/icon.png",
+    "banner": "https://syb.lol/banner.jpg"
    }
   },
   {
@@ -6218,6 +6275,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "9x0rvgyp8"
+   },
+   "media": {
+    "icon": "https://tinfoilhash.com/assets/avatar_07f41d74.png"
    }
   },
   {
@@ -6557,6 +6617,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr722fh9m"
+   },
+   "media": {
+    "icon": "https://relay.hivetalk.org/images/logo.png"
    }
   },
   {
@@ -6681,6 +6744,9 @@
      "upper": 0
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://avatars.githubusercontent.com/u/206334873"
    }
   },
   {
@@ -6923,6 +6989,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://media.satsdisco.com/00b3f1f57d6afbed132a3a21a873a380f3f02f390f27b5c9664eac815fa77b3a.png"
    }
   },
   {
@@ -7158,6 +7227,9 @@
      "message": 131072
     },
     "geohash": "u0yjj72u1"
+   },
+   "media": {
+    "icon": "https://cdn.azzamo.media/244be557b165bbfebe39ad8900ef0c3c96aae65db2df94afa8cbdabf723938b7"
    }
   },
   {
@@ -7393,6 +7465,9 @@
      "message": 1000000
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://blossom.primal.net/4aa623c632c62f0ae442547e263931ca58c58acf79c718f79ba943e4591c6076.png"
    }
   },
   {
@@ -7524,6 +7599,10 @@
      "upper": 900
     },
     "geohash": "9yzgg3x3q"
+   },
+   "media": {
+    "icon": "https://image.nostr.build/fcfad7aa548c6711b53db7ddcc833d897138fd69b82c8c30d53aef2074b7716e.jpg",
+    "banner": "https://image.nostr.build/fcfad7aa548c6711b53db7ddcc833d897138fd69b82c8c30d53aef2074b7716e.jpg"
    }
   },
   {
@@ -7636,6 +7715,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dpz83dffm"
+   },
+   "media": {
+    "icon": "https://image.nostr.build/58c47c1e5f6be2ac3ed009c062e8d57e19e26cb1c83ad8dc279d944bc739651c.jpg"
    }
   },
   {
@@ -7840,6 +7922,9 @@
      "upper": 300
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://plebchain.club/static/resources/relay-icon.png"
    }
   },
   {
@@ -8044,6 +8129,9 @@
      "upper": 300
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://nostrcheck.me/static/resources/relay-icon.png"
    }
   },
   {
@@ -8279,6 +8367,9 @@
      "message": 131072
     },
     "geohash": "udtt18nc8"
+   },
+   "media": {
+    "icon": "https://adre.su/icon-192.png"
    }
   },
   {
@@ -8610,6 +8701,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "9vgkc7mn4"
+   },
+   "media": {
+    "icon": "https://i.nostr.build/6G6wW.gif"
    }
   },
   {
@@ -8722,6 +8816,9 @@
     "icon": true,
     "opValid": false,
     "geohash": "u33dc0cpp"
+   },
+   "media": {
+    "icon": "https://comrelay.nostrdvm.com/\"https://eu.fsastech.com/media/0yddz3gd/illustration-of-human-head-showing-neural-pathways.png\""
    }
   },
   {
@@ -8943,6 +9040,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "u11d03gv2"
+   },
+   "media": {
+    "icon": "https://pfp.nostr.build/56306a93a88d4c657d8a3dfa57b55a4ed65b709eee927b5dafaab4d5330db21f.png"
    }
   },
   {
@@ -9297,6 +9397,9 @@
      "upper": 0
     },
     "geohash": "u0tyd72pq"
+   },
+   "media": {
+    "icon": "https://image.nostr.build/62d27ca54b34af72756ea40fdfd58e2ee9962db225ccc636f4d68c67ef24d6e7.png"
    }
   },
   {
@@ -9409,6 +9512,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "u0zck4dfz"
+   },
+   "media": {
+    "icon": "https://ereignishorizont.xyz/wp-content/uploads/2022/12/black_hole_400x400.jpg"
    }
   },
   {
@@ -9529,6 +9635,9 @@
      "upper": 0
     },
     "geohash": "ud9wr3uys"
+   },
+   "media": {
+    "icon": "https://purplepag.es/icon.png"
    }
   },
   {
@@ -9999,6 +10108,9 @@
      "message": 524288
     },
     "geohash": "9z7fdxkrc"
+   },
+   "media": {
+    "icon": "https://plebdevs-bucket.nyc3.cdn.digitaloceanspaces.com/images/plebdevs/plebdevs-icon-circle-no-text.png"
    }
   },
   {
@@ -10124,6 +10236,9 @@
      "upper": 0
     },
     "geohash": "u0ku58wpq"
+   },
+   "media": {
+    "icon": "https://nestr.nedao.ch/icon/main.png"
    }
   },
   {
@@ -10257,6 +10372,9 @@
      "upper": 900
     },
     "geohash": "dpxgvp4x2"
+   },
+   "media": {
+    "icon": "https://media.mitchelltribe.com/9e5008f88f50d9d63ac39a4a8460b73a4a7f32f155c2cb11142a0ae4ea1081b4.avif"
    }
   },
   {
@@ -10920,6 +11038,9 @@
      "message": 131072
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://image.nostr.build/09f80da1fb657d209424425964165ecb32e6b3e5b1dd40b48daf71472a7f10ff.png"
    }
   },
   {
@@ -11273,6 +11394,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://chronicle.dtonon.com/assets/icon.png"
    }
   },
   {
@@ -11601,6 +11725,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dpz83dffm"
+   },
+   "media": {
+    "icon": "https://spicyz.io/pwa-1024x1024.png"
    }
   },
   {
@@ -11720,6 +11847,9 @@
      "message": 524288
     },
     "geohash": "u0qjejk30"
+   },
+   "media": {
+    "icon": "https://www.hifish.org/pics/profile-pic.jpg"
    }
   },
   {
@@ -12382,6 +12512,9 @@
      "upper": 300
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://nostriches.club/static/resources/relay-icon.png"
    }
   },
   {
@@ -13022,6 +13155,9 @@
      "message": 131072
     },
     "geohash": "u2fhzyqc3"
+   },
+   "media": {
+    "icon": "https://files.ziomc.com/80d7c1c8dab429c1e8818b5e1816d189c03b5b6b5fbf0addde70259ac27fcc56.webp"
    }
   },
   {
@@ -13256,6 +13392,9 @@
      "message": 131072
     },
     "geohash": "u2bz1m5vg"
+   },
+   "media": {
+    "icon": "https://decentnewsroom.com/favicon.ico"
    }
   },
   {
@@ -13367,6 +13506,9 @@
      "message": 131072
     },
     "geohash": "c23n1gjb3"
+   },
+   "media": {
+    "icon": "https://coracle-media.us-southeast-1.linodeobjects.com/logomark-light.png"
    }
   },
   {
@@ -13488,6 +13630,9 @@
      "message": 131072
     },
     "geohash": "u3qcnh4t0"
+   },
+   "media": {
+    "icon": "https://letsfo.com/images/relay-icon.png"
    }
   },
   {
@@ -14973,6 +15118,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://raw.githubusercontent.com/Spl0itable/nosflare/main/images/flare.png"
    }
   },
   {
@@ -15077,6 +15225,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "u33dc0cpp"
+   },
+   "media": {
+    "icon": "https://pfp.nostr.build/e1c313be9a28dd4e206de2fe5772f0e49c0f1a097b325ecc88568dcae112ebe2.png"
    }
   },
   {
@@ -15188,6 +15339,9 @@
      "upper": 3600
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://aaro.cc/coolguysq.jpg"
    }
   },
   {
@@ -16057,6 +16211,9 @@
      "message": 131072
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://www.purplerelay.com/logo.png"
    }
   },
   {
@@ -16161,6 +16318,9 @@
      "message": 131072
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://zap-work.com/Zapwork-logo-black.png"
    }
   },
   {
@@ -16264,6 +16424,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "u33dc0cpp"
+   },
+   "media": {
+    "icon": "https://relayted.de/icon.png"
    }
   },
   {
@@ -16487,6 +16650,10 @@
      "upper": 900
     },
     "geohash": "dqbyhexq4"
+   },
+   "media": {
+    "icon": "https://armada.beyondcoast.xyz/_armada/icon.png",
+    "banner": "https://armada.beyondcoast.xyz/_armada/banner.png"
    }
   },
   {
@@ -16597,6 +16764,10 @@
      "pow": 0
     },
     "geohash": "dq828scr0"
+   },
+   "media": {
+    "icon": "https://pig.gy/apple-touch-icon.png",
+    "banner": "https://cdn.pig.gy/v1/piggy/_/banner.png"
    }
   },
   {
@@ -16720,6 +16891,9 @@
      "publication": "1000 msats"
     },
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://image.nostr.build/096868de1a4c0e8ed4d50f0eca09a91d6fd2519cd5192dc03eda407a68b2b01d.png"
    }
   },
   {
@@ -16828,6 +17002,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr701xs6w"
+   },
+   "media": {
+    "icon": "https://dl.vanderwarker.family/images/nostr/paid_relay.png"
    }
   },
   {
@@ -16940,6 +17117,10 @@
      "upper": 900
     },
     "geohash": "f25dvgd39"
+   },
+   "media": {
+    "icon": "https://armada.vasbud.fun/_armada/icon.png",
+    "banner": "https://armada.vasbud.fun/_armada/banner.png"
    }
   },
   {
@@ -17061,6 +17242,10 @@
      "upper": 172800
     },
     "geohash": "9q9p6k5tc"
+   },
+   "media": {
+    "icon": "https://relay.cyberguy.fyi/icon.png",
+    "banner": "https://relay.cyberguy.fyi/banner.png"
    }
   },
   {
@@ -17165,6 +17350,10 @@
     "banner": true,
     "opValid": true,
     "geohash": "u0yjjd6jh"
+   },
+   "media": {
+    "icon": "https://i.nostr.build/jscNN7xr4b3g6zmy.png",
+    "banner": "https://i.nostr.build/WgxUAFV1NtmC9HnT.jpg"
    }
   },
   {
@@ -17266,6 +17455,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://bcast.girino.org/static/icon1.png"
    }
   },
   {
@@ -17369,6 +17561,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "dr5r8ptq9"
+   },
+   "media": {
+    "icon": "https://carlos-cdb.top/favicon.ico"
    }
   },
   {
@@ -18268,6 +18463,10 @@
      "upper": 900
     },
     "geohash": "9yzgg3x3q"
+   },
+   "media": {
+    "icon": "https://i.nostr.build/6GeqK.jpg",
+    "banner": "https://i.nostr.build/6GeqK.jpg"
    }
   },
   {
@@ -18517,6 +18716,10 @@
      "admission": "210000 msats"
     },
     "geohash": "9yzgg3x3q"
+   },
+   "media": {
+    "icon": "https://r2a.primal.net/uploads2/9/e7/1d/9e71dc305867b790e13f78cbbf7af20dbe6bb85319d9eb9d7f186f43d80f4b85.jpg",
+    "banner": "https://r2a.primal.net/uploads2/9/e7/1d/9e71dc305867b790e13f78cbbf7af20dbe6bb85319d9eb9d7f186f43d80f4b85.jpg"
    }
   },
   {
@@ -18626,6 +18829,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "f25dvgd39"
+   },
+   "media": {
+    "icon": "https://desent.xyz/favicon.png"
    }
   },
   {
@@ -18856,6 +19062,9 @@
      "upper": 0
     },
     "geohash": "sxk973m6j"
+   },
+   "media": {
+    "icon": "https://czas.plus/icon/main.png"
    }
   },
   {
@@ -19197,6 +19406,9 @@
      "upper": 0
     },
     "geohash": "gc7x3trmj"
+   },
+   "media": {
+    "icon": "https://spatia-arcana.com/b7bef28e9e459fc006dee4e1b336e9df32e29e66a1bade997f0e6eadcf990dc5.png"
    }
   },
   {
@@ -19834,6 +20046,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "gc7x3trmj"
+   },
+   "media": {
+    "icon": "https://spatia-arcana.com/b7bef28e9e459fc006dee4e1b336e9df32e29e66a1bade997f0e6eadcf990dc5.png"
    }
   },
   {
@@ -20068,6 +20283,10 @@
      "upper": 900
     },
     "geohash": "9qqjgby6f"
+   },
+   "media": {
+    "icon": "https://ae3t4h2.oops.wtf/icon.png",
+    "banner": "https://ae3t4h2.oops.wtf/banner.jpg"
    }
   },
   {
@@ -20291,6 +20510,9 @@
      "message": 131072
     },
     "geohash": "c2kxr0eus"
+   },
+   "media": {
+    "icon": "https://bitcoiner.social/favicon.ico"
    }
   },
   {
@@ -20404,6 +20626,9 @@
      "message": 131072
     },
     "geohash": "u2bz1m5vg"
+   },
+   "media": {
+    "icon": "https://decentnewsroom.com/favicon.ico"
    }
   },
   {
@@ -20499,6 +20724,9 @@
     "errors": 0,
     "icon": true,
     "opValid": true
+   },
+   "media": {
+    "icon": "https://coracle-media.us-southeast-1.linodeobjects.com/bucket.png"
    }
   },
   {
@@ -20820,6 +21048,9 @@
     "icon": true,
     "opValid": true,
     "geohash": "9q9k8xjyx"
+   },
+   "media": {
+    "icon": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Bitcoin_old.png"
    }
   },
   {
@@ -21254,6 +21485,9 @@
      "upper": 0
     },
     "geohash": "dhwfx5m3s"
+   },
+   "media": {
+    "icon": "https://cdn.britannica.com/06/122506-050-C8E03A8A/Pyramid-of-Khafre-Giza-Egypt.jpg"
    }
   },
   {
@@ -21366,6 +21600,9 @@
      "message": 131072
     },
     "geohash": "ud9wr3uys"
+   },
+   "media": {
+    "icon": "https://nospeak.chat/favicons/favicon-192x192.png"
    }
   },
   {
@@ -21623,6 +21860,9 @@
      "lower": 0,
      "upper": 0
     }
+   },
+   "media": {
+    "icon": "http://nostr.jerryhome.i2p/icon/main.png"
    }
   },
   {
@@ -21682,6 +21922,9 @@
     "errors": 1,
     "icon": true,
     "opValid": true
+   },
+   "media": {
+    "icon": "https://image.nostr.build/b50979a0def2f99f9524dd6dfcbb7e4dd45df29c1c2f9b1bf39c15c2f4d1bdb3.png"
    }
   }
  ],

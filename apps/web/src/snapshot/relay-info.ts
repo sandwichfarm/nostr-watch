@@ -92,3 +92,13 @@ export function relayInfo(
   if (geohash) out.geohash = geohash.slice(0, 12)
   return out
 }
+
+/** The NIP-11 `icon` and `banner` URLs worth copying: plain http(s), no whitespace, at most 1024 characters. */
+export function relayMedia(info: Record<string, unknown>): { icon?: string; banner?: string } | undefined {
+  const out: { icon?: string; banner?: string } = {}
+  for (const k of ['icon', 'banner'] as const) {
+    const v = info[k]
+    if (url(v) && (v as string).trim().length <= 1024) out[k] = (v as string).trim()
+  }
+  return out.icon || out.banner ? out : undefined
+}

@@ -15,7 +15,7 @@ import { deriveChanges } from './changes.ts'
 import { networkOf } from '../domain/relay-network.ts'
 export { networkOf }
 import { deriveHistory } from './history.ts'
-import { relayInfo } from './relay-info.ts'
+import { relayInfo, relayMedia } from './relay-info.ts'
 import { factsOf } from './agreement.ts'
 import { AgreementTally } from '../domain/agreement.ts'
 
@@ -366,6 +366,7 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       lastSeen: latest.created_at,
       state,
       info: relayInfo(info, hasInfo, g),
+      ...(hasInfo && relayMedia(info) ? { media: relayMedia(info) } : {}),
     })
   }
 

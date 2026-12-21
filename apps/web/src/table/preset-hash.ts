@@ -82,3 +82,27 @@ export const filterHash = (g: Group): string => `f:${cyrb53(stable(normaliseFilt
 /** A column set's or card field set's identity: the view and the keys in order (order is what you see). */
 export const setHash = (cols: readonly string[], view: 'table' | 'cards' = 'table'): string =>
   `c:${cyrb53(stable({ view, cols: [...new Set(cols.map((c) => c.trim()))] }))}`
+
+/** What a preset can carry besides its filter (presets.ts › PresetView), normalised: absent keys and empty lists
+    vanish, so a preset with an empty view hashes like a filter-only one. */
+export type ViewLike = {
+  layout?: 'table' | 'cards'
+  cols?: readonly string[]
+  fields?: readonly string[]
+  banners?: boolean
+}
+export function normaliseView(v: ViewLike | null | undefined): Record<string, unknown> | null {
+  if (!v) return null
+  const out: Record<string, unknown> = {}
+  if (v.layout) out.layout = v.layout
+  if (v.cols?.length) out.cols = [...new Set(v.cols)]
+  if (v.fields) out.fields = [...new Set(v.fields)]
+  if (v.banners) out.banners = true
+  return Object.keys(out).length ? out : null
+}
+
+/** A filter preset's identity with its attached view: the filter hash alone when it carries no view. */
+export function presetHash(g: Group, view?: ViewLike | null): string {
+  const v = normaliseView(view)
+  return v ? `v:${cyrb53(stable({ f: normaliseFilter(g), v }))}` : filterHash(g)
+}

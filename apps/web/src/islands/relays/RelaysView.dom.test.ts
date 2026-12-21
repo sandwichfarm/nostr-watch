@@ -89,8 +89,8 @@ describe('RelaysView', () => {
     }
     await fireEvent.click(ui.getByRole('button', { name: 'columns' }))
     await fireEvent.click(ui.getAllByRole('checkbox')[1]!)
-    await fireEvent.click(ui.getAllByRole('button', { name: 'move right' })[0]!)
-    await fireEvent.click(ui.getAllByRole('button', { name: 'move left' })[1]!)
+    await fireEvent.click(ui.getAllByRole('button', { name: /^move .+ down$/ })[0]!)
+    await fireEvent.click(ui.getAllByRole('button', { name: /^move .+ up$/ })[1]!)
     await fireEvent.input(ui.getByLabelText('column set name'), { target: { value: 'set' } })
     await fireEvent.click(ui.getByRole('button', { name: 'save set' }))
     await choose('column set', 'latency')

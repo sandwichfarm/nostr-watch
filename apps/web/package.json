@@ -11,7 +11,7 @@
   "scripts": {
     "predev": "node scripts/copy-napplets.mjs --optional",
     "dev": "astro dev --host 127.0.0.1",
-    "prebuild": "node scripts/copy-napplets.mjs && node --experimental-strip-types --no-warnings scripts/snapshot.ts",
+    "prebuild": "node scripts/copy-napplets.mjs && node --experimental-strip-types --no-warnings scripts/snapshot.ts && node --experimental-strip-types --no-warnings scripts/relay-media.ts",
     "build": "astro build",
     "prebuild:e2e": "node scripts/copy-napplets.mjs && node --experimental-strip-types --no-warnings scripts/snapshot.ts",
     "build:e2e": "PUBLIC_NW_TEST_OVERRIDES=1 astro build --outDir dist-e2e",
@@ -25,6 +25,8 @@
     "contrast": "node scripts/contrast.mjs",
     "budget": "node scripts/budget.mjs",
     "snapshot": "node --experimental-strip-types scripts/snapshot.ts",
+    "relay-blurbs": "node --experimental-strip-types --no-warnings scripts/relay-blurbs.ts",
+    "relay-media": "node --experimental-strip-types --no-warnings scripts/relay-media.ts",
     "fixtures:changes": "node --experimental-strip-types scripts/fixtures-changes.ts",
     "fixtures:snapshot": "node --experimental-strip-types scripts/fixtures-snapshot.ts",
     "fixtures:record": "node --experimental-strip-types scripts/fixtures-record.ts",
@@ -61,6 +63,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
     "@astrojs/check": "0.9.12",
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.0",
@@ -75,6 +78,7 @@
     "prettier": "3.6.2",
     "prettier-plugin-astro": "0.14.1",
     "prettier-plugin-svelte": "3.4.0",
+    "sharp": "0.35.6",
     "svelte-check": "4.8.1",
     "typescript": "5.9.3",
     "vitest": "5.1.2",

@@ -99,6 +99,12 @@ export const relaySchema = z
     rttDelta24h: z.number().nullable().optional(),
     /** NIP-11 details and the geohash, from the newest report (optional: older snapshots and API sources) */
     info: relayInfoSchema.optional(),
+    /** NIP-11 `icon` and `banner` as the relay publishes them (http(s) only). The build copies them to the site
+        (scripts/relay-media.ts); pages show the copies, never these URLs. Optional: older snapshots lack them. */
+    media: z
+      .object({ icon: z.string().max(1024).optional(), banner: z.string().max(1024).optional() })
+      .strict()
+      .optional(),
   })
   .strict()
 

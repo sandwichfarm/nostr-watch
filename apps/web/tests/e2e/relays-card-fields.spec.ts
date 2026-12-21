@@ -40,8 +40,7 @@ test('cards: the fields picker changes the cards, persists, and saves a card fie
   // order: move isp to the front of the field area
   const order = async () =>
     card.locator('.card-fields .cf').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-field')))
-  for (let i = 0; i < 6; i++)
-    await pop.getByRole('group', { name: 'isp order' }).getByRole('button', { name: 'move left' }).click()
+  await pop.getByRole('button', { name: 'move isp to the top' }).click()
   expect((await order())[0]).toBe('isp')
 
   // save it as a card field set

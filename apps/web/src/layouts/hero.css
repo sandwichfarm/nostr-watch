@@ -92,10 +92,6 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.relay-hero .hero-mark {
-  width: 44px;
-  height: 44px;
-}
 /* the relay's banner, faint behind the hero (as on the old site): the image under a surface tint */
 .relay-hero.has-banner {
   padding: 14px;

@@ -50,6 +50,7 @@ const relaysSeen = relaysSeenBy(m)
 const tallies: Tallies =
   (m.agreement as Tallies | undefined) ?? (stats.openTally ? { open: stats.openTally } : {})
 const agreement = combine(tallies, DEFAULT_FACTS)
+const compared = Object.keys(tallies).length > 0
 const pct = (t: readonly [number, number]) => Math.round((t[0] / t[1]) * 100)
 const defaults = new Set(config.monitors.defaults)
 const nw = snap.monitors.filter((x) => defaults.has(x.pubkey))
@@ -153,12 +154,21 @@ const vitals: { label: string; value: string; unit?: string; at?: number; agree?
   <section class="section" data-agreement data-tallies={JSON.stringify(tallies)}>
     <div class="section-head">
       <h2 class="px-label">agreement · how often its reports match the other monitors’</h2>
-      <span class="end muted"
+      <span class="end muted" hidden={!compared}
         >score <b class="agree-score" data-agreement-score>{agreementLabel(agreement)}</b> · the mean of the facts
         switched on</span
       >
     </div>
-    <div class="panel agree-grid">
+    {
+      !compared && (
+        <p class="panel faint agree-empty">
+          {stats.seen.length || relaysSeen
+            ? 'none of the relays it reports was also reported by another monitor, so there is nothing to compare yet'
+            : 'no reports of it were found, so there is nothing to compare yet'}
+        </p>
+      )
+    }
+    <div class="panel agree-grid" hidden={!compared}>
       {
         FACT_GROUPS.map((g) => (
           <div class="agree-col">
@@ -321,6 +331,10 @@ const vitals: { label: string; value: string; unit?: string; at?: number; agree?
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 6px 28px;
+  }
+  .agree-empty {
+    margin: 0;
+    font-size: 12.5px;
   }
   .agree-col h3 {
     margin: 0 0 6px;

@@ -245,12 +245,17 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
   }
 
   // how often each monitor's facts match the others' on the same relays (domain/agreement.ts): the build's
-  // monitors against each other, then each other announced monitor's current reports against the build's
+  // monitors against each other, then each other announced monitor's current reports against the build's. Same
+  // basis as a relay's RTT: the current reports when there are any (an old report of a since-upgraded relay would
+  // disagree on its version and NIPs), else every report.
   const tally = new AgreementTally()
   const factsBy = new Map<string, { monitor: string; facts: ReturnType<typeof factsOf> }[]>()
   for (const [key, es] of byRelay) {
     if (now - Math.max(...es.map((e) => e.created_at)) > deadAfter) continue // dead relays are counted, not kept
-    const reports = es.map((e) => ({ monitor: e.pubkey, facts: factsOf(e) }))
+    const current = es.filter(
+      (e) => verdict(e.created_at, monitors.get(e.pubkey)!.frequency, multiplier, now) === 'current',
+    )
+    const reports = (current.length ? current : es).map((e) => ({ monitor: e.pubkey, facts: factsOf(e) }))
     factsBy.set(key, reports)
     tally.addRelay(reports)
   }

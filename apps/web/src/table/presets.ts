@@ -42,10 +42,18 @@ const hashOfPreset = (p: Pick<FilterPreset, 'filter' | 'view'>) => presetHash(p.
 /** A save or import that matched an existing preset: that preset, flagged, and nothing stored. */
 export type Saved<T> = T & { duplicate?: true }
 const hashOfSet = (p: ColumnPreset) => setHash(p.cols, viewOf(p))
-type Section = { filters: FilterPreset[]; columns: ColumnPreset[] }
+/** `unpinned`: the built-ins the visitor took off the bar (built-ins aren't stored, only this exception is).
+    Left out when empty. */
+type Section = { filters: FilterPreset[]; columns: ColumnPreset[]; unpinned?: string[] }
 type Doc = Section & { v: 1 }
 /** Stored document: relays presets at the top level (the v1 layout), other tables under `tables[ns]`. */
-type RawDoc = { v: 1; filters?: unknown; columns?: unknown; tables?: Record<string, unknown> }
+type RawDoc = {
+  v: 1
+  filters?: unknown
+  columns?: unknown
+  unpinned?: unknown
+  tables?: Record<string, unknown>
+}
 export const PRESETS_KEY = 'nw.presets.v1'
 export const DEFAULT_NS = 'relays'
 const NS_RE = /^[a-z]{1,24}$/
@@ -191,7 +199,11 @@ export function sanitizeSection<R>(
   /** built-ins: an entry whose content hash matches one of these, or an earlier entry, is dropped (import dedupe) */
   builtins: Section = { filters: [], columns: [] },
 ): Section {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { filters?: unknown; columns?: unknown }
+  const o = (raw && typeof raw === 'object' ? raw : {}) as {
+    filters?: unknown
+    columns?: unknown
+    unpinned?: unknown
+  }
   const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 200) : []) as Record<string, unknown>[]
   const taken = new Set(reserved)
   const unique = (base: string) => {
@@ -237,6 +249,9 @@ export function sanitizeSection<R>(
   sec.filters = sec.filters.filter((p) => fresh(hashOfPreset(p)))
   sec.columns = sec.columns.filter((p) => fresh(hashOfSet(p)))
   for (const p of [...sec.filters, ...sec.columns]) p.id = unique(p.id)
+  const off = Array.isArray(o.unpinned) ? o.unpinned : []
+  const unpinned = builtins.filters.map((p) => p.id).filter((id) => off.includes(id))
+  if (unpinned.length) sec.unpinned = unpinned
   return sec
 }
 
@@ -267,7 +282,8 @@ export function createPresets<R>(
   const save = () => {
     // re-read so other tables' sections (possibly written by another island) survive
     const raw = readRaw(storage)
-    const mine = { filters: doc.filters, columns: doc.columns }
+    // an undefined `unpinned` replaces the stored one, and JSON leaves it out
+    const mine = { filters: doc.filters, columns: doc.columns, unpinned: doc.unpinned }
     const next: RawDoc =
       ns === DEFAULT_NS ? { ...raw, ...mine } : { ...raw, tables: { ...(raw.tables ?? {}), [ns]: mine } }
     try {
@@ -283,9 +299,13 @@ export function createPresets<R>(
   }
   const allFilterIds = () => [...BUILTIN_FILTERS, ...doc.filters].map((p) => p.id)
 
+  /** the built-ins as the visitor pinned them (copies: the constants are shared with the static page) */
+  const builtinFilters = () =>
+    BUILTIN_FILTERS.map((p) => (doc.unpinned?.includes(p.id) ? { ...p, pinned: false } : p))
+
   return {
-    filters: (): FilterPreset[] => [...BUILTIN_FILTERS, ...doc.filters],
-    pinned: () => [...BUILTIN_FILTERS, ...doc.filters].filter((p) => p.pinned),
+    filters: (): FilterPreset[] => [...builtinFilters(), ...doc.filters],
+    pinned: () => [...builtinFilters(), ...doc.filters].filter((p) => p.pinned),
     /** the sets for one view: table column sets (the default) or card field sets */
     columnSets: (view: SetView = 'table'): ColumnPreset[] =>
       [...BUILTIN_COLUMNS, ...doc.columns].filter((p) => viewOf(p) === view),
@@ -350,6 +370,11 @@ export function createPresets<R>(
       return undefined
     },
     pin(id: string, on: boolean) {
+      if (BUILTIN_FILTERS.some((x) => x.id === id)) {
+        const off = (doc.unpinned ?? []).filter((x) => x !== id)
+        if (!on) off.push(id)
+        doc.unpinned = off.length ? off : undefined
+      }
       const p = doc.filters.find((x) => x.id === id)
       if (p) p.pinned = on
       save()

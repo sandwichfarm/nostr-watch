@@ -9,7 +9,7 @@ import {
   type ColumnPreset,
 } from './presets.ts'
 
-type Section = { filters: FilterPreset[]; columns: ColumnPreset[] }
+type Section = { filters: FilterPreset[]; columns: ColumnPreset[]; unpinned?: string[] }
 export type PresetsDoc = Section & { v: 1; tables: Record<string, Section> }
 
 /** Untrusted value (import file or storage) → a clean presets document, or undefined if unusable. */
@@ -36,7 +36,7 @@ export function sanitizePresetsDoc(raw: unknown): PresetsDoc | undefined {
       [...spec.filters, ...spec.columnSets].map((p) => p.id),
       { filters: spec.filters, columns: spec.columnSets },
     )
-    if (sec.filters.length || sec.columns.length) tables[id] = sec
+    if (sec.filters.length || sec.columns.length || sec.unpinned) tables[id] = sec
   }
   return { v: 1, ...relays, tables }
 }

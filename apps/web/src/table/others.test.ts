@@ -287,6 +287,17 @@ describe('sanitizePresetsDoc', () => {
     expect(out.columns[0]!.id).toBe('default-2')
   })
 
+  it('keeps the unpinned built-ins of each table, and only those', () => {
+    const id = SPECS.monitors!().filters[0]!.id
+    const out = sanitizePresetsDoc({
+      v: 1,
+      unpinned: ['paid', 'paid', 'evil', 5],
+      tables: { monitors: { unpinned: [id, 'paid'] }, software: { unpinned: 'junk' } },
+    })!
+    expect(out.unpinned).toEqual(['paid'])
+    expect(out.tables).toEqual({ monitors: { filters: [], columns: [], unpinned: [id] } })
+  })
+
   it('validates every section against its table', () => {
     const out = sanitizePresetsDoc({
       v: 1,

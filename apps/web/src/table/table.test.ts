@@ -256,6 +256,30 @@ describe('presets', () => {
     again._reload()
     expect(again.filters().some((x) => x.id === a.id)).toBe(false)
   })
+  it('pins and unpins built-ins, persisted without touching the shared constants', () => {
+    const kv = mem()
+    const p = createPresets(kv, fields, colKeys)
+    p.pin('paid', false)
+    p.pin('fast', false)
+    p.pin('fast', false)
+    const off = (x: typeof p) =>
+      x
+        .filters()
+        .filter((f) => !f.pinned)
+        .map((f) => f.id)
+    expect(off(p)).toEqual(['fast', 'paid'])
+    expect(p.pinned().map((f) => f.id)).not.toContain('paid')
+    expect(BUILTIN_FILTERS.every((f) => f.pinned)).toBe(true)
+    const again = createPresets(kv, fields, colKeys)
+    expect(off(again)).toEqual(['fast', 'paid'])
+    // another save keeps the choice; pinning both again leaves nothing behind
+    again.saveFilter('mine', { mode: 'and', items: [{ f: 'open', op: 'lt', v: 7 }] })
+    expect(off(createPresets(kv, fields, colKeys))).toEqual(['fast', 'paid'])
+    again.pin('paid', true)
+    again.pin('fast', true)
+    expect(JSON.parse(kv.m.get(PRESETS_KEY)!)).not.toHaveProperty('unpinned')
+    expect(off(createPresets(kv, fields, colKeys))).toEqual([])
+  })
   it('export and import through a URL, sanitized', () => {
     const p = createPresets(mem(), fields, colKeys)
     const url = p.exportUrl('fast', 'https://example.test/relays/')!

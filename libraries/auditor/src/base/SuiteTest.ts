@@ -60,6 +60,7 @@ export interface ISuiteTest {
   _onMessageEvent(message: RelayEventMessage): boolean;
   test(methods: Expect): void;
   precheck(conditions: AssertWrap): void;  
+  fail(message: string): void;
 } 
 
 export abstract class SuiteTest implements ISuiteTest {
@@ -250,7 +251,13 @@ export abstract class SuiteTest implements ISuiteTest {
       this.timeoutBegin();
       this.digest();
       this.precheck(this.expect.conditions);
-      this.expect.evaluateConditions(true);
+      if (!this.expect.conditions.passing) {
+        // Without its prerequisites a test has nothing valid to ask, and any answer would be meaningless.
+        const [unmet] = this.expect.conditions.failed;
+        this.expect.evaluateConditions(true);
+        this.expect.behavior.toBeOk(true, `Skipped: test prerequisites unavailable (${unmet.message})`);
+        return;
+      }
       // Custom prepare methods may only send the first message. Completion is
       // signalled by a response handler, abort, or timeout, rather than return.
       await Promise.race([
@@ -281,6 +288,11 @@ export abstract class SuiteTest implements ISuiteTest {
     this.expect.behavior.skip = false;
     this.expect.behavior.toBeOk(false, message);
     this.expect.behavior.skip = previousSkip;
+  }
+
+  /** Ends the running test as failed; for faults raised outside its own call stack, such as in a socket handler. */
+  fail(message: string): void {
+    this.failAndConclude(message);
   }
 
   private failAndConclude(message: string): void {

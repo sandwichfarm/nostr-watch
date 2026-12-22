@@ -1,5 +1,5 @@
 
-import { CompleteOnTypeArray, ISuiteTest, SuiteTest } from '#base/SuiteTest.js';
+import { ISuiteTest, SuiteTest } from '#base/SuiteTest.js';
 import { ISuite } from '#base/Suite.js';
 
 import { INip01Filter, Note, RelayEventMessage } from '#nips/Nip01/interfaces/index.js';
@@ -14,7 +14,6 @@ export class SameCaseSearch extends SuiteTest implements ISuiteTest {
   readonly slug: string = 'SameCaseSearch';
   contentsRecievedWithTerms: string[] = [];
   searchTermsToFilter: string[] = [];
-  completeOn: CompleteOnTypeArray = ['off'];
   
   constructor(suite: ISuite) {
     super(suite);
@@ -46,8 +45,7 @@ export class SameCaseSearch extends SuiteTest implements ISuiteTest {
   test({behavior, conditions}) {
     const eventsContainedTerms = this.contentsRecievedWithTerms.every(content => {
       return this.searchTermsToFilter.some(term => {
-        const regex = new RegExp(term, 'i'); 
-        return regex.test(content);
+        return content.toLowerCase().includes(term.toLowerCase());
       });
     });
     

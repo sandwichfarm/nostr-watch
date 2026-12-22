@@ -280,7 +280,16 @@ export abstract class Suite implements ISuite {
       .join("");
   }
 
-  protected handleMessage({ data }): void {
+  /** A throw here would surface as an uncaught error of the socket and end the whole audit, so it ends only the test. */
+  protected handleMessage(message: { data: any }): void {
+    try {
+      this.dispatchMessage(message);
+    } catch (error) {
+      this.testers[this.testKey]?.fail(`Test failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private dispatchMessage({ data }: { data: any }): void {
     const message: INip01RelayMessage = JSON.parse(data);
     const key = message[0];
     const suffix = this.handlerSuffix(key);

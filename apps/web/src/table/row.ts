@@ -115,9 +115,9 @@ function infoOf(v: unknown): RowInfo | null {
 }
 
 const STATES: RelayState[] = ['online', 'stale', 'offline']
-/** a copied relay image (snapshot/media.ts › MEDIA_PATH): a row can only point at the site's own copies */
+/** a copied relay or operator image (snapshot/media.ts › MEDIA_PATH): a row can only point at the site's own copies */
 const MEDIA_PATH = /^\/relay-media\/[0-9a-f]{16}-(?:icon|banner)\.webp$/
-const media = (v: unknown): string | null => (typeof v === 'string' && MEDIA_PATH.test(v) ? v : null)
+export const media = (v: unknown): string | null => (typeof v === 'string' && MEDIA_PATH.test(v) ? v : null)
 
 /** Sanitize one untrusted row (e.g. from the page's data.json twin). Returns null when unusable. */
 export function toRow(raw: unknown): RelayRow | null {

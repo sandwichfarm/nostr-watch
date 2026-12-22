@@ -14,6 +14,7 @@ import Sparkline from './Sparkline.svelte'
 import UptimeStrip from './UptimeStrip.svelte'
 import StateDot from './StateDot.svelte'
 import Identicon from './Identicon.svelte'
+import OperatorAvatar from './OperatorAvatar.svelte'
 import Kbd from './Kbd.svelte'
 import Lockup from './Lockup.svelte'
 import TipHost from './fixtures/TipHost.svelte'
@@ -25,6 +26,23 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver
+})
+
+describe('OperatorAvatar', () => {
+  const pubkey = 'a'.repeat(64)
+  const src = '/relay-media/0123456789abcdef-icon.webp'
+  it('shows the picture, and the identicon when there is none or it fails to load', async () => {
+    const none = render(OperatorAvatar, { pubkey })
+    expect(none.container.querySelector('svg.op-id')).toBeTruthy()
+    expect(none.container.querySelector('img')).toBeNull()
+    const { container } = render(OperatorAvatar, { pubkey, src })
+    const img = container.querySelector('img')!
+    expect(img.getAttribute('src')).toBe(src)
+    expect(container.querySelector('svg')).toBeNull()
+    await fireEvent.error(img)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('svg.op-id')).toBeTruthy()
+  })
 })
 
 describe('controls', () => {

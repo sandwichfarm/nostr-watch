@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { MEDIA_DIR, mediaFor, readManifest, type MediaManifest } from '../snapshot/media.ts'
-import type { SnapshotRelay } from '../snapshot/schema.ts'
+import type { SnapshotOperator, SnapshotRelay } from '../snapshot/schema.ts'
 
 // The relay images the build copied (scripts/relay-media.ts), read once per build. Without a manifest (a test
 // build, NW_RELAY_MEDIA=off, a first build offline) every relay keeps its identicon.
@@ -21,6 +21,10 @@ export function mediaManifest(root: string = ROOT): MediaManifest {
 
 /** A relay's copied icon and banner as served paths ("/relay-media/…webp"), each absent when there is no copy. */
 export const relayMediaOf = (r: Pick<SnapshotRelay, 'media'>) => mediaFor(r.media, mediaManifest())
+
+/** An operator's copied profile picture as a served path, or null (no picture, or it could not be fetched). */
+export const operatorAvatarOf = (o: Pick<SnapshotOperator, 'picture'>): string | null =>
+  mediaFor({ icon: o.picture }, mediaManifest()).icon ?? null
 
 /** Test hook. */
 export function resetMediaCache() {

@@ -1,8 +1,8 @@
 /**
- * Copies relay icons and banners into the site: `node --experimental-strip-types scripts/relay-media.ts`
- * (`pnpm build` runs it after the snapshot). Reads .cache/snapshot.json, fetches each NIP-11 icon and banner that is
+ * Copies relay icons and banners, and operators' profile pictures, into the site: `node --experimental-strip-types scripts/relay-media.ts`
+ * (`pnpm build` runs it after the snapshot). Reads .cache/snapshot.json, fetches each image that is
  * due (src/snapshot/media.ts › due), re-encodes it as WebP with sharp and keeps it in .cache/relay-media/, then
- * mirrors the copies to public/relay-media/. Never fails the build: a relay whose image can't be fetched keeps its
+ * mirrors the copies to public/relay-media/. Never fails the build: a relay or operator whose image can't be fetched keeps its
  * identicon. NW_SYNTHETIC_DNS=on: the resolver answers with placeholder addresses (› publicTarget). Off under NW_PROFILE=test and with NW_RELAY_MEDIA=off (no network).
  */
 import { lookup } from 'node:dns/promises'
@@ -49,7 +49,10 @@ sharp.cache(false)
 sharp.concurrency(2)
 
 type Relay = { media?: { icon?: string; banner?: string } }
-const snap = JSON.parse(readFileSync(snapPath, 'utf8')) as { relays: Relay[] }
+const snap = JSON.parse(readFileSync(snapPath, 'utf8')) as {
+  relays: Relay[]
+  operators?: { picture?: string }[]
+}
 mkdirSync(cache, { recursive: true })
 const manifest = readManifest(
   existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null,
@@ -62,6 +65,9 @@ for (const r of snap.relays)
     const url = r.media?.[kind]
     if (url) wanted.set(sourceKey(kind, url), { kind, url })
   }
+// an operator's profile picture is copied as an icon: the same square, the same served path
+for (const { picture } of snap.operators ?? [])
+  if (picture) wanted.set(sourceKey('icon', picture), { kind: 'icon', url: picture })
 
 /** One GET that refuses private addresses, follows at most a few redirects (each one checked) and caps bytes. */
 async function fetchImage(url: string): Promise<Buffer> {
@@ -144,7 +150,7 @@ await Promise.all(
   }),
 )
 
-// forget sources no relay names any more, and their files
+// forget sources no relay or operator names any more, and their files
 for (const k of Object.keys(manifest.sources)) if (!wanted.has(k)) delete manifest.sources[k]
 const keep = new Set(Object.values(manifest.sources).flatMap((e) => (e.file ? [e.file] : [])))
 for (const f of readdirSync(cache)) if (f.endsWith('.webp') && !keep.has(f)) rmSync(join(cache, f))

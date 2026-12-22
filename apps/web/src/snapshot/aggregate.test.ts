@@ -354,6 +354,17 @@ describe('operator profiles', () => {
     const op = aggregate([p, mon, relay(C)], {}).operators[0]!
     expect(op).toMatchObject({ name: 'x', nip05: null, about: null })
   })
+  it('keeps an http(s) profile picture and drops anything else', () => {
+    const mon = ev({ kind: 10166, pubkey: A, tags: [['frequency', '3600']] })
+    const pictureOf = (picture: unknown) => {
+      const p = ev({ kind: 0, pubkey: C, content: JSON.stringify({ name: 'x', picture }) })
+      return aggregate([p, mon, relay(C)], {}).operators[0]!.picture
+    }
+    expect(pictureOf(' https://img.example/a.png ')).toBe('https://img.example/a.png')
+    for (const bad of ['', 'javascript:alert(1)', 'data:image/png;base64,AA', 'https://a b', 42, null])
+      expect(pictureOf(bad), String(bad)).toBeUndefined()
+    expect(pictureOf(`https://img.example/${'a'.repeat(1024)}`)).toBeUndefined()
+  })
   it('still parses a snapshot written before operators carried nip05 and about', () => {
     const good = JSON.parse(committed)
     const old = { ...good, operators: good.operators.map(({ nip05: _n, about: _a, ...o }: any) => o) }

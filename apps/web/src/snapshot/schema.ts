@@ -159,6 +159,9 @@ export const operatorSchema = z
         written before they were carried (last-good) still parses. */
     nip05: z.string().nullable().optional(),
     about: z.string().nullable().optional(),
+    /** the profile's picture URL (http(s) only). The build copies it to the site (scripts/relay-media.ts); pages
+        show the copy, never this URL. */
+    picture: z.string().max(1024).optional(),
     relays: z.array(z.string()),
   })
   .strict()

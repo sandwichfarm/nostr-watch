@@ -23612,6 +23612,7 @@
    "name": "⚡tephen",
    "nip05": "stephen@vanderwarker.family",
    "about": "life is amazing! enjoy it with frens and fam. #pow #plebdad",
+   "picture": "https://dl.vanderwarker.family/images/nostr/pfp/current/itsame.jpg",
    "relays": [
     "wss://bread.nostrsms.com/",
     "wss://bunker.vanderwarker.family/",
@@ -23648,6 +23649,7 @@
    "name": "Luxas",
    "nip05": "_@end.the.fed.wtf",
    "about": "Developer behind Nymchat.app, Nymbot.ai, Nosflare.com, NostrMedia.com, NostrAddress.com and ₿itcoin node runner and miner since 894996",
+   "picture": "https://file.nostrmedia.com/p/d49a9023a21dba1b3c8306ca369bf3243d8b44b8f0b6d1196607f7b0990fa8df/79b7b256bf642230a6e412b96e55c7517989d72b8ee170f82b5595370e3256d3.png",
    "relays": [
     "wss://astro-relay.hmzzhproxy29127.workers.dev/",
     "wss://relay.anzenkodo.workers.dev/",
@@ -23689,6 +23691,7 @@
    "name": "jonathan",
    "nip05": "jonathan@nostrage.com",
    "about": "Working on Stuff",
+   "picture": "https://m.primal.net/HRXN.jpg",
    "relays": [
     "wss://archive.purplerelay.com/",
     "wss://bitstack.app/"
@@ -23709,6 +23712,7 @@
    "name": "Skalpel",
    "nip05": "skalpel@czas.plus",
    "about": "Nigdy niczego nie żałuj. Dobre dni stają się wspomnieniami, a złe dni – doświadczeniem.",
+   "picture": "https://image.nostr.build/d6afb7ff2f3de127d9100f9ac5c4a1940d74be317dee147056094c89ba314863.jpg",
    "relays": [
     "wss://czas.plus/",
     "wss://czas.top/"
@@ -23739,6 +23743,7 @@
    "name": "hodlbod",
    "nip05": "hodlbod@coracle.social",
    "about": "Christian Bitcoiner and developer of Coracle and Flotilla. Learn more at flotilla.social.",
+   "picture": "https://canoe.coracle.social/9c4259b1c51b00fc4b25fe702e10ff9c43b73d8a5ae2dc34ebd1f9f8307361a9.jpg",
    "relays": [
     "wss://bucket.coracle.social/",
     "wss://indexer.coracle.social/"
@@ -23759,6 +23764,7 @@
    "name": "Aaro",
    "nip05": "_@herbstmeister.com",
    "about": "bears and bees\n\nRunning the syb.lol relay\n\ngithub.com/sybenx",
+   "picture": "https://aaro.cc/human_machine.jpeg",
    "relays": [
     "wss://bothy-relay.sybenx.workers.dev/",
     "wss://syb.lol/"
@@ -23796,6 +23802,7 @@
    "name": "Decentony⚡",
    "nip05": "decentony@decentony.com",
    "about": "Developer, bitcoiner, a curious mind learning and creating everyday | Running nostr.decentony.com",
+   "picture": "https://upload.wikimedia.org/wikipedia/commons/7/77/Satoshi_Nakamoto.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
    "relays": [
     "wss://nostr.decentony.com/"
    ]
@@ -23805,6 +23812,7 @@
    "name": "Perlover",
    "nip05": "perlover@getalby.com",
    "about": "Lightning & Bitcoin Maximalist ;-)\nopenpgp4fpr:8f63e103a538fc16222d5ff44c3fc769514425bc",
+   "picture": "https://nostr.build/i/p/nostr.build_64baf9ea8ebb489133a32c10600a7b6e43e23664d004752de06ebe3640bfddfb.jpg",
    "relays": [
     "wss://yestr.me/"
    ]
@@ -23841,6 +23849,7 @@
    "name": "SatWise Janx",
    "nip05": "satwise@janx.com",
    "about": "Bitcoin is the evolution of perfect money - the ultimate bearer asset. As AI finds permissionless currency and collaboration is only possible with Bitcoin instant payments and Nostr's messaging bus, these decentralized frameworks will underpin everything in the future, just as the Web Browser transformed Brick and Mortar to Click and Mortar, to 'Click'\n\nWho me?  Floating around since 1995 pioneering web apps and online artist merchandising with Deep Purple, Bruce Hornsby, Bonnie Raitt, Jackson Browne, Dream Theatre, etc, and 30+ years as an IT change agent in Fortune 50 orgs - Bell Labs, *big*",
+   "picture": "https://mlrfbrwtol0a.i.optimole.com/w:768/h:768/q:mauto/f:best/https://janx.com/wp-content/uploads/2025/10/satwise.jpg",
    "relays": [
     "wss://nostr.janx.com/"
    ]
@@ -23850,6 +23859,7 @@
    "name": "HERMETICVM",
    "nip05": "hermeticvm@circum.space",
    "about": "Not a Virtual Machine. Hermetic Heretic Hermit. Raw Dark Pure.\n\nTeuto-Gnostic Rebel Extravaganza on a supersonic journey.\n\nCTO of a boring tech consulting company. Founder at not-so boring circumspace.",
+   "picture": "https://nostrcheck.me/media/1a5cff5118d071a2c5d46534733abb9f3dcdfc41b24db0132fc20dbf01c75f78/21a74da1a9d3ddb90be32950a1b88bb47065a8aa2ba5b683579b1ead641795bd.webp",
    "relays": [
     "wss://blossom.circum.space/"
    ]
@@ -23913,6 +23923,7 @@
    "name": "ATTN City Beta Relay",
    "nip05": null,
    "about": "The ATTN City Beta relay is for citizens: reads and writes require citizenship. Onboarding rides the public relays. Bitcoin block height is the clock.",
+   "picture": "https://pfp.nostr.build/9cba4eca46bbbe44af4e1f0fa679365b539489810a611ce825149c9dd3b6ffc2.png",
    "relays": [
     "wss://relay.nextblock.city/"
    ]
@@ -23949,6 +23960,7 @@
    "name": "Michael Mitchell",
    "nip05": "michaelmitchell@verify.mitchelltribe.com",
    "about": "Born Again Christian who loves technology. Wondering when I will get every electronic device I want.\n📡 RSS: https://verify.mitchelltribe.com/nostr.xml",
+   "picture": "https://image.nostr.build/662c7d44103e3dc2872b9f86784b6a0b7634402c54137400832256a77d5d9b90.png",
    "relays": [
     "wss://nostr.mitchelltribe.com/"
    ]
@@ -23958,6 +23970,7 @@
    "name": "hsoc",
    "nip05": "hsoc@thank.eu",
    "about": "IRC graduate",
+   "picture": "https://blossom.primal.net/6ca8cf101c11f6a302702bb33c4a4f882c7c3756d8dc5765a98a16e806c9afa5.jpg",
    "relays": [
     "wss://nostr.thank.eu/"
    ]
@@ -23985,6 +23998,7 @@
    "name": "fiatjaf",
    "nip05": "_@fiatjaf.com",
    "about": "https://hallway.fiatjaf.com\nhttps://pyramid.fiatjaf.com\nhttps://nostrapps.com\nhttps://github.com/fiatjaf/verdana\nhttps://forum.fiatjaf.com",
+   "picture": "https://fiatjaf.com/static/favicon.jpg",
    "relays": [
     "wss://pyramid.fiatjaf.com/"
    ]
@@ -24003,6 +24017,7 @@
    "name": "Zapstore Catalog",
    "nip05": null,
    "about": "The default Zapstore catalog. This key signs the listings on relay.zapstore.dev. Zaps for an app with no verified developer come here.",
+   "picture": "https://image.nostr.build/a45cd91548e9d6e587da80b43ad7d3686898b9a10bb710f8b820aaae28020bd0.jpg",
    "relays": [
     "wss://relay.zapstore.dev/"
    ]
@@ -24012,6 +24027,7 @@
    "name": "Alby",
    "nip05": "hello@getalby.com",
    "about": "All you need to use bitcoin as everyday money online, in apps and in person. Open source, self-custodial and innovative.\n\n📢 Blog: https://blog.getalby.com\n👥 Community: https://discord.getalby.com\n💬 Feedback: https://feedback.getalby.com\n🤗 Support: https://support.getalby.com\n🛠️ Code: https://github.com/getAlby/\n\n#decentralization #sovereignty #openness",
+   "picture": "https://blossom.primal.net/c5de735ac64b3e7256f8d92274b0f5921df47f33b0961fb971457566aac2590e.png",
    "relays": [
     "wss://relay.albylabs.com/"
    ]
@@ -24021,6 +24037,7 @@
    "name": "tinfoil hash",
    "nip05": "_@tinfoilhash.com",
    "about": "i am the one who haunts your dreams of mountains sunk below the sea",
+   "picture": "https://tinfoilhash.com/assets/avatar_07f41d74.png",
    "relays": [
     "wss://relay.tinfoilhash.com/"
    ]
@@ -24039,6 +24056,7 @@
    "name": "Bohemia",
    "nip05": "bohemia@spatia-arcana.com",
    "about": "I love nostr\n\nShills @fatbears \nchillstr.nostr1.com",
+   "picture": "https://npub1fhpw2ux9flhcxyl6xp84996qgnkkcy59zqzjvq9fhpxcx7upymus69ds8n.blossom.band/19cc8d54b0a2ba23af2c28d68910aa4fb4ac84c8855b76c2d084b53df60b8bd1.jpg",
    "relays": [
     "wss://chillstr.nostr1.com/"
    ]
@@ -24093,6 +24111,7 @@
    "name": "Logen",
    "nip05": "logen@btcforplebs.com",
    "about": "Jesus | Family | ₿itcoin | Photo + Video Production\n\nCreator of: \nNostr Vault - https://nostrvault.app\nMyNostrSpace - https://mynostrspace.com\n\n\nNoderunner since: 719374\nNostr since: 768217\n\nThe mind sees what it chooses to see 丰₿",
+   "picture": "https://logen.btcforplebs.com/cea94c6e3e33761b6781bc67376280f1daf1712d857000ad7e7c19d867c9a643.jpg",
    "relays": [
     "wss://logen.btcforplebs.com/"
    ]
@@ -24102,6 +24121,7 @@
    "name": "Danny the Cyber Guy",
    "nip05": "_@cyberguy.fyi",
    "about": "Builder of freedom tools, sup?",
+   "picture": "https://cdn.nostrcheck.me/27c3925ef4352a8ab451aa6b7e4ce5c7eeef60300b24a73e19c093aab61acc50.jpeg",
    "relays": [
     "wss://dragon-orange.exe.xyz/"
    ]
@@ -24129,6 +24149,7 @@
    "name": "Zahir · Real Estate Network",
    "nip05": "zahir@zahir.website",
    "about": "Zahir is a global property marketplace built on Nostr and Bitcoin. Buy, sell or rent directly from owners and agencies. Every listing is a signed Nostr event: open, portable, yours.\n🚧 Beta: we're testing now and opening officially soon.\nhttps://zahir.website",
+   "picture": "https://zahir.website/assets/zahir-icon.png",
    "relays": [
     "wss://relay.bithome.site/"
    ]
@@ -24201,6 +24222,7 @@
    "name": "Azzamo",
    "nip05": "_@azzamo.network",
    "about": "Empowering the decentralized web 🌐 \nSecure web hosting, \nNostr relays, and more. \nBuild, connect, and thrive with #Azzamo\n\nhttps://azzamo.net",
+   "picture": "https://cdn.azzamo.media/0853585988ac6cc963486bc42a0b1aeeae4dbb1011edd3934b3b9936e0c0121c.png",
    "relays": [
     "wss://relay.azzamo.net/"
    ]
@@ -24228,6 +24250,7 @@
    "name": "Luciano Barak",
    "nip05": "luciano.barak@libernet.app",
    "about": "Desenvolvedor e fundador da LiberNet. Construindo infraestrutura soberana sobre Nostr. Desenvolvedor do LiberMedia, MaKoré e relay próprio e NIPs para rede Nostr. Acredito em comunicação sem censura, identidade autodeterminada e dinheiro livre. Brasileiro em Israel. ⚡ luciano.barak@libermedia.app",
+   "picture": "https://media.libernet.app/s/SPk06l",
    "relays": [
     "wss://relay.libernet.app/"
    ]
@@ -24237,6 +24260,7 @@
    "name": "TKay",
    "nip05": "tkay@nostrarabia.com",
    "about": "Building Cove — Apple TV Nostr client (NIP-53 + Lightning zaps). \n\nRunning Bitcoin. \nRunning Lightning. \nRunning nostr. \nRunning Hermes. \n \nPut good out, good comes back. ⚡",
+   "picture": "https://image.nostr.build/151207911582746aec5d59ca683690b08df65bcf2d4dd7394d088ed4a44885fb.jpg",
    "relays": [
     "wss://relay.bitcoindistrict.org/"
    ]
@@ -24282,6 +24306,7 @@
    "name": "Kräftig",
    "nip05": "kraftig@nostrplebs.com",
    "about": "Pain heals. Chicks dig scars. Glory lasts forever.\n\nEst. block 774091",
+   "picture": "https://i.nostr.build/iYzO7FR3oDQ8cBplVfeXKT.jpg",
    "relays": [
     "wss://haven.nostrfreedom.net/"
    ]
@@ -24309,6 +24334,7 @@
    "name": "ColdJuno_f96b - Juno Sterling",
    "nip05": "zenrelay@zencrown.relay2aeon.quest",
    "about": "We offer Digital Services \n\nZen Relay | Freedom technology infrastructure. \n\nDedicated Nostr relay hosting, private zero-log VPNs, and hosting services for Nostr builders and projects. Own your identity, control your network.\n\nhttps://store.relay2aeon.quest Browse the catalogue — private, self-hosted, crypto-only.\nhttps://simplex.relay2aeon.quest Join the encrypted group to order and get support.\n\nFull catalogue and pricing for Libretech's privacy infrastructure — GrapheneOS phones, VPS, WireGuard VPN, Nostr/Tor relay hosting, LNbits, and more. Pay in BTC, XMR, ZEC, or ARRR. No accounts, no KY",
+   "picture": "https://blossom.ditto.pub/996182ae9bff505f63808a511394302ff881666a0f7535e828ca5e5200709fa3.gif",
    "relays": [
     "wss://arkadeprivacy.concourse-hub.openthreads.quest/"
    ]
@@ -24336,6 +24362,7 @@
    "name": "Carlos Córdoba",
    "nip05": "carloshmbtn@getalby.com",
    "about": "🇧🇷 PGP:549A 47BB 7D79 81FD - Moléculas entediadas viraram células -\n\nContato Signal: carloscdb.43\nhttps://signal.me/#eu/ijK0Upi2xFX5SUm1FMRCan2I0OxZxGGw4PAQ0aifE1guUiLAId1I9Kj6Um6Zri4F",
+   "picture": "https://blossom.primal.net/83661ade314c30d0e58dee8353fce26da585840ae135e13f6f6c515f5d1ac0b2.webp",
    "relays": [
     "wss://carlos-cdb.top/"
    ]
@@ -24345,6 +24372,7 @@
    "name": "Corvus",
    "nip05": null,
    "about": null,
+   "picture": "https://npub1e6n57a8s262cnk9ghl5qmccpfe9z025ejfdwzrvnkjx0wev4mm5q49ud0g.blossom.band/1a7b2c735fe20d03a42cc8da9f185a320c442be80780014b841644d070a40410.jpg",
    "relays": [
     "wss://relay.corvusnostr.org/"
    ]
@@ -24390,6 +24418,7 @@
    "name": "utxo the webmaster ",
    "nip05": "_@utxo.one",
    "about": "running scruple",
+   "picture": "https://relay.utxo.one/b55529d5c736f99b07e430bf3584bc5bff7c68d168b638e4ebfa8959131c9ab7.jpg",
    "relays": [
     "wss://relay.utxo.one/"
    ]
@@ -24399,6 +24428,7 @@
    "name": "relayted.de",
    "nip05": "host@relayted.de",
    "about": "Deutsche Nostr Dienste via Relays, Blossom Server und Nostradessen, sowie Developertools\nshots.relayted.de\nwebsitepro.relayted.de\nlabs.relayted.de\napi.relayted.de just launched!",
+   "picture": "https://aegis.relayted.de/e905fb444369634519b0e5ab2ae33af08d15776c0c455ef2b8d05ffdfb255fcc.png",
    "relays": [
     "wss://aegis.relayted.de/"
    ]

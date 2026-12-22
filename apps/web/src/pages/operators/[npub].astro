@@ -11,6 +11,7 @@ import Icon from '../../ui/Icon.astro'
 import Nip05Check from '../../ui/Nip05Check.astro'
 import OperatorAvatar from '../../ui/OperatorAvatar.svelte'
 import { config } from '../../config/index.ts'
+import { operatorAvatarOf } from '../../data/relay-media.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { npub, operatorPath, softwarePath } from '../../seo/routes.ts'
 import { breadcrumbLd } from '../../seo/meta.ts'
@@ -70,7 +71,7 @@ const vitals: { label: string; value: string; unit?: string }[] = [
   </nav>
   <div class="relay-hero" data-reveal="title">
     <div class="hero-line">
-      <OperatorAvatar pubkey={o.pubkey} cls="avatar lg" />
+      <OperatorAvatar pubkey={o.pubkey} src={operatorAvatarOf(o)} cls="avatar lg" />
       <h1 class="px-h1 ellipsis">{name}</h1>
       <span class="hero-facts">
         <Glyph rows={sectionGrid('operators')} scale={3} class="sec-operators" />

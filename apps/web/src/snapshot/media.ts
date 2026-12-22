@@ -1,4 +1,5 @@
-// Relay icons and banners copied to the site (scripts/relay-media.ts). Pages never load a relay's own image URL:
+// Relay icons and banners, and operators' profile pictures (copied as icons), on the site
+// (scripts/relay-media.ts). Pages never load a relay's own image URL:
 // the build fetches it once, re-encodes it as a small WebP (raster only, so an operator's SVG never runs under our
 // origin) and serves it from /relay-media/. Visitors don't reach operators' servers, and the policy can keep
 // images same-origin. This module is the pure part: names, sizes, the manifest and when to fetch again.

@@ -18,6 +18,8 @@ import Audit from './Audit.svelte'
 import Checks from './Checks.svelte'
 import FallbackLive, { forgetLookups } from './FallbackLive.svelte'
 import GeoEmpty from './GeoEmpty.svelte'
+import { prefs } from '../../prefs'
+import { recorded } from './audit-recorded.ts'
 import { installRelayIslands, mountRelayIslands, parseKnown, unmountRelayIslands } from './mount'
 import { installRelayHead, onCopyClick, refreshAgo } from '../../layouts/relay-head'
 
@@ -118,44 +120,105 @@ describe('Nip11Live', () => {
 })
 
 describe('Audit', () => {
-  it('runs the planned suites in a worker, counts outcomes and stops', async () => {
-    const { container } = render(Audit, { url: 'wss://r.example/', supportedNips: [42] })
-    expect(container.textContent).toContain('NIP-42')
-    await fireEvent.click(screen.getByRole('button', { name: /run audit/ }))
+  const status = (c: Element) => c.querySelector('[data-audit-status]')?.getAttribute('data-audit-status')
+  const headline = (c: Element) => c.querySelector('.audit-say h2')?.textContent
+  const row = (c: Element, id: string) => c.querySelector<HTMLDetailsElement>(`[data-test$=".${id}"]`)
+  afterEach(() => prefs().reset())
+
+  /** Replays a recorded run (fixtures/audit/run.json), up to `until`'s start. */
+  function replay(w: FakeWorker, until?: string): void {
+    for (const m of recorded()) {
+      if (until && m.type === 'test:start' && m.test === until) return
+      w.emit(m)
+    }
+  }
+
+  it('ticks each test off as it runs, then opens one to its evidence', async () => {
+    const { container } = render(Audit, { url: 'wss://r.example/', supportedNips: [9, 40, 42, 45, 70] })
+    expect(headline(container)).toBe('Not run yet')
+    await fireEvent.click(screen.getByRole('button', { name: 'run audit' }))
     const w = FakeWorker.last!
-    expect(w.posted[0]).toMatchObject({ type: 'start', url: 'wss://r.example/', supportedNips: [42] })
-    w.emit({ type: 'suite:start', suite: 'Nip01' })
-    w.emit({ type: 'test:finish', suite: 'Nip01', result: { key: 'EventValidation', passed: true } })
-    w.emit({
-      type: 'test:finish',
-      suite: 'Nip01',
-      result: { key: 'FilterIds', passed: false, message: 'no' },
+    expect(w.posted[0]).toEqual({
+      type: 'start',
+      url: 'wss://r.example/',
+      suites: [42, 1, 9, 11, 40, 45, 70],
     })
-    w.emit({ type: 'test:finish', suite: 'Nip01', result: { key: 'FilterAuthor', skipped: true } })
-    await waitFor(() =>
-      expect(container.querySelector('[data-audit-status]')?.getAttribute('data-audit-status')).toBe(
-        'running',
-      ),
-    )
-    expect(container.querySelector('.audit-log')?.textContent).toContain('FilterIds: fail')
+    expect(headline(container)).toBe('Connecting to r.example')
+    replay(w, 'FilterKinds')
+    await waitFor(() => expect(headline(container)).toBe('Testing 17 of 43'))
+    w.emit({ type: 'test:start', suite: 'Nip01', test: 'FilterKinds' })
+    await waitFor(() => expect(container.querySelector('.bnow')?.textContent).toContain('requested kinds'))
+    expect(container.querySelectorAll('.cell.r-now')).toHaveLength(1)
+    expect(row(container, 'EventValidation')?.classList.contains('r-pass')).toBe(true)
+    expect(row(container, 'FilterInclusiveRange')?.classList.contains('r-fail')).toBe(true)
+    expect(row(container, 'ChildPath')?.classList.contains('r-skip')).toBe(true)
+    expect(container.querySelector('.audit-log')?.textContent).toContain('FilterInclusiveRange: fail')
+    await fireEvent.click(screen.getByRole('button', { name: /exactly at since and until: failed/ }))
+    await waitFor(() => expect(row(container, 'FilterInclusiveRange')?.open).toBe(true))
+    expect(row(container, 'FilterInclusiveRange')?.textContent).toContain('until is inclusive')
     await fireEvent.click(screen.getByRole('button', { name: 'stop' }))
     expect(w.terminated).toBe(true)
-    expect(container.querySelector('[data-audit-status]')?.getAttribute('data-audit-status')).toBe(
-      'cancelled',
+    expect(status(container)).toBe('cancelled')
+  })
+
+  it('finishes with nothing left waiting, filters, reruns one suite and copies a report', async () => {
+    const writeText = vi.fn((_: string) => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const { container } = render(Audit, { url: 'wss://r.example/', supportedNips: [9, 40, 42, 45, 70] })
+    await fireEvent.click(screen.getByRole('button', { name: 'run audit' }))
+    replay(FakeWorker.last!)
+    await waitFor(() => expect(status(container)).toBe('completed'))
+    expect(headline(container)).toBe('22 of 34 tests passed')
+    expect(container.querySelectorAll('.audit-row.r-wait, .cell.r-now')).toHaveLength(0)
+    await fireEvent.click(screen.getByRole('button', { name: 'skipped' }))
+    expect(row(container, 'EventValidation')).toBeNull()
+    expect(row(container, 'ChildPath')).not.toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'copy report' }))
+    expect(writeText.mock.calls[0]![0]).toContain(
+      '- FAIL: Returns the newest events first (FilterLimitOrder)',
     )
-    await fireEvent.click(screen.getByRole('button', { name: /run again/ }))
-    const w2 = FakeWorker.last!
-    w2.emit({ type: 'done' })
-    await waitFor(() =>
-      expect(container.querySelector('[data-audit-status]')?.getAttribute('data-audit-status')).toBe(
-        'completed',
-      ),
-    )
-    await fireEvent.click(screen.getByRole('button', { name: /run again/ }))
+    await fireEvent.click(screen.getByRole('button', { name: 'all' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'run again NIP-45' }))
+    expect(FakeWorker.last!.posted[0]).toMatchObject({ suites: [45] })
+    expect(container.querySelectorAll('.cells .r-wait')).toHaveLength(1) // the other suites keep their results
+  })
+
+  it('says a relay that can not be reached was not tested, and survives a dead worker', async () => {
+    const { container } = render(Audit, { url: 'wss://r.example/' })
+    await fireEvent.click(screen.getByRole('button', { name: 'run audit' }))
+    FakeWorker.last!.emit({ type: 'unreachable' })
+    await waitFor(() => expect(headline(container)).toBe("Couldn't connect to r.example"))
+    expect(container.querySelector('.audit-board')).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'try again' }))
     FakeWorker.last!.onerror?.()
-    await waitFor(() =>
-      expect(container.querySelector('[data-audit-status]')?.getAttribute('data-audit-status')).toBe('error'),
-    )
+    await waitFor(() => expect(headline(container)).toBe('The audit stopped early'))
+    expect(status(container)).toBe('error')
+  })
+
+  it('switches between the three layouts mid-run and remembers the choice', async () => {
+    const { container, unmount } = render(Audit, { url: 'wss://r.example/', supportedNips: [42] })
+    expect(container.querySelector('.audit-board')).not.toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'run audit' }))
+    replay(FakeWorker.last!, 'FilterKinds')
+    await fireEvent.click(screen.getByRole('button', { name: 'conversation' }))
+    expect(container.querySelector('.audit-talk .turn.r-fail .answer')?.textContent).toContain('no')
+    expect(status(container)).toBe('running')
+    await fireEvent.click(screen.getByRole('button', { name: 'cards' }))
+    expect(container.querySelectorAll('.audit-cards .panel').length).toBeGreaterThan(2)
+    expect(prefs().get('appearance.auditView')).toBe('cards')
+    unmount()
+    const next = render(Audit, { url: 'wss://other.example/' })
+    await waitFor(() => expect(next.container.querySelector('.audit-cards')).not.toBeNull())
+  })
+
+  it('a layout pressed before the island mounted is applied, and starts no audit', async () => {
+    document.body.innerHTML = `<div data-audit-island data-relay="wss://r.example/" data-nips="1" data-queued-click="conversation"></div>`
+    FakeWorker.last = null
+    mountRelayIslands()
+    await waitFor(() => expect(document.querySelector('.audit-talk')).not.toBeNull())
+    expect(FakeWorker.last).toBeNull()
+    document.body.innerHTML = ''
+    unmountRelayIslands()
   })
 })
 

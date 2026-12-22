@@ -15,6 +15,7 @@ import {
 import { EVERY } from '../local/every.ts'
 import { PROBE_MODES } from '../local/modes.ts'
 import { SPEED_KEYS, SPEED_MS } from '../motion/speed.ts'
+import { AUDIT_VIEWS } from './audit-views.ts'
 import { LOADER_DELAY, LOADER_INTENSITIES, LOADER_STYLES } from '../motion/loader/config.ts'
 
 export const SOURCES = ['rest', 'cvm', 'nip66'] as const
@@ -156,6 +157,16 @@ export const REGISTRY = [
     default: 'auto', // auto = enlarge the whole page on viewports larger than a laptop's (prefs/scale.ts)
     url: { param: 'scale', persist: false },
     attr: 'scale',
+  },
+  {
+    // how the relay audit lays out its results; the switch on the audit page writes it too
+    key: 'appearance.auditView',
+    group: 'appearance',
+    label: 'Relay audit layout',
+    type: 'enum',
+    options: AUDIT_VIEWS,
+    default: 'board',
+    attr: 'audit-view',
   },
   {
     key: 'motion.mode',

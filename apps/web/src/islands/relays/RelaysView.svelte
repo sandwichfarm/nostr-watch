@@ -1391,7 +1391,6 @@
             aria-checked={p.pinned}
             aria-label={`pin ${p.name}`}
             title="pin to the bar"
-            disabled={p.builtin}
             onclick={() => {
               presets.pin(p.id, !p.pinned)
               presetList = presets.filters().map((p) => ({ ...p }))

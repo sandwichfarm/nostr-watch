@@ -37,6 +37,13 @@ function instrument() {
   let main: Element | null = null
   let phase: 'new' | 'shown' | 'hidden' = 'new'
   let last = ''
+  // a click can land while the first page is still playing its own enter: what it had hidden is not a replay
+  w.__invReset = () => {
+    Object.assign(t, { over: 0, overAt: '', replays: 0, loader: 0 })
+    t.frames.push('--- click')
+    phase = 'new'
+    since = 0
+  }
   const tick = () => {
     const now = performance.now()
     const host = document.querySelector('[data-nw-loader]')
@@ -92,11 +99,7 @@ async function slow(page: Page, delays: Slow) {
 
 /** Click through to `path`. Only what follows the click counts: a hard load plays its own enter first. */
 async function go(page: Page, path: string) {
-  await page.evaluate(() => {
-    const t = (window as any).__inv
-    Object.assign(t, { over: 0, overAt: '', replays: 0, loader: 0 })
-    t.frames.push('--- click')
-  })
+  await page.evaluate(() => (window as any).__invReset())
   await link(page, path).click()
 }
 

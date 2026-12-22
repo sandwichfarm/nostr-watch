@@ -122,6 +122,20 @@ describe('operators spec', () => {
     expect(spec.fields.operator!.get(rows[1]!)).toBe(pk('d'))
     expect(spec.path(rows[0]!)).toBe('/operators/npub1c/')
   })
+  it('takes an avatar only from the site’s own copies', () => {
+    const own = '/relay-media/0123456789abcdef-icon.webp'
+    const avatarOf = (avatar: unknown) =>
+      spec.toRows([{ pubkey: pk('c'), path: '/operators/npub1c/', relays: [], avatar }])[0]!.avatar
+    expect(avatarOf(own)).toBe(own)
+    for (const bad of [
+      'https://img.example/a.png',
+      `//evil.example${own}`,
+      '/relay-media/../x.webp',
+      1,
+      undefined,
+    ])
+      expect(avatarOf(bad), String(bad)).toBeNull()
+  })
   it('shows a base nip-05 (_@domain) as the domain, and searches the claim', () => {
     const rows = spec.toRows([
       { pubkey: pk('c'), path: '/operators/npub1c/', name: 'c', nip05: '_@example.com', relays: [] },

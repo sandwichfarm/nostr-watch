@@ -29,6 +29,14 @@ describe('agent twins', () => {
       expect(j.snapshotAt).toBe(snap.meta.snapshotAt)
     }
   })
+  it('lists operators with the site’s avatar copy, never the profile’s own picture URL', () => {
+    const picture = 'https://img.example/a.png'
+    const o = { ...snap.operators[0]!, picture }
+    const list = agentPages({ ...snap, operators: [o] }, 1).find((p) => p.path === '/operators/')!
+    const { data } = JSON.parse(toJson(list.json())) as { data: Record<string, unknown>[] }
+    expect(data[0]).toHaveProperty('avatar', null)
+    expect(JSON.stringify(data)).not.toContain(picture)
+  })
   it('gives a monitor outside the build’s set its reported count, and leaves its report list out', () => {
     const m = {
       ...snap.monitors[0]!,

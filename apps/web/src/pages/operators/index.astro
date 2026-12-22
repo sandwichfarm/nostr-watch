@@ -3,6 +3,7 @@
 // here at build time, so the page is complete without JavaScript.
 import App from '../../layouts/App.astro'
 import OperatorsView from '../../islands/tables/OperatorsView.svelte'
+import { operatorAvatarOf } from '../../data/relay-media.ts'
 import { getSnapshot } from '../../data/snapshot.ts'
 import { operatorsCopy } from '../../seo/copy.ts'
 import { operatorPath } from '../../seo/routes.ts'
@@ -13,6 +14,7 @@ const snap = getSnapshot()
 const rows = toOperatorRows(
   snap.operators.map((o) => ({
     ...o,
+    avatar: operatorAvatarOf(o),
     path: operatorPath(o),
     ...operatorSummary(operatorRelays(snap.relays, o.relays)),
   })),

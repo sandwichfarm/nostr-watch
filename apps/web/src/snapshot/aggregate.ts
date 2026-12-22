@@ -15,7 +15,7 @@ import { deriveChanges } from './changes.ts'
 import { networkOf } from '../domain/relay-network.ts'
 export { networkOf }
 import { deriveHistory } from './history.ts'
-import { relayInfo, relayMedia } from './relay-info.ts'
+import { imageUrl, relayInfo, relayMedia } from './relay-info.ts'
 import { factsOf } from './agreement.ts'
 import { AgreementTally } from '../domain/agreement.ts'
 
@@ -94,7 +94,7 @@ const str = (v: unknown, max: number): string | null =>
   typeof v === 'string' && v.trim() ? v.slice(0, max) : null
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-type Profile = { name: string | null; nip05: string | null; about: string | null }
+type Profile = { name: string | null; nip05: string | null; about: string | null; picture?: string }
 const NO_PROFILE: Profile = { name: null, nip05: null, about: null }
 
 function profileOf(content: string): Profile {
@@ -102,11 +102,13 @@ function profileOf(content: string): Profile {
     const c = JSON.parse(content) as Record<string, unknown>
     if (!c || typeof c !== 'object') return NO_PROFILE
     const nip05 = str(c.nip05, 120)?.trim().toLowerCase() ?? null
+    const picture = imageUrl(c.picture)
     return {
       name: str(c.display_name, 40) ?? str(c.displayName, 40) ?? str(c.name, 40),
       // a claimed identifier only (name@domain or domain): nothing here verifies it
       nip05: nip05 && /^(?:[\w.+-]+@)?[\w-]+(?:\.[\w-]+)+$/.test(nip05) ? nip05 : null,
       about: str(c.about, 600)?.trim() || null,
+      ...(picture ? { picture } : {}),
     }
   } catch {
     return NO_PROFILE
@@ -423,7 +425,14 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
   const operators: SnapshotOperator[] = [...opMap]
     .map(([pubkey, urls]) => {
       const p = profiles.get(pubkey) ?? NO_PROFILE
-      return { pubkey, name: p.name, nip05: p.nip05, about: p.about, relays: urls.sort(cmp) }
+      return {
+        pubkey,
+        name: p.name,
+        nip05: p.nip05,
+        about: p.about,
+        ...(p.picture ? { picture: p.picture } : {}),
+        relays: urls.sort(cmp),
+      }
     })
     .sort((a, b) => b.relays.length - a.relays.length || cmp(a.pubkey, b.pubkey))
 

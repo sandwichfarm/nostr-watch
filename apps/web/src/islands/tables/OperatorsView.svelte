@@ -90,7 +90,7 @@
     <span
       class="muted hide-sm"
       data-reveal="1"
-      title="profiles are untrusted: names render as text only, avatars are generated locally."
+      title="profiles are untrusted: names render as text only, pictures are served from this site."
       >{fmtN(known)} known · nip-11 pubkey and 30166 p tags</span
     >
     <span class="spacer"></span>
@@ -137,7 +137,7 @@
           <tr data-reveal="2" onclick={(e) => open(e, e.currentTarget)}>
             <td
               ><a href={r.path} class="row op-link"
-                ><OperatorAvatar pubkey={r.pubkey} /><span
+                ><OperatorAvatar pubkey={r.pubkey} src={r.avatar} /><span
                   ><span class="ellipsis op-name">{nameOf(r)}</span><span class="sub"
                     >{r.name ? shortKey(npubOf(r)) : r.nip05 ? nip05Display(r.nip05) : 'no profile'}</span
                   ></span

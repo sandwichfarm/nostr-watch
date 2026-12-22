@@ -93,12 +93,16 @@ export function relayInfo(
   return out
 }
 
-/** The NIP-11 `icon` and `banner` URLs worth copying: plain http(s), no whitespace, at most 1024 characters. */
+/** An image URL worth copying: plain http(s), no whitespace, at most 1024 characters. */
+export const imageUrl = (v: unknown): string | undefined =>
+  url(v) && (v as string).trim().length <= 1024 ? (v as string).trim() : undefined
+
+/** The NIP-11 `icon` and `banner` URLs worth copying. */
 export function relayMedia(info: Record<string, unknown>): { icon?: string; banner?: string } | undefined {
   const out: { icon?: string; banner?: string } = {}
   for (const k of ['icon', 'banner'] as const) {
-    const v = info[k]
-    if (url(v) && (v as string).trim().length <= 1024) out[k] = (v as string).trim()
+    const v = imageUrl(info[k])
+    if (v) out[k] = v
   }
   return out.icon || out.banner ? out : undefined
 }

@@ -12,7 +12,7 @@ import { operatorRelays, operatorSummary } from '../domain/operator-view.ts'
 import { familyRelays, softwareListFields } from '../domain/software-view.ts'
 import * as md from './md.ts'
 import { envelope } from './json.ts'
-import { relayMediaOf } from '../data/relay-media.ts'
+import { operatorAvatarOf, relayMediaOf } from '../data/relay-media.ts'
 import { softwareGitOf } from '../data/software-git.ts'
 import { gitModel, softwareGitPath } from '../domain/software-git.ts'
 
@@ -118,8 +118,10 @@ export function agentPages(snap: Snapshot, maxRelayPages: number): AgentPage[] {
           '/operators/',
           snap,
           // the list's derived columns (online, software mix, countries, hosting), so the island's rows match
-          snap.operators.map((o) => ({
+          snap.operators.map(({ picture, ...o }) => ({
             ...o,
+            // the build's copy of the profile picture (a served path, never the operator's URL)
+            avatar: operatorAvatarOf({ picture }),
             path: operatorPath(o),
             ...operatorSummary(operatorRelays(snap.relays, o.relays)),
           })),

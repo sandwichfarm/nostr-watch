@@ -2,6 +2,7 @@
 // presets. Same engine and query language as the relays table; table/ stays independent of snapshot/.
 import { nip05Display } from '../domain/nip05.ts'
 import { emptyFilter } from './query.ts'
+import { media } from './row.ts'
 import type { Column, Field } from './fields.ts'
 import type { ColumnPreset, FilterPreset } from './presets.ts'
 
@@ -26,6 +27,8 @@ export type OperatorRow = {
   path: string
   /** the profile's claimed NIP-05 (never verified here) */
   nip05: string | null
+  /** the site's copy of the profile picture (scripts/relay-media.ts): a served path only */
+  avatar: string | null
   relays: number
   online: number
   /** software family → relays, most first */
@@ -148,6 +151,7 @@ export const toOperatorRows = (raw: unknown): OperatorRow[] =>
       path,
       name: str(o.name, 120),
       nip05: str(o.nip05, 120),
+      avatar: media(o.avatar),
       relays: Array.isArray(o.relays) ? o.relays.length : 0,
       online: num(o.online) ?? 0,
       software: tallyList(o.software),

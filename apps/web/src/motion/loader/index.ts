@@ -89,6 +89,8 @@ export function paletteOf(doc: Document = document): Palette {
 }
 
 export type LoaderNav = {
+  /** no page is on screen any more (the leaving one has gone, the next is held): the loader may open from here on */
+  clear(): void
   /** the next page has arrived: never mount, or fade out and remove */
   ready(): void
   /** after Astro's swap replaced <body>: put the fading loader back */
@@ -112,7 +114,11 @@ const FADE_IN_MS = 220
 const FADE_OUT_MS = 260
 export const HOST_ATTR = 'data-nw-loader'
 
-/** One loader per navigation: armed at the click, mounted only if the page is still late after the delay. */
+/**
+ * One loader per navigation: armed at the click, mounted only if the page is still late after the delay AND the
+ * router has said the screen is clear. The delay alone is not enough: the leaving page stays in full view until the
+ * animation library is here to play its exit, and a loader opened on the clock would sit over it.
+ */
 export function createLoaderGate(deps: GateDeps) {
   const doc = deps.doc ?? document
   const later = deps.later ?? ((fn: () => void, ms: number) => setTimeout(fn, ms))
@@ -202,8 +208,23 @@ export function createLoaderGate(deps: GateDeps) {
       }
       if (deps.expose && scene.probe) (el as HTMLElement & { __probe?: () => number }).__probe = scene.probe
     }
-    later(() => void show().catch(() => remove()), Math.max(0, cfg.delayMs))
+    let due = false // the delay has passed
+    let cleared = false
+    const open = () => {
+      if (due && cleared && !host) void show().catch(() => remove())
+    }
+    later(
+      () => {
+        due = true
+        open()
+      },
+      Math.max(0, cfg.delayMs),
+    )
     return {
+      clear() {
+        cleared = true
+        open()
+      },
       ready() {
         if (done) return
         done = true

@@ -323,7 +323,11 @@ describe('router (ClientRouter spike)', () => {
     document.dispatchEvent(prep)
     await (prep as unknown as { loader: () => Promise<void> }).loader()
     expect(G.to).toHaveBeenCalled()
-    document.body.insertAdjacentHTML('beforeend', '<main><h1>x</h1></main>')
+    const swap = nav('astro:before-swap', {
+      swap: () => document.body.insertAdjacentHTML('beforeend', '<main><h1>x</h1></main>'),
+    })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
     document.dispatchEvent(nav('astro:page-load'))
     await vi.waitFor(() => expect(G.fromTo).toHaveBeenCalled())
     // a second navigation drops the previous ghost

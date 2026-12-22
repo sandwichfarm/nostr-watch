@@ -82,6 +82,7 @@ describe('loading graphic gate (qol #16)', () => {
   it('a fast navigation shows nothing and fetches nothing', async () => {
     const h = harness(cfg({ delayMs: 250 }))
     const nav = h.gate.begin()!
+    nav.clear()
     expect(h.timers.map((t) => t.ms)).toEqual([250])
     nav.ready()
     h.timers[0]!.fn()
@@ -93,6 +94,7 @@ describe('loading graphic gate (qol #16)', () => {
   it('a late one mounts the scene behind the page, then fades out and is torn down', async () => {
     const h = harness(cfg({ intensity: 'low' }))
     const nav = h.gate.begin({ still: true, speed: 2 })!
+    nav.clear()
     h.timers[0]!.fn()
     await flush()
     expect(h.loads).toEqual(['hairlines'])
@@ -134,6 +136,7 @@ describe('loading graphic gate (qol #16)', () => {
     HTMLElement.prototype.animate = animate as unknown as HTMLElement['animate']
     try {
       const nav = h.gate.begin({ speed: 2 })!
+      nav.clear()
       h.timers[0]!.fn()
       await flush()
       expect(anims[0]!.opts.duration).toBe(440) // fade in, 220 ms × 2
@@ -158,6 +161,7 @@ describe('loading graphic gate (qol #16)', () => {
     HTMLElement.prototype.animate = (() => ({ finished })) as unknown as HTMLElement['animate']
     try {
       const nav = h.gate.begin()!
+      nav.clear()
       h.timers[0]!.fn()
       await flush()
       expect(h.loads).toEqual(['hairlines'])
@@ -173,9 +177,34 @@ describe('loading graphic gate (qol #16)', () => {
     }
   })
 
+  it('never opens on the clock alone: not before the screen is clear, and not before the delay', async () => {
+    const h = harness(cfg({ style: 'minimal' }))
+    const nav = h.gate.begin()!
+    h.timers[0]!.fn() // the delay passes with the leaving page still in view
+    await flush()
+    expect(hosts()).toHaveLength(0)
+    expect(h.loads).toEqual([])
+    nav.clear()
+    await flush()
+    expect(hosts()).toHaveLength(1)
+    nav.clear() // again (the swap after the exit): still one
+    await flush()
+    expect(hosts()).toHaveLength(1)
+    nav.drop()
+    const h2 = harness(cfg({ style: 'minimal' }))
+    const early = h2.gate.begin()!
+    early.clear()
+    await flush()
+    expect(hosts()).toHaveLength(0)
+    h2.timers[0]!.fn()
+    await flush()
+    expect(hosts()).toHaveLength(1)
+    early.drop()
+  })
   it('the page arriving while the scene downloads: it never mounts', async () => {
     const h = harness(cfg({ style: 'fluid' }))
     const nav = h.gate.begin()!
+    nav.clear()
     h.timers[0]!.fn()
     await flush()
     expect(h.loads).toEqual(['fluid'])
@@ -195,7 +224,7 @@ describe('loading graphic gate (qol #16)', () => {
       },
     }
     const h = harness(cfg(), { hairlines: broken })
-    h.gate.begin()
+    h.gate.begin()!.clear()
     h.timers[0]!.fn()
     await flush()
     await flush()
@@ -206,7 +235,7 @@ describe('loading graphic gate (qol #16)', () => {
 
     document.body.replaceChildren()
     const h2 = harness(cfg(), { hairlines: new Error('offline') })
-    h2.gate.begin()
+    h2.gate.begin()!.clear()
     h2.timers[0]!.fn()
     await flush()
     await flush()
@@ -215,7 +244,7 @@ describe('loading graphic gate (qol #16)', () => {
 
     document.body.replaceChildren()
     const h3 = harness(cfg({ style: 'minimal' }), { minimal: new Error('offline') })
-    h3.gate.begin()
+    h3.gate.begin()!.clear()
     h3.timers[0]!.fn()
     await flush()
     expect(hosts().length).toBe(0)
@@ -224,6 +253,7 @@ describe('loading graphic gate (qol #16)', () => {
   it('an interrupting navigation drops it at once', async () => {
     const h = harness(cfg())
     const nav = h.gate.begin()!
+    nav.clear()
     h.timers[0]!.fn()
     await flush()
     nav.drop()
@@ -307,7 +337,7 @@ describe('router and the loading graphic', () => {
     const ready = vi.fn()
     const reattach = vi.fn()
     const drop = vi.fn()
-    const begin = vi.fn(() => ({ ready, reattach, drop }))
+    const begin = vi.fn(() => ({ ready, reattach, drop, clear: vi.fn() }))
     const r = installChoreoRouter({
       mode: () => 'reduced',
       speed: () => 1.5,
@@ -373,7 +403,7 @@ describe('router and the loading graphic', () => {
       mode: () => 'full',
       loadG: async () => ({ ...G, timeline }) as Gsap,
       later: () => 0,
-      loader: { begin: () => ({ ready, reattach: vi.fn(), drop: vi.fn() }) },
+      loader: { begin: () => ({ ready, reattach: vi.fn(), clear: vi.fn(), drop: vi.fn() }) },
       awaitIslands: '[data-static-relays], [data-static-table="monitors"]',
     })
     try {
@@ -410,7 +440,7 @@ describe('router and the loading graphic', () => {
       mode: () => 'full',
       loadG: async () => ({ ...G, timeline }) as Gsap,
       later: (fn, ms) => timers.push({ fn, ms }),
-      loader: { begin: () => ({ ready, reattach: vi.fn(), drop: vi.fn() }) },
+      loader: { begin: () => ({ ready, reattach: vi.fn(), clear: vi.fn(), drop: vi.fn() }) },
       awaitIslands: '[data-static-relays], [data-static-table="monitors"]',
     })
     document.body.innerHTML = '<main><h1>relays</h1></main>'
@@ -462,10 +492,156 @@ describe('router and the loading graphic', () => {
       document.documentElement.classList.remove('nw-pre-enter', 'nw-held')
     }
   })
+  // The animation library late (a cold cache, clicking soon after a hard load): the leaving page stays in full view
+  // until it is here, so the loader must stay shut, and the next page must not wait behind the old one.
+  const lateG = () => {
+    let finish!: (g: Gsap) => void
+    let fail!: (e: Error) => void
+    const lib = new Promise<Gsap>((res, rej) => ((finish = res), (fail = rej)))
+    const timers: { fn: () => void; ms: number }[] = []
+    const navs: { ready: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> }[] = []
+    const r = installChoreoRouter({
+      mode: () => 'full',
+      loadG: () => lib,
+      later: (fn, ms) => timers.push({ fn, ms }),
+      loader: {
+        begin: () => {
+          const n = { ready: vi.fn(), reattach: vi.fn(), drop: vi.fn(), clear: vi.fn() }
+          navs.push(n)
+          return n
+        },
+      },
+    })
+    document.body.innerHTML = '<main><h1>relays</h1></main>'
+    return { r, timers, navs, finish, fail }
+  }
+  const start = (loader: () => Promise<void>) => {
+    const prep = nav('astro:before-preparation', { loader })
+    document.dispatchEvent(prep)
+    return (prep as unknown as { loader: () => Promise<void> }).loader()
+  }
+  const swapTo = (text: string) => {
+    const swap = nav('astro:before-swap', {
+      swap: () => (document.body.innerHTML = `<main><h1>${text}</h1></main>`),
+    })
+    document.dispatchEvent(swap)
+    ;(swap as unknown as { swap: () => void }).swap()
+  }
+  const isHeld = () => document.documentElement.classList.contains('nw-held')
+  const done = (r: { uninstall(): void }) => {
+    r.uninstall()
+    document.documentElement.classList.remove('nw-pre-enter', 'nw-held')
+  }
+  it('the loader stays shut while the leaving page waits for the animation library', async () => {
+    const { r, navs, finish } = lateG()
+    try {
+      let arrive!: () => void
+      const p = start(() => new Promise<void>((res) => (arrive = res)))
+      await flush()
+      expect(document.querySelector('main')!.classList.contains('choreo-ghost')).toBe(false) // in full view
+      expect(navs[0]!.clear).not.toHaveBeenCalled()
+      arrive()
+      await p // the page is here first: it does not wait for the library
+      expect(navs[0]!.clear).not.toHaveBeenCalled()
+      swapTo('monitors')
+      expect(isHeld()).toBe(true)
+      expect(navs[0]!.clear).toHaveBeenCalled() // the old page is gone, the new one is held
+      expect(navs[0]!.ready).not.toHaveBeenCalled()
+      finish(G) // too late for an exit: it must not freeze the new page
+      await flush()
+      expect(document.querySelector('.choreo-ghost')).toBeNull()
+      await r.handlers.load()
+      expect(isHeld()).toBe(false)
+      expect(navs[0]!.ready).toHaveBeenCalled()
+    } finally {
+      done(r)
+    }
+  })
+  it('an animation library that never comes does not stop the navigation', async () => {
+    const { r, navs, fail } = lateG()
+    try {
+      fail(new Error('404 after a deploy'))
+      await start(async () => {})
+      swapTo('monitors')
+      await expect(r.handlers.load()).rejects.toThrow('404')
+      expect(isHeld()).toBe(false)
+      expect(navs[0]!.ready).toHaveBeenCalled()
+    } finally {
+      done(r)
+    }
+  })
+  it('a page and its loader change over together even when building the enter fails', async () => {
+    const ready = vi.fn()
+    let builds = 0
+    const r = installChoreoRouter({
+      mode: () => 'full',
+      loadG: async () =>
+        ({
+          ...G,
+          timeline: () => {
+            if (builds++) throw new Error('enter')
+            return G.timeline()
+          },
+        }) as Gsap,
+      later: () => 0,
+      loader: { begin: () => ({ ready, reattach: vi.fn(), drop: vi.fn(), clear: vi.fn() }) },
+    })
+    try {
+      document.body.innerHTML = '<main><h1>relays</h1></main>'
+      await start(async () => {})
+      swapTo('monitors')
+      await expect(r.handlers.load()).rejects.toThrow('enter')
+      expect(isHeld()).toBe(false)
+      expect(ready).toHaveBeenCalled()
+    } finally {
+      done(r)
+    }
+  })
+  it('a navigation leaves the next one alone: its cap and its late page-load end nothing', async () => {
+    const { r, timers, navs, finish } = lateG()
+    finish(G)
+    try {
+      await start(async () => {})
+      swapTo('monitors') // held; its scripts are still downloading at the second click
+      const caps = timers.slice()
+      let arrive!: () => void
+      const second = start(() => new Promise<void>((res) => (arrive = res)))
+      await flush()
+      expect(document.querySelector('.choreo-ghost')).toBeNull() // never shown: no copy of it flashes by
+      expect(navs[1]!.clear).toHaveBeenCalled()
+      caps.forEach((t) => t.fn())
+      await r.handlers.load()
+      expect(isHeld()).toBe(true)
+      expect(navs[1]!.ready).not.toHaveBeenCalled()
+      arrive()
+      await second
+      swapTo('relays')
+      await r.handlers.load()
+      expect(isHeld()).toBe(false)
+      expect(navs[1]!.ready).toHaveBeenCalled()
+    } finally {
+      done(r)
+    }
+  })
+  it('a page arriving in a navigation that is abandoned is not left hidden behind its loader', async () => {
+    const { r, timers, navs, finish } = lateG()
+    finish(G)
+    try {
+      await start(async () => {})
+      swapTo('monitors')
+      const from = timers.length
+      await start(async () => {}) // Astro never swaps this one
+      timers.slice(from).forEach((t) => t.fn())
+      expect(isHeld()).toBe(false)
+      expect(navs[1]!.ready).toHaveBeenCalled()
+    } finally {
+      done(r)
+    }
+  })
   it('a failed fetch still marks it ready; motion off never arms it', async () => {
     document.body.innerHTML = '<main><h1>a</h1></main>'
     const ready = vi.fn()
-    const begin = vi.fn(() => ({ ready, reattach: vi.fn(), drop: vi.fn() }))
+    const begin = vi.fn(() => ({ ready, reattach: vi.fn(), clear: vi.fn(), drop: vi.fn() }))
     const r = installChoreoRouter({
       mode: () => 'full',
       loadG: async () => G,

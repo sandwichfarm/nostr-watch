@@ -1,5 +1,11 @@
 # @nostrwatch/auditor
 
+## 0.1.1
+
+### Patch Changes
+
+- [#1083](https://github.com/sandwichfarm/nostr-watch/pull/1083) [`f886c44`](https://github.com/sandwichfarm/nostr-watch/commit/f886c445d081b5538844673686d4970fe8b53d7d) Thanks [@dskvr](https://github.com/dskvr)! - Skip a test whose prerequisites are missing instead of running it anyway, contain errors thrown in message handlers, and let the NIP-50 search tests finish.
+
 ## 0.1.0
 
 ### Minor Changes

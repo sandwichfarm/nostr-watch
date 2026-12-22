@@ -16,6 +16,8 @@ import { parseChecks, relaysOf } from './checks-model'
 import type { KnownNip11 } from './relay-models'
 import { TEST_OVERRIDES, testRelayOverride } from './test-overrides'
 import { isAuditableRelayUrl } from './audit-model'
+import { toAuditView } from '../../prefs/audit-views'
+import { prefs } from '../../prefs'
 import { parseCvm } from '../../sources/browser-config.ts'
 import { adoptLate } from '../../motion/router'
 
@@ -92,7 +94,9 @@ export function mountRelayIslands(root: ParentNode = document): number {
     const url = el.dataset.relay
     if (!isAuditableRelayUrl(url)) return
     // a press of the static "run audit" before the island mounted (layouts/idle › deferIslands) starts it now
-    const queued = el.dataset.queuedClick === '1'
+    const pressed = el.dataset.queuedClick
+    const queued = pressed === '1'
+    if (pressed && !queued) prefs().set('appearance.auditView', toAuditView(pressed)) // its layout switch
     delete el.dataset.queuedClick
     once(el, () =>
       mount(Audit, {

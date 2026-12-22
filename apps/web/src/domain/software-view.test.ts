@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   familyRelays,
+  fastestOnline,
+  segmentOf,
+  segmentRows,
+  softwareScope,
   median,
   shareParts,
   softwareHHI,
@@ -126,5 +130,70 @@ describe('software view', () => {
     const fields = relayFields()
     const st = decodeState(new URL(href, 'https://x').searchParams, fields, [])
     expect(st.filter).toEqual({ mode: 'and', items: [{ f: 'software', op: 'in', v: ['strfry'] }] })
+  })
+
+  it('adds the version to that link only when a rule can match it exactly', () => {
+    const items = (v: string) =>
+      decodeState(new URL(softwareRelaysHref('strfry', v), 'https://x').searchParams, relayFields(), [])
+        .filter.items
+    expect(items('1.1.3')).toEqual([
+      { f: 'software', op: 'in', v: ['strfry'] },
+      { f: 'version', op: 'glob', v: '1.1.3' },
+    ])
+    for (const v of ['unknown', '1.*', 'v?', 'x'.repeat(65)]) expect(items(v)).toHaveLength(1)
+  })
+
+  it('puts each relay in its segment of the bar: the top four versions, then older', () => {
+    const v = ['a', 'b', 'c', 'unknown', 'e', 'f'].map((l): [string, number] => [l, 1])
+    const seg = segmentOf(v)
+    const at = (version: string | null) => seg(relay({ software: { family: 'x', version, url: null } }))
+    expect([at('a'), at('c'), at(null), at('e'), at('f')]).toEqual([0, 2, 3, 4, 4])
+  })
+
+  it('writes what the page shows for the whole family and for one version', () => {
+    const geo = [1, 2]
+    const rs = [
+      { ...relay({ rtt: { open: 300 } }), geo },
+      { ...relay({ cc: 'de', isp: null }), geo: null },
+      { ...relay({ state: 'offline', isp: null }), geo },
+      { ...relay({ isp: null }), geo },
+    ]
+    const all = softwareScope(rs, { family: 'strfry', total: 4, rows: 3 })
+    expect(all).toMatchObject({
+      shown: '4 relays',
+      vitals: ['4', '75', '100', '1', '2'],
+      of: '',
+      located: '3 of 4 located',
+      hosting: [
+        ['unknown', 100, '3'],
+        ['Hetzner', 33.3, '1'],
+      ],
+      listed: '3 online',
+      href: softwareRelaysHref('strfry'),
+    })
+    const one = softwareScope(rs.slice(0, 1), { family: 'strfry', total: 4, rows: 1, version: '1.1.3' })
+    expect(one).toMatchObject({ shown: '1 of 4 relays', of: ' of 4', located: '', listed: '1 online' })
+    expect(one.href).toBe(softwareRelaysHref('strfry', '1.1.3'))
+    expect(softwareScope(rs, { family: 'x', total: 4, rows: 2 }).listed).toBe('2 fastest of 3 online')
+    expect(softwareScope([], { family: 'x', total: 0, rows: 0 }).vitals).toEqual(['0', '—', '—', '0', '0'])
+  })
+
+  it('lists the fastest rows, and past them enough for every segment', () => {
+    expect(
+      fastestOnline([
+        relay({ rtt: { open: null } }),
+        relay({ rtt: { open: 9 } }),
+        relay({ state: 'stale', rtt: { open: 1 } }),
+        relay({ rtt: { open: 3 } }),
+      ]).map((r) => r.rtt.open),
+    ).toEqual([3, 9, null])
+    const rows = segmentRows(['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3'], 3, 2, (r) => (r[0] === 'a' ? 0 : 1))
+    expect(rows.map((x) => [x.r, x.segment, x.extra])).toEqual([
+      ['a1', 0, false],
+      ['a2', 0, false],
+      ['a3', 0, false],
+      ['b1', 1, true],
+      ['b2', 1, true],
+    ])
   })
 })

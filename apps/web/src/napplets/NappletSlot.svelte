@@ -148,15 +148,19 @@
       <span class="badge" title="NIP-5D napplet">napplet</span>
     </div>{/if}
   {#if src}
-    <iframe
-      bind:this={frame}
-      class="napplet-frame"
-      {src}
-      title={`${label} · monitor-globe`}
-      referrerpolicy="no-referrer"
-      loading="lazy"
-      onload={retheme}
-    ></iframe>
+    <!-- a new frame per URL: navigating the old one would add a history entry, and a change of places alone (the
+         URL's fragment) would not even reload it -->
+    {#key src}
+      <iframe
+        bind:this={frame}
+        class="napplet-frame"
+        {src}
+        title={`${label} · monitor-globe`}
+        referrerpolicy="no-referrer"
+        loading="lazy"
+        onload={retheme}
+      ></iframe>
+    {/key}
   {/if}
 </div>
 

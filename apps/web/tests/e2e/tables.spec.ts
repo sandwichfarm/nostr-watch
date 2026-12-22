@@ -48,28 +48,62 @@ test('software island mounts, sorts and keeps state in the URL; a share segment 
   for (const f of families) expect(f.trim()).toMatch(/^strfry/)
 })
 
-// the family page's version bar filters its deployments table, and "open in relays" carries the family
-test('software family: a version segment filters the deployments', async ({ page }) => {
+// the family page's version bar scopes the page to one version, and "open in relays" carries the family
+test('software family: a version scopes the stats, the map and the deployments', async ({ page }) => {
   await page.goto('/software/strfry/')
-  const rows = page.locator('#sw-deployments tbody tr[data-version]')
+  const rows = page.locator('#sw-deployments tbody tr[data-version]:visible')
+  const vitals = page.locator('[data-scope="vital"]')
   const all = await rows.count()
+  const before = await vitals.allTextContents()
   expect(all).toBeGreaterThan(1)
+  const map = page.locator('[data-slot-mount="software-places"]')
+  await map.scrollIntoViewIfNeeded()
+  const frame = map.locator('iframe')
+  await expect(frame).toHaveAttribute('src', /places=/)
+  const src = await frame.getAttribute('src')
+  const entries = await page.evaluate(() => history.length)
+
   const seg = page.locator('[data-version-seg]').first()
   const version = (await seg.getAttribute('data-version-seg'))!
   await seg.click()
   await expect(seg).toHaveAttribute('aria-pressed', 'true')
-  const visible = page.locator('#sw-deployments tbody tr[data-version]:visible')
-  await expect.poll(() => visible.count()).toBeLessThan(all)
-  expect(new Set(await visible.evaluateAll((t) => t.map((x) => (x as HTMLElement).dataset.version)))).toEqual(
+  await expect.poll(() => rows.count()).toBeLessThan(all)
+  expect(new Set(await rows.evaluateAll((t) => t.map((x) => (x as HTMLElement).dataset.version)))).toEqual(
     new Set([version]),
   )
-  await seg.press('Enter')
+  expect(Number(await vitals.first().textContent())).toBeLessThan(Number(before[0]))
+  await expect(page.getByRole('status').filter({ hasText: / of \d+ relays/ })).toHaveCount(1)
+  // the map restarts on the version's places, without a step for the back button
+  await expect(frame).not.toHaveAttribute('src', src!)
+  await expect(frame).toHaveAttribute('src', /places=/)
+  expect(await page.evaluate(() => history.length)).toBe(entries)
+
+  await page.getByRole('button', { name: 'all versions' }).click()
   await expect(seg).toHaveAttribute('aria-pressed', 'false')
-  await expect.poll(() => visible.count()).toBe(all)
+  await expect(seg).toBeFocused()
+  await expect.poll(() => rows.count()).toBe(all)
+  expect(await vitals.allTextContents()).toEqual(before)
   await expect(page.getByRole('link', { name: 'open in relays →' })).toHaveAttribute(
     'href',
     /^\/relays\/\?f=/,
   )
+})
+
+test('software family: the version bar stays under the header down to the deployments', async ({ page }) => {
+  await page.goto('/software/strfry/')
+  const dock = page.locator('[data-version-dock]')
+  await expect(dock).not.toHaveAttribute('data-stuck')
+  const height = (await dock.boundingBox())!.height
+  await page.locator('#sw-deployments tbody tr:visible').last().scrollIntoViewIfNeeded()
+  await expect(dock).toHaveAttribute('data-stuck')
+  const header = (await page.locator('.shell-header').boundingBox())!
+  const box = (await dock.boundingBox())!
+  expect(Math.abs(box.y - (header.y + header.height))).toBeLessThanOrEqual(1)
+  expect(box.height).toBeCloseTo(height, 0)
+  // and works from there
+  await page.locator('[data-version-seg]').first().click()
+  await expect(page.locator('[data-version-seg]').first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(dock).toBeInViewport()
 })
 
 // the operators page is the mockup's table.dt with its search field (it has no presets): the header cells sort,

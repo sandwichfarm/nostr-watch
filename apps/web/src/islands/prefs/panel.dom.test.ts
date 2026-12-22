@@ -87,6 +87,7 @@ describe('PrefsPanel', () => {
       'scanlines',
       'numbers',
       'time',
+      'relay audit layout',
     ])
     expect(labels('a11y')).toEqual(['single-key shortcuts', 'live announcements'])
     const opts = (k: string) =>

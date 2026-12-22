@@ -6,9 +6,10 @@ export function queuePresses(selector: string, go: () => void, doc: Document = d
   doc.addEventListener(
     'click',
     (e) => {
-      const host = (e.target as Element | null)?.closest?.('button')?.closest<HTMLElement>(selector)
+      const button = (e.target as Element | null)?.closest?.('button')
+      const host = button?.closest<HTMLElement>(selector)
       if (!host || host.hasAttribute('data-hydrated') || host.closest('.choreo-ghost')) return
-      host.dataset.queuedClick = '1'
+      host.dataset.queuedClick = button!.dataset.press ?? '1' // which button, where a host has several
       go()
     },
     true,

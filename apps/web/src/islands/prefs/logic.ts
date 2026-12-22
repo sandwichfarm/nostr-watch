@@ -149,6 +149,18 @@ export const PANEL: readonly PanelGroup[] = [
           ['utc', 'utc'],
         ],
       },
+      {
+        key: 'appearance.auditView',
+        label: 'relay audit layout',
+        desc: 'how a relay’s audit shows its results. board: one cell per test. conversation: what was asked beside the answer. cards: totals and one card per suite.',
+        kind: 'seg',
+        wide: true,
+        options: [
+          ['board', 'board'],
+          ['conversation', 'conversation'],
+          ['cards', 'cards'],
+        ],
+      },
     ],
   },
   {

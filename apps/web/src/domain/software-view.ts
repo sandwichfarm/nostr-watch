@@ -2,6 +2,9 @@
 // and the family page show, derived from the snapshot's relays that run the family. Only the snapshot's own
 // fields: nothing is invented.
 import { encodeState, defaultState } from '../table/url-state.ts'
+import type { Rule } from '../table/query.ts'
+import { text } from './format.ts'
+import { fmtN } from './monitor-view.ts'
 
 export interface SoftwareRelay {
   state: 'online' | 'stale' | 'offline'
@@ -98,16 +101,115 @@ export const shareParts = (parts: readonly SharePart[]) => {
   }))
 }
 
-/** The relays table filtered to one family (the mockup's relays.html?preset=all&sw=…): a software rule in `f`. */
-export const softwareRelaysHref = (family: string): string =>
-  `/relays/?${encodeState({ ...defaultState(), filter: { mode: 'and', items: [{ f: 'software', op: 'in', v: [family] }] } })}`
+/**
+ * The relays table filtered to one family (the mockup's relays.html?preset=all&sw=…): a software rule in `f`, and
+ * one for the version when the table's rules can name it exactly ("unknown" has no value to match, and a version
+ * with a wildcard in it or past the glob's 64 characters would match others).
+ */
+export const softwareRelaysHref = (family: string, version?: string): string => {
+  const items: Rule[] = [{ f: 'software', op: 'in', v: [family] }]
+  if (version && version !== 'unknown' && version.length <= 64 && !/[*?]/.test(version))
+    items.push({ f: 'version', op: 'glob', v: version })
+  return `/relays/?${encodeState({ ...defaultState(), filter: { mode: 'and', items } })}`
+}
+
+/** How many versions the family page's bar names; every other version is in its last segment, "older". */
+export const NAMED_VERSIONS = 4
 
 /** The version share bar on the family page (software-item.js › vparts): the top four, then "older". */
 export function versionParts(versions: readonly [string, number][]): SharePart[] {
-  const parts: SharePart[] = versions.slice(0, 4).map(([label, value]) => ({ label, value }))
-  if (versions.length > 4)
-    parts.push({ label: 'older', value: versions.slice(4).reduce((a, [, n]) => a + n, 0) })
+  const parts: SharePart[] = versions.slice(0, NAMED_VERSIONS).map(([label, value]) => ({ label, value }))
+  if (versions.length > NAMED_VERSIONS)
+    parts.push({ label: 'older', value: versions.slice(NAMED_VERSIONS).reduce((a, [, n]) => a + n, 0) })
   return parts
+}
+
+/** Which segment of that bar a relay is in: its version's place in the top four, else the "older" one. */
+export function segmentOf(versions: readonly [string, number][]): (r: SoftwareRelay) => number {
+  const named = new Map(versions.slice(0, NAMED_VERSIONS).map(([v], i) => [v, i]))
+  return (r) => named.get(r.software.version ?? 'unknown') ?? NAMED_VERSIONS
+}
+
+/** A horizontal bar as drawn: its label, its width in % and its count. */
+export type ScopeBar = [label: string, pct: number, count: string]
+
+/** What the family page shows for some of its relays, as the text it draws (the browser only swaps it in). */
+export interface SoftwareScope {
+  /** "95 relays", or "95 of 433 relays" for a part of the family */
+  shown: string
+  /** deployed, online (%), median open (ms), operators, countries */
+  vitals: string[]
+  /** " of 433" beside a part's deployed count */
+  of: string
+  /** "80 of 95 located", empty when every relay is */
+  located: string
+  hosting: ScopeBar[]
+  cc: ScopeBar[]
+  /** the relays table on the same relays */
+  href: string
+  /** "60 fastest of 240 online", or "41 online" when the deployments table lists them all */
+  listed: string
+}
+
+const scopeBars = (xs: readonly [string, number][], chars: number): ScopeBar[] => {
+  const max = Math.max(1, ...xs.map(([, n]) => n))
+  return xs.map(([label, n]) => [text(label, chars), Math.round((n / max) * 1000) / 10, fmtN(n)])
+}
+
+/**
+ * The scope of `relays`: all `total` of a family's, or those of one segment of its bar (`version`, when it's one
+ * version). `rows` is how many of them the deployments table lists.
+ */
+export function softwareScope(
+  relays: readonly (SoftwareRelay & { geo: unknown })[],
+  o: { family: string; total: number; rows: number; version?: string },
+): SoftwareScope {
+  const s = softwareSummary(relays)
+  const n = relays.length
+  const part = n < o.total
+  const located = relays.filter((r) => r.geo).length
+  return {
+    shown: part ? `${fmtN(n)} of ${fmtN(o.total)} relays` : `${fmtN(n)} ${n === 1 ? 'relay' : 'relays'}`,
+    vitals: [
+      fmtN(n),
+      n ? fmtN(Math.round((s.online / n) * 100)) : '—',
+      fmtN(s.medianOpen),
+      fmtN(s.operators),
+      fmtN(s.countries),
+    ],
+    of: part ? ` of ${fmtN(o.total)}` : '',
+    located: located < n ? `${fmtN(located)} of ${fmtN(n)} located` : '',
+    hosting: scopeBars(s.hosting, 64),
+    cc: scopeBars(s.cc, 8),
+    href: softwareRelaysHref(o.family, o.version),
+    listed:
+      s.online > o.rows ? `${fmtN(o.rows)} fastest of ${fmtN(s.online)} online` : `${fmtN(s.online)} online`,
+  }
+}
+
+/** The online relays by open RTT, fastest first: the deployments table's order. */
+export const fastestOnline = <R extends Pick<SoftwareRelay, 'state' | 'rtt'>>(relays: readonly R[]): R[] =>
+  relays.filter((r) => r.state === 'online').sort((a, b) => (a.rtt.open ?? 1e9) - (b.rtt.open ?? 1e9))
+
+/**
+ * The deployments table's rows: the first `limit` of all, and past those enough for each segment to have its first
+ * `perSegment` (`extra`: listed only while the bar is on their segment), so a version shows its own deployments and
+ * not just those among the family's fastest. `sorted` is in the table's order, which the rows keep. Few per segment:
+ * a row is a lot of markup.
+ */
+export function segmentRows<R>(
+  sorted: readonly R[],
+  limit: number,
+  perSegment: number,
+  segment: (r: R) => number,
+): { r: R; segment: number; extra: boolean }[] {
+  const seen = new Map<number, number>()
+  return sorted.flatMap((r, i) => {
+    const seg = segment(r)
+    const n = (seen.get(seg) ?? 0) + 1
+    seen.set(seg, n)
+    return i < limit || n <= perSegment ? [{ r, segment: seg, extra: i >= limit }] : []
+  })
 }
 
 /** The list row's derived columns (software.js): online, operators, the most deployed version and the spread. */

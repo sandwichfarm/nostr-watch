@@ -11,6 +11,7 @@ import { relayTint } from '../domain/pastel.ts'
 import { relayPath } from '../domain/relay-path.ts'
 import { text } from '../domain/format.ts'
 import { fmtN } from '../domain/monitor-view.ts'
+import { fastestOnline } from '../domain/software-view.ts'
 import type { SnapshotRelay } from '../snapshot/schema.ts'
 
 interface Props {
@@ -21,13 +22,17 @@ interface Props {
   limit?: number
   /** the table's id, for a control that filters its rows (the software page's version bar) */
   id?: string
+  /** the rows, already picked from the online relays, for a control that shows one segment of them at a time: an
+      `extra` one is hidden until its segment is on (domain/software-view.ts › segmentRows) */
+  segments?: { r: SnapshotRelay; segment: number; extra: boolean }[]
 }
-const { relays, pool, caption, limit = 50, id } = Astro.props
+const { relays, pool, caption, limit = 50, id, segments } = Astro.props
 const STATE_ORDER = { online: 0, stale: 1, offline: 2 } as const
-const rows = relays
-  .filter((r) => r.state === 'online')
-  .sort((a, b) => (a.rtt.open ?? 1e9) - (b.rtt.open ?? 1e9))
-  .slice(0, limit)
+const rows =
+  segments ??
+  fastestOnline(relays)
+    .slice(0, limit)
+    .map((r) => ({ r, segment: undefined, extra: false }))
 const COLS = [
   { key: 'host', label: 'relay' },
   { key: 'state', label: 'state' },
@@ -43,7 +48,7 @@ const sortKey = 'open'
 ---
 
 <div class="table-wrap relay-dt" data-reveal="board" data-relay-dt>
-  <table class="dt" aria-label={caption} aria-rowcount={rows.length} id={id}>
+  <table class="dt" aria-label={caption} aria-rowcount={rows.filter((x) => !x.extra).length} id={id}>
     <colgroup><col class="chk-col" />{COLS.map((c) => <col data-col={c.key} />)}</colgroup>
     <thead>
       <tr>
@@ -71,7 +76,7 @@ const sortKey = 'open'
     </thead>
     <tbody>
       {
-        rows.map((r, i) => {
+        rows.map(({ r, segment, extra }, i) => {
           const t = relayTint(r.url)
           const tint = `--rc-h: ${t.h}; --rc-j: ${t.j.toFixed(3)}`
           const href = relayPath(r.url)
@@ -81,6 +86,9 @@ const sortKey = 'open'
               tabindex="-1"
               data-url={r.url}
               data-version={r.software.version ?? 'unknown'}
+              data-segment={segment}
+              data-extra={extra ? '' : undefined}
+              hidden={extra}
               aria-rowindex={i + 2}
               style={tint}
             >

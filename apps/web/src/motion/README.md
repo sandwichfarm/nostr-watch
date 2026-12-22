@@ -72,9 +72,16 @@ under reduced motion, deaf to the pointer, faded out and torn down when done.
   cells sweeping). The first two are three.js; `minimal` is plain DOM and the Web Animations API.
 - Preferences: `motion.loader` (on), `motion.loaderStyle`, `motion.loaderIntensity` (low/medium/high, all muted)
   and `motion.loaderDelay` (0–1000 ms, default 200).
-- The router arms `createLoaderGate` at the click. After the configured delay, a small CSS board mark
-  appears behind the leaving page while the chosen scene downloads. WebGL starts only if the page
-  is still waiting when the mark has faded in. The swap replaces `<body>`, so the
+- **The loader and a shown page never share the screen.** The router arms `createLoaderGate` at the click, but the
+  delay alone never opens it: the router must also have called `clear()`, once the leaving page's copy has gone and
+  the next page (if it is here) is held. Until the animation library has arrived the old page is in full view, so
+  the loader stays shut. Lifting the hold and ending the loader are one step. A navigation's timers, and a page-load
+  that comes late, never touch the navigation after it. `tests/e2e/loader-invariant.spec.ts` delays every piece a
+  navigation needs and checks this on each frame: add a case there for any new thing a navigation waits on.
+- The exit never holds the next page up: if the page arrives before the animation library, it is swapped in
+  without an exit.
+- After the delay, on a clear screen, a small CSS board mark appears while the chosen scene downloads. WebGL starts
+  only if the page is still waiting when the mark has faded in. The swap replaces `<body>`, so the
   router reattaches the same loader and starts its fade when the incoming view can enter. A fast view
   cancels a pending scene. Another navigation drops the previous loader immediately. Teardown stops the
   animation loop, releases the WebGL context and removes the host. Turning motion or transitions off

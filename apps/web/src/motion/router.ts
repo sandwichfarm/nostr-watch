@@ -236,6 +236,12 @@ export function installChoreoRouter(deps: RouterDeps) {
   let held: { release: () => void } | null = null
   let lapsed = false // the hold's cap showed the page before its page-load (no enter for it)
   let pending: LoaderNav | null = null // the loading graphic of the navigation in flight
+  let leaving = false // a navigation is under way and its page has not been swapped in yet
+  let entered = 0 // the navigation whose page has had its page-load (0: the hard load, which may repeat)
+  /** The loader opens only on an empty screen: the leaving page's copy has gone and the next page is still held. */
+  const clearScreen = () => {
+    if (!ghost || ghost.done) pending?.clear()
+  }
   const remove = (g: Ghost) => {
     g.el.remove()
     g.css?.forEach((c) => c.remove())
@@ -244,6 +250,7 @@ export function installChoreoRouter(deps: RouterDeps) {
     const g = ghost
     ghost = null
     if (!g) return
+    if (!fast) clearScreen()
     g.tl?.kill()
     if (fast && G) G.to(g.el, { opacity: 0, duration: 0.12, ease: EASE.exit, onComplete: () => remove(g) })
     else remove(g)
@@ -253,6 +260,7 @@ export function installChoreoRouter(deps: RouterDeps) {
    * hidden state (a flash). Hold it hidden until the enter is built; a lateral move holds only the sliding body.
    */
   const hold = (main: HTMLElement) => {
+    const token = seq
     held?.release()
     const root = doc.documentElement
     const parts = slide ? lateralParts(main).move : []
@@ -271,7 +279,8 @@ export function installChoreoRouter(deps: RouterDeps) {
     }
     held = h
     lapsed = false
-    later(() => lapse(h), capMs()) // whatever happens, never leave the page hidden
+    // whatever happens, never leave the page hidden; a newer navigation has its own caps
+    later(() => token === seq && lapse(h), capMs())
   }
 
   const onPrep = (ev: Event) => {
@@ -285,28 +294,52 @@ export function installChoreoRouter(deps: RouterDeps) {
     awaiting = null
     pending?.drop()
     pending = null
+    leaving = false
     if (m === 'off' || concept() === 'none' || !e.loader) return
+    leaving = true
     const orig = e.loader
     e.loader = async () => {
       if (token !== seq) return orig()
       // armed at the click: it mounts only if the next page is still not here after its delay, behind the exit
       const nav = deps.loader?.begin({ still: m === 'reduced', speed: speed() }) ?? null
       pending = nav
+      let here = false // the next page has arrived, and the animation library had not
       try {
         // Start the network request before measuring and animating the outgoing table.
-        await Promise.all([orig(), choreographed()])
+        const page = orig()
+        // a task later: a library that is already loaded always gets to play the exit, however fast the page is
+        const late = page.then(() => new Promise<void>((r) => setTimeout(r))).then(() => void (here = true))
+        // The exit never holds the next page up: with the animation library still downloading when the page is
+        // here, it is swapped in without one (and held as usual), rather than left waiting behind the old page.
+        await Promise.all([page, Promise.race([late, choreographed(() => here)])])
         // The HTML can arrive well before the new page can paint. onLoad ends the loader
         // when the view is ready. Bound it even if Astro abandons the swap.
-        if (nav) later(() => nav.ready(), capMs())
+        later(() => {
+          if (token !== seq || !leaving) return nav?.ready()
+          leaving = false
+          unhold()
+          nav?.ready()
+        }, capMs())
       } catch (error) {
-        if (token === seq) seq++
         nav?.ready()
+        if (token === seq) {
+          seq++
+          leaving = false
+          unhold() // the page left behind may itself still have been held
+        }
         throw error
       }
     }
-    const choreographed = async () => {
-      const G = await deps.loadG()
-      if (token !== seq) return // an interrupted download must not freeze the next page
+    const choreographed = async (here: () => boolean) => {
+      // The page being left was itself never shown (a click while it was still held): there is nothing to animate
+      // out, and a copy of it would flash. The screen is already clear.
+      if (held && doc.documentElement.classList.contains('nw-held')) {
+        dropGhost(lastG)
+        return clearScreen()
+      }
+      const G = await deps.loadG().catch(() => null)
+      // an interrupted download, or one that comes after the next page, must not freeze that page
+      if (!G || token !== seq || here()) return
       lastG = G
       enter?.pause() // interrupted: whatever is entering freezes and exits from there (no snap)
       enter = null
@@ -324,8 +357,9 @@ export function installChoreoRouter(deps: RouterDeps) {
           ghost = g
           tl.eventCallback('onComplete', () => {
             if (ghost !== g) return
-            if (g.swapped) dropGhost(G)
-            else g.done = true
+            if (g.swapped) return dropGhost(G)
+            g.done = true
+            clearScreen()
           })
           tl.play()
         } else if (m === 'full') {
@@ -358,6 +392,7 @@ export function installChoreoRouter(deps: RouterDeps) {
   const onSwap = (ev: Event) => {
     const e = ev as NavEvent
     if (!e.swap) return
+    leaving = false
     // before pinLinks reads the incoming head: the pref sheets are the visitor's, not the leaving page's
     keepPrefLinks(doc.head, e.newDocument)
     const restore = keepRootAttrs(doc.documentElement)
@@ -372,6 +407,7 @@ export function installChoreoRouter(deps: RouterDeps) {
         const fresh = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
         if (fresh && deps.mode() !== 'off' && concept() !== 'none') hold(fresh)
         pending?.reattach()
+        clearScreen()
       }
       return
     }
@@ -394,6 +430,7 @@ export function installChoreoRouter(deps: RouterDeps) {
       if (ghost !== g) return
       if (g.done) {
         ghost = null // a finished lateral exit has nothing left to show
+        clearScreen()
         g.css?.forEach((c) => c.remove())
         return
       }
@@ -422,6 +459,11 @@ export function installChoreoRouter(deps: RouterDeps) {
   }
   const onLoad = async () => {
     const token = seq
+    // A page-load is late when the next navigation has already begun (its page's scripts were still downloading at
+    // the click), and comes twice when that page's own follows. Only the first one after a swap is this page's:
+    // the others must not end the loader of a navigation in flight, or play a page that is already shown again.
+    if (leaving || (token && entered === token)) return
+    entered = token
     const main = doc.querySelector<HTMLElement>(`${sel}:not(.choreo-ghost)`)
     const m = deps.mode()
     const nav = pending
@@ -459,7 +501,7 @@ export function installChoreoRouter(deps: RouterDeps) {
       G.fromTo(
         main,
         { opacity: 0 },
-        { opacity: 1, duration: TIME.reducedFade, ease: EASE.enter, clearProps: 'opacity' },
+        { opacity: 1, duration: TIME.reducedFade, ease: EASE.enter, clearProps: 'opacity', lazy: false },
       )
       return
     }
@@ -470,7 +512,9 @@ export function installChoreoRouter(deps: RouterDeps) {
         ? lateralEnter(G, main, slide, sp)
         : enterTimeline(G, main, { dir, concept: c, geo, origin: navigated ? origin : null, speed: sp })
     const prepare = () => {
+      // the page and the loader change over in one task, whatever building the enter then does
       unhold()
+      nav?.ready()
       focusTitle()
       track(build())
       rebuild = () => {
@@ -495,14 +539,12 @@ export function installChoreoRouter(deps: RouterDeps) {
     const t0 = now()
     if (!deferBuild) prepare()
     if (!waiting) {
-      nav?.ready()
       return void G.delayedCall(wait, begin)
     }
     const release = () => {
       if (awaiting !== release) return // a later navigation's wait, or already released
       awaiting = null
       if (deferBuild) prepare()
-      nav?.ready()
       G.delayedCall(Math.max(0, wait - (now() - t0) / 1000), begin)
     }
     awaiting = release
@@ -520,6 +562,9 @@ export function installChoreoRouter(deps: RouterDeps) {
   }
   const track = (tl: Timeline) => {
     enter = tl
+    // GSAP writes a new tween's start state on its next tick, which can come after the next paint: write it now, or
+    // the page the hold has just released (or the island just mounted) shows in full for a frame before it enters
+    tl.totalTime?.(0)
     tl.eventCallback('onComplete', () => {
       if (enter === tl) enter = null
     })

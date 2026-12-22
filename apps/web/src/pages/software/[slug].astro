@@ -1,7 +1,8 @@
 ---
 // software family (mockups js/pages/software-item.js): crumb, the entity hero (glyph, family, relays and share,
 // repo), the version share bar, five vitals, geography beside hosting and countries, then the deployments (the
-// compact relay table). Everything comes from the snapshot's relays that run the family.
+// compact relay table). Everything comes from the snapshot's relays that run the family. The version bar stays
+// under the header while the page scrolls, and scopes all of those to one version (layouts/software-head.ts).
 import type { GetStaticPaths } from 'astro'
 import App from '../../layouts/App.astro'
 import RelayDt from '../../layouts/RelayDt.astro'
@@ -15,10 +16,14 @@ import { text } from '../../domain/format.ts'
 import { fmtN } from '../../domain/monitor-view.ts'
 import {
   familyRelays,
+  fastestOnline,
+  segmentOf,
+  segmentRows,
   shareParts,
-  softwareRelaysHref,
+  softwareScope,
   softwareSummary,
   versionParts,
+  NAMED_VERSIONS,
 } from '../../domain/software-view.ts'
 import { SHARE_COLORS } from '../../table/relay-views.ts'
 import { safeHttpUrl } from '../../security/urls.ts'
@@ -47,26 +52,40 @@ const repo = safeHttpUrl(sum.repo ?? '') || safeHttpUrl(s.url ?? '')
 const repoLabel = repo ? text(repo.replace(/^https?:\/\//, '').replace(/\/$/, ''), 80) : ''
 // the top four versions, then the rest as "older" (index 4), which filters to every version not named
 const bar = shareParts(versionParts(sum.versions))
+// what the page shows for all of them, and for each segment of the bar
+const segment = segmentOf(sum.versions)
+const listed = segmentRows(fastestOnline(rows), 60, 20, segment)
+const scopeOpts = { family: s.family, total: rows.length }
+const all = softwareScope(rows, { ...scopeOpts, rows: listed.filter((x) => !x.extra).length })
+const scopes = bar.map((p, i) =>
+  softwareScope(
+    rows.filter((r) => segment(r) === i),
+    {
+      ...scopeOpts,
+      rows: listed.filter((x) => x.segment === i).length,
+      version: i < NAMED_VERSIONS ? p.label : undefined,
+    },
+  ),
+)
 const nw = snap.monitors.filter((x) => x.nostrwatch)
 const pool = (nw.length ? nw : snap.monitors).length
 const located = rows.filter((r) => r.geo)
 // the geography map plots the snapshot's places for these relays (monitor-globe's reach layer (flat), no monitors)
-const places = located
-  .map((r) => placeOf(r.geo, r.url, r.state))
-  .filter(Boolean)
-  .join(' ')
-const hbarMax = (xs: [string, number][]) => Math.max(1, ...xs.map(([, n]) => n))
-const hostMax = hbarMax(sum.hosting)
-const ccMax = hbarMax(sum.cc)
+const placed = located.flatMap((r) => {
+  const place = placeOf(r.geo, r.url, r.state)
+  return place ? [{ place, segment: segment(r) }] : []
+})
+const places = placed.map((x) => x.place).join(' ')
 // the family's repository, when the build could read it (scripts/software-git.ts): its releases and commits
 const git = softwareGitOf(s.family)
 const gitM = git ? gitModel(s.versions, git) : null
-const vitals: { label: string; value: string; unit?: string }[] = [
-  { label: 'deployed', value: fmtN(tot) },
-  { label: 'online', value: tot ? fmtN(Math.round((sum.online / tot) * 100)) : '—', unit: '%' },
-  { label: 'median open', value: fmtN(sum.medianOpen), unit: ' ms' },
-  { label: 'operators', value: fmtN(sum.operators) },
-  { label: 'countries', value: fmtN(sum.countries) },
+// SoftwareScope › vitals, in its order
+const vitals: { label: string; unit?: string }[] = [
+  { label: 'deployed' },
+  { label: 'online', unit: '%' },
+  { label: 'median open', unit: ' ms' },
+  { label: 'operators' },
+  { label: 'countries' },
 ]
 ---
 
@@ -105,55 +124,67 @@ const vitals: { label: string; value: string; unit?: string }[] = [
     </div>
   </div>
   <hr class="rule" data-reveal="0" />
-  <section>
-    <div class="section-head">
-      <h2 class="px-label" data-reveal="1">versions</h2>
-      <span class="end">click a version to filter deployments</span>
-    </div>
-    <div class="panel" data-reveal="card">
-      <div>
-        <div
-          class="share"
-          role="group"
-          aria-label="versions: filter the deployments"
-          aria-controls="sw-deployments"
-          data-version-bar
-        >
-          {
-            bar.map((p, i) => (
-              <span
-                role="button"
-                tabindex="0"
-                aria-pressed="false"
-                aria-label={`${p.text}: show only ${i === 4 ? 'the older versions' : `version ${p.label}`}`}
-                title={`${p.label} · ${fmtN(p.value)}`}
-                data-version-seg={p.label}
-                data-older={i === 4 ? '' : undefined}
-                style={`width: ${p.pct}%; background: ${SHARE_COLORS[i % SHARE_COLORS.length]}`}
-              />
-            ))
-          }
-        </div>
+  <div class="section-head">
+    <h2 class="px-label" data-reveal="1">versions</h2>
+    <span class="end">pick a version to show only its relays on this page</span>
+  </div>
+  {/* a child of main, not of a section: it stays under the header down to the end of the deployments */}
+  <div class="version-dock" data-version-dock>
+    <div
+      class="panel"
+      data-reveal="card"
+      role="group"
+      aria-label="versions: show only one version's relays"
+      data-version-bar
+      data-scopes={JSON.stringify([all, ...scopes])}
+      data-place-segments={placed.map((x) => x.segment).join('')}
+    >
+      {
+        /* the bar's segments can be a pixel wide: the buttons below are the control, the bar a shortcut to them */
+      }
+      <div class="share" aria-hidden="true">
+        {
+          bar.map((p, i) => (
+            <span
+              title={`${p.label} · ${fmtN(p.value)}`}
+              data-version-fill={i}
+              style={`width: ${p.pct}%; background: ${SHARE_COLORS[i % SHARE_COLORS.length]}`}
+            />
+          ))
+        }
+      </div>
+      <div class="version-row">
         <div class="share-legend">
           {
             bar.map((p, i) => (
-              <span>
+              <button
+                type="button"
+                aria-pressed="false"
+                title={`${p.label} · ${fmtN(p.value)}`}
+                data-version-seg={p.label}
+              >
                 <i style={`background: ${SHARE_COLORS[i % SHARE_COLORS.length]}`} />
-                {text(p.text, 80)}
-              </span>
+                <span class="ellipsis">{text(p.label, 80)}</span>
+                <span class="num">{p.pct.toFixed(1)}%</span>
+              </button>
             ))
           }
         </div>
+        <button type="button" class="btn version-clear" data-version-clear disabled>all versions</button>
+        <span class="version-shown muted" role="status" data-scope="shown">{all.shown}</span>
       </div>
     </div>
-  </section>
+  </div>
   <div class="vitals section" data-reveal="vitals">
     {
-      vitals.map((v) => (
+      vitals.map((v, i) => (
         <div class="tile">
           <div class="px-label sw-vlabel">{v.label}</div>
-          <span class="px-kpi">{v.value}</span>
+          <span class="px-kpi" data-scope="vital">
+            {all.vitals[i]}
+          </span>
           {v.unit && <span class="unit muted">{v.unit}</span>}
+          {i === 0 && <span class="unit muted" data-scope="of" />}
         </div>
       ))
     }
@@ -174,9 +205,9 @@ const vitals: { label: string; value: string; unit?: string }[] = [
       <div class="panel-head">
         <h2 class="px-label">geography</h2>
         {
-          located.length > 0 && located.length < rows.length && (
-            <span class="end" title={`${rows.length - located.length} without location`}>
-              {located.length} of {rows.length} located
+          located.length > 0 && (
+            <span class="end" data-scope="located">
+              {all.located}
             </span>
           )
         }
@@ -193,6 +224,9 @@ const vitals: { label: string; value: string; unit?: string }[] = [
                 data-look="reach"
                 data-places={places}
               />
+              <p class="geo-none muted" data-scope="unlocated" hidden>
+                none of these relays has a known location
+              </p>
               <div class="legend">
                 <span class="state online">online</span>
                 <span class="state stale">stale</span>
@@ -240,29 +274,29 @@ const vitals: { label: string; value: string; unit?: string }[] = [
     </div>
     <div class="panel" data-reveal="card">
       <div class="panel-head"><h2 class="px-label">hosting · top isps</h2></div>
-      <div class="hbars">
+      <div class="hbars" data-scope="hosting">
         {
-          sum.hosting.map(([label, n]) => (
+          all.hosting.map(([label, pct, n]) => (
             <div class="hbar">
-              <span class="lbl">{text(label, 64)}</span>
+              <span class="lbl">{label}</span>
               <div class="track">
-                <div class="fill alt" style={`width: ${(n / hostMax) * 100}%`} />
+                <div class="fill alt" style={`width: ${pct}%`} />
               </div>
-              <span class="num muted">{fmtN(n)}</span>
+              <span class="num muted">{n}</span>
             </div>
           ))
         }
       </div>
       <div class="panel-head sw-cc-head"><h2 class="px-label">countries</h2></div>
-      <div class="hbars">
+      <div class="hbars" data-scope="cc">
         {
-          sum.cc.map(([label, n]) => (
+          all.cc.map(([label, pct, n]) => (
             <div class="hbar">
-              <span class="lbl">{text(label, 8)}</span>
+              <span class="lbl">{label}</span>
               <div class="track">
-                <div class="fill" style={`width: ${(n / ccMax) * 100}%`} />
+                <div class="fill" style={`width: ${pct}%`} />
               </div>
-              <span class="num muted">{fmtN(n)}</span>
+              <span class="num muted">{n}</span>
             </div>
           ))
         }
@@ -272,9 +306,10 @@ const vitals: { label: string; value: string; unit?: string }[] = [
   <section class="section">
     <div class="section-head">
       <h2 class="px-label" data-reveal="1">deployments</h2>
-      <a class="end" href={softwareRelaysHref(s.family)}>open in relays →</a>
+      <span class="muted sw-listed" data-scope="listed">{all.listed}</span>
+      <a class="end" href={all.href} data-scope="href">open in relays →</a>
     </div>
-    <RelayDt relays={rows} {pool} caption={`${name} deployments`} limit={60} id="sw-deployments" />
+    <RelayDt relays={rows} {pool} caption={`${name} deployments`} id="sw-deployments" segments={listed} />
   </section>
 </App>
 
@@ -303,20 +338,137 @@ const vitals: { label: string; value: string; unit?: string }[] = [
   .panel-head.sw-cc-head {
     margin-top: 16px;
   }
-  /* a version segment filters the deployments (the mockup's pointer on a clickable segment) */
-  [data-version-bar] > [data-version-seg] {
+  /* The version bar stays under the header. Its box never changes size when it sticks, so nothing jumps; only its
+     ground does: opaque and as wide as the page, so what scrolls under it doesn't show through or beside it. */
+  .version-dock {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 5;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 6px var(--gutter);
+    border-bottom: 1px solid transparent;
+  }
+  .version-dock[data-stuck] {
+    background: var(--bg);
+    border-bottom-color: var(--rule);
+  }
+  .version-dock + .vitals.section {
+    margin-top: calc(var(--section-gap) - 7px);
+  }
+  /* keyboard focus scrolls rows clear of the header and the bar */
+  html:has(.version-dock) {
+    scroll-padding-top: calc(var(--header-h) + 100px);
+  }
+  .version-dock .panel {
+    padding-block: 10px 6px;
+  }
+  .version-dock [data-version-fill] {
     cursor: pointer;
   }
-  /* a pressed segment keeps its colour and the others dim, so the filter reads at a glance */
-  [data-version-bar]:has(> [aria-pressed='true']) > [aria-pressed='false'] {
-    opacity: 0.35;
+  .version-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 4px;
+    font-size: 12px;
   }
-  /* the bar clips (overflow: hidden) and its segments take the --live colour, so focus is an inset --fg ring */
-  [data-version-bar] > [data-version-seg]:focus-visible {
-    outline: 2px solid var(--fg);
+  .version-row .share-legend {
+    flex: 1;
+    min-width: 0;
+    margin: 0 0 0 -6px;
+    gap: 2px;
+  }
+  .version-row .share-legend button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 24px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .version-row .share-legend button:hover,
+  .version-row .share-legend button[aria-pressed='true'] {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
+  .version-row .share-legend button:focus-visible {
+    outline: 2px solid var(--live);
     outline-offset: -2px;
   }
-  /* the "no listed deployment runs this version" row (software-head.ts): one cell at every width, also where
+  .version-row .share-legend i {
+    flex: none;
+    margin: 0;
+  }
+  .version-row .share-legend .ellipsis {
+    max-width: 24ch;
+  }
+  .version-shown {
+    white-space: nowrap;
+  }
+  /* always in the layout, so picking a version doesn't rewrap the row. Under .version-row: a tie with .btn would
+     fall to the order of the sheets, which changes when the page is left */
+  .version-row .version-clear {
+    flex: none;
+    height: 24px;
+    padding: 0 8px;
+  }
+  .version-row .version-clear:disabled {
+    visibility: hidden;
+  }
+  /* the picked segment keeps its colour and the others dim, so the scope reads at a glance */
+  [data-version-bar][data-picked] [data-version-fill]:not([data-on]) {
+    opacity: 0.35;
+  }
+  @media (max-width: 839px) {
+    .version-row .share-legend {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .version-row .share-legend button {
+      flex: none;
+    }
+    /* the deployed tile right below says it; still announced */
+    .version-shown {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .version-row .version-clear:disabled {
+      display: none;
+    }
+  }
+  /* a version with fewer hosts or countries leaves its spare rows blank: the panel keeps its height */
+  .hbar[data-spare] {
+    visibility: hidden;
+  }
+  .geo-block .map > .geo-none {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0 16px;
+    text-align: center;
+    background: var(--surface);
+  }
+  .geo-block .map > .geo-none[hidden] {
+    display: none;
+  }
+  .sw-listed {
+    font-size: 12px;
+  }
+  /* the "none of them is online" row (software-head.ts): one cell at every width, also where
      the stacked phone layout hides the other cells */
   .relay-dt .dt tbody td.version-empty {
     display: table-cell;

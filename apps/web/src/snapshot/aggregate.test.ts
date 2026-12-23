@@ -365,6 +365,35 @@ describe('operator profiles', () => {
       expect(pictureOf(bad), String(bad)).toBeUndefined()
     expect(pictureOf(`https://img.example/${'a'.repeat(1024)}`)).toBeUndefined()
   })
+  it('carries only the latest valid Lightning address claim for monitors and operators', () => {
+    const mon = ev({ kind: 10166, pubkey: A, tags: [['frequency', '3600']] })
+    const profile = (pubkey: string, lud16: unknown, created_at = 1_000_000) =>
+      ev({ kind: 0, pubkey, created_at, content: JSON.stringify({ lud16 }) })
+    const input = [mon, relay(C), profile(A, 'monitor@Example.com'), profile(C, 'operator@Example.org')]
+    const snap = aggregate(input, {})
+    expect(snap.monitors[0]?.lud16).toBe('monitor@example.com')
+    expect(snap.operators[0]?.lud16).toBe('operator@example.org')
+    const replaced = aggregate(
+      [...input, profile(A, 'https://bad.example/zap', 1_000_001), profile(C, null, 1_000_001)],
+      {},
+    )
+    expect(replaced.monitors[0]?.lud16).toBeUndefined()
+    expect(replaced.operators[0]?.lud16).toBeUndefined()
+    expect(() =>
+      parseSnapshot({ ...snap, monitors: snap.monitors.map((m) => ({ ...m, lud16: 'http://bad.example' })) }),
+    ).toThrow(SnapshotError)
+  })
+
+  it('still parses snapshots without monitor and operator Lightning addresses', () => {
+    const good = parseSnapshot(JSON.parse(committed))
+    const old = {
+      ...good,
+      monitors: good.monitors.map(({ lud16: _, ...m }) => m),
+      operators: good.operators.map(({ lud16: _, ...o }) => o),
+    }
+    expect(() => parseSnapshot(old)).not.toThrow()
+    expect(parseSnapshot(old).monitors.every((m) => m.lud16 === undefined)).toBe(true)
+  })
   it('still parses a snapshot written before operators carried nip05 and about', () => {
     const good = JSON.parse(committed)
     const old = { ...good, operators: good.operators.map(({ nip05: _n, about: _a, ...o }: any) => o) }

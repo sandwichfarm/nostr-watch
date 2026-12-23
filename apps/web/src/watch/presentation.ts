@@ -1,8 +1,10 @@
+import { groupRows } from './rotation.ts'
 import { hueOf } from '../../../../packages/napplets/kit/hue.ts'
 import { shortKey, text } from '../domain/format.ts'
 import { hslToHex } from '../domain/pastel.ts'
 import type { RelayChange } from '../snapshot/changes.ts'
 import type { Station, WatchEvent, WatchSeed } from './model.ts'
+import { watchBatchSize, watchDefaults } from './preferences.ts'
 import type { Showing } from './programme.ts'
 import type { Marker, Row, Scene } from './scene.ts'
 
@@ -114,6 +116,11 @@ function detail(reports: WatchEvent[]): Detail {
   const event = reports.reduce((a, b) => (a.at > b.at ? a : b))
   const { url, geo, cc, network } = event.relay
   const country = cc && /^[A-Z]{2}$/.test(cc) ? regions.of(cc) : null
+  const latest = new Map<string, WatchEvent>()
+  for (const report of reports) {
+    const previous = latest.get(report.monitor.key)
+    if (!previous || report.at >= previous.at) latest.set(report.monitor.key, report)
+  }
   return {
     url,
     name: displayUrl(url),
@@ -122,27 +129,27 @@ function detail(reports: WatchEvent[]): Detail {
     network,
     ms: median(reports),
     event,
-    monitors: reports.map((e) => marker(e.monitor)),
+    monitors: [...latest.values()].map((e) => ({ ...marker(e.monitor), ms: e.ms })),
     place: geo ? country || 'Located' : network === 'clearnet' ? 'Unknown' : networkName(network),
   }
 }
 
 /** Show distinct destinations first. Keep a private or unlocated endpoint in
  * the sweep when one was reported. Totals always use the whole collection. */
-function sample(rows: Detail[]) {
-  if (rows.length <= 5) return rows
+function sample(rows: Detail[], limit: number) {
+  if (rows.length <= limit) return rows
   const unique = new Map<string, Detail>()
   for (const row of rows) {
     const key = row.geo ? (row.cc ?? row.geo.join(',')) : 'orbit'
     if (!unique.has(key)) unique.set(key, row)
   }
-  const picked = [...new Set([...unique.values(), ...rows])].slice(0, 5)
+  const picked = [...new Set([...unique.values(), ...rows])].slice(0, limit)
   const satellite = unique.get('orbit')
-  if (satellite && !picked.includes(satellite)) picked[4] = satellite
+  if (satellite && !picked.includes(satellite)) picked[limit - 1] = satellite
   return picked
 }
 
-export function present(seed: WatchSeed, showing: Showing) {
+export function present(seed: WatchSeed, showing: Showing, batchSize: number = watchDefaults.batchSize) {
   const { kind, key, events } = showing
   const byUrl = new Map<string, WatchEvent[]>()
   for (const event of events) {
@@ -151,9 +158,12 @@ export function present(seed: WatchSeed, showing: Showing) {
     else byUrl.set(event.relay.url, [event])
   }
   const all = [...byUrl.values()].map(detail)
+  const limit = watchBatchSize(batchSize)
   // Avoid flashing through dozens of destinations in a single spotlight.
-  const rows =
-    kind === 'sweep' || kind === 'version' || (kind === 'checks' && all.length > 10) ? sample(all) : all
+  let rows = all
+  if (kind === 'checks' || kind === 'sweep') rows = sample(all, groupRows(kind, all.length, limit))
+  else if (kind === 'version') rows = sample(all, limit)
+  else rows = all.slice(0, limit)
   const monitor = kind === 'sweep' && events.length ? marker(events[0]!.monitor) : null
   const family = events[0]?.relay.family ?? ''
   const version = events[0]?.relay.version ?? ''

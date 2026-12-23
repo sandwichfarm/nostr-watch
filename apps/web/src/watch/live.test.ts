@@ -50,6 +50,19 @@ const init = (at = NOW) =>
     },
     sk,
   )
+const update = (at = NOW) =>
+  finalizeEvent(
+    {
+      kind: 1066,
+      created_at: at,
+      content: '',
+      tags: [
+        ['r', 'wss://changed.example'],
+        ['C', 'version', '1', '2'],
+      ],
+    },
+    sk,
+  )
 const wanted = new Set([key])
 
 function fakeWatchPool(rt: ReturnType<typeof createRuntime>) {
@@ -83,19 +96,53 @@ function fakeWatchPool(rt: ReturnType<typeof createRuntime>) {
 describe('watch live feed', () => {
   afterEach(() => vi.useRealTimers())
 
-  it('uses an author-filtered, bounded replay window for each event kind', () => {
+  it('uses an author-filtered five-minute replay window for each event kind', () => {
     expect(watchFilters(NOW, [key])).toEqual([
-      { kinds: [30166], since: NOW - 600, limit: 1500, authors: [key] },
-      { kinds: [1066], since: NOW - 86400, limit: 500, authors: [key], '#O': ['init'] },
+      { kinds: [30166], since: NOW - 300, limit: 1500, authors: [key] },
+      { kinds: [1066], since: NOW - 300, limit: 500, authors: [key], '#O': ['init'] },
       {
         kinds: [1066],
-        since: NOW - 86400,
+        since: NOW - 300,
         limit: 500,
         authors: [key],
         '#C': ['software', 'version', 'pubkey', 'self', 'nips', 'name'],
       },
     ])
   })
+
+  it.each([1, 12, 30])(
+    'uses a %i-minute catch-up window consistently for filters and received events',
+    (minutes) => {
+      const since = NOW - minutes * 60
+      expect(watchFilters(NOW, [key], minutes)).toEqual([
+        { kinds: [30166], since, limit: 1500, authors: [key] },
+        { kinds: [1066], since, limit: 500, authors: [key], '#O': ['init'] },
+        {
+          kinds: [1066],
+          since,
+          limit: 500,
+          authors: [key],
+          '#C': ['software', 'version', 'pubkey', 'self', 'nips', 'name'],
+        },
+      ])
+      const got: WatchEvent[] = []
+      const receive = watchReceiver(
+        createRuntime(null),
+        seed,
+        (e) => got.push(e),
+        () => NOW,
+        minutes,
+      )
+      expect(receive(report('wss://old.example', since - 1), wanted)).toBe(false)
+      expect(receive(init(since - 1), wanted)).toBe(false)
+      expect(receive(update(since - 1), wanted)).toBe(false)
+      expect(receive(report('wss://boundary.example', since), wanted)).toBe(true)
+      expect(receive(init(since), wanted)).toBe(true)
+      expect(receive(update(since), wanted)).toBe(true)
+      expect(receive(report('wss://future.example', NOW + 301), wanted)).toBe(false)
+      expect(got.map((e) => e.kind)).toEqual(['check', 'init', 'update'])
+    },
+  )
 
   it('rejects forged, unrelated, invalid, old and far-future events, and deduplicates verified ids', async () => {
     const rt = createRuntime(null)
@@ -113,11 +160,14 @@ describe('watch live feed', () => {
     expect(receive(good, wanted)).toBe(true)
     expect(receive(report('wss://unselected.example', NOW, other), wanted)).toBe(false)
     expect(receive(report('https://bad.example'), wanted)).toBe(false)
-    expect(receive(report('wss://old.example', NOW - 601), wanted)).toBe(false)
+    expect(receive(report('wss://old.example', NOW - 301), wanted)).toBe(false)
+    expect(receive(report('wss://boundary.example', NOW - 300), wanted)).toBe(true)
     expect(receive(report('wss://future.example', NOW + 301), wanted)).toBe(false)
-    expect(receive(init(NOW - 86401), wanted)).toBe(false)
-    expect(receive(init(NOW - 86400), wanted)).toBe(true)
-    expect(got.map((e) => e.kind)).toEqual(['check', 'init'])
+    expect(receive(init(NOW - 301), wanted)).toBe(false)
+    expect(receive(init(NOW - 300), wanted)).toBe(true)
+    expect(receive(update(NOW - 301), wanted)).toBe(false)
+    expect(receive(update(NOW - 300), wanted)).toBe(true)
+    expect(got.map((e) => e.kind)).toEqual(['check', 'check', 'init', 'update'])
     await Promise.resolve()
     expect(rt.eventStore.getEvent(good.id)).toBeTruthy()
   })
@@ -176,6 +226,12 @@ describe('watch live feed', () => {
       await vi.advanceTimersByTimeAsync(15000)
       expect(statuses.at(-1)).toBe('connecting')
       expect(filters).toHaveLength(2)
+      expect(filters[1]?.map((f) => f.since)).toEqual([NOW + 15 - 300, NOW + 15 - 300, NOW + 15 - 300])
+      // Relays may still return older events even after a fresh reconnect.
+      push(report('wss://stale.example', NOW - 300))
+      push(init(NOW - 300))
+      push(update(NOW - 300))
+      expect(got).toHaveLength(1)
       push(report('wss://second.example', NOW + 15))
       expect(statuses.at(-1)).toBe('live')
       expect(got).toHaveLength(2)
@@ -194,6 +250,67 @@ describe('watch live feed', () => {
     await vi.advanceTimersByTimeAsync(30000)
     expect(filters).toHaveLength(2)
     expect(stopped()).toBe(2)
+  })
+
+  it('recomputes the configured catch-up window after the configured response timeout and retry delay', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW * 1000)
+    const original = getRuntime()
+    const rt = createRuntime(null)
+    setRuntime(rt)
+    const p = prefs()
+    const enabled = p.get('table.live')
+    const selected = p.get('monitors.selected')
+    const sources = p.get('sources.enabled')
+    p.set('table.live', true)
+    p.set('sources.enabled', ['nip66'])
+    p.set('monitors.selected', [key])
+    const statuses: FeedStatus[] = []
+    const got: WatchEvent[] = []
+    const pool = fakeWatchPool(rt)
+    const host = { dataset: { live: 'wss://source.example', monitors: key } } as unknown as HTMLElement
+    const stop = watchLive(
+      host,
+      seed,
+      (e) => got.push(e),
+      (status) => statuses.push(status),
+      undefined,
+      2,
+      5,
+      3,
+    )
+    try {
+      expect(pool.filters[0]?.map((f) => f.since)).toEqual([NOW - 120, NOW - 120, NOW - 120])
+      await vi.advanceTimersByTimeAsync(2999)
+      expect(statuses).toEqual(['connecting'])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(statuses).toEqual(['connecting', 'offline'])
+      expect(pool.stopped()).toBe(1)
+      await vi.advanceTimersByTimeAsync(4999)
+      expect(pool.filters).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(statuses.at(-1)).toBe('connecting')
+      expect(pool.filters).toHaveLength(2)
+      const since = NOW + 8 - 120
+      expect(pool.filters[1]?.map((f) => f.since)).toEqual([since, since, since])
+      pool.push(report('wss://stale.example', since - 1))
+      pool.push(init(since - 1))
+      pool.push(update(since - 1))
+      expect(got).toHaveLength(0)
+      pool.push(report('wss://boundary.example', since))
+      pool.push(init(since))
+      pool.push(update(since))
+      expect(got.map((e) => e.kind)).toEqual(['check', 'init', 'update'])
+      expect(statuses.at(-1)).toBe('live')
+    } finally {
+      stop()
+      p.set('table.live', enabled)
+      p.set('sources.enabled', sources)
+      p.set('monitors.selected', selected)
+      setRuntime(original)
+    }
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(pool.filters).toHaveLength(2)
   })
 
   it('uses the same custom and automatic monitor selection as the rest of the site', () => {

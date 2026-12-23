@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lightningAddress } from '../domain/lightning-address.ts'
 
 /**
  * Build-time snapshot contract (snapshotVersion 1).
@@ -10,6 +11,11 @@ export const SNAPSHOT_VERSION = 1 as const
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/)
 const ms = z.number().int().nonnegative().nullable()
 const geo = z.tuple([z.number(), z.number()]).nullable()
+// A signed kind-0 profile's address claim, normalised and syntax-checked at aggregation.
+const lud16 = z
+  .string()
+  .refine((value) => lightningAddress(value) === value)
+  .optional()
 
 export const observationSchema = z
   .object({ monitor: hex64, open: ms, read: ms, write: ms, at: z.number().int() })
@@ -128,6 +134,7 @@ export const monitorSchema = z
   .object({
     pubkey: hex64,
     name: z.string().nullable(),
+    lud16,
     nostrwatch: z.boolean(),
     frequency: z.number().int().positive(),
     checks: z.array(z.string()),
@@ -155,6 +162,7 @@ export const operatorSchema = z
   .object({
     pubkey: hex64,
     name: z.string().nullable(),
+    lud16,
     /** the kind-0 profile's claimed NIP-05 and about text: untrusted, unverified. Optional, so a snapshot
         written before they were carried (last-good) still parses. */
     nip05: z.string().nullable().optional(),

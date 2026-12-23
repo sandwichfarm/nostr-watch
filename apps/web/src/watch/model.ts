@@ -24,6 +24,8 @@ export interface WatchSeed {
   network: Omit<Snapshot['network'], 'trends'>
   monitors: Station[]
   operators: Record<string, string>
+  /** Public Lightning address claims from the monitor and operator profiles. */
+  lud16?: Record<string, string>
   relays: WatchRelay[]
   software: Snapshot['software']
   changes: RelayChange[]

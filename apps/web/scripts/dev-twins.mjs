@@ -10,6 +10,11 @@ export const devTwins = {
   name: 'nw-dev-twins',
   hooks: {
     'astro:server:setup': ({ server }) => {
+      // The static host serves /live from live/index.html. Normalize this short URL
+      // before Astro's trailing-slash check, which runs ahead of all Vite middleware.
+      server.httpServer?.prependListener('request', (req) => {
+        if (req.url) req.url = req.url.replace(/^\/live(?=\?|$)/, '/live/')
+      })
       server.middlewares.use((req, _res, next) => {
         if (req.url) req.url = twinUrl(req.url)
         next()

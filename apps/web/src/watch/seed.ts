@@ -1,5 +1,6 @@
 import type { Snapshot } from '../snapshot/schema.ts'
 import { text, shortKey } from '../domain/format.ts'
+import { lightningAddress } from '../domain/lightning-address.ts'
 import { normalizeRelayUrl } from '../domain/relay-path.ts'
 import { placeRelay, type WatchSeed } from './model.ts'
 
@@ -42,6 +43,11 @@ export function watchSeed(snap: Snapshot): WatchSeed {
       if (i !== undefined) observations.push([i, j, snap.meta.snapshotAt, open])
     }
   })
+  const lud16: Record<string, string> = {}
+  for (const profile of [...snap.monitors, ...snap.operators]) {
+    const address = lightningAddress(profile.lud16)
+    if (address) lud16[profile.pubkey] = address
+  }
   return {
     at: snap.meta.snapshotAt,
     network,
@@ -51,6 +57,7 @@ export function watchSeed(snap: Snapshot): WatchSeed {
     operators: Object.fromEntries(
       snap.operators.map((o) => [o.pubkey, text(o.name, 60) || shortKey(o.pubkey)]),
     ),
+    ...(Object.keys(lud16).length ? { lud16 } : {}),
     software: snap.software,
     changes: snap.changes?.slice(0, 200) ?? [],
   }

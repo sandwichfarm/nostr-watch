@@ -11,6 +11,7 @@ import {
 } from './schema.ts'
 import { MULTIPLIER, ageOf, parseFrequency, relayLiveness, verdict } from '../domain/freshness.ts'
 import { softwareFamily } from '../domain/software-view.ts'
+import { lightningAddress } from '../domain/lightning-address.ts'
 import { deriveChanges } from './changes.ts'
 import { networkOf } from '../domain/relay-network.ts'
 export { networkOf }
@@ -94,7 +95,13 @@ const str = (v: unknown, max: number): string | null =>
   typeof v === 'string' && v.trim() ? v.slice(0, max) : null
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-type Profile = { name: string | null; nip05: string | null; about: string | null; picture?: string }
+type Profile = {
+  name: string | null
+  nip05: string | null
+  about: string | null
+  picture?: string
+  lud16?: string
+}
 const NO_PROFILE: Profile = { name: null, nip05: null, about: null }
 
 function profileOf(content: string): Profile {
@@ -103,12 +110,14 @@ function profileOf(content: string): Profile {
     if (!c || typeof c !== 'object') return NO_PROFILE
     const nip05 = str(c.nip05, 120)?.trim().toLowerCase() ?? null
     const picture = imageUrl(c.picture)
+    const lud16 = lightningAddress(c.lud16)
     return {
       name: str(c.display_name, 40) ?? str(c.displayName, 40) ?? str(c.name, 40),
       // a claimed identifier only (name@domain or domain): nothing here verifies it
       nip05: nip05 && /^(?:[\w.+-]+@)?[\w-]+(?:\.[\w-]+)+$/.test(nip05) ? nip05 : null,
       about: str(c.about, 600)?.trim() || null,
       ...(picture ? { picture } : {}),
+      ...(lud16 ? { lud16 } : {}),
     }
   } catch {
     return NO_PROFILE
@@ -179,9 +188,11 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
       continue
     }
     const g = longestGeohash(e)
+    const profile = profiles.get(e.pubkey)
     monitors.set(e.pubkey, {
       pubkey: e.pubkey,
-      name: named[e.pubkey] ?? profiles.get(e.pubkey)?.name ?? null,
+      name: named[e.pubkey] ?? profile?.name ?? null,
+      ...(profile?.lud16 ? { lud16: profile.lud16 } : {}),
       nostrwatch: e.pubkey in named,
       frequency,
       checks: [...new Set(tagValues(e, 'c'))].sort(cmp),
@@ -431,6 +442,7 @@ export function aggregate(events: RawEvent[], opts: AggregateOptions): Snapshot 
         nip05: p.nip05,
         about: p.about,
         ...(p.picture ? { picture: p.picture } : {}),
+        ...(p.lud16 ? { lud16: p.lud16 } : {}),
         relays: urls.sort(cmp),
       }
     })

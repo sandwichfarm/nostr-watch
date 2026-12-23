@@ -7,6 +7,11 @@ export type Scene = Kind | 'overview'
 export interface Marker extends Station {
   tone: string // six-digit hex with leading #
 }
+/** A monitor's own measured open RTT for this relay, separate from the table median. */
+export interface ReportMarker extends Marker {
+  ms: number | null
+}
+
 export interface Row {
   url: string
   name: string
@@ -14,7 +19,7 @@ export interface Row {
   network: string
   cc: string | null
   ms: number | null
-  monitors: Marker[]
+  monitors: ReportMarker[]
 }
 export interface Frame {
   kind: Scene

@@ -5,15 +5,13 @@ import { liveRelaysOf } from '../sources/browser-config.ts'
 import { liveAuthors, parseFill } from '../sources/monitors.ts'
 import { watchNip66 } from '../sources/nip66-watch.ts'
 import { TEST_OVERRIDES, testRelayOverride } from '../islands/relay/test-overrides.ts'
-import { CHANGE_RANGE_S, changesFilter } from '../snapshot/changes.ts'
+import { changesFilter } from '../snapshot/changes.ts'
 import { eventDecoder } from './events.ts'
+import { watchDefaults } from './preferences.ts'
 import type { FeedStatus, WatchEvent, WatchSeed } from './model.ts'
 
-export const CHECK_RANGE_S = 10 * 60
 const FUTURE_S = 300
 const MAX_SEEN = 12000
-const RESPONSE_MS = 8000
-const RETRY_MS = 15000
 
 export function selectedAuthors(host: HTMLElement): string[] {
   const p = prefs()
@@ -26,12 +24,17 @@ export function selectedAuthors(host: HTMLElement): string[] {
 }
 
 /** Each filter has a bounded initial answer and stays open for subsequent matching reports. */
-export function watchFilters(now: number, authors: string[]): Filter[] {
+export function watchFilters(
+  now: number,
+  authors: string[],
+  lookbackMinutes: number = watchDefaults.lookbackMinutes,
+): Filter[] {
   const by = authors.length ? { authors } : {}
+  const since = now - lookbackMinutes * 60
   return [
-    { kinds: [30166], since: now - CHECK_RANGE_S, limit: 1500, ...by },
-    { kinds: [1066], '#O': ['init'], since: now - CHANGE_RANGE_S, limit: 500, ...by },
-    { ...changesFilter(now), limit: 500, ...by },
+    { kinds: [30166], since, limit: 1500, ...by },
+    { kinds: [1066], '#O': ['init'], since, limit: 500, ...by },
+    { ...changesFilter(now), since, limit: 500, ...by },
   ]
 }
 
@@ -50,10 +53,23 @@ type WatchStream = {
   accept: (e: NostrEvent) => boolean
   status: (s: FeedStatus) => void
   now: () => number
+  lookbackMinutes: number
+  retryMs: number
+  responseMs: number
 }
 
 /** A REQ per configured relay lets empty EOSE count as a successful answer, and retries a failed relay independently. */
-function subscribeWatch({ rt, relays, authors, accept, status, now }: WatchStream): () => void {
+function subscribeWatch({
+  rt,
+  relays,
+  authors,
+  accept,
+  status,
+  now,
+  lookbackMinutes,
+  retryMs,
+  responseMs,
+}: WatchStream): () => void {
   const state = new Map(relays.map((url) => [url, 'connecting' as FeedStatus]))
   let stopped = false
   const report = () => {
@@ -61,7 +77,7 @@ function subscribeWatch({ rt, relays, authors, accept, status, now }: WatchStrea
     status(states.includes('live') ? 'live' : states.includes('connecting') ? 'connecting' : 'offline')
   }
   report()
-  const unwatch = watchNip66(rt.pool, relays)
+  const unwatch = watchNip66(rt.pool, relays, undefined, { timeoutMs: responseMs })
   const stops = relays.map((url) => {
     let cleanup = () => {}
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -81,9 +97,9 @@ function subscribeWatch({ rt, relays, authors, accept, status, now }: WatchStrea
         cleanup()
         state.set(url, 'offline')
         report()
-        retry = setTimeout(connect, RETRY_MS)
+        retry = setTimeout(connect, retryMs)
       }
-      const timeout = setTimeout(fail, RESPONSE_MS)
+      const timeout = setTimeout(fail, responseMs)
       cleanup = () => {
         done = true
         clearTimeout(timeout)
@@ -91,7 +107,7 @@ function subscribeWatch({ rt, relays, authors, accept, status, now }: WatchStrea
       }
       try {
         // Unlike the high-level subscription's default temporary event store, this stream lets us verify before deduplication.
-        sub = rt.pool.req([url], watchFilters(now(), authors)).subscribe({
+        sub = rt.pool.req([url], watchFilters(now(), authors, lookbackMinutes)).subscribe({
           next: (m) => {
             if (stopped || done) return
             if (m.type === 'EOSE') answer()
@@ -125,13 +141,14 @@ export function watchReceiver(
   seed: WatchSeed,
   onEvent: (event: WatchEvent) => void,
   now: () => number = () => Math.floor(Date.now() / 1000),
+  lookbackMinutes: number = watchDefaults.lookbackMinutes,
 ): (e: NostrEvent, authors: ReadonlySet<string>) => boolean {
+  const range = lookbackMinutes * 60
   const decode = eventDecoder(seed)
   const seen = new Set<string>()
   return (e, authors) => {
     if (!e || (e.kind !== 30166 && e.kind !== 1066) || (authors.size && !authors.has(e.pubkey))) return false
     const at = now()
-    const range = e.kind === 30166 ? CHECK_RANGE_S : CHANGE_RANGE_S
     if (!Number.isSafeInteger(e.created_at) || e.created_at < at - range || e.created_at > at + FUTURE_S)
       return false
     if (!verified(e)) return false
@@ -155,6 +172,9 @@ export function watchLive(
   onEvent: (event: WatchEvent) => void,
   onStatus: (status: FeedStatus) => void,
   onAuthors?: (authors: string[]) => void,
+  lookbackMinutes: number = watchDefaults.lookbackMinutes,
+  retrySeconds: number = watchDefaults.retrySeconds,
+  responseSeconds: number = watchDefaults.responseSeconds,
 ): () => void {
   const p = prefs()
   const now = () => Math.floor(Date.now() / 1000)
@@ -192,8 +212,18 @@ export function watchLive(
     }
     const wanted = new Set(authors)
     const rt = getRuntime()
-    const receiver = (receive ??= watchReceiver(rt, seed, onEvent, now))
-    stop = subscribeWatch({ rt, relays, authors, accept: (e) => receiver(e, wanted), status: report, now })
+    const receiver = (receive ??= watchReceiver(rt, seed, onEvent, now, lookbackMinutes))
+    stop = subscribeWatch({
+      rt,
+      relays,
+      authors,
+      accept: (e) => receiver(e, wanted),
+      status: report,
+      now,
+      lookbackMinutes,
+      retryMs: retrySeconds * 1000,
+      responseMs: responseSeconds * 1000,
+    })
   }
   const unsubscribe = p.subscribe((_values, changed) => {
     if (

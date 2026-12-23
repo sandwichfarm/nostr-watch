@@ -1,4 +1,5 @@
 import { randomGenerator } from './earth-geometry.ts'
+import { watchDefaults, type WatchPreferences } from './preferences.ts'
 
 /** One repeatable path per normalized URL, independent of the map projection. */
 export function trajectory(url: string) {
@@ -23,15 +24,24 @@ export function trajectory(url: string) {
 export function shootingStars(layer: HTMLElement) {
   const waiting: ReturnType<typeof trajectory>[] = []
   let cooldown = 0
+  let speed = watchDefaults.starSpeed
+  let spacing = watchDefaults.starSpacing
+  let lengthMultiplier = watchDefaults.starLength
+  let limit = watchDefaults.starLimit
+  function clear() {
+    waiting.length = cooldown = 0
+    for (const a of layer.getAnimations({ subtree: true })) a.cancel()
+    layer.replaceChildren()
+  }
   function draw(dt: number) {
     cooldown = Math.max(0, cooldown - dt)
     if (cooldown || !waiting.length) return
     const path = waiting.shift()!
-    cooldown = 0.52
+    cooldown = spacing
     const { width, height } = layer.getBoundingClientRect()
     const dx = path.dx * width
     const dy = path.dy * height
-    const length = Math.hypot(dx, dy) * path.length
+    const length = Math.hypot(dx, dy) * path.length * lengthMultiplier
     const star = document.createElement('i')
     star.style.left = path.x * 100 + '%'
     star.style.top = path.y * 100 + '%'
@@ -45,23 +55,27 @@ export function shootingStars(layer: HTMLElement) {
         { opacity: 0.9, offset: 0.67 },
         { transform: 'translate(' + dx + 'px,' + dy + 'px)' + rotate, opacity: 0 },
       ],
-      { duration: path.duration, easing: 'ease-out' },
+      { duration: path.duration / speed, easing: 'ease-out' },
     )
     animation.onfinish = () => star.remove()
     animation.oncancel = () => star.remove()
   }
   return {
     draw,
+    configure(settings: WatchPreferences) {
+      speed = Math.max(0.01, settings.starSpeed)
+      spacing = Math.max(0, settings.starSpacing)
+      lengthMultiplier = Math.max(0, settings.starLength)
+      limit = Math.max(0, Math.floor(settings.starLimit))
+      if (!limit) clear()
+      else if (waiting.length > limit) waiting.length = limit
+    },
     push(url: string) {
-      if (waiting.length < 20) waiting.push(trajectory(url))
+      if (waiting.length < limit) waiting.push(trajectory(url))
     },
     pause(paused: boolean) {
       for (const a of layer.getAnimations({ subtree: true })) paused ? a.pause() : a.play()
     },
-    clear() {
-      waiting.length = cooldown = 0
-      for (const a of layer.getAnimations({ subtree: true })) a.cancel()
-      layer.replaceChildren()
-    },
+    clear,
   }
 }

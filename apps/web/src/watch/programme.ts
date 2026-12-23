@@ -1,6 +1,7 @@
 import { normalizeRelayUrl } from '../domain/relay-path.ts'
 import { WatchDirector, type Batch } from './director.ts'
 import type { WatchEvent, WatchSeed, WatchRelay } from './model.ts'
+import { watchBatchSize, watchDefaults, watchRanges } from './preferences.ts'
 import type { Kind } from './scene.ts'
 
 export interface Showing extends Batch {
@@ -85,7 +86,7 @@ export class Programme {
       if (!relay || !monitor) continue
       const event = updates.get(relay.url)
       if (!event) {
-        if (updates.size < 5)
+        if (updates.size < watchRanges.batchSize.max)
           updates.set(relay.url, {
             kind: 'update',
             at: change.at,
@@ -128,9 +129,9 @@ export class Programme {
     return [...new Set([...this.archive[kind].keys(), ...this.director.keys(kind)])]
   }
 
-  show(kind: Kind, key?: string): Showing {
+  show(kind: Kind, key?: string, batchSize: number = watchDefaults.batchSize): Showing {
     const archive = this.archive[kind]
-    const pending = this.director.take(kind, key)
+    const pending = this.director.take(kind, key, batchSize)
     if (pending) {
       archive.set(pending.key, pending)
       this.last.set(kind, pending.key)
@@ -141,6 +142,12 @@ export class Programme {
     const group = key ?? this.last.get(kind) ?? [...archive.keys()].find(Boolean) ?? ''
     const replay = archive.get(group)
     if (replay) this.last.set(kind, group)
-    return { kind, key: group, replay: true, events: replay?.events ?? [] }
+    const events = replay?.events ?? []
+    return {
+      kind,
+      key: group,
+      replay: true,
+      events: kind === 'init' || kind === 'update' ? events.slice(0, watchBatchSize(batchSize)) : events,
+    }
   }
 }

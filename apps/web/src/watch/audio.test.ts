@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WatchAudio } from './audio'
+import { watchDefaults } from './preferences.ts'
 
 class FakeParam {
   value = 0
@@ -10,7 +11,7 @@ class FakeParam {
   setValueAtTime(value: number) {
     this.value = value
   }
-  linearRampToValueAtTime() {}
+  linearRampToValueAtTime = vi.fn()
   exponentialRampToValueAtTime() {}
 }
 class FakeGain {
@@ -21,7 +22,7 @@ class FakeGain {
 class FakeOscillator {
   frequency = new FakeParam()
   type = 'sine'
-  onended = null
+  onended: (() => void) | null = null
   connect() {}
   disconnect() {}
   start = vi.fn()
@@ -98,6 +99,63 @@ describe('WatchAudio', () => {
     expect(ctx.voices.every((voice) => voice.stop.mock.calls.length === 2)).toBe(true)
     audio.cue('checks')
     expect(ctx.voices).toHaveLength(3)
+    audio.destroy()
+  })
+
+  it('applies audio preferences without enabling and maps milliseconds to pitch', async () => {
+    setup()
+    const audio = new WatchAudio()
+    audio.configure({
+      ...watchDefaults,
+      volume: 25,
+      pitchRange: 400,
+      accentEvery: 2,
+      cueLevel: 50,
+      pulseLevel: 25,
+    })
+    audio.cue('checks')
+    expect(FakeContext.instances).toHaveLength(0)
+    await audio.enable()
+    const ctx = FakeContext.instances[0]
+    expect(ctx.gains[0].gain.value).toBeCloseTo(0.04)
+    audio.cue('checks')
+    expect(ctx.gains[1].gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.12, expect.any(Number))
+    ctx.voices.forEach((v) => v.onended?.())
+    ctx.currentTime = 1
+    audio.pulseMs(400)
+    expect(ctx.voices.at(-1)?.frequency.value).toBe(440)
+    expect(ctx.gains.at(-1)?.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.02, expect.any(Number))
+    ctx.voices.forEach((v) => v.onended?.())
+    ctx.currentTime = 2
+    audio.pulseMs(null)
+    expect(ctx.voices.at(-2)?.type).toBe('triangle')
+    audio.configure({ ...watchDefaults, accentEvery: 0, cueLevel: 0, pulseLevel: 0 })
+    const count = ctx.voices.length
+    ctx.currentTime = 3
+    audio.cue('update')
+    audio.pulseMs(100)
+    expect(ctx.voices).toHaveLength(count)
+    audio.disable()
+    audio.configure(watchDefaults)
+    ctx.currentTime = 4
+    audio.pulseMs(100)
+    expect(ctx.voices).toHaveLength(count)
+    audio.destroy()
+  })
+
+  it('can disable accents independently of the pulse level', async () => {
+    setup()
+    const audio = new WatchAudio()
+    audio.configure({ ...watchDefaults, accentEvery: 0 })
+    await audio.enable()
+    const ctx = FakeContext.instances[0]
+    for (let i = 0; i < 8; i++) {
+      ctx.currentTime = i
+      audio.pulse(0.5)
+      ctx.voices.at(-1)?.onended?.()
+    }
+    expect(ctx.voices).toHaveLength(8)
+    expect(ctx.voices.every((v) => v.type === 'sine')).toBe(true)
     audio.destroy()
   })
 

@@ -131,6 +131,118 @@ describe('WatchDirector', () => {
     expect(d.count('checks')).toBe(3)
   })
 
+  it('lists complete pending groups with distinct normalized relays and prefers identified operators on ties', () => {
+    const d = director()
+    const unknown = relay('wss://unknown.example', null)
+    const alice = relay('WSS://A.Example:443/', 'alice')
+    const bob = relay('wss://b.example', 'bob')
+    d.enqueue(event('check', unknown, 'm1', 1))
+    d.enqueue(event('check', alice, 'm1', 2))
+    d.enqueue(event('check', { ...alice, url: 'wss://a.example' }, 'm2', 3))
+    d.enqueue(event('check', { ...alice, url: 'wss://other.example' }, 'm2', 4))
+    d.enqueue(event('check', alice, 'm1', 5))
+    d.enqueue(event('check', bob, 'm2', 6))
+    expect(d.groups('checks')).toEqual([
+      { key: 'alice', relays: 2 },
+      { key: 'bob', relays: 1 },
+      { key: '', relays: 1 },
+    ])
+    expect(d.groups('sweep')).toEqual([
+      { key: 'm1', relays: 2 },
+      { key: 'm2', relays: 3 },
+    ])
+    expect(d.count('checks')).toBe(5)
+    expect(d.count('sweep')).toBe(5)
+    // Reading the plan does not consume any events or change FIFO taking.
+    expect(d.take('checks')?.key).toBe('')
+    expect(d.take('checks', 'alice')?.events).toHaveLength(3)
+    expect(d.groups('checks')).toEqual([{ key: 'bob', relays: 1 }])
+    expect(d.count('sweep')).toBe(5)
+  })
+
+  it('remembers each group’s last successful appearance across flushes, separately per scene', () => {
+    const d = director()
+    const alice = relay('wss://a.example', 'alice')
+    const bob = relay('wss://b.example', 'bob')
+    const unknown = relay('wss://c.example', null)
+    d.enqueue(event('check', alice, 'alice', 1))
+    d.enqueue(event('check', bob, 'bob', 2))
+    d.take('checks', 'alice')
+    d.take('sweep', 'bob')
+    expect(d.take('checks', 'missing')).toBeNull()
+    d.flush('checks')
+    d.flush('sweep')
+    d.enqueue(event('check', relay('wss://missing.example', 'missing'), 'm4', 3))
+    d.enqueue(event('check', bob, 'bob', 3))
+    d.enqueue(event('check', alice, 'alice', 4))
+    d.enqueue(event('check', unknown, 'm3', 5))
+    expect(d.groups('checks').map((group) => group.key)).toEqual(['missing', 'bob', '', 'alice'])
+    expect(d.groups('sweep').map((group) => group.key)).toEqual(['m4', 'alice', 'm3', 'bob'])
+    d.take('checks', 'bob')
+    d.flush('checks')
+    d.enqueue(event('check', bob, 'bob', 6))
+    d.enqueue(event('check', alice, 'alice', 7))
+    d.enqueue(event('check', unknown, 'm3', 8))
+    expect(d.groups('checks').map((group) => group.key)).toEqual(['', 'alice', 'bob'])
+    d.take('checks', '')
+    d.flush('checks')
+    d.enqueue(event('check', unknown, 'm3', 9))
+    d.enqueue(event('check', bob, 'bob', 10))
+    d.enqueue(event('check', alice, 'alice', 11))
+    expect(d.groups('checks').map((group) => group.key)).toEqual(['alice', 'bob', ''])
+  })
+
+  it('flushes the outgoing check or sweep scene independently while accepting new reports', () => {
+    const d = director()
+    const a = relay('wss://a.example', 'alice')
+    const b = relay('wss://b.example', 'bob')
+    d.enqueue(event('check', a, 'm1', 1))
+    d.enqueue(event('check', b, 'm2', 2))
+    expect(d.take('checks')?.key).toBe('alice')
+
+    d.flush('checks')
+    expect(d.keys('checks')).toEqual([])
+    expect(d.keys('sweep')).toEqual(['m1', 'm2'])
+    expect(d.next('checks')).toBe('sweep')
+    d.enqueue(event('check', b, 'm2', 2))
+    expect(d.count('checks')).toBe(0)
+    d.enqueue(event('check', b, 'm2', 3))
+    expect(d.count('checks')).toBe(1)
+
+    d.flush('sweep')
+    expect(d.keys('sweep')).toEqual([])
+    expect(d.keys('checks')).toEqual(['bob'])
+    expect(d.next('sweep')).toBe('checks')
+    d.enqueue(event('check', b, 'm2', 3))
+    expect(d.count('sweep')).toBe(0)
+    d.flush('checks')
+    expect(d.next('checks')).toBeNull()
+    d.enqueue(event('check', a, 'm1', 4))
+    expect(d.count('checks')).toBe(1)
+    expect(d.count('sweep')).toBe(1)
+  })
+
+  it('flushes initializations and updates while retaining their observed outcomes', () => {
+    const d = director()
+    const a = relay('wss://a.example')
+    const b = relay('wss://b.example')
+    d.enqueue(event('init', a, 'm1', 1))
+    d.enqueue(update(a, 'm1', 2, [{ from: 'A', to: 'B' }]))
+    d.flush('init')
+    expect(d.count('init')).toBe(0)
+    expect(d.count('update')).toBe(1)
+    d.enqueue(event('init', a, 'm2', 3))
+    d.enqueue(event('init', b, 'm1', 4))
+    expect(d.count('init')).toBe(1)
+    d.flush('update')
+    expect(d.count('update')).toBe(0)
+    expect(d.count('init')).toBe(1)
+    d.enqueue(update(a, 'm2', 5, [{ from: 'A', to: 'B' }]))
+    expect(d.count('update')).toBe(0)
+    d.enqueue(update(a, 'm2', 6, [{ from: 'B', to: 'C' }]))
+    expect(d.take('update')?.events[0]?.changes?.[0]).toMatchObject({ from: 'B', to: 'C' })
+  })
+
   it('queues distinct initialized relays and retains excess relays for the next batch', () => {
     const d = director()
     const relays = Array.from({ length: 7 }, (_, i) => relay(`wss://r${i}.example`))
@@ -143,6 +255,39 @@ describe('WatchDirector', () => {
     expect(d.count('init')).toBe(2)
     expect(urls(d.take('init')!.events)).toEqual(relays.slice(5).map((r) => r.url))
     expect(d.next()).toBeNull()
+  })
+
+  it('takes the configured initialization and update batch size without consuming the remainder', () => {
+    const d = director()
+    const relays = Array.from({ length: 12 }, (_, i) => relay(`wss://r${i}.example`))
+    for (const [i, r] of relays.entries()) {
+      d.enqueue(event('init', r, 'm1', i + 1))
+      d.enqueue(update(r, 'm1', i + 1, [{ from: 'old', to: 'new' }]))
+    }
+    expect(d.take('init', undefined, 1)?.events).toHaveLength(1)
+    expect(d.count('init')).toBe(11)
+    expect(d.take('init', undefined, 10)?.events).toHaveLength(10)
+    expect(d.count('init')).toBe(1)
+    expect(d.take('update', undefined, 8)?.events).toHaveLength(8)
+    expect(d.count('update')).toBe(4)
+    expect(d.take('update', undefined, 0)?.events).toHaveLength(1)
+    expect(d.take('update', undefined, 99)?.events).toHaveLength(3)
+  })
+
+  it('retains the complete grouped check, sweep and version events for aggregate presentation', () => {
+    const d = director()
+    for (let i = 0; i < 12; i++)
+      d.enqueue(
+        event(
+          'check',
+          relay(`wss://r${i}.example`, 'alice', { family: 'strfry', version: '2' }),
+          'm1',
+          i + 1,
+        ),
+      )
+    expect(d.take('checks', 'alice', 1)?.events).toHaveLength(12)
+    expect(d.take('sweep', 'm1', 1)?.events).toHaveLength(12)
+    expect(d.take('version', 'strfry 2', 1)?.events).toHaveLength(12)
   })
 
   it('merges continuing field outcomes, suppresses duplicate outcomes after consumption, and preserves unrelated fields', () => {
@@ -272,6 +417,38 @@ describe('WatchDirector', () => {
     d.enqueue(update(r, 'm1', 4, [{ field: 'version', from: '2.0', to: r.version }]))
     expect(d.take('version')?.key).toBe('khatru 3.0.0-rc.1')
     d.enqueue(event('check', r, 'm1', 5))
+    expect(d.count('version')).toBe(0)
+  })
+
+  it('consumes every queued version on flush, preventing another report from reannouncing it', () => {
+    const d = director()
+    const a = relay('wss://a.example', null, { family: 'strfry', version: '2.0.0' })
+    const b = relay('wss://b.example', null, { family: 'khatru', version: '3.0.0' })
+    d.enqueue(event('check', a, 'm1', 1))
+    d.enqueue(event('check', b, 'm1', 2))
+    d.enqueue(event('check', { ...b, url: 'wss://c.example' }, 'm2', 3))
+    expect(d.count('version')).toBe(2)
+    d.flush('version')
+    expect(d.count('version')).toBe(0)
+    expect(d.count('checks')).toBe(3)
+    expect(d.count('sweep')).toBe(3)
+    d.enqueue(event('check', { ...a, url: 'wss://d.example' }, 'm3', 4))
+    d.enqueue(event('check', b, 'm1', 5))
+    d.enqueue(update(b, 'm2', 6, [{ field: 'version', from: '2.0.0', to: '3.0.0' }]))
+    expect(d.count('version')).toBe(0)
+    d.enqueue(event('check', { ...a, version: '2.1.0' }, 'm1', 7))
+    expect(d.keys('version')).toEqual(['strfry 2.1.0'])
+  })
+
+  it('retains the version outcomes of a large flush within the pending queue limit', () => {
+    const d = director()
+    const r = relay('wss://a.example', null, { family: 'strfry' })
+    for (let i = 0; i < 12_000; i++) {
+      d.enqueue(event('check', { ...r, version: `1.0.${i}` }, 'm1', i + 1))
+    }
+    expect(d.count('version')).toBe(12_000)
+    d.flush('version')
+    d.enqueue(event('check', { ...r, version: '1.0.0' }, 'm1', 12_001))
     expect(d.count('version')).toBe(0)
   })
 

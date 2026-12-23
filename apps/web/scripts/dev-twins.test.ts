@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
 import { devTwins, twinUrl } from './dev-twins.mjs'
 
@@ -21,5 +22,23 @@ describe('dev twins (qol #9)', () => {
     used[0]!(req, null, () => (nexted = true))
     expect(req.url).toBe('/monitors/data.json/')
     expect(nexted).toBe(true)
+  })
+  it('resolves /live before the dev server checks trailing slashes', () => {
+    const httpServer = new EventEmitter()
+    let seen: string | undefined
+    httpServer.on('request', (req) => (seen = req.url))
+    devTwins.hooks['astro:server:setup']({
+      server: { httpServer, middlewares: { use() {} } },
+    } as never)
+    for (const [url, expected] of [
+      ['/live', '/live/'],
+      ['/live?view=map', '/live/?view=map'],
+      ['/live/', '/live/'],
+      ['/live/snapshot.json', '/live/snapshot.json'],
+      ['/lively', '/lively'],
+    ] as const) {
+      httpServer.emit('request', { url })
+      expect(seen).toBe(expected)
+    }
   })
 })

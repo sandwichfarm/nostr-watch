@@ -82,7 +82,10 @@ describe('Watch replay and its relationship to the live queues', () => {
     expect(replay.rows[0]).toMatchObject({
       ms: 71,
       place: 'Germany',
-      monitors: [marker(london), marker(unknown)],
+      monitors: [
+        { ...marker(london), ms: 40 },
+        { ...marker(unknown), ms: 101 },
+      ],
     })
     expect(marker(london).tone).toBe('#f25f5f')
     expect(marker(unknown).tone).not.toBe(marker(london).tone)
@@ -92,6 +95,31 @@ describe('Watch replay and its relationship to the live queues', () => {
     expect(p.show('checks')).toMatchObject({ replay: true, events: [check] })
     expect(p.show('sweep').events).toHaveLength(1)
     expect(p.director.next()).toBeNull()
+  })
+
+  it('preserves the latest measured RTT per monitor and per relay separately from the table median', () => {
+    const events = [
+      { ...check, ms: 30, at: 20 },
+      { ...check, ms: 90, at: 22 },
+      { ...check, ms: 60, at: 21 },
+      { ...check, monitor: unknown, ms: 200, at: 23 },
+    ]
+    const spotlight = present(seed, { kind: 'checks', key: owner, events, replay: false })
+    expect(spotlight.rows[0].ms).toBe(75)
+    expect(spotlight.rows[0].monitors).toEqual([
+      { ...marker(london), ms: 90 },
+      { ...marker(unknown), ms: 200 },
+    ])
+    const sweep = present(seed, {
+      kind: 'sweep',
+      key: zero,
+      replay: false,
+      events: [...events.slice(0, 3), { ...check, relay: hidden, ms: 12, at: 23 }],
+    })
+    expect(sweep.rows.map((row) => [row.ms, row.monitors[0].ms])).toEqual([
+      [60, 90],
+      [12, 12],
+    ])
   })
 
   it('samples a sweep across locations and orbit without reducing the aggregate', () => {
@@ -107,6 +135,62 @@ describe('Watch replay and its relationship to the live queues', () => {
     expect(sweep).toMatchObject({ relays: 7, countries: 6, operators: 1, monitor: marker(unknown) })
     expect(sweep.rows).toHaveLength(5)
     expect(sweep.rows[4]).toMatchObject({ network: 'tor', geo: null, cc: null, place: 'Tor', ms: null })
+  })
+
+  it('uses the configured sweep and version sample size while counting every report', () => {
+    const p = new Programme(seed, [])
+    for (const cc of ['CA', 'GB', 'JP', 'FR', 'BR', 'US'])
+      p.enqueue({
+        ...check,
+        monitor: unknown,
+        relay: { ...known, cc, url: 'wss://' + cc.toLowerCase() + '.example', version: '2' },
+      })
+    p.enqueue({ ...check, relay: { ...hidden, version: '2' }, monitor: unknown, ms: null })
+
+    const sweep = p.show('sweep', undefined, 2)
+    expect(sweep.events).toHaveLength(7)
+    const shortSweep = present(seed, sweep, 2)
+    expect(shortSweep).toMatchObject({ relays: 7, countries: 6, operators: 1 })
+    expect(shortSweep.rows).toHaveLength(2)
+    expect(shortSweep.rows[1]).toMatchObject({ network: 'tor', geo: null })
+    expect(present(seed, p.show('sweep', undefined, 10), 10).rows).toHaveLength(7)
+
+    const version = present(seed, p.show('version', undefined, 3), 3)
+    expect(version).toMatchObject({ relays: 7, total: 8, family: 'strfry', version: '2' })
+    expect(version.rows).toHaveLength(3)
+    expect(version.versionPoints).toHaveLength(6)
+    expect(version.percent).toBeCloseTo(87.5)
+  })
+
+  it('preserves the operator relay list and group navigation when the scene batch size changes', () => {
+    const p = new Programme(seed, [])
+    for (let i = 0; i < 8; i++) p.enqueue({ ...check, relay: { ...known, url: `wss://r${i}.example` } })
+    p.enqueue({ ...check, relay: hidden })
+    const showing = p.show('checks', owner, 1)
+    expect(showing.events).toHaveLength(8)
+    expect(present(seed, showing, 1).rows).toHaveLength(8)
+    expect(p.groups('checks')).toEqual([owner, ''])
+  })
+
+  it('uses the current batch size for live activity and snapshot update replay', () => {
+    const relays = Array.from({ length: 12 }, (_, i) => ({ ...known, url: `wss://r${i}.example` }))
+    const snapshot = {
+      ...seed,
+      relays: [...seed.relays, ...relays],
+      changes: relays.map((r) => ({ ...change, url: r.url })),
+    }
+    const p = new Programme(snapshot, [])
+    expect(p.show('update').events).toHaveLength(5)
+    expect(p.show('update', undefined, 10).events).toHaveLength(10)
+    expect(p.show('update', undefined, 1).events).toHaveLength(1)
+    for (const relay of relays) p.enqueue({ ...check, kind: 'init', relay })
+    const batch = p.show('init', undefined, 8)
+    expect(batch.events).toHaveLength(8)
+    expect(p.director.count('init')).toBe(4)
+    expect(present(snapshot, batch, 3)).toMatchObject({ relays: 8 })
+    expect(present(snapshot, batch, 3).rows).toHaveLength(3)
+    p.director.flush('init')
+    expect(p.show('init', undefined, 2)).toMatchObject({ replay: true, events: batch.events.slice(0, 2) })
   })
 
   it('counts unique deployments against the union of known family members and new URLs', () => {

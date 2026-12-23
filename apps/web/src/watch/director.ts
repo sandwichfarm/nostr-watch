@@ -1,6 +1,7 @@
 import { normalizeRelayUrl } from '../domain/relay-path.ts'
 import type { RelayChange } from '../snapshot/changes.ts'
 import type { WatchEvent, WatchSeed } from './model.ts'
+import { watchBatchSize, watchDefaults } from './preferences.ts'
 import { kinds, type Kind } from './scene.ts'
 
 export interface Batch {
@@ -10,13 +11,14 @@ export interface Batch {
 }
 
 type Pending = { key: string; event: WatchEvent }
+type ParticipantKind = 'checks' | 'sweep'
 
 // Retain a large live window even when paused, with a separate bounded history
 // so retransmissions after a scene has played do not refill its badge.
 const MAX_PENDING = 12_000
 const MAX_HISTORY = 48_000
-const MAX_VERSIONS = 4_096
-const RELAYS_PER_BATCH = 5
+// Keep enough version history to consume an entire pending queue in one flush.
+const MAX_VERSIONS = MAX_PENDING
 
 function remember<K, V>(map: Map<K, V>, key: K, value: V, limit = MAX_HISTORY) {
   map.delete(key)
@@ -81,6 +83,11 @@ export class WatchDirector {
   private readonly nips = new Map<string, boolean>()
   private readonly seedVersions = new Set<string>()
   private readonly shownVersions = new Map<string, true>()
+  private readonly played: Record<ParticipantKind, Map<string, number>> = {
+    checks: new Map(),
+    sweep: new Map(),
+  }
+  private playOrder = 0
   private readonly versionSince: number
 
   constructor(seed: Pick<WatchSeed, 'software'> & Partial<Pick<WatchSeed, 'at'>>) {
@@ -207,6 +214,14 @@ export class WatchDirector {
     return kind === 'version' ? this.keys(kind).length : this.queues[kind].size
   }
 
+  /** Clear this scene's pending groups, preserving the deduplication history. */
+  flush(kind: Kind): void {
+    if (kind === 'version') {
+      for (const key of this.keys(kind)) remember(this.shownVersions, key, true, MAX_VERSIONS)
+    }
+    this.queues[kind].clear()
+  }
+
   next(after?: Kind): Kind | null {
     const start = after === undefined ? 0 : kinds.indexOf(after) + 1
     for (let offset = 0; offset < kinds.length; offset++) {
@@ -220,11 +235,26 @@ export class WatchDirector {
     return [...new Set([...this.queues[kind].values()].map((item) => item.key))]
   }
 
-  take(kind: Kind, key?: string): Batch | null {
+  /** Pending participants, with distinct destinations, in least-recently-shown order. */
+  groups(kind: ParticipantKind): { key: string; relays: number }[] {
+    const groups = new Map<string, Set<string>>()
+    for (const { key, event } of this.queues[kind].values()) {
+      const relays = groups.get(key) ?? new Set<string>()
+      relays.add(event.relay.url)
+      groups.set(key, relays)
+    }
+    const played = this.played[kind]
+    return Array.from(groups, ([key, relays]) => ({ key, relays: relays.size })).sort(
+      (a, b) =>
+        (played.get(a.key) ?? 0) - (played.get(b.key) ?? 0) || Number(a.key === '') - Number(b.key === ''),
+    )
+  }
+
+  take(kind: Kind, key?: string, batchSize: number = watchDefaults.batchSize): Batch | null {
     const queue = this.queues[kind]
     const chosen = key ?? queue.values().next().value?.key
     if (chosen === undefined) return null
-    const limit = kind === 'init' || kind === 'update' ? RELAYS_PER_BATCH : Infinity
+    const limit = kind === 'init' || kind === 'update' ? watchBatchSize(batchSize) : Infinity
     const events: WatchEvent[] = []
     for (const [id, item] of queue) {
       if (chosen !== item.key) continue
@@ -234,6 +264,7 @@ export class WatchDirector {
     }
     if (!events.length) return null
     if (kind === 'version') remember(this.shownVersions, chosen, true, MAX_VERSIONS)
+    if (kind === 'checks' || kind === 'sweep') remember(this.played[kind], chosen, ++this.playOrder)
     return { kind, key: chosen, events }
   }
 }

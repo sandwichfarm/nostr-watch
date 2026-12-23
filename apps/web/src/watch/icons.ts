@@ -1,4 +1,11 @@
 export const icons = {
+  settings: 'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z',
+  overview: 'M3 4h18v16H3z M7 16v-3 M12 16V8 M17 16v-6',
+  projectile:
+    'M2 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M18 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M4 16c2-16 14-16 16 0 M11 5.2h2',
+  fibre: 'M2 17h4v4H2z M10 9h4v4h-4z M18 3h4v4h-4z M6 18l5-5m3-4 4-3 M14 12l5 5h3',
+  zap: 'M14 2 3 14h8l-1 8 11-13h-8z',
+  close: 'M5 5l14 14M19 5 5 19',
   satellite: 'M7 11 11 7l6 6-4 4z M14 8l5-5 3 3-5 5 M6 13l-5 5 4 4 5-5 M4 4l4 4 M3 9a6 6 0 0 0 6-6',
   sweep: 'M12 12 20 4 M20.9 9a9.5 9.5 0 1 1-6-6 M17 12a5 5 0 1 1-5-5 M11.4 12h1.2',
   tv: 'M3 6.5h18v13H3z M9 22h6 M8 2l4 4 4-4 M17.5 10v.4 M17.5 13v.4',

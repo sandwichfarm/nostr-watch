@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Geo } from './model.ts'
-import type { Frame, Marker, Row } from './scene.ts'
+import type { Frame, ReportMarker, Row } from './scene.ts'
 import { createEarth } from './earth.ts'
+import * as fibre from './earth-fibre.ts'
+import { watchDefaults } from './preferences.ts'
 
 // Exercise the actual projections, routes, clustering and orbit geometry without
 // rasterizing the entire coastline in jsdom, which has no native Canvas 2D.
@@ -21,6 +23,7 @@ vi.mock('./earth-geometry.ts', async (importOriginal) => {
 function canvasContext() {
   const gradient = () => ({ addColorStop() {} })
   const noop = () => {}
+  const strokeColors: string[] = []
   return {
     setTransform: vi.fn(),
     createRadialGradient: vi.fn(gradient),
@@ -33,7 +36,10 @@ function canvasContext() {
     arc: vi.fn(),
     ellipse: vi.fn(),
     fill: noop,
-    stroke: noop,
+    strokeColors,
+    stroke: vi.fn(function (this: { strokeStyle: string }) {
+      strokeColors.push(this.strokeStyle)
+    }),
     clearRect: vi.fn(),
     fillRect: noop,
     strokeRect: vi.fn(),
@@ -85,8 +91,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function marker(key: string, geo: Geo | null): Marker {
-  return { key, name: key, geo, tone: '#73abcd' }
+function marker(key: string, geo: Geo | null, ms: number | null = 42): ReportMarker {
+  return { key, name: key, geo, tone: '#73abcd', ms }
 }
 
 const locatedMonitor = marker('London', [30, -40])
@@ -226,6 +232,27 @@ describe('watch earth renderer', () => {
     expect(canvas.width).toBe(600)
     expect(c.setTransform).toHaveBeenLastCalledWith(1, 0, 0, 1, 0, 0)
     expect(c.clip).toHaveBeenCalled()
+  })
+
+  it('draws under both control bars while keeping the stage as the origin', () => {
+    const { earth, canvas, c, surface } = setup(1200, 900)
+    Object.defineProperty(canvas.parentElement!, 'clientHeight', { value: 741 })
+    Object.defineProperty(canvas, 'offsetTop', { value: -68 })
+    window.dispatchEvent(new Event('resize'))
+    earth.draw(1, false)
+    expect(c.setTransform).toHaveBeenLastCalledWith(1, 0, 0, 1, 0, 68)
+    expect(c.drawImage).toHaveBeenLastCalledWith(surface, 0, -68, 1200, 900)
+  })
+
+  it('separates the monitor and relay labels when both are in the same city', () => {
+    const { earth, c } = setup()
+    earth.frame(
+      frame('sweep', relay('same city', locatedMonitor.geo), { monitor: locatedMonitor, flat: true }),
+    )
+    earth.draw(10, true)
+    const station = c.fillText.mock.calls.find(([text]) => text === 'LONDON')!
+    const target = c.fillText.mock.calls.find(([text]) => text === 'same city · 42 ms')!
+    expect(Math.abs(station[2] - target[2])).toBeGreaterThan(28)
   })
 
   it('keeps map and globe zoom separately through scene changes, wheel interaction, reset and recreation', () => {
@@ -386,6 +413,199 @@ describe('watch earth renderer', () => {
     )
     earth.draw(1, false)
     expect(c.arc.mock.calls.length).toBeGreaterThan(count)
+  })
+
+  it('switches Fibre on and off without changing the displayed scene, camera, zoom or pulse clock', () => {
+    const pulse = vi.spyOn(fibre, 'fibrePulse')
+    const { earth, canvas, c, surface, labels, position, ratio } = setup()
+    const chosen = relay('fibre relay', [30, -20])
+    earth.frame(frame('checks', chosen))
+    earth.draw(1, true)
+    pointer(canvas, 'pointerdown', 750, 300)
+    pointer(canvas, 'pointermove', 780, 330)
+    pointer(canvas, 'pointerup', 780, 330)
+    earth.zoom(0.1)
+    earth.draw(0, false)
+    const before = position.textContent
+    const zoomBefore = ratio.textContent
+    expect(pulse).not.toHaveBeenCalled()
+    const backing = contexts.get(surface)!
+    expect(backing.strokeColors).not.toContain('#85c5ef78')
+
+    earth.setAnimation('fibre')
+    earth.draw(0, false)
+    expect(position.textContent).toBe(before)
+    expect(ratio.textContent).toBe(zoomBefore)
+    expect(labels()).toContain('fibre relay')
+    expect(backing.strokeColors).toContain('#85c5ef78')
+    expect(backing.strokeColors).toContain('#9db7cf70')
+    expect(pulse).toHaveBeenCalledTimes(1)
+    const progress = pulse.mock.calls[0][1]
+    const draws = c.clearRect.mock.calls.length
+    earth.setAnimation('fibre')
+    earth.draw(0, false)
+    expect(c.clearRect.mock.calls).toHaveLength(draws)
+
+    backing.strokeColors.length = 0
+    earth.setAnimation('projectile')
+    earth.draw(0, false)
+    expect(backing.strokeColors).not.toContain('#85c5ef78')
+    expect(pulse).toHaveBeenCalledTimes(1)
+    earth.setAnimation('fibre')
+    earth.draw(0, false)
+    expect(pulse).toHaveBeenCalledTimes(2)
+    expect(pulse.mock.calls[1][1]).toBe(progress)
+    expect(position.textContent).toBe(before)
+  })
+
+  it('draws the network in flat overview and Fibre pulses in flat sweep while leaving orbital links dashed', () => {
+    const pulse = vi.spyOn(fibre, 'fibrePulse')
+    const { earth, c, surface, position } = setup()
+    const backing = contexts.get(surface)!
+    earth.setAnimation('fibre')
+    earth.frame(frame('overview', null, { flat: true }))
+    earth.draw(0, false)
+    expect(backing.strokeColors).toContain('#85c5ef78')
+    expect(pulse).not.toHaveBeenCalled()
+    const chosen = relay('fibre', [30, -20])
+    earth.frame(frame('sweep', chosen, { monitor: locatedMonitor, flat: true }))
+    earth.draw(1, true)
+    expect(pulse).toHaveBeenCalledTimes(1)
+    pulse.mockClear()
+    earth.frame(frame('sweep', relay('orbit', null), { monitor: roamingMonitor, flat: true }))
+    earth.prefer(2)
+    earth.draw(0, false)
+    expect(position.textContent).toBe('SAT 03 · Location unknown')
+    expect(c.setLineDash).toHaveBeenCalledWith([4, 6])
+    expect(pulse).not.toHaveBeenCalled()
+  })
+
+  it('uses each reporting monitor’s actual RTT and uncapped elapsed time, suspending the clock while paused', () => {
+    const timing = vi.spyOn(fibre, 'fibreTiming')
+    const { earth } = setup()
+    const fast = marker('fast', [30, -40], 28)
+    const slow = marker('slow', [31, -30], 418)
+    const chosen = relay('fibre timed', [30, -20], [fast, slow])
+    chosen.ms = 223
+    earth.configure({ ...watchDefaults, projectileSpeed: 3, orbitSpeed: 0, globeSpin: 0, cameraSpeed: 0.2 })
+    earth.setAnimation('fibre')
+    earth.frame(frame('checks', chosen, { flat: true }))
+    earth.draw(0.1, true, 900)
+    expect(timing.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [900, 28, 22],
+      [900, 418, 23],
+    ])
+    timing.mockClear()
+    earth.zoom(0.1)
+    earth.draw(0, false, 6000)
+    expect(timing.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [900, 28, 22],
+      [900, 418, 23],
+    ])
+    timing.mockClear()
+    earth.draw(0.03, true, 32)
+    expect(timing.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [932, 28, 22],
+      [932, 418, 23],
+    ])
+  })
+
+  it('uses the selected sweep monitor’s measurements for each surface or orbital destination', () => {
+    const timing = vi.spyOn(fibre, 'fibreTiming')
+    const { earth, c } = setup()
+    const monitor = marker('reporter', [30, -40], 999)
+    const unrelated = marker('other', [10, 10], 90)
+    const chosen = relay('orbital', null, [{ ...monitor, ms: 903 }, unrelated], 'i2p')
+    const surface = relay('located', [30, -20], [{ ...monitor, ms: 15 }, unrelated])
+    earth.setAnimation('fibre')
+    earth.frame(frame('sweep', chosen, { flat: true, rows: [surface, chosen], monitor }))
+    earth.draw(0.1, true, 900)
+    expect(timing.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [900, 15, 10],
+      [900, 903, 31],
+    ])
+    expect(c.setLineDash).toHaveBeenCalledWith([4, 6])
+  })
+
+  it('resets both zooms and adjusts wheel sensitivity to the configured zoom step', () => {
+    const { earth, canvas, ratio } = setup()
+    earth.zoom(0.2)
+    earth.frame(frame('overview', null, { flat: true }))
+    earth.zoom(-0.2)
+    earth.configure({ ...watchDefaults, zoomStep: 0.2 })
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }))
+    expect(Number(localStorage.getItem(zoomKey + 'map'))).toBeCloseTo(0.8 * Math.exp(0.2))
+    earth.resetZoom()
+    expect(ratio.textContent).toBe('1.0×')
+    expect(Number(localStorage.getItem(zoomKey + 'map'))).toBe(1)
+    expect(Number(localStorage.getItem(zoomKey + 'globe'))).toBe(1.5)
+    earth.frame(frame('overview'))
+    expect(ratio.textContent).toBe('1.5×')
+  })
+
+  it('freezes relay and monitor satellite orbits independently of other animation clocks', () => {
+    const { earth, c } = setup()
+    earth.frame(frame('sweep', relay('orbit', null), { monitor: roamingMonitor, flat: true }))
+    earth.prefer(1)
+    earth.draw(1, true)
+    const before = c.translate.mock.calls.slice(-2)
+    earth.configure({ ...watchDefaults, orbitSpeed: 0, projectileSpeed: 3 })
+    earth.draw(0, false)
+    expect(c.translate.mock.calls.slice(-2)).toEqual(before)
+    earth.draw(3, true)
+    expect(c.translate.mock.calls.slice(-2)).toEqual(before)
+    earth.configure({ ...watchDefaults, orbitSpeed: 2 })
+    earth.draw(0, false)
+    expect(c.translate.mock.calls.slice(-2)).toEqual(before)
+    earth.draw(1, true)
+    expect(c.translate.mock.calls.slice(-2)).not.toEqual(before)
+  })
+
+  it('changes projectile velocity without jumping the in-progress projectile', () => {
+    const scene = frame('checks', relay('located', [30, -20]), { flat: true })
+    const { earth, c } = setup()
+    const head = () => c.arc.mock.calls.findLast((call) => call[2] === 2.45)
+    earth.frame(scene)
+    earth.draw(0.5, true)
+    const before = head()
+    expect(before).toBeDefined()
+    earth.configure({ ...watchDefaults, projectileSpeed: 2 })
+    earth.draw(0, false)
+    expect(head()).toEqual(before)
+    earth.draw(0.1, true)
+    const after = head()
+    earth.destroy()
+    document.body.replaceChildren()
+    const reference = setup()
+    reference.earth.frame(scene)
+    reference.earth.draw(0.7, true)
+    expect(after).toEqual(reference.c.arc.mock.calls.findLast((call) => call[2] === 2.45))
+  })
+
+  it('uses the camera speed for easing and stops automatic rotation at zero globe spin', () => {
+    const slow = setup()
+    slow.earth.configure({ ...watchDefaults, cameraSpeed: 0.2, globeSpin: 0 })
+    const scene = frame('checks', relay('east', [30, 90]))
+    slow.earth.frame(scene)
+    slow.earth.draw(0.1, false)
+    expect(slow.position.textContent).toMatch(/W$/)
+    slow.earth.destroy()
+    document.body.replaceChildren()
+    const fast = setup()
+    fast.earth.configure({ ...watchDefaults, cameraSpeed: 3, globeSpin: 0 })
+    fast.earth.frame(scene)
+    fast.earth.draw(0.1, false)
+    expect(fast.position.textContent).toMatch(/E$/)
+    fast.earth.draw(1, true)
+    const settled = fast.position.textContent
+    fast.earth.draw(1, true)
+    expect(fast.position.textContent).toBe(settled)
+    fast.earth.configure({ ...watchDefaults, cameraSpeed: 3, globeSpin: 2 })
+    fast.earth.draw(0, false)
+    expect(fast.position.textContent).toBe(settled)
+    fast.earth.draw(1, true)
+    fast.earth.draw(1, true)
+    expect(fast.position.textContent).not.toBe(settled)
   })
 
   it('continues operating without storage and releases listeners, backing buffer and observer on destruction', () => {

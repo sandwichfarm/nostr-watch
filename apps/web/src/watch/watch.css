@@ -3,11 +3,6 @@
   src: url('/fonts/GeistPixel-Square.woff2');
   font-display: swap;
 }
-@font-face {
-  font-family: Departure;
-  src: url('/fonts/DepartureMono-Regular.woff2');
-  font-display: swap;
-}
 #watch-host {
   position: fixed;
   inset: 0;
@@ -49,7 +44,6 @@
   --accent: #ffac59;
   --edge: clamp(22px, 3vw, 64px);
   --mono: 'Geist Mono', monospace;
-  --px: Departure, monospace;
 }
 #watch * {
   box-sizing: border-box;
@@ -62,9 +56,11 @@
     14px Geist,
     sans-serif;
   overflow: hidden;
-  height: 100dvh;
+  height: calc(100 * var(--dvh));
   display: grid;
-  grid-template-rows: 68px minmax(0, 1fr) 91px;
+  --header-height: 68px;
+  --footer-height: 91px;
+  grid-template-rows: var(--header-height) minmax(0, 1fr) var(--footer-height);
 }
 #watch button {
   background: none;
@@ -112,7 +108,6 @@
 #watch .brand,
 #watch .right,
 #watch .audio,
-#watch .mode,
 #watch .legend,
 #watch .legend > span,
 #watch .coords,
@@ -125,7 +120,8 @@
 #watch header,
 #watch footer {
   padding: 0 var(--edge);
-  background: #050e10;
+  background: rgb(5 14 16 / 81%);
+  backdrop-filter: blur(2px);
   position: relative;
   z-index: 4;
 }
@@ -133,29 +129,38 @@
   border-bottom: 1px solid var(--rule);
 }
 #watch .brand {
-  gap: 9px;
+  min-height: 44px;
+  gap: 7px;
 }
 #watch .brand img {
   display: block;
   object-fit: contain;
 }
 #watch .tv {
-  margin: 0 12px 0 17px;
+  position: relative;
+  margin: 0 10px 0 13px;
   color: var(--mint);
-  width: 34px;
-  height: 32px;
+  width: 26px;
+  height: 24px;
   background: #0d2b24;
   border-radius: 4px;
   border: 1px solid #225044;
 }
+#watch .tv svg {
+  width: 15px;
+  height: 15px;
+}
+/* Keep the tap target independent of the smaller TV artwork. */
+#watch .tv::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+}
 #watch .tv:hover {
   background: #1b473b;
-}
-#watch .mode {
-  text-transform: uppercase;
-  letter-spacing: 2.1px;
-  font: 13px var(--px);
-  color: var(--mint);
 }
 #watch .right {
   margin-left: auto;
@@ -169,8 +174,16 @@
 #watch .right button[aria-pressed='true'] {
   color: var(--mint);
 }
+#watch #traces,
 #watch #sound {
   font: 13px var(--mono);
+}
+#watch #traces {
+  min-width: 106px;
+  justify-content: flex-start;
+}
+#watch[data-animation='fibre'] #traces {
+  color: var(--mint);
 }
 #watch #sound svg {
   width: 18px;
@@ -189,11 +202,11 @@
   background: var(--mint);
   border-radius: 50%;
 }
-#watch time {
+#watch #clock {
   font: 13px var(--mono);
   color: #c6dbd7;
 }
-#watch time span {
+#watch #clock span {
   color: var(--sub);
   font-size: 11px;
 }
@@ -216,7 +229,7 @@
 }
 #watch main {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   isolation: isolate;
 }
 #watch canvas,
@@ -227,6 +240,11 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+/* Let the same canvas show through both bars. Keep the HUD inside the middle row. */
+#watch canvas {
+  top: calc(-1 * var(--header-height));
+  height: calc(100% + var(--header-height) + var(--footer-height));
 }
 #watch #world {
   cursor: grab;
@@ -323,6 +341,40 @@
   color: var(--sub);
   margin: 31px 0 5px;
   letter-spacing: 1.8px;
+}
+#watch .participant {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+}
+#watch #zap {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #735534;
+  border-radius: 4px;
+  color: #ffba68;
+  background: #231d13;
+  font: 550 12px var(--mono);
+}
+#watch #zap::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+#watch #zap:hover {
+  background: #402d18;
+  border-color: #ffba68;
+}
+#watch #zap svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
 }
 #watch h1,
 #watch h2,
@@ -568,6 +620,30 @@
 #watch .transport button:hover {
   color: var(--mint);
 }
+#watch #overview {
+  color: #a4bebb;
+  border: 1px solid #294442;
+  border-radius: 4px;
+  font: 12px var(--mono);
+}
+#watch #overview:hover,
+#watch #overview[aria-pressed='true'] {
+  color: var(--mint);
+  border-color: #37685c;
+  background: #10302b;
+}
+#watch #overview span {
+  display: none;
+}
+@media (min-width: 1510px), (min-width: 445px) and (max-width: 759px) {
+  #watch #overview {
+    width: auto;
+    padding: 0 11px;
+  }
+  #watch #overview span {
+    display: inline;
+  }
+}
 #watch #play {
   width: 46px;
   height: 46px;
@@ -740,7 +816,8 @@
 }
 @media (max-height: 810px) {
   #watch {
-    grid-template-rows: 58px minmax(0, 1fr) 74px;
+    --header-height: 58px;
+    --footer-height: 74px;
   }
   #watch .stats {
     margin: 19px 0 24px;
@@ -835,7 +912,6 @@
 }
 @media (max-width: 1050px) {
   #watch .views button span,
-  #watch .mode,
   #watch .coords {
     display: none;
   }
@@ -939,7 +1015,8 @@
 }
 @media (max-height: 680px) and (min-width: 760px) {
   #watch {
-    grid-template-rows: 48px minmax(0, 1fr) 60px;
+    --header-height: 48px;
+    --footer-height: 60px;
   }
   #watch .frame,
   #watch .legend,
@@ -986,34 +1063,45 @@
     height: 39px;
   }
 }
+@media (max-width: 900px) {
+  #watch #traces {
+    min-width: 28px;
+    justify-content: center;
+  }
+  #watch #traces span {
+    display: none;
+  }
+}
 @media (max-width: 759px) {
   #watch {
     --edge: 18px;
   }
   #watch {
-    grid-template-rows: 52px minmax(0, 1fr) calc(109px + env(safe-area-inset-bottom));
+    --header-height: 52px;
+    --footer-height: calc(109px + env(safe-area-inset-bottom));
   }
   #watch header {
     padding: 0 15px;
   }
   #watch .brand {
-    gap: 6px;
+    gap: 5px;
   }
   #watch .brand img:first-child {
-    width: 13px;
-    height: 13px;
+    width: 10px;
+    height: 10px;
   }
   #watch .brand img + img {
-    width: 115px;
-    height: 14px;
+    width: 90px;
+    height: 11px;
   }
   #watch .tv {
-    margin: 0 0 0 9px;
-    width: 28px;
-    height: 26px;
+    margin: 0 11px;
+    width: 22px;
+    height: 20px;
   }
   #watch .tv svg {
-    width: 17px;
+    width: 13px;
+    height: 13px;
   }
   #watch #clock,
   #watch .divider,
@@ -1189,7 +1277,10 @@
   #watch .transport {
     grid-column: 1;
     grid-row: 2;
-    gap: 10px;
+    gap: clamp(3px, calc(10vw - 29px), 10px);
+  }
+  #watch #overview {
+    height: 34px;
   }
   #watch #play {
     width: 35px;
@@ -1234,7 +1325,8 @@
     gap: 9px;
   }
   #watch .brand img + img {
-    width: 102px;
+    width: 80px;
+    height: 10px;
   }
   #watch .stat b {
     font-size: 20px;
@@ -1248,6 +1340,12 @@
   #watch .line {
     font-size: 10px;
     min-height: 28px;
+  }
+}
+@media (max-width: 360px) {
+  #watch #feed:not([data-status='live']) {
+    font-size: 0;
+    letter-spacing: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1830,7 +1928,16 @@
     letter-spacing: 1px;
   }
   #watch .pager {
-    margin-top: 10px;
+    margin-top: 0;
+  }
+  #watch .participant {
+    margin-top: 13px;
+  }
+  #watch #zap {
+    height: 24px;
+  }
+  #watch #zap::after {
+    inset: -4px 0 -12px;
   }
   #watch #chapters button .badge {
     max-width: none;
@@ -1903,5 +2010,29 @@
     padding-bottom: 0;
     border-bottom: 0;
     margin-bottom: 3px;
+  }
+}
+
+#watch #preferences[aria-expanded='true'] {
+  color: var(--mint);
+}
+@media (max-width: 950px) and (min-width: 760px) {
+  #watch .right {
+    gap: 14px;
+  }
+}
+@media (max-width: 430px) {
+  #watch .right {
+    gap: 9px;
+  }
+  #watch #feed:not([data-status='live']) {
+    font-size: 0;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 354px) {
+  #watch #feed {
+    font-size: 0;
+    letter-spacing: 0;
   }
 }

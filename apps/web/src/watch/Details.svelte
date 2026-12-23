@@ -5,6 +5,8 @@
   import type { Programme } from './programme.ts'
   import { scenes, diff, fieldName, networkName, type Panel } from './presentation.ts'
   import Icon from './Icon.svelte'
+  import type { Recipient } from './ZapDialog.svelte'
+  import { absoluteUtc, relativeAge } from './relative-time.ts'
 
   interface Props {
     overview: Programme['overview']
@@ -12,22 +14,25 @@
     cursor: number
     groups: string[]
     status: FeedStatus
+    now: number
     select: (index: number) => void
     move: (by: number) => void
+    lookup: (key: string) => Promise<string | null>
+    zap: (recipient: Recipient) => void
   }
-  let { overview: n, panel, cursor, groups, status, select, move }: Props = $props()
+  let { overview: n, panel, cursor, groups, status, now, select, move, lookup, zap }: Props = $props()
   let chosen = $derived(panel?.rows[cursor])
   let page = $derived(Math.floor(cursor / 5) * 5)
   let kind = $derived<Scene>(panel?.kind ?? 'overview')
   let changes = $derived(chosen?.event.changes ?? [])
-  let group = $derived(kind === 'checks' ? 'operator' : 'monitor')
+  let group = $derived<Recipient['role']>(kind === 'checks' ? 'operator' : 'monitor')
   let label = $derived(kind === 'checks' ? panel?.operator : panel?.monitor?.name)
   const format = (v: number) => v.toLocaleString('en-US')
   const pad = (v: number) => String(v).padStart(2, '0')
   const captions = {
     checks: ['Relay', 'Median open'],
     sweep: ['Sample checks', 'Open time'],
-    init: ['New relays', 'Location / network'],
+    init: ['New relays', 'Location'],
     update: ['Relay', 'Field'],
     version: ['Deployments', 'Version'],
   }
@@ -107,7 +112,24 @@
         <p class="listening" data-status={status}><b></b>{feed[status]}</p>
       {:else}
         {#if panel.kind === 'checks' || panel.kind === 'sweep'}
-          <div class="small-title">{panel.kind === 'checks' ? 'Relay operator' : 'Reporting monitor'}</div>
+          {@const pubkey = panel.key}
+          <div class="small-title participant">
+            {panel.kind === 'checks' ? 'Relay operator' : 'Reporting monitor'}
+            {#if pubkey}
+              {#await lookup(pubkey) then address}
+                {#if address && label}
+                  {@const target = { pubkey, address, name: label, role: group } satisfies Recipient}
+                  <button
+                    id="zap"
+                    aria-label={'Zap ' + label}
+                    title={'Zap ' + address}
+                    aria-haspopup="dialog"
+                    onclick={() => zap(target)}><Icon name="zap" /> Zap</button
+                  >
+                {/if}
+              {/await}
+            {/if}
+          </div>
           <div class="title">
             {#if panel.kind === 'checks' && panel.key}
               <svg class="identity" aria-hidden="true" viewBox="0 0 5 5" shape-rendering="crispEdges">
@@ -158,11 +180,15 @@
           <div class="segments" style:--pct={panel.percent + '%'}></div>
         {/if}
 
-        <div class="captions">
+        <div class="captions with-age">
           <span
             >{panel.kind === 'checks' && panel.rows.length < panel.relays
               ? 'Sample relays'
               : captions[panel.kind][0]}</span
+          ><time
+            class="event-age"
+            datetime={new Date(chosen.event.at * 1000).toISOString()}
+            title={absoluteUtc(chosen.event.at)}>{relativeAge(chosen.event.at, now)}</time
           ><span>{captions[panel.kind][1]}</span>
         </div>
         {#each panel.rows.slice(page, page + 5) as row, i (row.url)}
@@ -213,3 +239,32 @@
     </article>
   {/key}
 </aside>
+
+<style>
+  :global(#watch #focus .captions.with-age) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .captions.with-age > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .captions.with-age > span:last-child {
+    text-align: right;
+  }
+
+  .event-age {
+    width: 92px;
+    color: #87a3a0;
+    font: clamp(9px, 0.76vw, 11px) / 1.2 var(--mono);
+    letter-spacing: 0;
+    text-align: center;
+    text-transform: none;
+    white-space: nowrap;
+  }
+</style>

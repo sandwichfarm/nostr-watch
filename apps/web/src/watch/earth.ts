@@ -1,5 +1,15 @@
+import type { Animation } from '../../../../packages/napplets/kit/globe/model.ts'
+import {
+  appendFibrePath,
+  createFibreClock,
+  createFibreRoutes,
+  fibreNetwork,
+  fibrePulse,
+  fibreTiming,
+} from './earth-fibre.ts'
 import type { Geo } from './model.ts'
-import type { EarthOptions, Frame, Marker, Row } from './scene.ts'
+import { watchDefaults, type WatchPreferences } from './preferences.ts'
+import type { EarthOptions, Frame, Marker, ReportMarker, Row } from './scene.ts'
 import {
   aggregatePoints,
   clamp,
@@ -137,7 +147,9 @@ export function createEarth(options: EarthOptions) {
   const sensors = monitors.flatMap((monitor) =>
     monitor.geo ? [{ point: unit(...monitor.geo), tone: monitor.tone }] : [],
   )
-  const zooms = { globe: 1.5, map: 1 }
+  const defaultZooms = { globe: 1.5, map: 1 }
+  const zooms = { ...defaultZooms }
+  let settings = { ...watchDefaults }
   const zoomKey = 'nostr.watch.watch.zoom.'
   for (const projection of ['globe', 'map'] as const) {
     try {
@@ -147,6 +159,9 @@ export function createEarth(options: EarthOptions) {
       /* Storage is optional. */
     }
   }
+  let animation: Animation = 'projectile'
+  const fibreRoutes = createFibreRoutes()
+  const fibreClock = createFibreClock()
   let scene: Frame = {
     kind: 'overview',
     rows: [],
@@ -158,6 +173,8 @@ export function createEarth(options: EarthOptions) {
   }
   let width = 0,
     height = 0,
+    canvasHeight = 0,
+    topInset = 0,
     dpr = 1,
     mobile = false
   let x = 0,
@@ -173,6 +190,9 @@ export function createEarth(options: EarthOptions) {
     sa = 0,
     cb = 1,
     sb = 0
+  let fibreElapsedMs = 0
+  let projectilePhase = 0
+  let orbitPhase = 0
   let phase = 0,
     manual = false,
     dirty = true,
@@ -203,14 +223,26 @@ export function createEarth(options: EarthOptions) {
 
   function resize() {
     const newWidth = canvas.clientWidth
-    const newHeight = canvas.clientHeight
+    // The full canvas reaches under both control bars. Projection and label coordinates
+    // are still relative to the unobstructed stage, including pointer hit testing.
+    const fullHeight = canvas.clientHeight
+    const newHeight = canvas.parentElement?.clientHeight || fullHeight
+    const offset = Math.max(0, -canvas.offsetTop)
     const newDpr = Math.min(view?.devicePixelRatio || 1, 2)
-    if (newWidth === width && newHeight === height && newDpr === dpr) {
+    if (
+      newWidth === width &&
+      newHeight === height &&
+      fullHeight === canvasHeight &&
+      offset === topInset &&
+      newDpr === dpr
+    ) {
       measurePanel()
       return
     }
     width = newWidth
     height = newHeight
+    canvasHeight = fullHeight
+    topInset = offset
     dpr = newDpr
     if (!width || !height) return
     mobile = width < 760
@@ -220,28 +252,28 @@ export function createEarth(options: EarthOptions) {
       [surface, surfaceContext],
     ] as const) {
       element.width = Math.round(width * dpr)
-      element.height = Math.round(height * dpr)
-      context.setTransform(dpr, 0, 0, dpr, 0, 0)
+      element.height = Math.round(canvasHeight * dpr)
+      context.setTransform(dpr, 0, 0, dpr, 0, element === sky ? 0 : topInset * dpr)
     }
     const g = background
     const gradient = g.createRadialGradient(
       width * 0.65,
-      height * 0.5,
-      height * 0.04,
+      canvasHeight * 0.5,
+      canvasHeight * 0.04,
       width * 0.65,
-      height * 0.5,
+      canvasHeight * 0.5,
       width * 0.72,
     )
     gradient.addColorStop(0, '#082426')
     gradient.addColorStop(0.55, '#051315')
     gradient.addColorStop(1, '#030a0c')
     g.fillStyle = gradient
-    g.fillRect(0, 0, width, height)
+    g.fillRect(0, 0, width, canvasHeight)
     const random = randomGenerator(2026)
     g.fillStyle = '#85c2bc'
-    for (let i = 0; i < (width * height) / 450; i++) {
+    for (let i = 0; i < (width * canvasHeight) / 450; i++) {
       const u = random() * width,
-        v = random() * height,
+        v = random() * canvasHeight,
         size = random() ** 5 * 1.35 + 0.3
       g.globalAlpha = (random() ** 2 * 0.7 + 0.09) * (u < 0.31 * width && !mobile ? 0.29 : 1)
       g.fillRect(u, v, size, size)
@@ -252,16 +284,16 @@ export function createEarth(options: EarthOptions) {
     g.beginPath()
     for (let u = (width * 0.5) % 66; u < width; u += 66) {
       g.moveTo(u, 0)
-      g.lineTo(u, height)
+      g.lineTo(u, canvasHeight)
     }
-    for (let v = (height * 0.5) % 66; v < height; v += 66) {
+    for (let v = (canvasHeight * 0.5) % 66; v < canvasHeight; v += 66) {
       g.moveTo(0, v)
       g.lineTo(width, v)
     }
     g.stroke()
     g.fillStyle = '#59978b44'
     for (let u = (width * 0.5) % 132; u < width; u += 132) {
-      for (let v = (height * 0.5) % 132; v < height; v += 132) {
+      for (let v = (canvasHeight * 0.5) % 132; v < canvasHeight; v += 132) {
         g.fillRect(u - 2, v, 5, 1)
         g.fillRect(u, v - 2, 1, 5)
       }
@@ -272,7 +304,7 @@ export function createEarth(options: EarthOptions) {
       shade.addColorStop(0.48, '#030b0dd6')
       shade.addColorStop(1, '#030b0d00')
       g.fillStyle = shade
-      g.fillRect(0, 0, width / 2, height)
+      g.fillRect(0, 0, width / 2, canvasHeight)
     }
     measurePanel()
     surfaceKey = ''
@@ -310,7 +342,7 @@ export function createEarth(options: EarthOptions) {
   }
 
   function drawSurface(g: CanvasRenderingContext2D) {
-    g.clearRect(0, 0, width, height)
+    g.clearRect(0, -topInset, width, canvasHeight)
     if (!scene.flat) {
       const halo = g.createRadialGradient(x, y, radius * 0.86, x, y, radius * 1.3)
       halo.addColorStop(0, '#12f9be00')
@@ -362,7 +394,13 @@ export function createEarth(options: EarthOptions) {
       g.fillStyle = shades[k]
       for (const point of land[k]) {
         const [px, py, depth] = project(point)
-        if (depth > 0.01 && px >= -half && px <= width + half && py >= -half && py <= height + half) {
+        if (
+          depth > 0.01 &&
+          px >= -half &&
+          px <= width + half &&
+          py >= -topInset - half &&
+          py <= canvasHeight - topInset + half
+        ) {
           g.fillRect(px - half, py - half, size, size)
         }
       }
@@ -381,20 +419,44 @@ export function createEarth(options: EarthOptions) {
       ring(g, x, y, radius * 0.996, '#86ffe674', 1.5)
       ring(g, x, y, radius * 0.985, '#6affa33d', 1, false, 3.4, 5.4)
     }
+    if (animation === 'fibre') drawFibreNetwork(g)
+  }
+
+  function fibreSeam() {
+    return scene.flat ? { left: x - radius, right: x + radius } : undefined
+  }
+
+  function drawFibreNetwork(g: CanvasRenderingContext2D) {
+    const seam = fibreSeam()
+    const network = fibreNetwork()
+    g.save()
+    for (const kind of ['sea', 'land'] as const) {
+      g.beginPath()
+      for (const edge of network) if (edge.kind === kind) appendFibrePath(g, edge.points, project, seam)
+      stroke(g, kind === 'sea' ? '#85c5ef78' : '#9db7cf70', mobile ? 0.65 : 0.9)
+    }
+    g.restore()
   }
 
   function sphere() {
-    const key = `${scene.flat}/${x}/${y}/${radius}/${lon}/${lat}`
+    const key = `${animation}/${scene.flat}/${x}/${y}/${radius}/${lon}/${lat}`
     if (key !== surfaceKey) {
       drawSurface(surfaceContext)
       surfaceKey = key
     }
-    c.drawImage(surface, 0, 0, width, height)
+    c.drawImage(surface, 0, 0 - topInset, width, canvasHeight)
     c.save()
     c.globalCompositeOperation = 'lighter'
     for (const { point, count, phase: offset } of dots) {
       const [px, py, depth] = project(point)
-      if (depth <= 0 || px < -20 || px > width + 20 || py < -20 || py > height + 20) continue
+      if (
+        depth <= 0 ||
+        px < -20 ||
+        px > width + 20 ||
+        py < -topInset - 20 ||
+        py > canvasHeight - topInset + 20
+      )
+        continue
       const p = 0.73 + 0.27 * sin(phase * 1.5 + offset * tau)
       const d = clamp(0.65 + Math.log2(count + 1) * 0.34, 1, 3.1) * (mobile ? 0.78 : 1)
       glow(c, px, py, 3.6 * d, '#1affbc', 0.48 * p)
@@ -415,6 +477,40 @@ export function createEarth(options: EarthOptions) {
       c.strokeRect(-3, -3, 6, 6)
       c.restore()
     }
+  }
+
+  function routeProgress(id: number) {
+    return (projectilePhase * (0.22 + 0.013 * (id % 5)) + 0.17 * id) % 1
+  }
+
+  function fibreHead(point: Projected, tone: string, active: boolean) {
+    const [px, py, depth] = point
+    if (depth <= 0) return
+    glow(c, px, py, active ? 12 : 7, tone, 0.92)
+    ring(c, px, py, active ? 2.45 : 1.75, tone, 1, true)
+    ring(c, px, py, active ? 1.35 : 0.7, '#fff', 1, true)
+  }
+
+  function animateFibreRoute(
+    from: Geo,
+    to: Geo,
+    id: number,
+    active: boolean,
+    tone: string,
+    rtt: number | null,
+  ) {
+    const cycle = fibreClock.schedule(fibreElapsedMs, rtt, id, settings)
+    const timing = fibreTiming(fibreElapsedMs, rtt, id, cycle.settings, cycle.epochMs)
+    if (timing.alpha === 0) return
+    const track = fibreRoutes.get(from, to)
+    const pulse = fibrePulse(track, timing.progress)
+    c.beginPath()
+    appendFibrePath(c, track.points, project, fibreSeam(), pulse.count, pulse.back ? undefined : pulse.head)
+    c.globalAlpha = timing.alpha
+    stroke(c, tone + (active ? '44' : '20'), active ? 4 : 2.4)
+    stroke(c, tone + (active ? 'ff' : 'ad'), active ? 1.55 : 0.95)
+    c.globalAlpha = 1
+    if (timing.flying) fibreHead(project(pulse.head), tone, active)
   }
 
   function surfaceRoute(from: Geo, to: Geo, id: number, active: boolean, tone: string) {
@@ -451,10 +547,18 @@ export function createEarth(options: EarthOptions) {
     animateRoute(step, id, active, tone)
   }
 
-  function route(from: RouteEndpoint, to: RouteEndpoint, id: number, active: boolean, tone: string) {
+  function route(
+    from: RouteEndpoint,
+    to: RouteEndpoint,
+    id: number,
+    active: boolean,
+    tone: string,
+    rtt: number | null,
+  ) {
     if (!from || !to) return
     if (Array.isArray(from) && Array.isArray(to)) {
-      surfaceRoute(from, to, id, active, tone)
+      if (animation === 'fibre') animateFibreRoute(from, to, id, active, tone, rtt)
+      else surfaceRoute(from, to, id, active, tone)
       return
     }
     const start: Projected = Array.isArray(from) ? pt(from) : [from.x, from.y, 1]
@@ -466,7 +570,49 @@ export function createEarth(options: EarthOptions) {
     function step(f: number): Projected {
       return [start[0] + dx * f, start[1] + dy * f - sin(pi * f) * bend, 1]
     }
-    animateRoute(step, id, active, tone, true)
+    if (animation === 'fibre') animateOrbitalFibre(step, id, active, tone, rtt)
+    else animateRoute(step, id, active, tone, true)
+  }
+
+  function routeArc(step: (f: number) => Projected, start: number, end: number) {
+    let last = -Infinity
+    c.beginPath()
+    for (let i = 0; i <= 58; i++) {
+      const [px, py, depth] = step(start + ((end - start) * i) / 58)
+      if (depth < 0) {
+        last = -Infinity
+        continue
+      }
+      if (abs(px - last) > radius * 0.5) c.moveTo(px, py)
+      else c.lineTo(px, py)
+      last = px
+    }
+  }
+
+  function animateOrbitalFibre(
+    step: (f: number) => Projected,
+    id: number,
+    active: boolean,
+    tone: string,
+    rtt: number | null,
+  ) {
+    const cycle = fibreClock.schedule(fibreElapsedMs, rtt, id, settings)
+    const timing = fibreTiming(fibreElapsedMs, rtt, id, cycle.settings, cycle.epochMs)
+    const back = timing.progress > 0.5
+    const head = back ? 2 - 2 * timing.progress : 2 * timing.progress
+    // Unknown locations remain orbital, including a faint dashed connection between pulses.
+    routeArc(step, 0, 1)
+    c.setLineDash([4, 6])
+    stroke(c, tone + (active ? '55' : '25'), active ? 1.2 : 0.85)
+    if (timing.alpha > 0) {
+      routeArc(step, 0, back ? 1 : head)
+      c.globalAlpha = timing.alpha
+      stroke(c, tone + (active ? '44' : '20'), active ? 4 : 2.4)
+      stroke(c, tone + (active ? 'ff' : 'ad'), active ? 1.55 : 0.95)
+      c.globalAlpha = 1
+    }
+    c.setLineDash([])
+    if (timing.flying) fibreHead(step(head), tone, active)
   }
 
   function animateRoute(
@@ -476,29 +622,15 @@ export function createEarth(options: EarthOptions) {
     tone: string,
     orbital = false,
   ) {
-    const t = (phase * (0.22 + 0.013 * (id % 5)) + 0.17 * id) % 1
-    function arc(start: number, end: number) {
-      let last = -Infinity
-      c.beginPath()
-      for (let i = 0; i <= 58; i++) {
-        const [px, py, depth] = step(start + ((end - start) * i) / 58)
-        if (depth < 0) {
-          last = -Infinity
-          continue
-        }
-        if (abs(px - last) > radius * 0.5) c.moveTo(px, py)
-        else c.lineTo(px, py)
-        last = px
-      }
-    }
-    arc(0, 1)
+    const t = routeProgress(id)
+    routeArc(step, 0, 1)
     if (orbital) c.setLineDash([4, 6])
     stroke(c, tone + (active ? '3e' : '16'), active ? 4.1 : 2)
     stroke(c, tone + (active ? 'ff' : '87'), active ? 1.52 : 0.86)
     if (orbital) c.setLineDash([])
     const [px, py, depth] = step(t)
     if (depth > 0) {
-      arc(Math.max(0, t - 0.08), t)
+      routeArc(step, Math.max(0, t - 0.08), t)
       stroke(c, tone, active ? 2.4 : 1.25)
       glow(c, px, py, active ? 13 : 7, tone, 0.92)
       ring(c, px, py, active ? 2.45 : 1.75, tone, 1, true)
@@ -533,10 +665,11 @@ export function createEarth(options: EarthOptions) {
     const { monitor, rows, chosen, accent } = scene
     if (!monitor) return
     const source = monitorEndpoint(monitor)
+    const rtt = (row: Row) => row.monitors.find((report) => report.key === monitor.key)?.ms ?? null
     if (!monitor.geo) {
       for (const [i, row] of rows.entries())
-        if (row !== chosen) route(source, row.geo, 10 + i, false, monitor.tone)
-      if (chosen) route(source, relayEndpoint(chosen), 31, true, monitor.tone)
+        if (row !== chosen) route(source, row.geo, 10 + i, false, monitor.tone, rtt(row))
+      if (chosen) route(source, relayEndpoint(chosen), 31, true, monitor.tone, rtt(chosen))
       return
     }
     const [u, v, depth] = pt(monitor.geo)
@@ -581,8 +714,8 @@ export function createEarth(options: EarthOptions) {
       c.restore()
     }
     for (const [i, row] of rows.entries())
-      if (row !== chosen) route(monitor.geo, row.geo, 10 + i, false, monitor.tone)
-    if (chosen) route(monitor.geo, relayEndpoint(chosen), 31, true, monitor.tone)
+      if (row !== chosen) route(monitor.geo, row.geo, 10 + i, false, monitor.tone, rtt(row))
+    if (chosen) route(monitor.geo, relayEndpoint(chosen), 31, true, monitor.tone, rtt(chosen))
     if (depth <= 0) return
     c.save()
     c.translate(u, v)
@@ -612,6 +745,7 @@ export function createEarth(options: EarthOptions) {
       c.fillStyle = '#061b22'
       c.textBaseline = 'middle'
       c.fillText(label, left + 9, sy)
+      return { left, right: left + span, y: sy }
     }
   }
 
@@ -668,7 +802,7 @@ export function createEarth(options: EarthOptions) {
     }
   }
 
-  function reportingMarkers(row: Row, limit = Infinity): Marker[] {
+  function reportingMarkers(row: Row, limit = Infinity): ReportMarker[] {
     return [...new Map(row.monitors.map((marker) => [marker.key, marker])).values()].slice(0, limit)
   }
 
@@ -703,7 +837,7 @@ export function createEarth(options: EarthOptions) {
       const cellHeight = Math.min(mobile ? 48 : 65, ((bounds.bottom - bounds.top) * 0.45) / rows)
       const scale = clamp(cellHeight / 55, 0.46, 1.05) * (mobile ? 0.82 : 1)
       for (const [index, { marker, active }] of reporting.entries()) {
-        const a = phase * (0.076 + (index % 4) * 0.027) + index * 1.8
+        const a = orbitPhase * (0.076 + (index % 4) * 0.027) + index * 1.8
         const cx = bounds.left + ((index % columns) + 0.5) * cellWidth
         const cy = bounds.top + (Math.floor(index / columns) + 0.32) * cellHeight
         const orbitWidth = Math.max(1, Math.min(cellWidth * 0.12, 38))
@@ -732,7 +866,9 @@ export function createEarth(options: EarthOptions) {
       flight = -1
       return
     }
-    const candidates = Array.from({ length: relaySatelliteCount }, (_, index) => satelliteAt(index, phase))
+    const candidates = Array.from({ length: relaySatelliteCount }, (_, index) =>
+      satelliteAt(index, orbitPhase),
+    )
     const { top, bottom, left, right } = relayBounds
     function visible(o: Orbit) {
       return o.depth > 0 && o.x >= left && o.x <= right && o.y >= top && o.y <= bottom
@@ -824,7 +960,7 @@ export function createEarth(options: EarthOptions) {
         active = index === flight
       c.beginPath()
       for (let j = 25; j >= 0; j--) {
-        const natural = satelliteAt(index, phase - j * 0.085)
+        const natural = satelliteAt(index, orbitPhase - j * 0.085)
         const past = active ? pinnedOrbit(natural) : natural
         if (past.depth > 0 && Math.hypot(past.x - u, past.y - v) < radius * 0.29) c.lineTo(past.x, past.y)
         else c.moveTo(past.x, past.y)
@@ -843,8 +979,8 @@ export function createEarth(options: EarthOptions) {
             accent,
             1.65,
             false,
-            phase * 0.34 + (j * pi) / 2,
-            phase * 0.34 + (j * pi) / 2 + 0.63,
+            orbitPhase * 0.34 + (j * pi) / 2,
+            orbitPhase * 0.34 + (j * pi) / 2 + 0.63,
           )
       }
       satelliteIcon(u, v, angle, active)
@@ -892,7 +1028,7 @@ export function createEarth(options: EarthOptions) {
       c.translate(u, v)
       c.rotate(angle)
       c.scale(scale, scale)
-      const pulse = phase * 0.55
+      const pulse = orbitPhase * 0.55
       glow(c, 0, 0, active ? 33 : 22, tone, active ? 0.55 : 0.34)
       c.setLineDash([2, 4])
       ring(c, 0, 0, 26, tone + '88', 0.8, false, pulse, pulse + pi * 1.6)
@@ -943,7 +1079,7 @@ export function createEarth(options: EarthOptions) {
     }
   }
 
-  function labels() {
+  function labels(station: ReturnType<typeof monitorSweep>) {
     const { chosen, rows, accent } = scene
     const locations: { row: Row; geo: Geo }[] = []
     for (const row of [chosen, ...rows]) {
@@ -955,6 +1091,7 @@ export function createEarth(options: EarthOptions) {
     hover = []
     const used: [number, number][] = []
     leaders.style.opacity = '0'
+    const visible: { i: number; row: Row; u: number; v: number }[] = []
     for (const [i, { row, geo }] of locations.entries()) {
       const p = pt(geo)
       if (p[2] < 0) continue
@@ -967,9 +1104,13 @@ export function createEarth(options: EarthOptions) {
         v > height * (mobile ? 0.536 : 1)
       )
         continue
-      const active = row === chosen
-      focusMark(p, active, i)
+      focusMark(p, row === chosen, i)
       hover.push({ x: u, y: v, row })
+      visible.push({ i, row, u, v })
+    }
+    // Draw the text last so a nearby relay marker cannot obscure the active label.
+    for (const { i, row, u, v } of visible) {
+      const active = row === chosen
       if (active && scene.kind === 'update' && width >= 940) {
         const length = 282
         const left = clamp(u + 62, panelEdge + 18, width - length - 84),
@@ -998,6 +1139,11 @@ export function createEarth(options: EarthOptions) {
       const tx = clamp(u + direction * 56 - (direction < 0 ? length : 0), low, high - length)
       const bottom = mobile ? height * 0.54 - 21 : height - 25
       let ty = clamp(v + (v > y ? 1 : -1) * (mobile ? 30 : 47), mobile ? 20 : 16, bottom)
+      // A monitor and the active relay can occupy the same city. Keep both names readable.
+      if (station && tx < station.right + 4 && tx + length > station.left - 4 && abs(ty - station.y) < 33) {
+        const opposite = v + (ty < v ? 47 : -47)
+        ty = opposite >= 16 && opposite <= bottom ? opposite : station.y + (station.y > bottom / 2 ? -38 : 38)
+      }
       for (const q of used)
         if (abs(q[0] - tx) < length + 4 && abs(q[1] - ty) < 35)
           ty = clamp(ty + (ty + 52 > bottom ? -52 : 52), 16, bottom)
@@ -1018,16 +1164,22 @@ export function createEarth(options: EarthOptions) {
     }
   }
 
-  function draw(dt: number, playing: boolean) {
+  function draw(dt: number, playing: boolean, elapsedMs = dt * 1000) {
     if (destroyed || !width || !height) return
     const { chosen, flat, kind, rows, accent } = scene
     const moving = abs(wrapLongitude(targetLon - lon)) > 0.001 || abs(targetLat - lat) > 0.001
     if (!playing && !dirty && !moving) return
-    if (playing) phase += dt
-    const ease = 1 - Math.exp(-dt * 5.2)
+    if (playing) {
+      phase += dt
+      projectilePhase += dt * settings.projectileSpeed
+      orbitPhase += dt * settings.orbitSpeed
+      if (Number.isFinite(elapsedMs) && elapsedMs > 0) fibreElapsedMs += elapsedMs
+    }
+    const ease = 1 - Math.exp(-dt * 5.2 * settings.cameraSpeed)
     lon = moving ? wrapLongitude(lon + wrapLongitude(targetLon - lon) * ease) : wrapLongitude(targetLon)
     lat = moving ? lat + (targetLat - lat) * ease : targetLat
-    if (playing && !flat && !manual && kind !== 'sweep') targetLon = wrapLongitude(targetLon + dt * 0.72)
+    if (playing && !flat && !manual && kind !== 'sweep')
+      targetLon = wrapLongitude(targetLon + dt * 0.72 * settings.globeSpin)
     ca = cos(lon * rad)
     sa = sin(lon * rad)
     cb = cos(lat * rad)
@@ -1041,7 +1193,7 @@ export function createEarth(options: EarthOptions) {
       ? Math.min(space / 2, (height * (mobile ? 0.5 : 0.88)) / 1.24)
       : Math.min(height * (mobile ? 0.226 : 0.418), space * 0.433)
     radius = baseRadius * zoomLevel
-    c.clearRect(0, 0, width, height)
+    c.clearRect(0, -topInset, width, canvasHeight)
     c.save()
     if (kind === 'update' && chosen?.geo && flat && !mobile) {
       radius = width * 0.77 * zoomLevel
@@ -1050,7 +1202,7 @@ export function createEarth(options: EarthOptions) {
     }
     if (mobile) {
       c.beginPath()
-      c.rect(0, 0, width, height * 0.536)
+      c.rect(0, -topInset, width, topInset + height * 0.536)
       c.clip()
     }
     prepareOrbitLayer()
@@ -1062,7 +1214,7 @@ export function createEarth(options: EarthOptions) {
       shade.addColorStop(0.7, '#030b0dc9')
       shade.addColorStop(1, '#030b0d00')
       c.fillStyle = shade
-      c.fillRect(0, 0, width * 0.5, height)
+      c.fillRect(0, -topInset, width * 0.5, canvasHeight)
       const [u, v] = pt(chosen.geo)
       c.setLineDash([3, 5])
       line(c, [width * 0.36, v], [width, v])
@@ -1071,16 +1223,16 @@ export function createEarth(options: EarthOptions) {
       stroke(c, accent + '8a', 0.8)
       c.setLineDash([])
     }
-    if (kind === 'sweep') monitorSweep()
+    const station = kind === 'sweep' ? monitorSweep() : undefined
     if (kind === 'checks') {
       for (const [i, row] of rows.slice(0, 5).entries()) {
         if (!row.geo || row === chosen) continue
         for (const [j, monitor] of reportingMarkers(row, 4).entries())
-          route(monitorEndpoint(monitor), row.geo, i * 5 + j, false, monitor.tone)
+          route(monitorEndpoint(monitor), row.geo, i * 5 + j, false, monitor.tone, monitor.ms)
       }
       if (chosen)
         for (const [i, monitor] of reportingMarkers(chosen).entries())
-          route(monitorEndpoint(monitor), relayEndpoint(chosen), 22 + i, true, monitor.tone)
+          route(monitorEndpoint(monitor), relayEndpoint(chosen), 22 + i, true, monitor.tone, monitor.ms)
     }
     if (kind === 'version')
       for (const geo of scene.versionPoints) {
@@ -1114,9 +1266,9 @@ export function createEarth(options: EarthOptions) {
       shade.addColorStop(0.82, '#030b0dbb')
       shade.addColorStop(1, '#030b0d00')
       c.fillStyle = shade
-      c.fillRect(0, 0, panelEdge + 95, height)
+      c.fillRect(0, -topInset, panelEdge + 95, canvasHeight)
     }
-    labels()
+    labels(station)
     orbitLayer()
     monitorOrbitLayer()
     c.restore()
@@ -1158,6 +1310,7 @@ export function createEarth(options: EarthOptions) {
     const switched = scene.flat !== next.flat
     if (scene.chosen?.url !== next.chosen?.url || !!scene.chosen?.geo !== !!next.chosen?.geo) flight = -1
     scene = { ...next, accent: next.kind === 'sweep' && next.monitor ? next.monitor.tone : next.accent }
+    fibreRoutes.clearFrame()
     dirty = true
     measurePanel()
     const { chosen, flat, kind } = scene
@@ -1206,7 +1359,7 @@ export function createEarth(options: EarthOptions) {
     const bounds = canvas.getBoundingClientRect()
     return [
       ((event.clientX - bounds.left) * width) / (bounds.width || width),
-      ((event.clientY - bounds.top) * height) / (bounds.height || height),
+      ((event.clientY - bounds.top) * canvasHeight) / (bounds.height || canvasHeight) - topInset,
     ]
   }
 
@@ -1277,7 +1430,7 @@ export function createEarth(options: EarthOptions) {
   }
   function wheel(event: WheelEvent) {
     event.preventDefault()
-    setZoom(zoomLevel * Math.exp(-event.deltaY * 0.001), true)
+    setZoom(zoomLevel * Math.exp((-event.deltaY * 0.001 * settings.zoomStep) / watchDefaults.zoomStep), true)
   }
   function home() {
     frame(scene, true)
@@ -1300,6 +1453,27 @@ export function createEarth(options: EarthOptions) {
   return {
     draw,
     frame,
+    configure(next: WatchPreferences) {
+      if (destroyed) return
+      settings = { ...next }
+      dirty = true
+    },
+    resetZoom() {
+      if (destroyed) return
+      Object.assign(zooms, defaultZooms)
+      try {
+        for (const projection of ['globe', 'map'] as const)
+          view?.localStorage.setItem(zoomKey + projection, String(zooms[projection]))
+      } catch {
+        /* Storage is optional. */
+      }
+      setZoom(zooms[scene.flat ? 'map' : 'globe'], false)
+    },
+    setAnimation(mode: Animation) {
+      if (destroyed || mode === animation) return
+      animation = mode
+      dirty = true
+    },
     zoom(delta: number) {
       setZoom(zoomLevel + delta, true)
     },
@@ -1322,6 +1496,8 @@ export function createEarth(options: EarthOptions) {
       canvas.removeEventListener('dblclick', home)
       hover = []
       satelliteTargets = []
+      fibreRoutes.clear()
+      fibreClock.clear()
       surface.width = surface.height = 0
     },
   }

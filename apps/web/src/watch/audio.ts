@@ -1,3 +1,5 @@
+import { watchDefaults, type WatchPreferences } from './preferences.ts'
+
 export type WatchCue =
   | 'checks'
   | 'sweep'
@@ -14,7 +16,11 @@ export class WatchAudio {
   private master: GainNode | null = null
   private enabled = false
   private destroyed = false
-  private volume = 0.55
+  private volume = watchDefaults.volume / 100
+  private accentEvery = watchDefaults.accentEvery
+  private pitchRange = watchDefaults.pitchRange
+  private cueLevel = watchDefaults.cueLevel / 100
+  private pulseLevel = watchDefaults.pulseLevel / 100
   private voices = new Set<OscillatorNode>()
   private lastPulse = -Infinity
   private lastCue = -Infinity
@@ -97,6 +103,14 @@ export class WatchAudio {
     if (this.context) this.context.close().catch(() => {})
   }
 
+  configure(settings: WatchPreferences): void {
+    this.setVolume(settings.volume / 100)
+    this.accentEvery = Math.max(0, Math.floor(settings.accentEvery))
+    this.pitchRange = Math.max(1, settings.pitchRange)
+    this.cueLevel = Math.max(0, Math.min(1, settings.cueLevel / 100))
+    this.pulseLevel = Math.max(0, Math.min(1, settings.pulseLevel / 100))
+  }
+
   setVolume(value: number): void {
     const n = Number(value)
     this.volume = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0
@@ -142,8 +156,9 @@ export class WatchAudio {
     level: number,
     type: OscillatorType = 'sine',
     bend = 1,
+    multiplier = this.cueLevel,
   ): void {
-    if (!this._ready() || !this.context || !this.master || this.voices.size >= 6) return
+    if (multiplier <= 0 || !this._ready() || !this.context || !this.master || this.voices.size >= 6) return
     const ctx = this.context
     const start = ctx.currentTime + delay
     const osc = ctx.createOscillator()
@@ -152,7 +167,7 @@ export class WatchAudio {
     osc.frequency.setValueAtTime(frequency, start)
     osc.frequency.exponentialRampToValueAtTime(frequency * bend, start + duration)
     envelope.gain.setValueAtTime(0, start)
-    envelope.gain.linearRampToValueAtTime(level, start + 0.012)
+    envelope.gain.linearRampToValueAtTime(level * multiplier, start + 0.012)
     envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration)
     osc.connect(envelope)
     envelope.connect(this.master)
@@ -213,6 +228,10 @@ export class WatchAudio {
     }
   }
 
+  pulseMs(value: number | null): void {
+    this.pulse((value ?? 90) / this.pitchRange)
+  }
+
   pulse(value: number): void {
     if (!this._ready() || !this.context) return
     const now = this.context.currentTime
@@ -222,8 +241,16 @@ export class WatchAudio {
     const progress = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0
     const notes = [220, 247, 294, 330, 392, 440]
     const pitch = notes[Math.min(notes.length - 1, Math.floor(progress * notes.length))]
-    const accent = ++this.step % 7 === 0
-    this._tone(pitch, 0, accent ? 0.24 : 0.14, accent ? 0.14 : 0.08, accent ? 'triangle' : 'sine', 0.995)
-    if (accent) this._tone(pitch * 1.5, 0.035, 0.21, 0.035)
+    const accent = ++this.step % this.accentEvery === 0 && this.accentEvery > 0
+    this._tone(
+      pitch,
+      0,
+      accent ? 0.24 : 0.14,
+      accent ? 0.14 : 0.08,
+      accent ? 'triangle' : 'sine',
+      0.995,
+      this.pulseLevel,
+    )
+    if (accent) this._tone(pitch * 1.5, 0.035, 0.21, 0.035, 'sine', 1, this.pulseLevel)
   }
 }

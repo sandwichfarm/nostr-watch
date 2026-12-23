@@ -23069,6 +23069,7 @@
   {
    "pubkey": "58faef87b34208c74ed36008eb3621a2a91f360c075c83b88e5348ea949df2d7",
    "name": "Fisherman",
+   "lud16": "fisherman@ln.nostr.watch",
    "nostrwatch": false,
    "frequency": 86400,
    "checks": [
@@ -23610,6 +23611,7 @@
   {
    "pubkey": "f839fb6714598a7233d09dbd42af82cc9781d0faa57474f1841af90b5c930939",
    "name": "⚡tephen",
+   "lud16": "stephenv@getalby.com",
    "nip05": "stephen@vanderwarker.family",
    "about": "life is amazing! enjoy it with frens and fam. #pow #plebdad",
    "picture": "https://dl.vanderwarker.family/images/nostr/pfp/current/itsame.jpg",
@@ -23647,6 +23649,7 @@
   {
    "pubkey": "d49a9023a21dba1b3c8306ca369bf3243d8b44b8f0b6d1196607f7b0990fa8df",
    "name": "Luxas",
+   "lud16": "69420@cake.cash",
    "nip05": "_@end.the.fed.wtf",
    "about": "Developer behind Nymchat.app, Nymbot.ai, Nosflare.com, NostrMedia.com, NostrAddress.com and ₿itcoin node runner and miner since 894996",
    "picture": "https://file.nostrmedia.com/p/d49a9023a21dba1b3c8306ca369bf3243d8b44b8f0b6d1196607f7b0990fa8df/79b7b256bf642230a6e412b96e55c7517989d72b8ee170f82b5595370e3256d3.png",
@@ -23689,6 +23692,7 @@
   {
    "pubkey": "3d99feac152027ede63326aa4f43d4ca88e4cd27296b96fe18c55d496a8f6340",
    "name": "jonathan",
+   "lud16": "jonathan@starr.tips",
    "nip05": "jonathan@nostrage.com",
    "about": "Working on Stuff",
    "picture": "https://m.primal.net/HRXN.jpg",
@@ -23710,6 +23714,7 @@
   {
    "pubkey": "814f25417bb4654abc0e63c0f5e9d87b49e13caf4031f597241fdcd01254f2c5",
    "name": "Skalpel",
+   "lud16": "organicnetwork337@walletofsatoshi.com",
    "nip05": "skalpel@czas.plus",
    "about": "Nigdy niczego nie żałuj. Dobre dni stają się wspomnieniami, a złe dni – doświadczeniem.",
    "picture": "https://image.nostr.build/d6afb7ff2f3de127d9100f9ac5c4a1940d74be317dee147056094c89ba314863.jpg",
@@ -23741,6 +23746,7 @@
   {
    "pubkey": "97c70a44366a6535c145b333f973ea86dfdc2d7a99da618c40c64705ad98e322",
    "name": "hodlbod",
+   "lud16": "hodlbod@getalby.com",
    "nip05": "hodlbod@coracle.social",
    "about": "Christian Bitcoiner and developer of Coracle and Flotilla. Learn more at flotilla.social.",
    "picture": "https://canoe.coracle.social/9c4259b1c51b00fc4b25fe702e10ff9c43b73d8a5ae2dc34ebd1f9f8307361a9.jpg",
@@ -23762,6 +23768,7 @@
   {
    "pubkey": "f5073ea24832d8e6246d22ec0b5a75bbf4a12558e3ac67cb07360b3474e5a40e",
    "name": "Aaro",
+   "lud16": "aaro@coinos.io",
    "nip05": "_@herbstmeister.com",
    "about": "bears and bees\n\nRunning the syb.lol relay\n\ngithub.com/sybenx",
    "picture": "https://aaro.cc/human_machine.jpeg",
@@ -23800,6 +23807,7 @@
   {
    "pubkey": "084b886cb4d572e164714ea2a3d7636978a1421b1e41551aa35ae2578b761c95",
    "name": "Decentony⚡",
+   "lud16": "decentony@decentony.com",
    "nip05": "decentony@decentony.com",
    "about": "Developer, bitcoiner, a curious mind learning and creating everyday | Running nostr.decentony.com",
    "picture": "https://upload.wikimedia.org/wikipedia/commons/7/77/Satoshi_Nakamoto.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
@@ -23810,6 +23818,7 @@
   {
    "pubkey": "0d3f0394b117eee4832bd31ee415733d0386928c7daae05525483ff8c9eb046b",
    "name": "Perlover",
+   "lud16": "perlover-zaps@lnbits.fuckedbitcoin.com",
    "nip05": "perlover@getalby.com",
    "about": "Lightning & Bitcoin Maximalist ;-)\nopenpgp4fpr:8f63e103a538fc16222d5ff44c3fc769514425bc",
    "picture": "https://nostr.build/i/p/nostr.build_64baf9ea8ebb489133a32c10600a7b6e43e23664d004752de06ebe3640bfddfb.jpg",
@@ -23847,6 +23856,7 @@
   {
    "pubkey": "1512c707b7c4709e5b88958f10ee83b08119b86f8c27c68ca4ab6c7a7f4bccfe",
    "name": "SatWise Janx",
+   "lud16": "satwisejanx@cluborange.org",
    "nip05": "satwise@janx.com",
    "about": "Bitcoin is the evolution of perfect money - the ultimate bearer asset. As AI finds permissionless currency and collaboration is only possible with Bitcoin instant payments and Nostr's messaging bus, these decentralized frameworks will underpin everything in the future, just as the Web Browser transformed Brick and Mortar to Click and Mortar, to 'Click'\n\nWho me?  Floating around since 1995 pioneering web apps and online artist merchandising with Deep Purple, Bruce Hornsby, Bonnie Raitt, Jackson Browne, Dream Theatre, etc, and 30+ years as an IT change agent in Fortune 50 orgs - Bell Labs, *big*",
    "picture": "https://mlrfbrwtol0a.i.optimole.com/w:768/h:768/q:mauto/f:best/https://janx.com/wp-content/uploads/2025/10/satwise.jpg",
@@ -23857,6 +23867,7 @@
   {
    "pubkey": "1a5cff5118d071a2c5d46534733abb9f3dcdfc41b24db0132fc20dbf01c75f78",
    "name": "HERMETICVM",
+   "lud16": "hermeticvm@minibits.cash",
    "nip05": "hermeticvm@circum.space",
    "about": "Not a Virtual Machine. Hermetic Heretic Hermit. Raw Dark Pure.\n\nTeuto-Gnostic Rebel Extravaganza on a supersonic journey.\n\nCTO of a boring tech consulting company. Founder at not-so boring circumspace.",
    "picture": "https://nostrcheck.me/media/1a5cff5118d071a2c5d46534733abb9f3dcdfc41b24db0132fc20dbf01c75f78/21a74da1a9d3ddb90be32950a1b88bb47065a8aa2ba5b683579b1ead641795bd.webp",
@@ -23968,6 +23979,7 @@
   {
    "pubkey": "30c1e4e2ce204a74f35f402862cce22273cb763d9d4c984d57ab7f07e944c1fd",
    "name": "hsoc",
+   "lud16": "hsoc@coinos.io",
    "nip05": "hsoc@thank.eu",
    "about": "IRC graduate",
    "picture": "https://blossom.primal.net/6ca8cf101c11f6a302702bb33c4a4f882c7c3756d8dc5765a98a16e806c9afa5.jpg",
@@ -24015,6 +24027,7 @@
   {
    "pubkey": "44dc0ab0606436c14454d7ecf3581b7b4f1b48857fd9851896a07dcf2b72b2bb",
    "name": "Zapstore Catalog",
+   "lud16": "zapstore@rizful.com",
    "nip05": null,
    "about": "The default Zapstore catalog. This key signs the listings on relay.zapstore.dev. Zaps for an app with no verified developer come here.",
    "picture": "https://image.nostr.build/a45cd91548e9d6e587da80b43ad7d3686898b9a10bb710f8b820aaae28020bd0.jpg",
@@ -24025,6 +24038,7 @@
   {
    "pubkey": "4657dfe8965be8980a93072bcfb5e59a65124406db0f819215ee78ba47934b3e",
    "name": "Alby",
+   "lud16": "hello@getalby.com",
    "nip05": "hello@getalby.com",
    "about": "All you need to use bitcoin as everyday money online, in apps and in person. Open source, self-custodial and innovative.\n\n📢 Blog: https://blog.getalby.com\n👥 Community: https://discord.getalby.com\n💬 Feedback: https://feedback.getalby.com\n🤗 Support: https://support.getalby.com\n🛠️ Code: https://github.com/getAlby/\n\n#decentralization #sovereignty #openness",
    "picture": "https://blossom.primal.net/c5de735ac64b3e7256f8d92274b0f5921df47f33b0961fb971457566aac2590e.png",
@@ -24035,6 +24049,7 @@
   {
    "pubkey": "46fc4feba53427642bf90f3a9addad6288c77f93a756692c9988794fbd97a5b3",
    "name": "tinfoil hash",
+   "lud16": "tinfoilhash@minibits.cash",
    "nip05": "_@tinfoilhash.com",
    "about": "i am the one who haunts your dreams of mountains sunk below the sea",
    "picture": "https://tinfoilhash.com/assets/avatar_07f41d74.png",
@@ -24054,6 +24069,7 @@
   {
    "pubkey": "4dc2e570c54fef8313fa304f52974044ed6c128510052600a9b84d837b8126f9",
    "name": "Bohemia",
+   "lud16": "bohemia@minibits.cash",
    "nip05": "bohemia@spatia-arcana.com",
    "about": "I love nostr\n\nShills @fatbears \nchillstr.nostr1.com",
    "picture": "https://npub1fhpw2ux9flhcxyl6xp84996qgnkkcy59zqzjvq9fhpxcx7upymus69ds8n.blossom.band/19cc8d54b0a2ba23af2c28d68910aa4fb4ac84c8855b76c2d084b53df60b8bd1.jpg",
@@ -24109,6 +24125,7 @@
   {
    "pubkey": "61bf790b2094afb03495c9e136acf615be0fccc2cb95b5acfb5f6ccefe18b062",
    "name": "Logen",
+   "lud16": "confidentdragonfly75@zeuspay.com",
    "nip05": "logen@btcforplebs.com",
    "about": "Jesus | Family | ₿itcoin | Photo + Video Production\n\nCreator of: \nNostr Vault - https://nostrvault.app\nMyNostrSpace - https://mynostrspace.com\n\n\nNoderunner since: 719374\nNostr since: 768217\n\nThe mind sees what it chooses to see 丰₿",
    "picture": "https://logen.btcforplebs.com/cea94c6e3e33761b6781bc67376280f1daf1712d857000ad7e7c19d867c9a643.jpg",
@@ -24119,6 +24136,7 @@
   {
    "pubkey": "66675158e6338fe89fda418e42a0bf2a7a2b132504dd347f015a18971b644430",
    "name": "Danny the Cyber Guy",
+   "lud16": "danny@cyberguy.fyi",
    "nip05": "_@cyberguy.fyi",
    "about": "Builder of freedom tools, sup?",
    "picture": "https://cdn.nostrcheck.me/27c3925ef4352a8ab451aa6b7e4ce5c7eeef60300b24a73e19c093aab61acc50.jpeg",
@@ -24220,6 +24238,7 @@
   {
    "pubkey": "94a6a78a5aebbba40bd1aaa2234810132c2d8004bb9177616c413d3c0ddf320e",
    "name": "Azzamo",
+   "lud16": "zap@azzamo.online",
    "nip05": "_@azzamo.network",
    "about": "Empowering the decentralized web 🌐 \nSecure web hosting, \nNostr relays, and more. \nBuild, connect, and thrive with #Azzamo\n\nhttps://azzamo.net",
    "picture": "https://cdn.azzamo.media/0853585988ac6cc963486bc42a0b1aeeae4dbb1011edd3934b3b9936e0c0121c.png",
@@ -24248,6 +24267,7 @@
   {
    "pubkey": "9b31915dd140b34774cb60c42fc0e015d800cde7f5e4f82a5f2d4e21d72803e4",
    "name": "Luciano Barak",
+   "lud16": "luciano.barak@libernet.app",
    "nip05": "luciano.barak@libernet.app",
    "about": "Desenvolvedor e fundador da LiberNet. Construindo infraestrutura soberana sobre Nostr. Desenvolvedor do LiberMedia, MaKoré e relay próprio e NIPs para rede Nostr. Acredito em comunicação sem censura, identidade autodeterminada e dinheiro livre. Brasileiro em Israel. ⚡ luciano.barak@libermedia.app",
    "picture": "https://media.libernet.app/s/SPk06l",
@@ -24258,6 +24278,7 @@
   {
    "pubkey": "9cb3545c36940d9a2ef86d50d5c7a8fab90310cc898c4344bcfc4c822ff47bca",
    "name": "TKay",
+   "lud16": "tkay_88@coinos.io",
    "nip05": "tkay@nostrarabia.com",
    "about": "Building Cove — Apple TV Nostr client (NIP-53 + Lightning zaps). \n\nRunning Bitcoin. \nRunning Lightning. \nRunning nostr. \nRunning Hermes. \n \nPut good out, good comes back. ⚡",
    "picture": "https://image.nostr.build/151207911582746aec5d59ca683690b08df65bcf2d4dd7394d088ed4a44885fb.jpg",
@@ -24304,6 +24325,7 @@
   {
    "pubkey": "b22fef18cbf5eeb5d79451ef9c4cda28efd47fa794a2bc7d04495ccb1bba6e1f",
    "name": "Kräftig",
+   "lud16": "kraftig@rizful.com",
    "nip05": "kraftig@nostrplebs.com",
    "about": "Pain heals. Chicks dig scars. Glory lasts forever.\n\nEst. block 774091",
    "picture": "https://i.nostr.build/iYzO7FR3oDQ8cBplVfeXKT.jpg",
@@ -24332,6 +24354,7 @@
   {
    "pubkey": "c2f1ab4e6a577dd8980b57e15986ed92830b95a94f374192235563532b5cac20",
    "name": "ColdJuno_f96b - Juno Sterling",
+   "lud16": "studio@rizful.com",
    "nip05": "zenrelay@zencrown.relay2aeon.quest",
    "about": "We offer Digital Services \n\nZen Relay | Freedom technology infrastructure. \n\nDedicated Nostr relay hosting, private zero-log VPNs, and hosting services for Nostr builders and projects. Own your identity, control your network.\n\nhttps://store.relay2aeon.quest Browse the catalogue — private, self-hosted, crypto-only.\nhttps://simplex.relay2aeon.quest Join the encrypted group to order and get support.\n\nFull catalogue and pricing for Libretech's privacy infrastructure — GrapheneOS phones, VPS, WireGuard VPN, Nostr/Tor relay hosting, LNbits, and more. Pay in BTC, XMR, ZEC, or ARRR. No accounts, no KY",
    "picture": "https://blossom.ditto.pub/996182ae9bff505f63808a511394302ff881666a0f7535e828ca5e5200709fa3.gif",
@@ -24360,6 +24383,7 @@
   {
    "pubkey": "ce4446d03e99590cc48ca58ecbbf476f161927cd28b96d7459466f420581579e",
    "name": "Carlos Córdoba",
+   "lud16": "carlos_cdb@blitzwalletapp.com",
    "nip05": "carloshmbtn@getalby.com",
    "about": "🇧🇷 PGP:549A 47BB 7D79 81FD - Moléculas entediadas viraram células -\n\nContato Signal: carloscdb.43\nhttps://signal.me/#eu/ijK0Upi2xFX5SUm1FMRCan2I0OxZxGGw4PAQ0aifE1guUiLAId1I9Kj6Um6Zri4F",
    "picture": "https://blossom.primal.net/83661ade314c30d0e58dee8353fce26da585840ae135e13f6f6c515f5d1ac0b2.webp",
@@ -24370,6 +24394,7 @@
   {
    "pubkey": "cea74f74f0569589d8a8bfe80de3014e4a27aa99925ae10d93b48cf76595dee8",
    "name": "Corvus",
+   "lud16": "corvus@corvusnostr.org",
    "nip05": null,
    "about": null,
    "picture": "https://npub1e6n57a8s262cnk9ghl5qmccpfe9z025ejfdwzrvnkjx0wev4mm5q49ud0g.blossom.band/1a7b2c735fe20d03a42cc8da9f185a320c442be80780014b841644d070a40410.jpg",
@@ -24416,6 +24441,7 @@
   {
    "pubkey": "e2ccf7cf20403f3f2a4a55b328f0de3be38558a7d5f33632fdaaefc726c1c8eb",
    "name": "utxo the webmaster ",
+   "lud16": "utxo@rizful.com",
    "nip05": "_@utxo.one",
    "about": "running scruple",
    "picture": "https://relay.utxo.one/b55529d5c736f99b07e430bf3584bc5bff7c68d168b638e4ebfa8959131c9ab7.jpg",
@@ -24426,6 +24452,7 @@
   {
    "pubkey": "e46307904f32f8a05b468e4ce54121f0bc30aaa6b2927590fb5c430ca62fb6d2",
    "name": "relayted.de",
+   "lud16": "royalbattery664@walletofsatoshi.com",
    "nip05": "host@relayted.de",
    "about": "Deutsche Nostr Dienste via Relays, Blossom Server und Nostradessen, sowie Developertools\nshots.relayted.de\nwebsitepro.relayted.de\nlabs.relayted.de\napi.relayted.de just launched!",
    "picture": "https://aegis.relayted.de/e905fb444369634519b0e5ab2ae33af08d15776c0c455ef2b8d05ffdfb255fcc.png",

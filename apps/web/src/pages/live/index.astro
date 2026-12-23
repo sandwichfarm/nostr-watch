@@ -10,7 +10,7 @@ const snap = getSnapshot()
 
 <Base
   title="Watch mode"
-  path="/watch/"
+  path="/live/"
   description="Follow Nostr relay checks, launches, changes and software versions around the world."
   fixed
   noindex
@@ -18,12 +18,13 @@ const snap = getSnapshot()
   <div
     id="watch-host"
     data-live={config.sources.nip66.relays.join(',')}
+    data-profile-relays={[...config.sources.nip66.indexers, ...config.sources.nip66.relays].join(',')}
     data-monitors={config.monitors.defaults.join(',')}
     data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
   >
     <div id="watch-loading">
       <a href="/" data-astro-reload
-        ><img src="/brand/wordmark-dark.svg" width="153" height="18" alt="nostr.watch" /></a
+        ><img src="/brand/wordmark-dark.svg" width="115" height="14" alt="nostr.watch" /></a
       >
       <p role="status">Loading the relay network…</p>
       <noscript>Watch mode requires JavaScript. <a href="/relays/">Browse relays</a></noscript>
@@ -46,7 +47,7 @@ const snap = getSnapshot()
         { once: true },
       )
       try {
-        const response = await fetch('/watch/snapshot.json', { signal: abort.signal })
+        const response = await fetch('/live/snapshot.json', { signal: abort.signal })
         if (!response.ok) throw new Error('Watch snapshot unavailable')
         const seed: WatchSeed = await response.json()
         if (abort.signal.aborted) return
@@ -58,7 +59,7 @@ const snap = getSnapshot()
         const status = document.createElement('p')
         status.textContent = 'Could not load the relay network.'
         const retry = document.createElement('a')
-        retry.href = '/watch/'
+        retry.href = '/live/'
         retry.setAttribute('data-astro-reload', '')
         retry.textContent = 'Reload Watch'
         host.replaceChildren(status, retry)

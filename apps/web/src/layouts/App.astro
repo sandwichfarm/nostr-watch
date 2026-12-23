@@ -32,7 +32,11 @@ const { section = null, fixed = false, bleed = false, shown, ...meta } = Astro.p
     <CommandPalette />
     <div id="runtime-host" transition:persist="runtime" hidden></div>
     <script>
+      // Share a single entry for the persistent shell. Morph must see the first click.
+      import '../islands/shell/morph.ts'
+      import { whenIdle } from './idle.ts'
       import { installShell, scheduleRuntime } from './shell-boot.ts'
+      whenIdle(() => void import('../islands/shell/statusbar.ts').catch(() => {}), 1000)
       installShell()
       scheduleRuntime()
     </script>

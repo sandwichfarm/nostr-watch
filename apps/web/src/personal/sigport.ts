@@ -15,7 +15,10 @@ export function createLogin() {
     app: { name: 'nostr.watch', url: location.origin },
     adapters: [
       extension(),
-      remote({ kinds: [5, ...STANDARD.map((l) => l.kind)], permissions: ['nip44_encrypt', 'nip44_decrypt'] }),
+      remote({
+        kinds: [5, 17, ...STANDARD.map((l) => l.kind)],
+        permissions: ['nip44_encrypt', 'nip44_decrypt'],
+      }),
       readonly({ locate: (input) => locateProfile(input, fetchRemote) }),
     ],
     probeRelay: (url, ms, signal) => {
@@ -26,7 +29,10 @@ export function createLogin() {
   })
 }
 
-export function signInPanel(session: ReturnType<typeof createLogin>) {
+export function signInPanel(
+  session: ReturnType<typeof createLogin>,
+  lede = 'See your network and manage your relay lists.',
+) {
   const panel = new SigportSignIn()
   panel.sigport = session
   panel.hideFooter = true
@@ -34,7 +40,7 @@ export function signInPanel(session: ReturnType<typeof createLogin>) {
   panel.strings = {
     label: 'nostr.watch',
     title: 'sign in',
-    lede: 'See your network and manage your relay lists.',
+    lede,
   }
   panel.motion = document.documentElement.dataset.motion === 'off' ? 'none' : 'auto'
   return panel

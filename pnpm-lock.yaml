@@ -213,6 +213,9 @@ importers:
       '@kehto/shell':
         specifier: 0.36.0
         version: 0.36.0(@napplet/core@0.46.0)(@napplet/nap@0.45.1(json-schema-to-ts@3.1.1)(nostr-wasm@0.1.0)(typescript@5.9.3))(nostr-tools@2.26.1(nostr-wasm@0.1.0)(typescript@5.9.3))
+      '@noble/curves':
+        specifier: 2.5.0
+        version: 2.5.0
       '@nostrwatch/auditor':
         specifier: workspace:^
         version: link:../../libraries/auditor
@@ -222,6 +225,9 @@ importers:
       '@nostrwatch/utils':
         specifier: workspace:^
         version: link:../../internal/utils
+      '@scure/base':
+        specifier: 1.1.1
+        version: 1.1.1
       '@sigport/core':
         specifier: 0.1.1
         version: 0.1.1(@capacitor/core@9.2.0)(nostr-wasm@0.1.0)(typescript@5.9.3)
@@ -258,6 +264,9 @@ importers:
       gsap:
         specifier: 3.15.1
         version: 3.15.1
+      light-bolt11-decoder:
+        specifier: 3.2.0
+        version: 3.2.0
       nostr-idb:
         specifier: 6.2.0
         version: 6.2.0
@@ -270,6 +279,9 @@ importers:
       three:
         specifier: 0.187.0
         version: 0.187.0
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
       zod:
         specifier: 4.6.7
         version: 4.6.7

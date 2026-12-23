@@ -1,0 +1,2099 @@
+@font-face {
+  font-family: Pixel;
+  src: url('/fonts/GeistPixel-Square.woff2');
+  font-display: swap;
+}
+#watch-host {
+  position: fixed;
+  inset: 0;
+  background: #030b0d;
+  color: #e4faf2;
+  display: grid;
+  place-items: center;
+}
+#watch-loading {
+  text-align: center;
+  color: #90aba8;
+}
+#watch {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+#watch a {
+  text-decoration: none;
+}
+#watch h1 {
+  font-family: Geist, sans-serif;
+  color: inherit;
+  text-transform: none;
+}
+#watch :is(.brand, .tv) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#watch {
+  color-scheme: dark;
+  --bg: #030b0d;
+  --fg: #e4faf2;
+  --sub: #90aba8;
+  --rule: #1e3637;
+  --mint: #66ffd0;
+  --accent: #ffac59;
+  --edge: clamp(22px, 3vw, 64px);
+  --mono: 'Geist Mono', monospace;
+}
+#watch * {
+  box-sizing: border-box;
+}
+#watch {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px Geist,
+    sans-serif;
+  overflow: hidden;
+  height: calc(100 * var(--dvh));
+  display: grid;
+  --header-height: 68px;
+  --footer-height: 91px;
+  grid-template-rows: var(--header-height) minmax(0, 1fr) var(--footer-height);
+}
+#watch button {
+  background: none;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    background 0.22s,
+    color 0.22s,
+    border-color 0.22s;
+}
+#watch button:hover {
+  color: var(--mint);
+}
+#watch button:focus-visible,
+#watch input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+#watch i,
+#watch svg {
+  display: block;
+  flex: none;
+}
+#watch i {
+  font-style: normal;
+}
+#watch svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#watch header,
+#watch footer,
+#watch .brand,
+#watch .right,
+#watch .audio,
+#watch .legend,
+#watch .legend > span,
+#watch .coords,
+#watch .views,
+#watch .transport,
+#watch #feed {
+  display: flex;
+  align-items: center;
+}
+#watch header,
+#watch footer {
+  padding: 0 var(--edge);
+  background: rgb(5 14 16 / 81%);
+  backdrop-filter: blur(2px);
+  position: relative;
+  z-index: 4;
+}
+#watch header {
+  border-bottom: 1px solid var(--rule);
+}
+#watch .brand {
+  min-height: 44px;
+  gap: 7px;
+}
+#watch .brand img {
+  display: block;
+  object-fit: contain;
+}
+#watch .tv {
+  position: relative;
+  margin: 0 10px 0 13px;
+  color: var(--mint);
+  width: 26px;
+  height: 24px;
+  background: #0d2b24;
+  border-radius: 4px;
+  border: 1px solid #225044;
+}
+#watch .tv svg {
+  width: 15px;
+  height: 15px;
+}
+/* Keep the tap target independent of the smaller TV artwork. */
+#watch .tv::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+}
+#watch .tv:hover {
+  background: #1b473b;
+}
+#watch .right {
+  margin-left: auto;
+  gap: 24px;
+}
+#watch .right button {
+  color: #bad0ce;
+  height: 38px;
+}
+#watch .right button:hover,
+#watch .right button[aria-pressed='true'] {
+  color: var(--mint);
+}
+#watch #traces,
+#watch #sound {
+  font: 13px var(--mono);
+}
+#watch #traces {
+  min-width: 106px;
+  justify-content: flex-start;
+}
+#watch[data-animation='fibre'] #traces {
+  color: var(--mint);
+}
+#watch #sound svg {
+  width: 18px;
+}
+#watch #feed {
+  gap: 9px;
+  font: 11px var(--mono);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #b1ceca;
+}
+#watch #feed b {
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 9px #67ffcc80;
+  background: var(--mint);
+  border-radius: 50%;
+}
+#watch #clock {
+  font: 13px var(--mono);
+  color: #c6dbd7;
+}
+#watch #clock span {
+  color: var(--sub);
+  font-size: 11px;
+}
+#watch .divider {
+  height: 20px;
+  border-left: 1px solid #27403f;
+}
+#watch .audio {
+  gap: 12px;
+}
+#watch #volume {
+  width: 70px;
+  accent-color: var(--mint);
+  height: 3px;
+  cursor: pointer;
+  margin: 0;
+}
+#watch #sound[aria-pressed='false'] + input {
+  display: none;
+}
+#watch main {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+}
+#watch canvas,
+#watch #leaders,
+#watch .frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* Let the same canvas show through both bars. Keep the HUD inside the middle row. */
+#watch canvas {
+  top: calc(-1 * var(--header-height));
+  height: calc(100% + var(--header-height) + var(--footer-height));
+}
+#watch #world {
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+}
+#watch #world:active {
+  cursor: grabbing;
+}
+#watch .frame {
+  inset: 24px var(--edge);
+  width: auto;
+  height: auto;
+}
+#watch .cross {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  opacity: 0.72;
+}
+#watch .cross:before,
+#watch .cross:after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  height: 13px;
+  border-left: 1px solid #649390;
+}
+#watch .cross:after {
+  transform: rotate(90deg);
+}
+#watch .cross:nth-child(even) {
+  right: 0;
+}
+#watch .cross:nth-child(n + 3) {
+  bottom: 0;
+}
+#watch #focus {
+  z-index: 2;
+  position: absolute;
+  left: calc(var(--edge) + 22px);
+  width: clamp(328px, 26vw, 450px);
+  top: 49%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+#watch #focus button {
+  pointer-events: auto;
+}
+#watch #focus article {
+  animation: watch-appear 0.56s ease-out both;
+}
+@keyframes watch-appear {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+}
+#watch .eyebrow,
+#watch .small-title,
+#watch .captions,
+#watch .stat small,
+#watch .legend,
+#watch .coords,
+#watch .tag {
+  font: 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 1.45px;
+}
+#watch .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--accent);
+  font-weight: 550;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+#watch .eyebrow svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.8;
+}
+#watch .tag {
+  color: #8ba5a3;
+  letter-spacing: 1px;
+  font-size: 10px;
+  border: 1px solid #284040;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+#watch .small-title {
+  color: var(--sub);
+  margin: 31px 0 5px;
+  letter-spacing: 1.8px;
+}
+#watch .participant {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+}
+#watch #zap {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #735534;
+  border-radius: 4px;
+  color: #ffba68;
+  background: #231d13;
+  font: 550 12px var(--mono);
+}
+#watch #zap::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+#watch #zap:hover {
+  background: #402d18;
+  border-color: #ffba68;
+}
+#watch #zap svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+#watch h1,
+#watch h2,
+#watch p {
+  margin: 0;
+  font-weight: inherit;
+}
+#watch h1,
+#watch .title {
+  font-weight: 525;
+  font-size: clamp(40px, 4.4vw, 82px);
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+#watch h1.tight {
+  font-size: clamp(30px, 3vw, 56px);
+}
+#watch .title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#watch .identity {
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+#watch .stats {
+  display: flex;
+  margin: 25px 0 36px;
+  gap: 0;
+}
+#watch .stat {
+  padding-right: clamp(19px, 2.1vw, 48px);
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+}
+#watch .stat + .stat {
+  padding-left: clamp(19px, 2.1vw, 48px);
+  border-left: 1px solid var(--rule);
+}
+#watch .stat small,
+#watch .captions {
+  color: var(--sub);
+  font-size: 10px;
+}
+#watch .stat b {
+  font:
+    32px/1 Pixel,
+    monospace;
+  white-space: nowrap;
+  letter-spacing: -1px;
+}
+#watch .stat b span {
+  font: 14px var(--mono);
+  color: var(--sub);
+  letter-spacing: 0;
+  margin-left: 4px;
+}
+#watch .captions,
+#watch .line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#watch .captions {
+  padding: 0 0 10px 0;
+  border-bottom: 1px solid #294341;
+}
+#watch .line {
+  position: relative;
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid #192e2f;
+  min-height: 43px;
+  padding: 0 0 0 2px;
+  gap: 11px;
+  font: clamp(12px, 0.96vw, 16px) var(--mono);
+  color: #b4ccc9;
+}
+#watch .line .name {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#watch .line small {
+  color: #7d9d9c;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+#watch .line em {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #76eac8;
+  box-shadow: 0 0 6px #65ffcc45;
+}
+#watch .line strong {
+  font-weight: 450;
+  font-size: 13px;
+}
+#watch .line strong span {
+  font-size: 11px;
+  color: #779491;
+}
+#watch .line[aria-pressed='true'] em {
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+#watch .line[aria-pressed='true'] {
+  color: var(--accent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent);
+}
+#watch .line[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--accent);
+  left: -10px;
+}
+#watch .line:hover {
+  color: #fff;
+  background-color: #10333188;
+}
+#watch .line[aria-pressed='true'] small,
+#watch .line[aria-pressed='true'] strong span {
+  color: var(--accent);
+}
+#watch .pager {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+  font: 11px var(--mono);
+  color: var(--sub);
+  letter-spacing: 0.7px;
+}
+#watch .pager strong {
+  color: #d7eae8;
+  font-weight: 400;
+}
+#watch .pager button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #2a4444;
+  border-radius: 3px;
+}
+#watch .pager button + button {
+  margin-left: -11px;
+}
+#watch .pager svg {
+  width: 14px;
+}
+#watch .legend,
+#watch .coords {
+  position: absolute;
+  bottom: 25px;
+  color: #94adaa;
+  font-size: 10px;
+  letter-spacing: 1.1px;
+  gap: 20px;
+  pointer-events: none;
+}
+#watch .legend {
+  left: calc(var(--edge) + 25px);
+}
+#watch .coords {
+  right: calc(var(--edge) + 25px);
+  gap: 18px;
+}
+#watch .legend > span {
+  gap: 8px;
+}
+#watch .legend em {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #72fbd8;
+  box-shadow: 0 0 5px #67ebbe80;
+}
+#watch .legend > span:nth-child(2) em {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  transform: rotate(45deg);
+  background: transparent;
+  border: 1px solid #d5faff;
+  box-shadow: none;
+}
+#watch .legend > span:last-child em {
+  width: 8px;
+  height: 8px;
+  background: transparent;
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 4px var(--accent);
+}
+#watch .zoom {
+  position: absolute;
+  right: var(--edge);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #254240;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#watch .zoom button {
+  height: 37px;
+  width: 37px;
+  color: #aac2c1;
+  background: #041416bd;
+}
+#watch .zoom button:hover {
+  color: var(--mint);
+  background: #0b2526;
+}
+#watch .zoom button + button {
+  border-top: 1px solid #22403f;
+}
+#watch .zoom svg {
+  width: 17px;
+}
+#watch footer {
+  border-top: 1px solid var(--rule);
+  justify-content: space-between;
+  gap: clamp(20px, 4vw, 85px);
+}
+#watch .transport {
+  gap: 14px;
+}
+#watch .transport button {
+  width: 34px;
+  height: 40px;
+  color: #bee0d9;
+}
+#watch .transport button:hover {
+  color: var(--mint);
+}
+#watch #overview {
+  color: #a4bebb;
+  border: 1px solid #294442;
+  border-radius: 4px;
+  font: 12px var(--mono);
+}
+#watch #overview:hover,
+#watch #overview[aria-pressed='true'] {
+  color: var(--mint);
+  border-color: #37685c;
+  background: #10302b;
+}
+#watch #overview span {
+  display: none;
+}
+@media (min-width: 1510px), (min-width: 540px) and (max-width: 759px) {
+  #watch #overview {
+    width: auto;
+    padding: 0 11px;
+  }
+  #watch #overview span {
+    display: inline;
+  }
+}
+#watch #play {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--mint);
+  color: #04251e;
+}
+#watch #play:hover {
+  background: #beffeb;
+}
+#watch #play svg {
+  stroke-width: 2.4;
+}
+#watch #chapters {
+  display: flex;
+  flex-grow: 1;
+  gap: clamp(10px, 1.4vw, 28px);
+  max-width: 1100px;
+}
+#watch #chapters button {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  position: relative;
+  padding: 0 0 15px;
+  gap: 10px;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  font-weight: 480;
+  color: #8da7a6;
+  white-space: nowrap;
+}
+#watch #chapters button:before,
+#watch #chapters button:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #213737;
+}
+#watch #chapters button[aria-pressed='true'] {
+  color: var(--mint);
+}
+#watch #chapters button:hover {
+  color: #ebfffd;
+}
+#watch #chapters button[aria-pressed='true']:after {
+  background: var(--mint);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+  box-shadow: 0 0 8px #48fbc373;
+}
+#watch #chapters svg {
+  width: 17px;
+}
+#watch .views {
+  border: 1px solid #294442;
+  border-radius: 4px;
+  padding: 3px;
+  gap: 2px;
+}
+#watch .views button {
+  height: 32px;
+  padding: 0 13px;
+  font: 12px var(--mono);
+  color: #9cb7b4;
+  border-radius: 2px;
+}
+#watch .views button[aria-pressed='true'] {
+  color: var(--mint);
+  background: #10302b;
+}
+#watch .views svg {
+  width: 16px;
+}
+#watch .lead {
+  margin: 14px 0 28px;
+  color: #a6c4be;
+  font: 14px/1.6 var(--mono);
+}
+#watch .lead span {
+  color: var(--accent);
+}
+#watch .change {
+  border-left: 2px solid var(--accent);
+  margin: 29px 0 36px;
+  padding: 18px 20px;
+  background: linear-gradient(90deg, #ff9d6710, transparent);
+}
+#watch .diff {
+  font: 18px/1.7 var(--mono);
+  color: #89a39f;
+  overflow-wrap: anywhere;
+}
+#watch .diff + .diff {
+  color: var(--accent);
+}
+#watch .diff span {
+  display: inline-block;
+  width: 25px;
+}
+#watch .change .captions {
+  margin-bottom: 12px;
+}
+#watch .release {
+  font:
+    clamp(23px, 2.4vw, 36px) Pixel,
+    monospace;
+  color: var(--accent);
+  letter-spacing: -1px;
+  align-self: flex-end;
+  margin-bottom: 3px;
+}
+#watch .adoption {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+#watch .adoption b {
+  font:
+    31px Pixel,
+    monospace;
+  color: var(--accent);
+}
+#watch .adoption b span,
+#watch .adoption small {
+  color: #bbd1cb;
+  font: 13px var(--mono);
+}
+#watch .segments {
+  height: 16px;
+  margin: 12px 0 34px;
+  background: linear-gradient(90deg, var(--accent) var(--pct), #243c40 var(--pct));
+  mask: repeating-linear-gradient(90deg, black 0 5px, transparent 5px 8px);
+}
+#watch[data-scene='update'] #focus {
+  width: clamp(350px, 30vw, 510px);
+}
+#watch[data-scene='version'] .line em {
+  background: var(--accent);
+}
+#watch[data-scene='init'] .line strong {
+  font-size: 11px;
+}
+@media (min-width: 1500px) and (min-height: 940px) {
+  #watch .line {
+    min-height: 50px;
+  }
+  #watch .stat b {
+    font-size: 37px;
+  }
+  #watch .small-title {
+    font-size: 12px;
+  }
+  #watch .stat small,
+  #watch .captions,
+  #watch .legend,
+  #watch .coords {
+    font-size: 12px;
+  }
+  #watch .eyebrow {
+    font-size: 14px;
+  }
+  #watch #chapters button {
+    font-size: 16px;
+  }
+}
+@media (max-height: 810px) {
+  #watch {
+    --header-height: 58px;
+    --footer-height: 74px;
+  }
+  #watch .stats {
+    margin: 19px 0 24px;
+  }
+  #watch .small-title {
+    margin: 20px 0 6px;
+  }
+  #watch .line {
+    min-height: 37px;
+  }
+  #watch .pager {
+    margin-top: 14px;
+  }
+  #watch .lead {
+    margin: 10px 0 15px;
+  }
+  #watch .change {
+    margin: 18px 0 24px;
+  }
+  #watch .segments {
+    margin: 10px 0 20px;
+  }
+  #watch .legend,
+  #watch .coords {
+    bottom: 14px;
+  }
+  #watch .frame {
+    inset: 13px var(--edge);
+  }
+  #watch .stat b {
+    font-size: 28px;
+  }
+  #watch .title h1 {
+    font-size: clamp(35px, 4.4vw, 55px);
+  }
+}
+@media (max-width: 1220px) {
+  #watch #focus {
+    left: var(--edge);
+    width: 29vw;
+  }
+  #watch[data-scene='update'] #focus {
+    width: 31vw;
+  }
+  #watch .line {
+    gap: 7px;
+  }
+  #watch .line strong {
+    font-size: 12px;
+  }
+  #watch .line small,
+  #watch .stat small,
+  #watch .captions {
+    font-size: 10px;
+  }
+  #watch .stat {
+    padding-right: 17px;
+  }
+  #watch .stat + .stat {
+    padding-left: 17px;
+  }
+  #watch .identity {
+    width: 31px;
+    height: 31px;
+  }
+  #watch .title {
+    gap: 12px;
+  }
+  #watch .zoom {
+    right: 20px;
+  }
+  #watch .zoom button {
+    width: 31px;
+    height: 34px;
+  }
+  #watch .transport {
+    gap: 7px;
+  }
+  #watch .views button {
+    padding: 0 10px;
+  }
+  #watch footer {
+    gap: 28px;
+  }
+  #watch #chapters button {
+    font-size: 13px;
+    gap: 6px;
+  }
+  #watch .lead {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1050px) {
+  #watch .views button span,
+  #watch .coords {
+    display: none;
+  }
+  #watch .views button {
+    padding: 0 10px;
+  }
+  #watch #chapters button {
+    font-size: 12px;
+  }
+  #watch .line {
+    font-size: 11px;
+  }
+  #watch .line strong {
+    font-size: 11px;
+  }
+  #watch .stat {
+    padding-right: 12px;
+  }
+  #watch .stat + .stat {
+    padding-left: 12px;
+  }
+  #watch .line small {
+    font-size: 9px;
+  }
+  #watch .legend {
+    gap: 14px;
+  }
+  #watch .right {
+    gap: 18px;
+  }
+  #watch #play {
+    width: 40px;
+    height: 40px;
+  }
+  #watch .transport {
+    gap: 2px;
+  }
+  #watch footer {
+    gap: 20px;
+  }
+  #watch .zoom {
+    right: 14px;
+  }
+  #watch #chapters {
+    gap: 12px;
+  }
+  #watch .stat b {
+    font-size: 28px;
+  }
+  #watch .title {
+    font-size: 38px;
+  }
+  #watch .title h1 {
+    font-size: 38px;
+  }
+  #watch .identity {
+    width: 29px;
+    height: 29px;
+  }
+}
+@media (max-width: 910px) {
+  #watch #chapters button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding-bottom: 9px;
+    font-size: 11px;
+  }
+  #watch .right {
+    gap: 14px;
+  }
+  #watch #focus {
+    width: 32vw;
+  }
+  #watch .eyebrow {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  #watch .line small {
+    display: none;
+  }
+  #watch .stat small {
+    letter-spacing: 0.7px;
+  }
+  #watch .frame,
+  #watch .legend {
+    display: none;
+  }
+  #watch .line {
+    min-height: 38px;
+  }
+  #watch .diff {
+    font-size: 14px;
+  }
+  #watch .change {
+    padding: 15px;
+  }
+  #watch .stats {
+    margin-bottom: 22px;
+  }
+}
+@media (max-height: 680px) and (min-width: 760px) {
+  #watch {
+    --header-height: 48px;
+    --footer-height: 60px;
+  }
+  #watch .frame,
+  #watch .legend,
+  #watch .coords {
+    display: none;
+  }
+  #watch .line {
+    min-height: 32px;
+  }
+  #watch .stat b {
+    font-size: 23px;
+  }
+  #watch .stats {
+    margin: 14px 0 18px;
+  }
+  #watch .small-title {
+    margin-top: 10px;
+  }
+  #watch .pager {
+    margin-top: 10px;
+  }
+  #watch .eyebrow {
+    font-size: 10px;
+  }
+  #watch .title h1 {
+    font-size: 38px;
+  }
+  #watch #focus {
+    top: 50%;
+    max-height: 100%;
+    overflow: auto;
+    scrollbar-width: thin;
+    pointer-events: auto;
+  }
+  #watch .change {
+    margin: 14px 0;
+    padding: 8px 14px;
+  }
+  #watch .diff {
+    font-size: 15px;
+  }
+  #watch #play {
+    width: 39px;
+    height: 39px;
+  }
+}
+@media (max-width: 900px) {
+  #watch #traces {
+    min-width: 28px;
+    justify-content: center;
+  }
+  #watch #traces span {
+    display: none;
+  }
+}
+@media (max-width: 759px) {
+  #watch {
+    --edge: 18px;
+  }
+  #watch {
+    --header-height: 52px;
+    --footer-height: calc(109px + env(safe-area-inset-bottom));
+  }
+  #watch header {
+    padding: 0 15px;
+  }
+  #watch .brand {
+    gap: 5px;
+  }
+  #watch .brand img:first-child {
+    width: 10px;
+    height: 10px;
+  }
+  #watch .brand img + img {
+    width: 90px;
+    height: 11px;
+  }
+  #watch .tv {
+    margin: 0 11px;
+    width: 22px;
+    height: 20px;
+  }
+  #watch .tv svg {
+    width: 13px;
+    height: 13px;
+  }
+  #watch #clock,
+  #watch .divider,
+  #watch #sound span,
+  #watch .audio input,
+  #watch #volume {
+    display: none;
+  }
+  #watch #feed {
+    gap: 6px;
+    font-size: 9px;
+    letter-spacing: 0.75px;
+  }
+  #watch .right {
+    gap: 15px;
+  }
+  #watch .right button {
+    min-width: 24px;
+  }
+  #watch .right svg {
+    width: 17px;
+  }
+  #watch .right .audio {
+    gap: 0;
+  }
+  #watch #focus,
+  #watch[data-scene='update'] #focus {
+    transform: none;
+    left: var(--edge);
+    width: calc(100% - var(--edge) * 2);
+    top: 54.5%;
+    bottom: 3px;
+    overflow: auto;
+    scrollbar-width: thin;
+    pointer-events: auto;
+    padding: 2px 3px 4px 10px;
+    margin-left: -7px;
+  }
+  #watch #focus article {
+    max-width: 530px;
+    margin: auto;
+  }
+  #watch .zoom {
+    top: 26%;
+    right: 10px;
+  }
+  #watch .zoom button {
+    width: 29px;
+    height: 33px;
+  }
+  #watch .eyebrow {
+    gap: 8px;
+    letter-spacing: 1.55px;
+    font-size: 10px;
+  }
+  #watch .eyebrow svg {
+    width: 17px;
+    height: 17px;
+  }
+  #watch .tag {
+    font-size: 9px;
+  }
+  #watch .identity {
+    width: 22px;
+    height: 22px;
+  }
+  #watch .small-title {
+    margin: 13px 0 4px;
+    font-size: 9px;
+  }
+  #watch .title,
+  #watch h1,
+  #watch .title h1,
+  #watch h1.tight,
+  #watch .title h1.tight {
+    font-size: clamp(24px, 6.8vw, 33px);
+    gap: 8px;
+  }
+  #watch .stats {
+    margin: 14px 0 15px;
+    justify-content: space-between;
+    max-width: 370px;
+  }
+  #watch .stat {
+    align-items: center;
+    gap: 6px;
+    flex-direction: row;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  #watch .stat b {
+    font-size: 23px;
+  }
+  #watch .stat small {
+    font-size: 9px;
+  }
+  #watch .captions {
+    display: none;
+  }
+  #watch .line {
+    min-height: 31px;
+    gap: 8px;
+    font-size: 11px;
+  }
+  #watch .line small {
+    display: block;
+    font-size: 9px;
+  }
+  #watch .line em {
+    width: 4px;
+    height: 4px;
+  }
+  #watch .line[aria-pressed='true']:before {
+    left: -6px;
+  }
+  #watch .line strong,
+  #watch .line strong span {
+    font-size: 10px;
+  }
+  #watch .pager {
+    position: absolute;
+    top: 0;
+    right: 3px;
+    gap: 10px;
+    font-size: 10px;
+    margin: 0;
+  }
+  #watch .pager button {
+    height: 24px;
+    width: 26px;
+  }
+  #watch .pager button + button {
+    margin: 0;
+  }
+  #watch .pager span {
+    display: none;
+  }
+  #watch .change {
+    margin: 13px 0;
+    padding: 6px 12px;
+  }
+  #watch .diff {
+    font-size: 13px;
+  }
+  #watch .diff span {
+    width: 18px;
+  }
+  #watch .lead {
+    font-size: 11px;
+    margin: 9px 0 13px;
+  }
+  #watch .adoption {
+    margin-top: 10px;
+  }
+  #watch .adoption b {
+    font-size: 24px;
+  }
+  #watch .adoption b span,
+  #watch .adoption small {
+    font-size: 11px;
+  }
+  #watch .segments {
+    height: 10px;
+    margin: 7px 0 13px;
+  }
+  #watch footer {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 50px 52px;
+    gap: 0;
+    padding: 3px 15px env(safe-area-inset-bottom);
+  }
+  #watch .transport {
+    grid-column: 1;
+    grid-row: 2;
+    gap: clamp(3px, calc(10vw - 29px), 10px);
+  }
+  #watch #overview {
+    height: 34px;
+  }
+  #watch #play {
+    width: 35px;
+    height: 35px;
+  }
+  #watch #chapters {
+    grid-column: 1/-1;
+    grid-row: 1;
+    width: 100%;
+    gap: 8px;
+  }
+  #watch #chapters button {
+    font-size: 10px;
+    display: flex;
+    gap: 2px;
+    padding-bottom: 7px;
+  }
+  #watch #chapters svg {
+    width: 15px;
+    height: 15px;
+  }
+  #watch .views {
+    padding: 2px;
+  }
+  #watch .views button {
+    padding: 0 10px;
+    gap: 5px;
+    height: 28px;
+    font-size: 11px;
+  }
+  #watch .views button span {
+    display: inline;
+  }
+  #watch .views svg {
+    width: 14px;
+  }
+}
+@media (max-width: 380px) {
+  #watch .right {
+    gap: 9px;
+  }
+  #watch .brand img + img {
+    width: 80px;
+    height: 10px;
+  }
+  #watch .stat b {
+    font-size: 20px;
+  }
+  #watch .stat small {
+    font-size: 8px;
+  }
+  #watch #chapters button {
+    font-size: 9px;
+  }
+  #watch .line {
+    font-size: 10px;
+    min-height: 28px;
+  }
+}
+@media (max-width: 360px) {
+  #watch #feed:not([data-status='live']) {
+    font-size: 0;
+    letter-spacing: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #watch *,
+  #watch *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+#watch #leaders {
+  width: auto;
+  height: auto;
+  transition: opacity 0.2s;
+}
+#watch .flyout {
+  width: 282px;
+  border: 1px solid #aa764f;
+  padding: 18px 22px;
+  background: #071819ee;
+  box-shadow:
+    0 12px 28px #0005,
+    inset 2px 0 var(--accent);
+  animation: watch-appear 0.38s ease-out;
+}
+#watch .flyout .cap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font: 12px var(--mono);
+  letter-spacing: 1.55px;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+#watch .flyout .cap svg {
+  width: 16px;
+}
+#watch .flyout .diff {
+  font-size: 17px;
+}
+@media (min-width: 940px) {
+  #watch[data-scene='update'][data-orbit='false'] .change {
+    display: none;
+  }
+  #watch[data-scene='update'] .captions {
+    margin-top: 42px;
+  }
+  #watch[data-scene='update'] h1.tight {
+    font-size: min(2.85vw, 51px);
+  }
+  #watch[data-scene='update'] .line {
+    min-height: 48px;
+  }
+  #watch[data-scene='update'] #focus {
+    width: 29vw;
+  }
+}
+@media (max-width: 939px) {
+  #watch #leaders {
+    display: none;
+  }
+}
+@media (max-width: 759px) and (max-height: 820px) {
+  #watch[data-scene='version'] .lead {
+    display: none;
+  }
+  #watch[data-scene='version'] .adoption {
+    margin-top: 5px;
+  }
+  #watch[data-scene='version'] .segments {
+    margin: 4px 0 6px;
+  }
+  #watch[data-scene='version'] .line {
+    min-height: 27px;
+  }
+  #watch .stats {
+    margin: 9px 0 10px;
+  }
+  #watch .small-title {
+    margin: 9px 0 4px;
+  }
+}
+#watch .radar {
+  color: var(--accent);
+  filter: drop-shadow(0 0 8px #44b7ff42);
+}
+#watch .radar svg {
+  width: clamp(28px, 3vw, 48px);
+  height: auto;
+}
+#watch .line .bar {
+  display: inline-block;
+  width: 38px;
+  vertical-align: middle;
+  height: 4px;
+  margin: 0 12px 2px 0;
+  background: linear-gradient(to right, #457c81 var(--level), #152c31 var(--level));
+}
+#watch .line[aria-pressed='true'] .bar {
+  background: linear-gradient(to right, var(--accent) var(--level), #203f46 var(--level));
+}
+#watch .line[aria-pressed='true'] .bar:after {
+  content: '';
+}
+#watch[data-scene='sweep'] .title h1 {
+  font-size: clamp(32px, 3.8vw, 64px);
+}
+#watch[data-scene='sweep'] .title h1.tight {
+  font-size: clamp(27px, 3.2vw, 52px);
+}
+#watch[data-scene='sweep'] .stat {
+  padding-right: clamp(10px, 1.52vw, 28px);
+}
+#watch[data-scene='sweep'] .stat + .stat {
+  padding-left: clamp(10px, 1.52vw, 28px);
+}
+@media (min-width: 911px) {
+  #watch #chapters button:first-child {
+    flex: 1.28;
+  }
+  #watch #chapters button:nth-child(2) {
+    flex: 1.1;
+  }
+  #watch #chapters button:nth-child(3) {
+    flex: 0.89;
+  }
+}
+@media (min-width: 911px) and (max-width: 1290px) {
+  #watch #chapters {
+    gap: 12px;
+  }
+  #watch #chapters button {
+    font-size: 12px;
+    gap: 6px;
+    letter-spacing: 0;
+  }
+  #watch footer {
+    gap: 24px;
+  }
+  #watch .transport {
+    gap: 6px;
+  }
+  #watch #chapters svg {
+    width: 15px;
+  }
+  #watch .views button {
+    padding: 0 9px;
+  }
+}
+@media (min-width: 760px) and (max-width: 1120px) {
+  #watch #chapters button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding-bottom: 8px;
+    font-size: 11px;
+  }
+  #watch .line .bar {
+    display: none;
+  }
+  #watch .stat small {
+    letter-spacing: 0.5px;
+  }
+  #watch[data-scene='sweep'] .stat,
+  #watch[data-scene='sweep'] .stat + .stat {
+    padding: 0 9px;
+  }
+  #watch[data-scene='sweep'] .stat:first-child {
+    padding-left: 0;
+  }
+}
+@media (max-width: 759px) {
+  #watch .radar svg {
+    width: 24px;
+  }
+  #watch[data-scene='sweep'] .title h1,
+  #watch[data-scene='sweep'] .title h1.tight {
+    font-size: clamp(24px, 6.8vw, 33px);
+  }
+  #watch #chapters button {
+    white-space: normal;
+    line-height: 1.12;
+    padding: 0 0 5px;
+    text-align: center;
+    align-items: center;
+    font-size: 10px;
+    justify-content: flex-start;
+  }
+  #watch #chapters button span {
+    max-width: 56px;
+    text-wrap: balance;
+  }
+  #watch #chapters {
+    gap: 6px;
+  }
+  #watch .line .bar {
+    width: 29px;
+    margin-right: 6px;
+  }
+  #watch .line .name {
+    min-width: 0;
+  }
+  #watch #chapters button svg {
+    height: 13px;
+    width: 13px;
+  }
+}
+@media (max-width: 380px) {
+  #watch[data-scene='sweep'] .stat {
+    gap: 4px;
+  }
+  #watch[data-scene='sweep'] .stat small {
+    letter-spacing: 0.5px;
+  }
+  #watch .line .bar {
+    display: none;
+  }
+}
+#watch .line small svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.5;
+}
+#watch .line[data-orbit='true'] small {
+  display: inline-flex;
+  color: #aac0d7;
+}
+#watch .line[data-orbit='true'][aria-pressed='true'] small {
+  color: var(--accent);
+}
+#watch[data-scene='init'] h1.tight {
+  font-size: clamp(27px, 2.52vw, 50px);
+}
+@media (max-width: 759px) {
+  #watch[data-scene='init'] h1.tight {
+    font-size: clamp(21px, 6.1vw, 30px);
+  }
+  #watch[data-scene='init'] .line {
+    min-height: 28px;
+  }
+  #watch[data-scene='init'] .lead {
+    margin: 5px 0 9px;
+  }
+}
+#watch #chapters button[data-state='pending'] {
+  color: #ccdfda;
+}
+#watch #chapters button[data-state='pending']::before,
+#watch #chapters button[data-state='pending']::after {
+  background: #43645f;
+}
+#watch #chapters button[data-state='empty'] {
+  color: #849a99;
+}
+#watch #chapters button[data-state='current'] {
+  color: var(--mint);
+}
+#watch #chapters button:hover {
+  color: white;
+}
+#watch #chapters .badge {
+  color: #8bf9d6;
+  background: #10332b;
+  border-radius: 3px;
+  padding: 2px 5px;
+  font: 11px/1.2 var(--mono);
+  letter-spacing: 0;
+  margin-left: auto;
+}
+#watch #chapters .badge:empty {
+  display: none;
+}
+#watch #chapters button {
+  gap: 7px;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+#watch #chapters button:nth-child(2) {
+  flex: 1.2;
+}
+#watch[data-scene='overview'] .legend > span:last-child {
+  display: none;
+}
+#watch[data-scene='overview'] h1 {
+  font-family: Pixel;
+  color: var(--mint);
+  letter-spacing: -0.03em;
+}
+#watch[data-scene='overview'] .stat {
+  padding-right: clamp(12px, 1.3vw, 24px);
+}
+#watch[data-scene='overview'] .stat + .stat {
+  padding-left: clamp(12px, 1.3vw, 24px);
+}
+#watch .coverage {
+  display: grid;
+  grid-template-columns: 74px 1fr 117px;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  font: 13px var(--mono);
+  border-bottom: 1px solid var(--rule);
+}
+#watch .coverage b {
+  text-align: right;
+  font-weight: 450;
+}
+#watch .coverage small {
+  color: var(--sub);
+  font: inherit;
+}
+#watch .meter {
+  height: 8px;
+  mask: repeating-linear-gradient(90deg, black 0 3px, transparent 3px 5px);
+  background: linear-gradient(to right, #64eaca var(--pct), #203834 var(--pct));
+}
+#watch .listening {
+  font: 12px var(--mono);
+  color: var(--sub);
+  margin-top: 24px;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+#watch .listening b {
+  background: var(--mint);
+  box-shadow: 0 0 12px #80fbdc;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+@media (min-width: 1121px) and (max-width: 1419px) {
+  #watch #chapters {
+    gap: 14px;
+  }
+  #watch #chapters button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  #watch #chapters svg {
+    width: 14px;
+  }
+  #watch #chapters .badge {
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+  #watch footer {
+    gap: 24px;
+  }
+  #watch .transport {
+    gap: 7px;
+  }
+  #watch .views button {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 1210px) {
+  #watch #chapters button {
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: 5px;
+    font-size: 11px;
+    text-align: left;
+    padding-bottom: 8px;
+  }
+  #watch #chapters button .badge {
+    font-size: 11px;
+    background: transparent;
+    position: absolute;
+    right: 0;
+    top: 2px;
+    padding: 0;
+  }
+  #watch .coverage {
+    font-size: 12px;
+    grid-template-columns: 63px 1fr 100px;
+  }
+  #watch .stat small {
+    letter-spacing: 0.5px;
+  }
+}
+@media (max-width: 759px) {
+  #watch #chapters button {
+    font-size: 10px;
+    padding: 0 0 5px;
+    line-height: 1.12;
+    gap: 2px;
+    align-items: center;
+    text-align: center;
+  }
+  #watch #chapters button {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: 16px 1fr;
+    column-gap: 3px;
+    row-gap: 3px;
+    justify-content: center;
+    justify-items: center;
+  }
+  #watch #chapters button span {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  #watch #chapters button[data-count='0'] svg {
+    grid-column: 1/-1;
+  }
+  #watch #chapters button .badge {
+    position: static;
+    margin-left: 0;
+    font-size: 10px;
+  }
+  #watch .coverage {
+    min-height: 30px;
+    font-size: 11px;
+  }
+  #watch .listening {
+    margin-top: 12px;
+    font-size: 11px;
+  }
+}
+@media (min-width: 760px) and (max-width: 895px) {
+  #watch #chapters button span {
+    font-size: 10px;
+    letter-spacing: -0.03em;
+  }
+  #watch #chapters button:first-child {
+    flex: 1.28;
+  }
+  #watch #chapters {
+    gap: 9px;
+  }
+  #watch footer {
+    gap: 14px;
+  }
+}
+@media (max-width: 759px) {
+  #watch .eyebrow {
+    letter-spacing: 1px;
+  }
+  #watch #chapters button span {
+    max-width: 48px;
+  }
+  #watch #chapters button {
+    font-size: 10px;
+    line-height: 1.12;
+  }
+}
+
+#watch #feed:not([data-status='live']) b,
+#watch .listening:not([data-status='live']) b {
+  background: #a9b5b4;
+  box-shadow: none;
+}
+#watch #feed[data-status='connecting'] b {
+  background: #ffae61;
+}
+#watch #feed[data-status='offline'] b {
+  background: #fa8864;
+}
+#watch #focus {
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#watch h1.tight,
+#watch .title h1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#watch[data-scene='version'] .title {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+#watch[data-scene='version'] h1.tight {
+  font-size: clamp(28px, 2.4vw, 47px);
+}
+#watch .release {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.28;
+}
+@media (max-width: 759px) {
+  #watch[data-scene='version'] h1.tight {
+    font-size: clamp(20px, 6.1vw, 30px);
+  }
+  #watch .release {
+    font-size: clamp(18px, 5.2vw, 24px);
+  }
+}
+#watch .line .name,
+#watch .line strong,
+#watch .stat b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+#watch .stat {
+  min-width: 0;
+}
+#watch .stat b {
+  display: block;
+}
+#watch .line strong {
+  max-width: 45%;
+  flex-shrink: 0;
+}
+#watch .line small {
+  flex-shrink: 0;
+}
+#watch .diff {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#watch .flyout .cap {
+  white-space: nowrap;
+}
+#watch #focus .change .captions {
+  margin-top: 0;
+}
+#watch .title .identity {
+  stroke: none;
+  fill: #60d6ba;
+}
+#watch .identity rect:nth-child(3n) {
+  fill: #b9ffeb;
+}
+#watch .waiting {
+  color: var(--sub);
+  font: 15px/1.6 var(--mono);
+  max-width: 36ch;
+  margin-top: 22px;
+}
+#watch .pager button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#watch .listening {
+  flex-wrap: wrap;
+}
+#watch .listening time {
+  font: inherit;
+  margin: 0;
+  color: var(--sub);
+}
+#watch .stats small {
+  white-space: nowrap;
+}
+#watch #chapters .badge {
+  flex-shrink: 0;
+}
+#watch .views button {
+  white-space: nowrap;
+}
+#watch .views button,
+#watch .transport button {
+  flex-shrink: 0;
+}
+@media (min-width: 760px) {
+  #watch #focus {
+    pointer-events: auto;
+    scrollbar-color: #325354 transparent;
+  }
+}
+@media (max-width: 759px) {
+  #watch .waiting {
+    font-size: 13px;
+  }
+  #watch #feed {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  #watch .pager {
+    margin-top: 0;
+  }
+  #watch .participant {
+    margin-top: 13px;
+  }
+  #watch #zap {
+    height: 24px;
+  }
+  #watch #zap::after {
+    inset: -4px 0 -12px;
+  }
+  #watch #chapters button .badge {
+    max-width: none;
+  }
+}
+#watch .diff.added {
+  color: var(--accent);
+}
+#watch .snapshot {
+  font: 11px/1.5 var(--mono);
+  color: #89a39f;
+  margin-top: 8px;
+}
+#watch #stars {
+  position: absolute;
+  pointer-events: none;
+  inset: 0 0 0 32%;
+  overflow: visible;
+}
+#watch #stars i {
+  position: absolute;
+  height: 2px;
+  transform-origin: 0 50%;
+  background: linear-gradient(to right, transparent, #87ffad77 60%, #edfff8);
+  filter: drop-shadow(0 0 5px #76ffae);
+}
+#watch #stars i::after {
+  position: absolute;
+  content: '';
+  right: -2px;
+  top: -1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 6px 2px #caffb9,
+    0 0 17px 5px #abffa966;
+}
+@media (max-width: 759px) {
+  #watch #stars {
+    inset: 0 0 46.4%;
+  }
+  #watch .snapshot {
+    font-size: 10px;
+  }
+}
+#watch .line strong span:not(.bar) {
+  margin-left: 3px;
+}
+#watch #chapters button span[hidden] {
+  display: none;
+}
+#watch .flyout .cap:not(:first-child) {
+  margin-top: 12px;
+}
+#watch .adoption b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 760px) {
+  #watch[data-scene] #focus h1.tight.long {
+    font-size: clamp(26px, 2.1vw, 39px);
+  }
+}
+@media (max-width: 759px) {
+  #watch .change .captions {
+    display: flex;
+    font-size: 9px;
+    padding-bottom: 0;
+    border-bottom: 0;
+    margin-bottom: 3px;
+  }
+}
+
+#watch #preferences[aria-expanded='true'] {
+  color: var(--mint);
+}
+@media (max-width: 950px) and (min-width: 760px) {
+  #watch .right {
+    gap: 14px;
+  }
+}
+@media (max-width: 430px) {
+  #watch .right {
+    gap: 9px;
+  }
+  #watch #feed:not([data-status='live']) {
+    font-size: 0;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 376px) {
+  #watch #feed {
+    font-size: 0;
+    letter-spacing: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 350px) {
+  #watch .right {
+    gap: 5px;
+  }
+  #watch .brand img + img {
+    width: 73px;
+  }
+  #watch .brand {
+    gap: 4px;
+  }
+}
+
+#watch .view-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+@media (min-width: 1211px) and (max-width: 1419px) {
+  #watch footer {
+    gap: 20px;
+  }
+}
+@media (min-width: 760px) and (max-width: 1340px), (max-width: 434px) {
+  #watch .views button span {
+    display: none;
+  }
+}
+@media (max-width: 759px) {
+  #watch .view-actions {
+    grid-column: 2;
+    grid-row: 2;
+    gap: 9px;
+  }
+}
+@media (min-width: 760px) and (max-width: 865px), (max-width: 350px) {
+  #watch .view-actions {
+    gap: 6px;
+  }
+  #watch .views button {
+    padding: 0 6px;
+  }
+}
+@media (min-width: 760px) and (max-width: 980px) {
+  #watch #chapters button span {
+    white-space: normal;
+    line-height: 1.1;
+    max-width: 74px;
+    text-wrap: balance;
+  }
+}
+@media (min-width: 1420px) and (max-width: 1680px) {
+  #watch footer {
+    gap: 23px;
+  }
+  #watch #chapters button {
+    gap: 6px;
+    font-size: 13px;
+  }
+  #watch #chapters {
+    gap: 14px;
+  }
+}

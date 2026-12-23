@@ -78,7 +78,7 @@ function mulberry32(seed: number): () => number {
 }
 
 // HSL → hex
-function hslToHex(h: number, s: number, l: number): string {
+export function hslToHex(h: number, s: number, l: number): string {
   s /= 100
   l /= 100
 

@@ -10,16 +10,12 @@
 import { npubEncode } from 'nostr-tools/nip19';
 import { h, s } from './dom.ts';
 import { onProfiles, photoURL, profileOf, wantProfiles } from './profiles.ts';
+import { hueOf } from './hue.ts';
 import './identity.css';
 
-const HEX = /^[0-9a-f]{64}$/;
+export { hueOf };
 
-/** A hue (0–359) from the first 8 bytes of a hex pubkey. */
-export function hueOf(hex: string): number {
-  let hue = 0;
-  for (let i = 0; i < 8; i++) hue = (hue * 31 + (parseInt(hex.slice(i * 2, i * 2 + 2), 16) || 0)) % 360;
-  return hue;
-}
+const HEX = /^[0-9a-f]{64}$/;
 
 /** The name colour for `hex` in a scheme (dark: hsl(h 85% 66%), light: hsl(h 70% 32%)). */
 export function nameColour(hex: string, scheme: 'dark' | 'light' = currentScheme()): string {

@@ -186,7 +186,8 @@ export async function accountFixture(page: Page, extraSets = 0) {
     })
     return { uri: `bunker://${pubkey}?relay=wss%3A%2F%2Fsigner.example`, methods }
   }
-  return { signIn, sent, publications, pubkey, remoteSigner }
+  const addAccountEvent = (kind: number, tags: string[][]) => record(secret, kind, tags)
+  return { signIn, sent, publications, pubkey, remoteSigner, addAccountEvent }
 }
 
 /** Keep the real module, worker scheduling, protocol and timeout handling. Replace only the network socket. */

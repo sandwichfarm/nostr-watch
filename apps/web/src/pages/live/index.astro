@@ -1,0 +1,74 @@
+---
+import Base from '../../layouts/Base.astro'
+import { config } from '../../config/index.ts'
+import { getSnapshot } from '../../data/snapshot.ts'
+import { monitorFill } from '../../sources/monitors.ts'
+import '../../watch/watch.css'
+
+const snap = getSnapshot()
+---
+
+<Base
+  title="Watch mode"
+  path="/live/"
+  description="Follow Nostr relay checks, launches, changes and software versions around the world."
+  fixed
+  noindex
+>
+  <div
+    id="watch-host"
+    data-live={config.sources.nip66.relays.join(',')}
+    data-indexers={config.sources.nip66.indexers.join(',')}
+    data-profile-relays={[...config.sources.nip66.indexers, ...config.sources.nip66.relays].join(',')}
+    data-monitors={config.monitors.defaults.join(',')}
+    data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}
+  >
+    <div id="watch-loading">
+      <a href="/" data-astro-reload
+        ><img src="/brand/wordmark-dark.svg" width="115" height="14" alt="nostr.watch" /></a
+      >
+      <p role="status">Loading the relay network…</p>
+      <noscript>Watch mode requires JavaScript. <a href="/relays/">Browse relays</a></noscript>
+    </div>
+  </div>
+  <script>
+    import { mount, unmount } from 'svelte'
+    import Watch from '../../watch/Watch.svelte'
+    import type { WatchSeed } from '../../watch/model.ts'
+
+    async function start(host: HTMLElement) {
+      const abort = new AbortController()
+      let app: ReturnType<typeof mount> | undefined
+      document.addEventListener(
+        'astro:before-swap',
+        () => {
+          abort.abort()
+          if (app) void unmount(app)
+        },
+        { once: true },
+      )
+      try {
+        const response = await fetch('/live/snapshot.json', { signal: abort.signal })
+        if (!response.ok) throw new Error('Watch snapshot unavailable')
+        const seed: WatchSeed = await response.json()
+        if (abort.signal.aborted) return
+        host.replaceChildren()
+        app = mount(Watch, { target: host, props: { seed, host } })
+      } catch (error) {
+        if (abort.signal.aborted) return
+        console.error(error)
+        const status = document.createElement('p')
+        status.textContent = 'Could not load the relay network.'
+        const retry = document.createElement('a')
+        retry.href = '/live/'
+        retry.setAttribute('data-astro-reload', '')
+        retry.textContent = 'Reload Watch'
+        host.replaceChildren(status, retry)
+      }
+    }
+    document.addEventListener('astro:page-load', () => {
+      const host = document.getElementById('watch-host')
+      if (host) void start(host)
+    })
+  </script>
+</Base>

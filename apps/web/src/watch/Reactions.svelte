@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte'
   import type { Viewer } from './LiveAccount.svelte'
   import { reactionChannel, reactionRoutes } from './reactions.ts'
-  import type { Reaction } from './reaction-events.ts'
+  import { reactionKey, type Reaction } from './reaction-events.ts'
   import Icon from './Icon.svelte'
 
   let {
@@ -37,6 +37,14 @@
   let clear: ReturnType<typeof setTimeout>
   let requested = false
   let choices = $state.raw<Reaction[]>([])
+  let storageKey: string
+  let preferred = $state('')
+  // Only render or sign choices from the defaults or this account's verified packs.
+  const preset = $derived(defaults.find(([emoji]) => emoji === preferred) ?? defaults[0])
+  const quick = $derived<Reaction>(
+    (custom && choices.find((choice) => reactionKey(choice) === preferred)) || { content: preset[0] },
+  )
+  const quickLabel = $derived(`React with ${quick.emoji ? quick.content : preset[1]}`)
   let columns = $derived(custom ? Math.min(8, Math.max(6, Math.ceil(Math.sqrt(choices.length * 1.4)))) : 6)
   let nextId = 0
   let bubbles = $state.raw<Array<{ id: number; item: Reaction }>>([])
@@ -45,6 +53,14 @@
     const account = viewer()
     allowed = !!account && account.type !== 'readonly'
     if (account?.type === 'readonly') disabledReason = 'Sign in with a signer to react'
+    if (account && allowed) {
+      storageKey = 'nostr.watch.live.reaction.' + account.pubkey
+      try {
+        preferred = localStorage.getItem(storageKey) ?? ''
+      } catch {
+        // The quick button still works with storage blocked.
+      }
+    }
     const canonical =
       document.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href ??
       new URL('/live/', location.origin).href
@@ -128,9 +144,21 @@
     picker?.querySelector('button')?.focus({ preventScroll: true })
   }
 
+  function choose(item: Reaction) {
+    preferred = reactionKey(item)
+    try {
+      localStorage.setItem(storageKey, preferred)
+    } catch {
+      // Keep the choice in memory for this visit.
+    }
+    void send(item)
+  }
+
   async function send(item: Reaction) {
-    if (!allowed || busy || !channel) return
-    close()
+    if (!allowed) return notify(disabledReason)
+    if (busy || !channel) return
+    if (open) close()
+    message = ''
     busy = true
     try {
       await channel.send(item)
@@ -179,17 +207,33 @@
 <div class="reactions" bind:this={root}>
   <button
     id="react"
-    bind:this={trigger}
-    aria-label="React"
-    aria-expanded={open}
-    aria-controls={open ? 'reaction-picker' : undefined}
+    aria-label={quickLabel}
     aria-disabled={!allowed || busy}
     aria-busy={busy}
     aria-describedby={!allowed ? 'reaction-tip' : undefined}
-    title={allowed ? 'React to Live' : undefined}
+    title={allowed ? quickLabel : undefined}
+    onclick={() => send(quick)}
+  >
+    {#if !allowed}
+      <Icon name="heart" />
+    {:else if quick.emoji}
+      <img src={quick.emoji[2]} alt={quick.content} width="22" height="22" referrerpolicy="no-referrer" />
+    {:else}
+      <span>{quick.content}</span>
+    {/if}
+  </button>
+  <button
+    id="reaction-toggle"
+    bind:this={trigger}
+    aria-label="Choose reaction"
+    aria-expanded={open}
+    aria-controls={open ? 'reaction-picker' : undefined}
+    aria-disabled={!allowed || busy}
+    aria-describedby={!allowed ? 'reaction-tip' : undefined}
+    title={allowed ? 'Choose reaction' : undefined}
     onclick={toggle}
   >
-    <Icon name="heart" /><Icon name="up" />
+    <Icon name="up" />
   </button>
   {#if !allowed}
     <span id="reaction-tip" role="tooltip" class:shown={!!message}>{disabledReason}</span>
@@ -197,14 +241,14 @@
     <div id="reaction-picker" role="group" aria-label="Reactions" bind:this={picker} style:--cols={columns}>
       <div class="defaults">
         {#each defaults as [content, name]}
-          <button title={name} aria-label={name} onclick={() => send({ content })}>{content}</button>
+          <button title={name} aria-label={name} onclick={() => choose({ content })}>{content}</button>
         {/each}
       </div>
       {#if custom && choices.length}
         <div class="collection"><span>Your emoji</span><span>{choices.length}</span></div>
         <div class="packs">
           {#each choices as item}
-            <button title={item.content} aria-label={item.content} onclick={() => send(item)}>
+            <button title={item.content} aria-label={item.content} onclick={() => choose(item)}>
               <img
                 src={item.emoji![2]}
                 alt={item.content}
@@ -245,46 +289,62 @@
 <style>
   .reactions {
     position: relative;
+    display: flex;
     flex: none;
     --panel: rgb(5 21 24 / 98%);
+    --face: 42px;
+    --arrow: 30px;
+  }
+  #react,
+  #reaction-toggle {
+    height: 40px;
+    border: 1px solid #335c56;
+    color: #b7ddd5;
   }
   #react {
-    height: 40px;
-    width: 58px;
-    border: 1px solid #335c56;
-    border-radius: 4px;
-    color: #b7ddd5;
-    gap: 5px;
+    width: var(--face);
+    border-radius: 4px 0 0 4px;
+    font:
+      20px/1 'Apple Color Emoji',
+      'Segoe UI Emoji',
+      'Noto Color Emoji',
+      sans-serif;
   }
-  #react :global(svg:first-child) {
+  #reaction-toggle {
+    width: var(--arrow);
+    border-left: 0;
+    border-radius: 0 4px 4px 0;
+  }
+  #react :global(svg) {
     width: 18px;
   }
-  #react :global(svg + svg) {
-    width: 13px;
+  #reaction-toggle :global(svg) {
+    width: 15px;
     stroke-width: 2;
     transition: transform 180ms ease;
   }
-  #react[aria-expanded='true'] :global(svg + svg) {
+  #reaction-toggle[aria-expanded='true'] :global(svg) {
     transform: rotate(180deg);
   }
   #react:hover,
-  #react[aria-expanded='true'] {
+  #reaction-toggle:hover,
+  #reaction-toggle[aria-expanded='true'] {
     background: #10302b;
     color: var(--mint);
     border-color: #467e72;
   }
-  #react[aria-disabled='true'] {
+  #react[aria-disabled='true'],
+  #reaction-toggle[aria-disabled='true'] {
     color: #8da7a6;
     border-color: #294442;
     cursor: help;
     background: transparent;
   }
-  #react[aria-busy='true'] {
-    color: var(--mint);
+  #react[aria-busy='true'],
+  #react[aria-busy='true'] + #reaction-toggle {
     cursor: progress;
   }
-  #react[aria-busy='true'] :global(svg:first-child) {
-    fill: currentColor;
+  #react[aria-busy='true'] > * {
     animation: pulse 0.8s ease-in-out alternate infinite;
   }
   #reaction-picker,
@@ -308,7 +368,7 @@
     content: '';
     position: absolute;
     bottom: -6px;
-    right: 22px;
+    right: calc(var(--arrow) / 2 - 5px);
     width: 10px;
     height: 10px;
     transform: rotate(45deg);
@@ -329,8 +389,8 @@
     pointer-events: none;
     transition: opacity 150ms ease;
   }
-  #react:hover + #reaction-tip,
-  #react:focus-visible + #reaction-tip,
+  .reactions:hover #reaction-tip,
+  .reactions:focus-within #reaction-tip,
   #reaction-tip.shown {
     opacity: 1;
     visibility: visible;
@@ -342,7 +402,7 @@
     width: calc(44px * var(--cols) + 18px);
     max-width: calc(100vw - 2 * var(--edge));
     max-height: min(364px, 48dvh);
-    transform-origin: calc(100% - 28px) bottom;
+    transform-origin: calc(100% - var(--arrow) / 2) bottom;
     animation: appear 180ms cubic-bezier(0.2, 0.8, 0.25, 1);
   }
   .defaults,
@@ -372,6 +432,7 @@
     background: #133831;
     outline-offset: -2px;
   }
+  #react img,
   #reaction-picker img,
   .live-reaction img {
     display: block;
@@ -394,7 +455,7 @@
   .float-origin {
     position: absolute;
     pointer-events: none;
-    left: 36%;
+    left: calc(var(--face) / 2);
     top: -4px;
     width: 0;
     height: 0;
@@ -434,19 +495,17 @@
     }
   }
   @media (max-width: 759px) {
-    #react {
+    .reactions {
+      --face: 36px;
+      --arrow: 28px;
+    }
+    #react,
+    #reaction-toggle {
       height: 34px;
-      width: 50px;
-      gap: 3px;
     }
     #reaction-picker {
       max-width: calc(100vw - 30px);
       max-height: min(344px, 48dvh);
-    }
-    #reaction-picker::after,
-    #reaction-tip::after,
-    .notice::after {
-      right: 19px;
     }
   }
 </style>

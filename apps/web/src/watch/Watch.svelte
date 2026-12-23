@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
+  import LiveAccount, { type Viewer } from './LiveAccount.svelte'
   import { WatchAudio } from './audio.ts'
   import { createEarth } from './earth.ts'
   import { selectedAuthors, watchLive } from './live.ts'
@@ -15,6 +16,7 @@
     type WatchPreferences,
   } from './preferences.ts'
   import PreferencesDrawer from './PreferencesDrawer.svelte'
+  import Reactions from './Reactions.svelte'
   import { profileRelays } from '../napplets/common.ts'
   import { marker, present, scenes, type Panel } from './presentation.ts'
   import { kinds, type Kind, type Scene } from './scene.ts'
@@ -24,6 +26,7 @@
   import ZapDialog, { type Recipient } from './ZapDialog.svelte'
 
   let { host, seed }: { host: HTMLElement; seed: WatchSeed } = $props()
+  let viewer = $state.raw<Viewer>()
   let root: HTMLElement
   let world: HTMLCanvasElement
   let chapters: HTMLElement
@@ -346,7 +349,13 @@
     request?.catch(() => {})
   }
   function keydown(event: KeyboardEvent) {
-    if (recipient || drawer) return
+    if (
+      recipient ||
+      drawer ||
+      event.defaultPrevented ||
+      (event.target instanceof Element && event.target.closest('dialog'))
+    )
+      return
     if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLInputElement) return
     if (event.key === ' ' && event.target instanceof HTMLButtonElement) return
     const actions: Record<string, () => void> = {
@@ -509,6 +518,7 @@
           aria-label="Volume"
         />
       </div>
+      <LiveAccount change={(next) => (viewer = next)} />
       <button
         id="preferences"
         aria-label="Live preferences"
@@ -619,13 +629,24 @@
         </button>
       {/each}
     </nav>
-    <div class="views">
-      <button id="globe" aria-pressed={!flat} aria-label="Globe" title="Globe (G)" onclick={() => view(false)}
-        ><Icon name="globe" /><span>Globe</span></button
-      >
-      <button id="map" aria-pressed={flat} aria-label="Map" title="Map (G)" onclick={() => view(true)}
-        ><Icon name="map" /><span>Map</span></button
-      >
+    <div class="view-actions">
+      <div class="views">
+        <button
+          id="globe"
+          aria-pressed={!flat}
+          aria-label="Globe"
+          title="Globe (G)"
+          onclick={() => view(false)}><Icon name="globe" /><span>Globe</span></button
+        >
+        <button id="map" aria-pressed={flat} aria-label="Map" title="Map (G)" onclick={() => view(true)}
+          ><Icon name="map" /><span>Map</span></button
+        >
+      </div>
+      {#if viewer}
+        {#key viewer}
+          <Reactions {host} {viewer} visible={settings.showReactions} custom={settings.customEmoji} />
+        {/key}
+      {/if}
     </div>
   </footer>
 </div>

@@ -24,10 +24,13 @@ describe('Live preferences', () => {
       setItem: (key: string, value: string) => store.set(key, value),
     })
     expect(readWatchPreferences()).toEqual(watchDefaults)
+    expect(readWatchPreferences().showReactions).toBe(true)
     const changed = {
       ...watchDefaults,
       traces: 'fibre' as const,
       projection: 'map' as const,
+      showReactions: false,
+      customEmoji: false,
       starSpacing: 0.18,
       sceneMultiplier: 1.4,
     }

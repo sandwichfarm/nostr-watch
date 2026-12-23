@@ -1,4 +1,8 @@
 export const icons = {
+  user: 'M8 8a4 4 0 1 1 8 0 4 4 0 0 1-8 0M4 21a8 7 0 0 1 16 0',
+  heart: 'M12 20.5 3.8 12.3A5.2 5.2 0 0 1 11.2 5l.8.8.8-.8a5.2 5.2 0 0 1 7.4 7.3z',
+  up: 'm6 15 6-6 6 6',
+  smile: 'M2 12a10 10 0 1 1 20 0 10 10 0 0 1-20 0M8.5 9v1m7-1v1M8 14q4 5 8 0',
   settings: 'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z',
   overview: 'M3 4h18v16H3z M7 16v-3 M12 16V8 M17 16v-6',
   projectile:

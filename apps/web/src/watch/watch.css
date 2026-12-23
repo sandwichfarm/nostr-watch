@@ -635,7 +635,7 @@
 #watch #overview span {
   display: none;
 }
-@media (min-width: 1510px), (min-width: 445px) and (max-width: 759px) {
+@media (min-width: 1510px), (min-width: 540px) and (max-width: 759px) {
   #watch #overview {
     width: auto;
     padding: 0 11px;
@@ -1303,8 +1303,6 @@
     height: 15px;
   }
   #watch .views {
-    grid-column: 2;
-    grid-row: 2;
     padding: 2px;
   }
   #watch .views button {
@@ -2030,9 +2028,72 @@
     letter-spacing: 0;
   }
 }
-@media (max-width: 354px) {
+@media (max-width: 376px) {
   #watch #feed {
     font-size: 0;
     letter-spacing: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 350px) {
+  #watch .right {
+    gap: 5px;
+  }
+  #watch .brand img + img {
+    width: 73px;
+  }
+  #watch .brand {
+    gap: 4px;
+  }
+}
+
+#watch .view-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+@media (min-width: 1211px) and (max-width: 1419px) {
+  #watch footer {
+    gap: 20px;
+  }
+}
+@media (min-width: 760px) and (max-width: 1340px), (max-width: 434px) {
+  #watch .views button span {
+    display: none;
+  }
+}
+@media (max-width: 759px) {
+  #watch .view-actions {
+    grid-column: 2;
+    grid-row: 2;
+    gap: 9px;
+  }
+}
+@media (min-width: 760px) and (max-width: 865px), (max-width: 350px) {
+  #watch .view-actions {
+    gap: 6px;
+  }
+  #watch .views button {
+    padding: 0 6px;
+  }
+}
+@media (min-width: 760px) and (max-width: 980px) {
+  #watch #chapters button span {
+    white-space: normal;
+    line-height: 1.1;
+    max-width: 74px;
+    text-wrap: balance;
+  }
+}
+@media (min-width: 1420px) and (max-width: 1680px) {
+  #watch footer {
+    gap: 23px;
+  }
+  #watch #chapters button {
+    gap: 6px;
+    font-size: 13px;
+  }
+  #watch #chapters {
+    gap: 14px;
   }
 }

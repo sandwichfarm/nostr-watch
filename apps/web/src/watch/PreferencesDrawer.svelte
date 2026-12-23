@@ -138,6 +138,24 @@
         {@render slider('readingMultiplier')}
       </details>
     {:else if section === 'Visuals'}
+      <button
+        class="sound"
+        aria-label="Show live reactions"
+        aria-pressed={settings.showReactions}
+        onclick={() => configure({ ...settings, showReactions: !settings.showReactions })}
+      >
+        <Icon name="heart" /> Live reactions {settings.showReactions ? 'on' : 'off'}
+      </button>
+      <p>Show floating emoji from other viewers. You can still send reactions when this is off.</p>
+      <button
+        class="sound"
+        aria-label="Custom emoji"
+        aria-pressed={settings.customEmoji}
+        onclick={() => configure({ ...settings, customEmoji: !settings.customEmoji })}
+      >
+        <Icon name="smile" /> Custom emoji {settings.customEmoji ? 'on' : 'off'}
+      </button>
+      <p>Turn off to show custom reactions as hearts and use only the six default emoji.</p>
       <h3>Projection</h3>
       <div class="choices" role="group" aria-label="Projection">
         {#each ['auto', 'globe', 'map'] as const as option}

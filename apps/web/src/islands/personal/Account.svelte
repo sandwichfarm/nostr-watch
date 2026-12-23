@@ -3,6 +3,7 @@
   import type { Sigport } from '@sigport/core'
   import { localMonitor } from '../../local/monitor.ts'
   import { personal } from '../../personal/session.ts'
+  import { activeAccountId } from '../../personal/active-account.ts'
   import { listAction, listTriggers, type ListAction } from './list-action.ts'
   import { text } from '../../domain/format.ts'
   import Avatar from './Avatar.svelte'
@@ -102,12 +103,7 @@
   onMount(() => {
     document.addEventListener('astro:before-swap', close)
     // Let the account restore its blocklist before a persisted supplemental mode starts.
-    let restoring: Promise<unknown> | undefined
-    try {
-      if (localStorage.getItem('nw.sigport:active-account:v1')) restoring = login().catch(() => {})
-    } catch {
-      /* memory only */
-    }
+    const restoring = activeAccountId() ? login().catch(() => {}) : undefined
     if (restoring) void restoring.then(() => localMonitor.start())
     else localMonitor.start()
     if (initialOpen) void open(initialAction)

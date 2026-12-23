@@ -42,6 +42,10 @@ vi.mock('./live.ts', () => ({
   },
 }))
 vi.mock('./earth.ts', () => ({ createEarth: () => mocks.earth }))
+vi.mock('./reactions.ts', () => ({
+  reactionRoutes: () => ({}),
+  reactionChannel: () => ({ watch: vi.fn(), close: vi.fn() }),
+}))
 vi.mock('./profiles.ts', () => ({ watchProfiles: () => async () => null }))
 vi.mock('./audio.ts', () => ({
   WatchAudio: class {

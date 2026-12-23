@@ -18,6 +18,7 @@ const snap = getSnapshot()
   <div
     id="watch-host"
     data-live={config.sources.nip66.relays.join(',')}
+    data-indexers={config.sources.nip66.indexers.join(',')}
     data-profile-relays={[...config.sources.nip66.indexers, ...config.sources.nip66.relays].join(',')}
     data-monitors={config.monitors.defaults.join(',')}
     data-monitor-fill={monitorFill(snap.monitors, config.monitors.defaults, snap.meta.snapshotAt)}

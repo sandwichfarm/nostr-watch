@@ -45,6 +45,8 @@ export const watchRanges = {
 }
 export type RangeKey = keyof typeof watchRanges
 export type WatchPreferences = Record<RangeKey, number> & {
+  showReactions: boolean
+  customEmoji: boolean
   projection: 'auto' | 'globe' | 'map'
   traces: 'auto' | 'projectile' | 'fibre'
 }
@@ -53,6 +55,8 @@ const keys = Object.keys(watchRanges) as RangeKey[]
 export const watchDefaults: WatchPreferences = {
   ...(Object.fromEntries(keys.map((key) => [key, watchRanges[key].initial])) as Record<RangeKey, number>),
   projection: 'auto',
+  showReactions: true,
+  customEmoji: true,
   traces: 'auto',
 }
 
@@ -72,6 +76,8 @@ export function readWatchPreferences(): WatchPreferences {
     const raw = JSON.parse(localStorage.getItem(watchPrefsKey) ?? 'null')
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result
     for (const key of keys) result[key] = bounded(key, raw[key])
+    if (typeof raw.showReactions === 'boolean') result.showReactions = raw.showReactions
+    if (typeof raw.customEmoji === 'boolean') result.customEmoji = raw.customEmoji
     if (raw.projection === 'globe' || raw.projection === 'map') result.projection = raw.projection
     if (raw.traces === 'fibre' || raw.traces === 'projectile') result.traces = raw.traces
     result.traceMax = Math.max(result.traceMin, result.traceMax)

@@ -187,6 +187,14 @@ a.iconbtn {
   text-decoration: none;
   letter-spacing: normal;
 }
+.watch-mode {
+  flex: none;
+}
+.watch-mode[aria-current='page'] {
+  color: var(--primary-text);
+  background: var(--surface);
+  border-color: var(--border);
+}
 :root[data-scheme='light'] .theme-toggle .if-dark,
 :root:not([data-scheme='light']) .theme-toggle .if-light {
   display: none;
@@ -214,6 +222,7 @@ a.iconbtn {
 @media (max-width: 365px) {
   .shell-header { gap: 4px; }
   .hdr-right { gap: 3px; }
+  .watch-mode { width: 28px; height: 28px; }
   .lockup { --wm-u: calc(4px / 3); }
 }
 

@@ -20,6 +20,14 @@ const items: { id: Section; href: string; label: string }[] = [
 
 <header class="shell-header" transition:persist="header" data-persist>
   <Lockup href="/" />
+  <a
+    class="iconbtn watch-mode"
+    href="/watch/"
+    data-astro-reload
+    aria-label="Watch mode"
+    title="Watch mode"
+    aria-current={Astro.url.pathname === '/watch/' ? 'page' : undefined}><Icon name="tv" /></a
+  >
   <nav class="nav" aria-label="primary" data-persist>
     {
       items.map((i) => (

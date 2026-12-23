@@ -33,6 +33,7 @@ test.beforeEach(async ({ page }) => {
 async function openGuest(page: Page, relay: MockRelay) {
   await page.goto(`/live/?nw-test-relay=${encodeURIComponent(relay.url)}`)
   await expect(page.locator('footer #react')).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByRole('button', { name: 'Choose reaction' })).toBeDisabled()
   await relay.subscribed(17)
 }
 
@@ -55,10 +56,7 @@ async function signInFromLive(page: Page) {
   await expect(page.locator('#react')).toHaveAttribute('aria-disabled', 'true')
   await page.locator('#live-account').click()
   const dialog = page.getByRole('dialog', { name: /sign in/i })
-  await dialog
-    .getByText(/browser extension/i)
-    .first()
-    .click()
+  await dialog.getByText('Browser extension', { exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.locator('#react')).toHaveAttribute('aria-disabled', 'false')
 }
@@ -83,6 +81,8 @@ test('guests see verified reactions to both Live URL forms rise from the footer 
     relay.publish({ kind: 17, created_at: at - 60, content: '😀', tags: tagsFor() })
     await openGuest(page, relay)
     await page.locator('#react').hover()
+    await expect(page.getByRole('tooltip', { name: 'Sign in to react' })).toBeVisible()
+    await page.getByRole('button', { name: 'Choose reaction' }).hover()
     await expect(page.getByRole('tooltip', { name: 'Sign in to react' })).toBeVisible()
     await expect(page.locator('#reaction-picker')).toHaveCount(0)
     const bubbles = page.locator('.live-reaction')
@@ -168,18 +168,57 @@ test('Visuals preferences hide custom images and live reactions and persist acro
   }
 })
 
-test('a signed-in viewer can scroll their emoji pack and sign a custom reaction', async ({ page }) => {
+test('one click sends the last choice and opening or dismissing the picker never signs', async ({ page }) => {
   const account = await accountFixture(page)
+  await page.goto('/live/')
+  await signInFromLive(page)
+  const quick = page.locator('#react')
+  const toggle = page.getByRole('button', { name: 'Choose reaction' })
+  const picker = page.locator('#reaction-picker')
+  const sent = () => account.sent.filter((e) => e.kind === 17).map((e) => e.content)
+  await expect(quick).toHaveAccessibleName('React with Heart')
+  await quick.click()
+  await expect(picker).toHaveCount(0)
+  await expect.poll(sent).toEqual(['❤️'])
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(toggle).toBeFocused()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(sent()).toEqual(['❤️'])
+  await toggle.press('Enter')
+  await picker.getByRole('button', { name: 'Rocket' }).click()
+  await expect(quick).toHaveText('🚀')
+  await expect.poll(sent).toEqual(['❤️', '🚀'])
+
+  await page.locator('#live-account').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
+  await expect(quick).toBeDisabled()
+  await page.reload()
+  await signInFromLive(page)
+  await expect(quick).toHaveAccessibleName('React with Rocket')
+  await quick.click()
+  await expect(picker).toHaveCount(0)
+  await expect.poll(sent).toEqual(['❤️', '🚀', '🚀'])
+})
+
+test('a signed-in viewer can scroll their emoji pack and reuse the exact custom reaction', async ({
+  page,
+}) => {
+  const account = await accountFixture(page)
+  // The first and last images deliberately share a shortcode.
   const emojis = Array.from({ length: 96 }, (_, i) => [
     'emoji',
-    `emoji_${i}`,
+    `emoji_${i === 0 ? 95 : i}`,
     `https://emoji.example/${i}.png`,
   ])
   account.addAccountEvent(30030, [['d', 'my-emoji'], ...emojis])
   await page.goto('/live/')
   await signInFromLive(page)
   const react = page.locator('#react')
-  await react.click()
+  const toggle = page.getByRole('button', { name: 'Choose reaction' })
+  await toggle.click()
   await expectDefaults(page)
   const picker = page.locator('#reaction-picker')
   const pack = picker.locator('.packs')
@@ -192,7 +231,7 @@ test('a signed-in viewer can scroll their emoji pack and sign a custom reaction'
   }))
   expect(limits.total).toBeGreaterThan(limits.displayed)
   expect(limits.overflow).toBe('auto')
-  const selected = picker.getByRole('button', { name: ':emoji_95:' })
+  const selected = picker.getByRole('button', { name: ':emoji_95:' }).last()
   await selected.scrollIntoViewIfNeeded()
   await selected.click()
   await expect(picker).toHaveCount(0)
@@ -208,16 +247,29 @@ test('a signed-in viewer can scroll their emoji pack and sign a custom reaction'
   expect(account.sent.filter((e) => e.kind === 17)).toHaveLength(1)
   await expect(page.locator('.live-reaction').getByAltText(':emoji_95:')).toBeVisible()
   await expect(react).toHaveAttribute('aria-busy', 'false')
+  await page.reload()
+  await expect(react.getByAltText(':emoji_95:')).toHaveAttribute('src', emojis[95]![2]!)
+  await react.click()
+  await expect(picker).toHaveCount(0)
+  await expect.poll(() => account.sent.filter((e) => e.kind === 17)).toHaveLength(2)
+  expect(account.sent.at(-1)).toMatchObject({ content: event!.content, tags: event!.tags })
 
   const prefs = await visuals(page)
   await prefs.custom.click()
   await prefs.done()
-  await react.click()
+  await expect(react).toHaveText('❤️')
+  await toggle.click()
   await expectDefaults(page)
   await expect(picker.getByRole('button')).toHaveCount(6)
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
-  await expect(react).toBeFocused()
+  await expect(toggle).toBeFocused()
+  await react.click()
+  await expect.poll(() => account.sent.at(-1)?.content).toBe('❤️')
+  const restore = await visuals(page)
+  await restore.custom.click()
+  await restore.done()
+  await expect(react.getByAltText(':emoji_95:')).toHaveAttribute('src', emojis[95]![2]!)
 })
 
 test('an account without an emoji pack can send a default reaction with live visuals off and sign out', async ({
@@ -230,7 +282,7 @@ test('an account without an emoji pack can send a default reaction with live vis
   const prefs = await visuals(page)
   await prefs.show.click()
   await prefs.done()
-  await react.click()
+  await page.getByRole('button', { name: 'Choose reaction' }).click()
   await expectDefaults(page)
   const picker = page.locator('#reaction-picker')
   await expect(picker.getByRole('button')).toHaveCount(6)

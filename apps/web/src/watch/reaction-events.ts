@@ -101,11 +101,15 @@ function newer(event: Event, old?: Pack): boolean {
   )
 }
 
+// Different packs can use the same shortcode for different images.
+export function reactionKey({ content, emoji }: Reaction): string {
+  return emoji ? `${emoji[1]}:${emoji[2]}` : content
+}
+
 function addEmoji(choices: Map<string, Reaction>, reaction: Reaction) {
-  const emoji = reaction.emoji!
-  const key = `${emoji[1]}:${emoji[2]}`
+  const key = reactionKey(reaction)
   const previous = choices.get(key)
-  if (!previous || (!previous.emoji?.[3] && emoji[3])) choices.set(key, reaction)
+  if (!previous || (!previous.emoji?.[3] && reaction.emoji?.[3])) choices.set(key, reaction)
 }
 
 function pack(event: Event, address?: string): Pack {

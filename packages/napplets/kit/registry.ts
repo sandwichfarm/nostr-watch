@@ -17,7 +17,7 @@ export const MANIFEST_RELAYS = ['wss://relay.nostr.watch', 'wss://relay.napplet.
 export type NappletName =
   | 'relay' | 'relay-list' | 'relay-software' | 'relay-isp' | 'relay-geo'
   | 'relay-latency' | 'nip-adoption' | 'relay-hosting' | 'relay-policy' | 'relay-churn'
-  | 'report-globe' | 'monitor-globe' | 'monitor-map' | 'monitor' | 'monitor-consensus' | 'monitor-list' | 'network-pulse';
+  | 'report-globe' | 'monitor-globe' | 'monitor-map' | 'monitor' | 'monitor-consensus' | 'monitor-list' | 'network-pulse' | 'network-viz';
 
 export interface Entry {
   /** The archetype (`z`) it answers to; it accepts `napplet:<archetype>/open`. */
@@ -46,6 +46,7 @@ export const REGISTRY: Record<NappletName, Entry> = {
   monitor: { archetype: 'monitor', params: ['pubkey'], links: ['relay', 'relay-list', 'report-globe', 'monitor-globe'] },
   'monitor-consensus': { archetype: 'monitor-consensus', params: ['network'], links: ['monitor', 'relay'] },
   'monitor-list': { archetype: 'monitor-list', params: ['network'], links: ['monitor', 'relay-list', 'report-globe', 'monitor-globe'] },
+  'network-viz': { archetype: 'network-viz', params: [], links: [] },
   'network-pulse': {
     archetype: 'network-pulse',
     params: ['network'],

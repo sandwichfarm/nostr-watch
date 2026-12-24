@@ -117,6 +117,12 @@ async function start(): Promise<void> {
   // ?config=<json>: the values the shell's settings hold for this napplet (NAP-CONFIG)
   const values = query.get('config') ? (JSON.parse(query.get('config')!) as Record<string, unknown>) : {};
   const env = createMockNapEnvironment({ seed: 7, user, only: mocked, overrides: { resource: { resources } as never, config: { values } as never } });
+  // The mock scopes named subscriptions by observation hints. Monitor write
+  // lists alone omit the NIP-66 index that actually supplied these fixtures.
+  const hints = env.store.hintsFor.bind(env.store);
+  env.store.hintsFor = event => [10166, 30166, 1066].includes(event.kind)
+    ? [...new Set([...hints(event), 'wss://relay.nostr.watch'])]
+    : hints(event);
   // the monitors' events, rebased so the newest one happened just now (?snapshot: left as they are, hours old)
   const fixtures = query.get('fixtures') === 'none' ? [] : (FIXTURES as NostrEvent[]);
   const newest = Math.max(0, ...fixtures.map((event) => event.created_at));

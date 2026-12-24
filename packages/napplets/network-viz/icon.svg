@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect x="8" y="8" width="496" height="496" rx="106" fill="#041315"/>
+  <g stroke="#50f8cc" stroke-width="14">
+    <circle cx="256" cy="256" r="159"/>
+    <ellipse cx="256" cy="256" rx="78" ry="159"/>
+    <path d="M104 207Q256 156 408 207M104 305Q256 356 408 305"/>
+  </g>
+  <g transform="rotate(-32 256 256)">
+    <path id="orbit" d="M119 194C12 221 1 270 87 301C174 333 338 333 425 301C511 270 500 221 393 194"/>
+    <use href="#orbit" stroke="#041315" stroke-width="36"/>
+    <use href="#orbit" stroke="#ffb765" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="375" cy="315" r="29" fill="#ffb765" stroke="#041315" stroke-width="9"/>
+  </g>
+</svg>

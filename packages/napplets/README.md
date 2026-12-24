@@ -8,8 +8,10 @@ nostr.watch as [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) napple
 | `storage` | Remembering sort order, filters, a globe's monitors and controls, the indexer relays, and cached profiles. |
 | `intent` | Links between napplets (`napplet:<archetype>/open?…`), with a handler hint pointing at the nostr.watch napplet. |
 | `config` | Globe controls, and the indexer relays for monitor profiles, that the shell's settings can set. The first push is what a napplet starts with and never undoes what the user set; a change while it runs does, and is remembered. |
-| `relay` | Only for monitor profiles (kind 0), asked of each indexer relay the user picked with `options.relay` (default purplepag.es, relay.primal.net, relay.damus.io). Optional: without it a monitor shows its short npub and an identicon. Never used for NIP-66 data. |
-| `resource` | Monitor profile photos, as bytes. Optional: without it, the identicon. |
+| `relay` | [Network Viz](network-viz/README.md) follows one named NIP-66 index through the shell. Other napplets can use this domain for monitor profiles on chosen indexers. |
+| `common` | Public profiles for monitor and operator names. |
+| `resource` | Profile photos as bytes, with an identicon fallback. |
+| `keys` | Optional shell shortcuts for Network Viz playback and view controls. |
 | `theme` | The shell's colours over the whole surface. Without it, the house phosphor palette is used. |
 
 `monitor-map` is deprecated: [`monitor-globe`](monitor-globe/README.md) has its flat projection and its settings.
@@ -36,7 +38,9 @@ A folder is a napplet when it has a `.napplet/config.yaml`. Every napplet is sig
 ## Working on them
 
 ```sh
-pnpm install --filter @nostrwatch/napplets
+# Network Viz imports the website's Live renderer and its dependencies.
+pnpm install --frozen-lockfile --filter "@nostrwatch/web..." --filter "@nostrwatch/napplets..."
+pnpm --filter "@nostrwatch/web^..." build
 cd packages/napplets
 pnpm new relay --title "Relay" --description "…" --topic stats   # the name must be in kit/registry.ts
 pnpm icons relay

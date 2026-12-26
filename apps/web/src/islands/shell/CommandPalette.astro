@@ -1,16 +1,23 @@
 ---
-/* Static shell for the command palette; the island (wave 4) wires search and keyboard. */
+// The search dialog: where the header folds its search field to an icon, ⌘K, `/` and that icon open this instead.
+// Static shell; the results mount when it is first used (islands/search/install.ts).
+import PixelIcon from '../../ui/PixelIcon.astro'
 ---
 
-<dialog class="palette" data-palette aria-label="command palette" transition:persist="palette">
-  <form method="dialog">
-    <input
-      type="search"
-      name="q"
-      placeholder="search relays, monitors, operators, software"
-      autocomplete="off"
-    />
-    <ul role="listbox" aria-label="results"></ul>
-    <button type="submit" class="btn ghost">close</button>
+<dialog class="palette" data-palette aria-label="search" transition:persist="palette">
+  <form method="dialog" role="search">
+    <div class="q">
+      <PixelIcon name="search" />
+      <input
+        type="search"
+        name="q"
+        placeholder="search relays, operators, software"
+        aria-label="search"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="submit" class="btn ghost" formnovalidate>close</button>
+    </div>
+    <div class="search-pop" data-search-results></div>
   </form>
 </dialog>

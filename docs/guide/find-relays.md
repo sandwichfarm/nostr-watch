@@ -11,6 +11,30 @@ The relays table on nostr.watch is a live Nostr relay list. Here's how to find N
 
 Type part of an address in the **search…** box above the table. The table narrows as you type.
 
+## Search everything from the top bar
+
+The search box in the top bar looks through relays, operators and software at once. Press `/` or **⌘K** to reach it from any page. Each result shows what it is: a relay, an operator or a software.
+
+What you type decides what comes first:
+
+- A software name, such as `strfry`, lists the software, then the relays that run it.
+- An operator's name, npub or hex key lists the operator, then the relays they operate.
+- Part of a relay's address or name lists matching relays.
+
+Use the arrow keys to move through the results and **Enter** to open one. **Esc** closes the list.
+
+Start with a modifier to get one kind of result. Every modifier has a short form:
+
+| Modifier | Short forms | Example | Finds |
+|---|---|---|---|
+| `relays:` | `relay:` `r:` | `r: strfry` | relays that run strfry |
+| `operators:` | `operator:` `ops:` `op:` `o:` | `o: strfry` | operators that run strfry |
+| `software:` | `sw:` `s:` | `s: alice` | software an operator named alice runs |
+| `nips:` | `nip:` `n:` | `nip:42` | relays that support NIP-42 |
+| `country:` | `cc:` `c:` | `cc:de` | relays in Germany |
+
+Modifiers combine. `o: strfry cc:de` lists operators that run strfry in Germany.
+
 ## Use a preset
 
 The buttons next to the **relays** heading are presets, saved filters you can switch with one press:

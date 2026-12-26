@@ -131,7 +131,7 @@ describe('shortcut targets', () => {
     goTo(document, '/relays/')
     expect(click).toHaveBeenCalledTimes(1)
   })
-  it('focuses the header search', () => {
+  it('focuses the header search (search-open.ts)', () => {
     document.body.innerHTML = '<header class="shell-header"><form class="search"><input></form></header>'
     const input = document.querySelector('input')!
     input.getClientRects = () => [{}] as unknown as DOMRectList

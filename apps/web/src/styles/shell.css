@@ -827,14 +827,18 @@ html.fixed-app .app {
   }
 }
 
-/* command palette */
+/* the search dialog (islands/shell/CommandPalette.astro): the header's search where the field is folded away.
+   The results inside are the search island's own (islands/search/SearchResults.svelte). */
 .palette {
   position: fixed;
   z-index: 75;
-  left: 50%;
-  top: calc(12 * var(--vh));
+  inset: calc(12 * var(--vh)) auto auto 50%;
   transform: translateX(-50%);
   width: min(640px, calc(100 * var(--vw) - 24px));
+  max-height: calc(76 * var(--vh));
+  margin: 0;
+  padding: 0;
+  color: var(--fg);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -843,57 +847,49 @@ html.fixed-app .app {
     0 30px 80px rgb(0 0 0 / 0.45),
     0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent);
 }
+.palette::backdrop {
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+.palette[open],
+.palette form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.palette form {
+  flex: 1 1 auto;
+  margin: 0;
+}
 .palette .q {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 10px 10px 10px 14px;
   border-bottom: 1px solid var(--rule);
+  color: var(--muted);
 }
 .palette .q input {
   all: unset;
   flex: 1;
+  min-width: 0;
   font-size: 15px;
   color: var(--fg);
 }
-.palette .q .prompt {
-  color: var(--primary-text);
-}
-.palette .list {
-  max-height: calc(52 * var(--vh));
-  overflow: auto;
-  padding: 6px;
-}
-.palette .grp {
-  padding: 10px 10px 4px;
-}
-.palette .item {
+.palette .search-pop {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-  color: var(--fg);
-  text-decoration: none;
+  flex-direction: column;
 }
-.palette .item .k {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11.5px;
+/* the header's results hang below its field */
+.search {
+  position: relative;
 }
-.palette .item[aria-selected='true'] {
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  box-shadow: inset 2px 0 0 var(--primary);
-}
-.palette footer {
-  display: flex;
-  gap: 14px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--rule);
-  color: var(--muted);
-  font-size: 11.5px;
-  flex-wrap: wrap;
+.search > .search-pop {
+  position: absolute;
+  top: 100%;
+  right: 0;
 }
 
 /* toasts */
@@ -945,24 +941,6 @@ html.fixed-app .app {
   margin-left: auto;
 }
 
-.palette .item .k {
-  white-space: nowrap;
-}
-.palette .item > :nth-child(2) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (max-width: 559px) {
-  .palette .item .k {
-    display: none;
-  }
-  .palette footer span:nth-child(3),
-  .palette footer span:last-child {
-    display: none;
-  }
-}
 .chips.filter-chips {
   flex-wrap: nowrap;
 }

@@ -12,7 +12,7 @@ name: Docker Images
 #             the chosen app, plus :latest when it is the highest
 #             non-prerelease version.
 #
-# Image releases have no git tag: tags in this repository are created only by
+# Image releases are not tagged: tags in this repository are created only by
 # Changesets (see AGENTS.md), and these apps are not Changesets packages.
 #
 # The decision of what

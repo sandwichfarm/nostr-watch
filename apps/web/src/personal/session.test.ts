@@ -223,3 +223,51 @@ describe('publishing only after an explicit edit', () => {
     expect(get(h.session).network).toBeNull()
   })
 })
+
+describe('following one person', () => {
+  const target = 'e771af0b05c8e95fcdf6feb3500544d2fb1ccd384788e9f490bb3ee28e8ed66f'
+  const friend = 'a'.repeat(64)
+
+  it('appends to the newest contact list, keeping every tag and the content, and is a no-op once followed', async () => {
+    const h = setup()
+    const tags = [
+      ['p', friend, 'wss://hint.example', 'pal'],
+      ['t', 'nostr'],
+    ]
+    h.events.push(h.record(3, tags, now() - 20, '{"wss://legacy.example":{}}'))
+    await h.activate()
+    await expect(h.session.follow(target)).resolves.toBe(1)
+    expect(h.signEvent).toHaveBeenCalledOnce()
+    const [targets, signed] = h.publish.mock.calls[0]!
+    expect(targets).toEqual([indexer, outbox])
+    expect(signed).toMatchObject({ kind: 3, pubkey: h.pubkey, content: '{"wss://legacy.example":{}}' })
+    expect(signed.tags).toEqual([...tags, ['p', target]])
+    expect(get(h.session).network!.follows).toEqual([friend, target])
+    expect(get(h.session).saving).toBe(false)
+    await expect(h.session.follow(target)).resolves.toBe(0)
+    expect(h.signEvent).toHaveBeenCalledOnce()
+  })
+
+  it('never writes a contact list it could not read first', async () => {
+    const h = setup()
+    await h.activate()
+    await expect(h.session.follow(target)).rejects.toThrow(/not found/)
+    await expect(h.session.follow(h.pubkey)).rejects.toThrow(/nothing to follow/)
+    h.events.push(h.record(3, [['p', friend]]))
+    h.mode('CLOSED')
+    await expect(h.session.follow(target)).rejects.toThrow(/confirm/)
+    h.mode('EOSE')
+    h.signEvent.mockImplementationOnce(async (template) => finalizeEvent({ ...template, tags: [] }, h.key))
+    await expect(h.session.follow(target)).rejects.toThrow(/unexpected event/)
+    h.publish.mockResolvedValueOnce([{ ok: false }])
+    await expect(h.session.follow(target)).rejects.toThrow(/not following yet/)
+    expect(h.publish).toHaveBeenCalledOnce()
+    expect(get(h.session).network!.follows).toEqual([friend])
+
+    const reader = setup('readonly')
+    reader.events.push(reader.record(3, [['p', friend]]))
+    await reader.activate()
+    await expect(reader.session.follow(target)).rejects.toThrow(/signer/)
+    expect(reader.signEvent).not.toHaveBeenCalled()
+  })
+})

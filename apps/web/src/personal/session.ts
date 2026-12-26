@@ -163,6 +163,73 @@ export class PersonalSession {
     return result
   }
 
+  /** Sign a template and accept the result only if it is exactly what was asked for. */
+  private async sign(
+    account: Account,
+    template: { kind: number; created_at: number; content: string; tags: string[][] },
+    active: () => void,
+  ): Promise<Event> {
+    // Some signers populate pubkey, id and sig in place. Compare their result with a separate copy.
+    const { id, sig, pubkey, kind, created_at, content, tags } = await account.signEvent(
+      JSON.parse(JSON.stringify(template)),
+    )
+    const signed: Event = { id, sig, pubkey, kind, created_at, content, tags }
+    active()
+    if (
+      !verified(signed, new Set([account.pubkey]), [template.kind]) ||
+      signed.created_at !== template.created_at ||
+      signed.content !== template.content ||
+      JSON.stringify(signed.tags) !== JSON.stringify(template.tags)
+    )
+      throw new Error('signer returned an unexpected event')
+    return signed
+  }
+
+  /**
+   * Add one person to the contact list. A contact list is replaced whole, so this only ever appends to the newest
+   * copy it has just re-read, and refuses when it cannot find one: a guess would erase everyone already followed.
+   */
+  async follow(target: string): Promise<number> {
+    const account = this.account
+    const index = this.index
+    if (!index || !account || account.type === 'readonly') throw new Error('sign in with a signer to follow')
+    if (!/^[0-9a-f]{64}$/.test(target) || target === account.pubkey) throw new Error('nothing to follow')
+    if (!this.state.ready || this.state.saving) throw new Error('wait for your account to sync')
+    this.show({ saving: true })
+    const signal = this.abort.signal
+    const pk = account.pubkey
+    const active = () => {
+      if (signal.aborted) throw new Error('account changed')
+    }
+    try {
+      const destinations = this.destinations(index.view())
+      if (!(await this.query(index, destinations, [{ authors: [pk], kinds: [3] }])))
+        throw new Error('could not confirm your follow list. retry when a relay responds.')
+      active()
+      const current = index.events().find((e) => e.kind === 3)
+      if (!current)
+        throw new Error('your follow list was not found on your relays. follow from your nostr app instead.')
+      if (current.tags.some((t) => t[0] === 'p' && t[1] === target)) return 0
+      const template = {
+        kind: 3,
+        created_at: Math.max(now(), current.created_at + 1),
+        content: current.content,
+        tags: [...current.tags.map((t) => [...t]), ['p', target]],
+      }
+      const signed = await this.sign(account, template, active)
+      if (!destinations.length) throw new Error('no available publishing relays')
+      const responses = await this.runtime().pool.publish(destinations, signed, { retries: 0, timeout: 8000 })
+      active()
+      const count = responses.filter((r) => r.ok).length
+      if (!count) throw new Error('no relay accepted the change. you are not following yet.')
+      index.ingest(signed)
+      return count
+    } finally {
+      // the re-read contact list is shown whether or not the follow went through
+      if (!signal.aborted) this.update(index, { saving: false })
+    }
+  }
+
   async publish(list: List, remove = false): Promise<number> {
     const account = this.account
     const index = this.index
@@ -198,19 +265,7 @@ export class PersonalSession {
         ? deletion(list, pk, created)
         : await listTemplate(list, pk, created, account.nip44)
       active()
-      // Some signers populate pubkey, id and sig in place. Compare their result with a separate copy.
-      const { id, sig, pubkey, kind, created_at, content, tags } = await account.signEvent(
-        JSON.parse(JSON.stringify(template)),
-      )
-      const signed: Event = { id, sig, pubkey, kind, created_at, content, tags }
-      active()
-      if (
-        !verified(signed, new Set([pk]), [template.kind]) ||
-        signed.created_at !== created ||
-        signed.content !== template.content ||
-        JSON.stringify(signed.tags) !== JSON.stringify(template.tags)
-      )
-        throw new Error('signer returned an unexpected event')
+      const signed = await this.sign(account, template, active)
       const blocked = list.kind === BLOCKED ? new Set(list.entries.map((e) => e.url)) : index.view().blocked
       const extra =
         list.kind === RELAYS ? list.entries.filter((e) => e.access !== 'read').map((e) => e.url) : []

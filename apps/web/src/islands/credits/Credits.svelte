@@ -2,9 +2,10 @@
 <svelte:options css="injected" />
 
 <script lang="ts">
-  // The credits modal. It never scrolls: on wide screens the story column sets the height and the projects match
-  // it; on narrow ones the dialog takes the height it is allowed and the projects take what the story leaves.
-  // Each project card then steps itself down to its cell: screenshot, name and a line, name only.
+  // The credits modal. It opens on the story and the two people to follow or zap; the other projects are a page
+  // of their own, reached from the maintainer's card. It never scrolls: the projects page takes the size the
+  // first page had (or, in one column, the height the dialog is allowed), and each project card steps itself
+  // down to its cell: screenshot, name and a line, name only.
   import { onMount, tick } from 'svelte'
   import { personal } from '../../personal/session.ts'
   import { person, type Person } from '../../personal/network.ts'
@@ -17,8 +18,9 @@
   let { relays, lookup: given }: { relays: string[]; lookup?: CreditLookup } = $props()
   let dialog: HTMLDialogElement
   let tab = $state(TABS[0]!.id)
+  let browsing = $state(false)
   // a tab's screenshots are fetched the first time it is shown
-  let visited = $state([TABS[0]!.id])
+  let visited = $state<string[]>([])
   let zapping = $state.raw<Credit | null>(null)
   let people = $state.raw<Record<string, Person>>({})
   let pending = $state('')
@@ -41,6 +43,12 @@
   function choose(id: string) {
     tab = id
     if (!visited.includes(id)) visited = [...visited, id]
+  }
+  async function browse(on: boolean) {
+    browsing = on
+    if (on) choose(tab)
+    await tick()
+    dialog.querySelector<HTMLElement>(on ? '[role=tab][aria-selected=true]' : '.more')?.focus()
   }
   async function keys(event: KeyboardEvent) {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
@@ -73,8 +81,12 @@
   bind:this={dialog}
   class="credits"
   class:zapping={!!zapping}
+  class:browsing
   aria-labelledby="credits-title"
-  onclose={() => (zapping = null)}
+  onclose={() => {
+    zapping = null
+    browsing = false
+  }}
   onclick={(event) => {
     if (event.target === dialog) close()
   }}
@@ -83,7 +95,7 @@
     ><UiIcon name="x" /></button
   >
   <div class="frame">
-    <section class="about">
+    <section class="about" inert={browsing}>
       <header>
         <img src="/favicon.svg" alt="" width="28" height="28" />
         <div>
@@ -99,59 +111,73 @@
       <ol class="timeline">
         {#each TIMELINE as [year, what] (year)}<li><b>{year}</b><span>{what}</span></li>{/each}
       </ol>
-      <div class="people">
-        {#each PEOPLE as who (who.id)}
-          {@const following = !!network?.follows.includes(who.pubkey)}
-          <article class="person">
-            <span class="av"><Avatar profile={people[who.pubkey] ?? person(who.pubkey)} size={36} /></span>
-            <div class="who">
-              <strong>{who.name}</strong>
-              {#if errors[who.pubkey]}
-                <span class="warn-text" role="alert" title={errors[who.pubkey]}>{errors[who.pubkey]}</span>
-              {:else}<span>{who.line}</span>{/if}
-            </div>
-            <div class="acts">
-              {#if !network}
-                <button class="btn sm primary" type="button" data-sign-in aria-label={`Follow ${who.name}`}
-                  >Follow</button
-                >
-              {:else if me === who.pubkey}
-                <button class="btn sm" type="button" disabled>That’s you</button>
-              {:else if following}
-                <button class="btn sm" type="button" disabled aria-label={`Following ${who.name}`}
-                  >Following <span aria-hidden="true">✓</span></button
-                >
-              {:else}
-                <button
-                  class="btn sm primary"
-                  type="button"
-                  aria-label={`Follow ${who.name}`}
-                  disabled={!!pending || !$personal.ready || $personal.readOnly}
-                  title={$personal.readOnly
-                    ? 'this account is read only'
-                    : $personal.ready
-                      ? undefined
-                      : 'your account is still syncing'}
-                  onclick={() => follow(who)}>{pending === who.pubkey ? 'Following…' : 'Follow'}</button
-                >
-              {/if}
-              <button
-                class="btn sm"
-                type="button"
-                aria-label={`Zap ${who.name}`}
-                onclick={() => (zapping = who)}><span aria-hidden="true">⚡</span> Zap</button
-              >
-            </div>
-          </article>
-        {/each}
-      </div>
     </section>
 
     {#if zapping && lookup}
       {#key zapping}<Zap who={zapping} {lookup} {relays} back={() => (zapping = null)} />{/key}
     {:else}
+      <section class="support" aria-label="follow and zap" inert={browsing}>
+        <span class="label">follow and zap</span>
+        <div class="people">
+          {#each PEOPLE as who (who.id)}
+            {@const following = !!network?.follows.includes(who.pubkey)}
+            <article class="person">
+              <span class="av"><Avatar profile={people[who.pubkey] ?? person(who.pubkey)} size={56} /></span>
+              <div class="who">
+                <strong>{who.name}</strong>
+                {#if errors[who.pubkey]}
+                  <span class="warn-text" role="alert" title={errors[who.pubkey]}>{errors[who.pubkey]}</span>
+                {:else}<span>{who.line}</span>{/if}
+              </div>
+              <div class="acts">
+                {#if !network}
+                  <button class="btn sm primary" type="button" data-sign-in aria-label={`Follow ${who.name}`}
+                    >Follow</button
+                  >
+                {:else if me === who.pubkey}
+                  <button class="btn sm" type="button" disabled>That’s you</button>
+                {:else if following}
+                  <button class="btn sm" type="button" disabled aria-label={`Following ${who.name}`}
+                    >Following <span aria-hidden="true">✓</span></button
+                  >
+                {:else}
+                  <button
+                    class="btn sm primary"
+                    type="button"
+                    aria-label={`Follow ${who.name}`}
+                    disabled={!!pending || !$personal.ready || $personal.readOnly}
+                    title={$personal.readOnly
+                      ? 'this account is read only'
+                      : $personal.ready
+                        ? undefined
+                        : 'your account is still syncing'}
+                    onclick={() => follow(who)}>{pending === who.pubkey ? 'Following…' : 'Follow'}</button
+                  >
+                {/if}
+                <button
+                  class="btn sm"
+                  type="button"
+                  aria-label={`Zap ${who.name}`}
+                  onclick={() => (zapping = who)}><span aria-hidden="true">⚡</span> Zap</button
+                >
+              </div>
+              {#if who.id === 'sandwich'}
+                <button class="more" type="button" onclick={() => browse(true)}
+                  >more projects <span aria-hidden="true">→</span></button
+                >
+              {/if}
+            </article>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
+    {#if browsing}
       <section class="projects" aria-label="more projects">
         <div class="head">
+          <button class="btn xs ghost" type="button" onclick={() => browse(false)}
+            ><span aria-hidden="true">←</span> back</button
+          >
           <span class="label">more projects</span>
           <!-- svelte-ignore a11y_interactive_supports_focus -->
           <div class="tablist" role="tablist" aria-label="project kinds" onkeydown={keys}>
@@ -212,9 +238,9 @@
     inset: 0;
     margin: auto;
     padding: 0;
-    width: min(1080px, 94%);
+    width: min(900px, 94%);
     /* % of the viewport (a modal dialog is fixed): right under the large-screen zoom without a token */
-    min-height: min(560px, 92%);
+    min-height: min(480px, 92%);
     max-height: 92%;
     overflow: hidden;
     background: var(--surface);
@@ -238,7 +264,8 @@
   }
   .frame {
     display: grid;
-    grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
+    grid-template-columns: minmax(240px, 340px) minmax(280px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     min-height: 0;
   }
   .label {
@@ -250,6 +277,7 @@
 
   /* story */
   .about {
+    grid-area: 1 / 1;
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);
@@ -298,15 +326,35 @@
     font: 500 11.5px / 16px var(--font-num);
     color: var(--primary-text);
   }
-  .people {
-    display: grid;
+
+  /* the two people: what the modal is for */
+  .support {
+    grid-area: 1 / 2;
+    container: credits-support / inline-size;
+    display: flex;
+    flex-direction: column;
     gap: var(--sp-2);
-    margin-top: auto;
+    padding: var(--sp-4);
+    min-width: 0;
+    min-height: 0;
+  }
+  .support > .label {
+    display: flex;
+    align-items: center;
+    min-height: 26px;
+  }
+  .people {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: var(--sp-2);
+    min-height: 0;
   }
   .person {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: 'av who' 'acts acts';
+    grid-template-areas: 'av who' 'acts acts' 'more more';
     align-items: center;
     gap: 8px 10px;
     padding: 10px;
@@ -317,6 +365,10 @@
   .av {
     grid-area: av;
     display: grid;
+  }
+  .av :global(:is(.avatar-wrap, .avatar-wrap img)) {
+    width: 36px !important;
+    height: 36px !important;
   }
   .who {
     grid-area: who;
@@ -348,15 +400,74 @@
     border-color: var(--border);
     background: var(--surface);
   }
+  .more {
+    all: unset;
+    grid-area: more;
+    justify-self: start;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+    color: var(--primary-text);
+  }
+  .more:hover {
+    text-decoration: underline;
+  }
+  .more:focus-visible {
+    outline: 2px solid var(--live);
+    outline-offset: 2px;
+  }
+  /* room for both side by side: each person becomes a tall card */
+  @container credits-support (min-width: 420px) {
+    .people {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-content: stretch;
+    }
+    .person {
+      grid-template-columns: minmax(0, 1fr);
+      /* the last row is kept on both cards, so their buttons line up */
+      grid-template-rows: auto auto auto 16px;
+      grid-template-areas: 'av' 'who' 'acts' 'more';
+      align-content: center;
+      justify-items: center;
+      gap: 10px;
+      padding: var(--sp-4);
+      text-align: center;
+    }
+    .av :global(:is(.avatar-wrap, .avatar-wrap img)) {
+      width: 56px !important;
+      height: 56px !important;
+    }
+    .who {
+      justify-items: center;
+      max-width: 100%;
+    }
+    .who strong {
+      font-size: 15px;
+    }
+    .acts {
+      width: min(220px, 100%);
+    }
+    .acts .btn {
+      height: 30px;
+    }
+    .more {
+      justify-self: center;
+    }
+  }
 
-  /* projects */
+  /* projects: a page of their own, over the first one and the same size */
   .projects {
+    grid-area: 1 / 1 / -1 / -1;
     display: flex;
     flex-direction: column;
     gap: var(--sp-2);
     padding: var(--sp-4);
     min-width: 0;
     min-height: 0;
+  }
+  .browsing :is(.about, .support) {
+    visibility: hidden;
   }
   .head {
     display: flex;
@@ -389,7 +500,7 @@
     outline: 2px solid var(--live);
     outline-offset: 2px;
   }
-  /* a size container has no height of its own: the story column decides, this region matches it */
+  /* a size container has no height of its own: the first page decides, this region matches it */
   .panels {
     flex: 1;
     min-height: 0;
@@ -501,98 +612,89 @@
     }
   }
 
-  /* one column: the dialog takes the height it is allowed, the projects take what the story leaves */
+  /* one column: the first page is as tall as what it says; the projects and the zap step take the height the
+     dialog is allowed */
   @media (max-width: 559px) {
     .credits {
-      height: 92%;
+      min-height: 0;
     }
     .frame {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-rows: auto auto;
     }
     .about {
       border-right: 0;
-      border-bottom: 1px solid var(--rule);
       padding: var(--sp-3);
       gap: var(--sp-2);
+    }
+    .support {
+      grid-area: 2 / 1;
+      padding: 0 var(--sp-3) var(--sp-3);
+    }
+    .support > .label {
+      display: none;
     }
     .projects {
       padding: var(--sp-3);
     }
-    .people {
-      margin-top: 0;
+    .credits:is(.browsing, .zapping) {
+      height: 92%;
     }
-    .timeline {
-      display: none;
-    }
-    .person {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: 'av who acts';
-      padding: 6px 8px;
-    }
-    .acts {
-      grid-template-columns: auto auto;
-    }
-    .av :global(:is(.avatar-wrap, .avatar-wrap img)) {
-      width: 28px !important;
-      height: 28px !important;
-    }
-    /* the zap step takes the whole dialog */
+    .browsing :is(.about, .support),
     .zapping .about {
       display: none;
     }
-    .zapping .frame {
+    :is(.browsing, .zapping) .frame {
       grid-template-rows: minmax(0, 1fr);
     }
   }
-  /* two narrow columns: the tabs need the whole row */
-  @media (min-width: 560px) and (max-width: 719px) {
-    .head .label {
-      display: none;
-    }
-    .tablist {
-      margin-left: 0;
-    }
-  }
   @media (max-width: 400px) {
-    .who span:not(.warn-text),
     .head .label {
       display: none;
     }
-    .tablist {
-      margin-left: 0;
-    }
   }
-  /* the timeline is the first thing to go when the window is short */
-  @media (max-height: 700px) {
-    .timeline {
-      display: none;
-    }
-  }
-  /* shorter (a phone on its side): keep both columns, one row per person */
-  @media (max-height: 540px) {
-    .about {
-      padding: var(--sp-3);
-      gap: var(--sp-2);
-    }
-    .person {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: 'av who acts';
-      padding: 6px 8px;
-    }
-    .acts {
-      grid-template-columns: auto auto;
-    }
-    .av :global(:is(.avatar-wrap, .avatar-wrap img)) {
-      width: 28px !important;
-      height: 28px !important;
-    }
+  @media (max-width: 359px) {
     .who span:not(.warn-text) {
       display: none;
     }
   }
-  /* as the window gets shorter the story keeps fewer of its lines: sooner in one column, where the projects
-     sit below it, than in two */
+  /* one row per person where the cards are stacked and room is short: a phone, upright or on its side */
+  @media (max-width: 559px), (max-height: 540px) {
+    @container credits-support (max-width: 419.98px) {
+      .person {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: 'av who acts' '. more more';
+        gap: 2px 10px;
+        padding: 6px 8px;
+      }
+      .acts {
+        grid-template-columns: auto auto;
+      }
+      .av :global(:is(.avatar-wrap, .avatar-wrap img)) {
+        width: 28px !important;
+        height: 28px !important;
+      }
+    }
+  }
+  @media (max-height: 540px) {
+    .about,
+    .support {
+      padding: var(--sp-3);
+      gap: var(--sp-2);
+    }
+    @container credits-support (max-width: 419.98px) {
+      .who span:not(.warn-text) {
+        display: none;
+      }
+    }
+  }
+  /* the timeline is the first thing to go when the window is short */
+  @media (max-height: 520px), (max-width: 559px) and (max-height: 700px) {
+    .timeline {
+      display: none;
+    }
+  }
+  /* as the window gets shorter the story keeps fewer of its lines */
   @media (max-height: 540px) {
     .story {
       display: -webkit-box;
@@ -614,14 +716,14 @@
   }
   @media (max-width: 559px) and (max-height: 540px) {
     .story {
-      -webkit-line-clamp: 5;
-      line-clamp: 5;
+      -webkit-line-clamp: 6;
+      line-clamp: 6;
     }
   }
   @media (max-width: 559px) and (max-height: 420px) {
     .story {
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
     }
   }
 </style>

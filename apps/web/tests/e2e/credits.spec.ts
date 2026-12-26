@@ -58,6 +58,12 @@ async function open(page: Page) {
   return dialog
 }
 
+/** The interface scale for large screens follows a resize a frame later: measure once it has. */
+async function resize(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+}
+
 /** Nothing in the modal may scroll, be cut off, or leave its box; every visible project card stays readable. */
 async function fits(page: Page) {
   const issues = await page.evaluate(() => {
@@ -103,7 +109,7 @@ const WIDTHS = [320, 360, 390, 430, 480, 540, 560, 568, 600, 640, 667, 720, 768,
 const HEIGHTS = [320, 375, 420, 480, 500, 540, 560, 600, 640, 700, 720, 800, 900, 1100, 1440]
 
 for (const width of WIDTHS)
-  test(`credits never scroll at ${width} px wide: every tab and both zap steps fit at every height`, async ({
+  test(`credits never scroll at ${width} px wide: the first page, every tab and both zap steps fit at every height`, async ({
     page,
   }) => {
     test.setTimeout(90_000)
@@ -112,14 +118,21 @@ for (const width of WIDTHS)
     const paid = await world(page)
     await page.goto('/about/?motion=off')
     const dialog = await open(page)
-    await expect(dialog.getByRole('tab', { name: 'nostr' })).toHaveAttribute('aria-selected', 'true')
-    await expect(dialog.getByRole('tabpanel', { name: 'nostr' }).getByRole('link')).toHaveCount(7)
+    const more = dialog.getByRole('button', { name: 'more projects' })
     for (const height of heights) {
       await test.step(`${width}×${height}`, async () => {
-        await page.setViewportSize({ width, height })
+        await resize(page, width, height)
+        await expect(dialog.getByText('October 2022')).toBeVisible()
+        await expect(dialog.getByRole('button', { name: 'Zap nostr.watch' })).toBeVisible()
+        await fits(page)
+        const home = await dialog.boundingBox()
+        await more.click()
         await dialog.getByRole('tab', { name: 'nostr' }).click()
+        await expect(dialog.getByRole('tabpanel', { name: 'nostr' }).getByRole('link')).toHaveCount(7)
         await fits(page)
         const size = await dialog.boundingBox()
+        // beside the story the projects take the first page's size; in one column, the height the dialog may have
+        if (width >= 560) expect(size).toEqual(home)
         for (const [tab, count] of [
           ['linux', 5],
           ['other', 3],
@@ -130,6 +143,8 @@ for (const width of WIDTHS)
           // every list shares one cell: a tab never resizes the modal
           expect(await dialog.boundingBox()).toEqual(size)
         }
+        await dialog.getByRole('button', { name: 'back' }).click()
+        await expect(more).toBeFocused()
         await dialog.getByRole('button', { name: 'Zap sandwich' }).click()
         await expect(dialog.getByText('bread@sandwich.farm')).toBeVisible()
         await fits(page)
@@ -142,7 +157,6 @@ for (const width of WIDTHS)
         )
         await fits(page)
         await dialog.getByRole('button', { name: 'back' }).click()
-        await expect(dialog.getByRole('tab', { name: 'other' })).toHaveAttribute('aria-selected', 'true')
       })
     }
     expect(paid).toEqual(heights.map(() => '5000000'))
@@ -171,6 +185,66 @@ test('the header keeps its controls on one row on every phone width, signed out 
   expect(await overflow()).toEqual([])
 })
 
+test('the first page fits a signed-in visitor at every size', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { signIn, addEvents } = await accountFixture(page)
+  addEvents(profiles as Event[])
+  await world(page, false)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/about/?motion=off')
+  await signIn()
+  const dialog = await open(page)
+  await expect(dialog.getByRole('button', { name: 'Follow sandwich' })).toBeEnabled({ timeout: 15000 })
+  for (const width of WIDTHS)
+    for (const height of HEIGHTS.filter((h) => width >= 568 || h >= 480)) {
+      await resize(page, width, height)
+      await test.step(`${width}×${height}`, () => fits(page))
+    }
+  await dialog.getByRole('button', { name: 'Follow sandwich' }).click()
+  await expect(dialog.getByRole('button', { name: 'Following sandwich' })).toBeDisabled()
+  for (const width of WIDTHS) {
+    await resize(page, width, width >= 568 ? 320 : 480)
+    await test.step(`following at ${width}`, () => fits(page))
+  }
+})
+
+test('the projects are a page of their own, reached from the maintainer’s card', async ({ page }) => {
+  await world(page)
+  const shots: string[] = []
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/credits/')) shots.push(r.url())
+  })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/about/?motion=off')
+  const dialog = await open(page)
+  await expect(dialog.getByRole('tablist')).toHaveCount(0)
+  await expect(dialog.getByRole('link')).toHaveCount(0)
+  const more = dialog.getByRole('button', { name: 'more projects' })
+  await expect(more).toHaveCount(1)
+  await expect(
+    dialog.locator('.person', { hasText: 'sandwich' }).getByRole('button', { name: 'more projects' }),
+  ).toBeVisible()
+  expect(shots).toEqual([])
+  await more.click()
+  await expect(dialog.getByRole('tab', { name: 'nostr' })).toBeFocused()
+  await expect(dialog.getByRole('tabpanel', { name: 'nostr' }).getByRole('link')).toHaveCount(7)
+  await expect(dialog.getByRole('button', { name: 'Zap sandwich' })).toBeHidden()
+  await expect.poll(() => shots.length).toBe(7)
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByRole('tab', { name: 'linux' })).toBeFocused()
+  await dialog.getByRole('button', { name: 'back' }).click()
+  await expect(dialog.getByRole('tablist')).toHaveCount(0)
+  await expect(more).toBeFocused()
+  // the modal opens on its first page again, and the page of projects remembers its tab
+  await more.click()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await open(page)
+  await expect(dialog.getByRole('tablist')).toHaveCount(0)
+  await more.click()
+  await expect(dialog.getByRole('tab', { name: 'linux' })).toHaveAttribute('aria-selected', 'true')
+})
+
 test('project cards show screenshots when there is room and step down to text when there is not', async ({
   page,
 }) => {
@@ -178,6 +252,7 @@ test('project cards show screenshots when there is room and step down to text wh
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/about/?motion=off')
   const dialog = await open(page)
+  await dialog.getByRole('button', { name: 'more projects' }).click()
   const card = dialog.getByRole('link', { name: /nsyte/ })
   await expect(card.locator('img')).toBeVisible()
   await expect(card).toHaveAttribute('href', 'https://nsyte.run')
@@ -185,7 +260,7 @@ test('project cards show screenshots when there is room and step down to text wh
   expect(await card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(480)
   // a tab's screenshots are not fetched until it is shown
   await expect(dialog.locator('#credits-panel-linux img')).toHaveCount(0)
-  await page.setViewportSize({ width: 360, height: 640 })
+  await page.setViewportSize({ width: 360, height: 480 })
   await expect(card.locator('img')).toBeHidden()
   await expect(card).toContainText('Publish websites to nostr and Blossom')
   await page.setViewportSize({ width: 667, height: 320 })

@@ -178,6 +178,35 @@
   width: 16px;
   height: 16px;
 }
+/* pixel icons (ui/pixel-icons.ts): 2 px per pixel, so a 7-wide grid is 14 px and each row stays whole */
+.px-icon,
+.iconbtn svg.px-icon {
+  width: 14px;
+  height: calc(var(--px-rows, 7) * 2px);
+  flex: none;
+}
+/* the credits heart: one soft pass of cyan across its pixels, then a long rest, until the modal has been opened
+   once (islands/credits/install.ts sets and clears data-fresh). Noticeable, never busy. */
+.credits-open[data-fresh] {
+  color: var(--primary-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off'], [data-motion='reduced']) .credits-open[data-fresh] .px-icon {
+    animation: credits-glow 4s var(--ease-inout) infinite;
+  }
+  :root:not([data-motion='off'], [data-motion='reduced']) .credits-open[data-fresh] .px-icon rect {
+    animation: credits-sweep 4s var(--ease-inout) infinite;
+    animation-delay: calc(var(--d) * 60ms);
+  }
+}
+@keyframes credits-glow {
+  0%, 45%, 100% { filter: drop-shadow(0 0 0 transparent); transform: scale(1); }
+  18% { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 55%, transparent)); transform: scale(1.06); }
+}
+@keyframes credits-sweep {
+  0%, 30%, 100% { fill: var(--primary-text); }
+  14% { fill: var(--live-text); }
+}
 /* the app's header controls are static markup: a GET form for search, a link for preferences, both theme icons
    (the scheme attribute picks one, so the icon is right before any script runs) */
 form.search {
@@ -219,6 +248,12 @@ a.iconbtn {
   }
 }
 
+/* six controls beside the lockup: on a phone each gives up a little so the row stays whole */
+@media (max-width: 420px) {
+  .shell-header { gap: 6px; }
+  .hdr-right { gap: 3px; }
+  .shell-header .iconbtn { width: 26px; }
+}
 @media (max-width: 365px) {
   .shell-header { gap: 4px; }
   .hdr-right { gap: 3px; }

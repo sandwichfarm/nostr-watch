@@ -1,0 +1,30 @@
+[
+  {
+    "content": "{\"name\":\"sandwich\",\"about\":\"\",\"nip05\":\"_@sandwich.farm\",\"lud16\":\"bread@sandwich.farm\",\"picture\":\"https://blssm.us/23dbe21f98ab179bf39a98b72402a2d376f1a6b08506dbcd23b6020897c76320.png\",\"display_name\":\"sandwich\",\"displayName\":\"sandwich\",\"website\":\"\",\"banner\":\"\"}",
+    "created_at": 1797715640,
+    "id": "0c877da572086ea5abf867fefd4e19007149157f5811d1dcabcb4b5423fa61a8",
+    "kind": 0,
+    "pubkey": "e771af0b05c8e95fcdf6feb3500544d2fb1ccd384788e9f490bb3ee28e8ed66f",
+    "sig": "5fa76c08589f4c35dada165e32a84ec7f53ee25502cdd6f617e9e9b3c1699b5f92611d8ebee6c0bfccce9f2482fd08110b0f9d28e87de29f68473c88ba689699",
+    "tags": [
+      [
+        "client",
+        "nsyte"
+      ]
+    ]
+  },
+  {
+    "content": "{\"name\":\"nostr.watch\",\"about\":\"tirelessly watching relays since 2022\",\"nip05\":\"_@nostr.watch\",\"lud16\":\"bread@sandwich.farm\",\"picture\":\"https://nostr.watch/android-chrome-192x192.png\",\"display_name\":\"nostr.watch\",\"displayName\":\"nostr.watch\",\"website\":\"\",\"banner\":\"\"}",
+    "created_at": 1797648975,
+    "id": "a66fa2a8b703d7bce7338ef28e01f07773e1b8be21a304e93266cf321fb8456c",
+    "kind": 0,
+    "pubkey": "9bbabc5e36297b6f7d15dd21b90ef85b2f1cb80e15c37fcc0c7f6c05acfd0019",
+    "sig": "9b7f25278ae3bdb0b6de73f6eb2ee34d1c09fcdeffa43880cd43cc829688ed2940b36eda4190848a09f7462c9c175b56f63ed125c384029a4fe082e4381866bc",
+    "tags": [
+      [
+        "client",
+        "nsyte"
+      ]
+    ]
+  }
+]

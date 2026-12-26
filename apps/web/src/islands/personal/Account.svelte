@@ -9,6 +9,7 @@
   import Avatar from './Avatar.svelte'
   import QuickAdd from './QuickAdd.svelte'
   import UiIcon from '../../ui/UiIcon.svelte'
+  import PixelIcon from '../../ui/PixelIcon.svelte'
 
   let {
     indexers,
@@ -151,7 +152,9 @@
       </nav>
     {/if}
   {:else}
-    <button class="btn sm" aria-haspopup="dialog" onclick={() => open()}>sign in</button>
+    <button class="iconbtn" aria-haspopup="dialog" aria-label="sign in" title="sign in" onclick={() => open()}
+      ><PixelIcon name="user" /></button
+    >
   {/if}
 </div>
 

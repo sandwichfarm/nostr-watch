@@ -5,6 +5,7 @@ import { prefs } from '../prefs/index.ts'
 /** Storage is chosen OPFS → IndexedDB → memory per the `storage.backend` pref. */
 export async function bootRuntime(): Promise<string> {
   void import('../islands/personal/mount.ts').then((m) => m.installPersonal()).catch(() => {})
+  void import('../islands/credits/install.ts').then((m) => m.installCredits()).catch(() => {})
   const [{ selectDatabase }, { browserStorageEnv }, { createRuntime, setRuntime }] = await Promise.all([
     import('../runtime/storage/select.ts'),
     import('../runtime/browser-env.ts'),

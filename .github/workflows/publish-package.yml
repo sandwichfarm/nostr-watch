@@ -55,24 +55,15 @@ jobs:
           # npm publish exchanges the GitHub OIDC token with npm (trusted publishing).
           # scripts/npm/trust.sh adds this workflow as the trusted publisher of every package.
 
-      - name: Create GitHub Releases
+      # changesets/action above already created one release per package, named
+      # `@nostrwatch/<package>@<version>`. Do not add another step that creates
+      # tags or releases; this only checks that the format held.
+      - name: Verify GitHub releases
         if: steps.changesets.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo '${{ steps.changesets.outputs.publishedPackages }}' | \
-            node -e "
-              const pkgs = JSON.parse(require('fs').readFileSync(0,'utf8'));
-              for (const p of pkgs) {
-                const tag = p.name.replace('@nostrwatch/','') + '@v' + p.version;
-                console.log(tag);
-              }
-            " | while read -r TAG; do
-              echo "Creating release: $TAG"
-              gh release create "$TAG" --title "$TAG" --generate-notes --latest=false || echo "Release $TAG already exists"
-            done
+          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.publishedPackages }}
+        run: node scripts/ci/check-release-format.mjs --published
 
   jsr:
     name: Publish to JSR

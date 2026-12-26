@@ -8,10 +8,9 @@ name: Docker Images
 #
 #   dev     — on every push to the default branch (`main`): rolling
 #             :dev and :dev-<sha> images for ALL matrix packages.
-#   tagged  — on a release tag `<package>@v<version>` (the format produced by
-#             the changesets release in publish-package.yml): :<version> for
-#             that package, plus :latest when it is the highest non-prerelease
-#             version.
+#   tagged  — on a release tag `@nostrwatch/<app>@<version>` (the one tag
+#             format this repository uses, see AGENTS.md): :<version> for that
+#             app, plus :latest when it is the highest non-prerelease version.
 #
 # Both paths are runnable manually via workflow_dispatch. The decision of what
 # to build and which tags to push lives in scripts/ci/plan-docker-images.mjs,
@@ -21,8 +20,7 @@ on:
   push:
     branches: [main]
     tags:
-      - '*@v*'
-      - '**@v*'
+      - '@nostrwatch/*@*'
   workflow_dispatch:
     inputs:
       mode:

@@ -5,12 +5,12 @@
  * This is the single source of truth shared by the GitHub Actions workflow
  * (.github/workflows/docker-images.yml) and local verification. It is
  * dependency-free (Node built-ins only) and pure w.r.t. its inputs (env +
- * version files + `git tag`), so the workflow logic can be exercised locally:
+ * version files + the repository's tags), so the workflow logic can be exercised locally:
  *
  *   GH_EVENT_NAME=push GH_REF_TYPE=branch GH_REF_NAME=next \
  *   GH_SHA=abcdef0123456789 node scripts/ci/plan-docker-images.mjs
  *
- *   GH_EVENT_NAME=push GH_REF_TYPE=tag GH_REF_NAME='relaymon@v0.2.0' \
+ *   GH_EVENT_NAME=push GH_REF_TYPE=tag GH_REF_NAME='@nostrwatch/relaymon@0.2.0' \
  *   node scripts/ci/plan-docker-images.mjs
  *
  *   GH_EVENT_NAME=workflow_dispatch IN_MODE=tagged IN_PACKAGE=relaymon \
@@ -75,13 +75,13 @@ function readVersion(versionFile) {
   return m[1];
 }
 
-// Parse a release tag like `relaymon@v0.2.0` or `@nostr-watch/rstate@v0.1.0`.
-// Returns { name, version } where name is the package basename, or null.
+// Parse a release tag like `@nostrwatch/relaymon@0.2.0`, the only tag format
+// this repository uses. Returns { name, version } where name is the package
+// basename, or null.
 function parseTag(tag) {
-  const m = String(tag).match(/^(.*)@v(\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z-.]+)?)$/);
+  const m = String(tag).match(/^@nostrwatch\/([a-z0-9][a-z0-9-]*)@(\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z-.]+)?)$/);
   if (!m) return null;
-  const name = m[1].split("/").pop();
-  return { name, version: m[2] };
+  return { name: m[1], version: m[2] };
 }
 
 function isPrerelease(version) {

@@ -1,10 +1,10 @@
 ---
 // The shell header (mockups js/shell.js › header): compact lockup, section nav with the brand glyphs,
-// search, preferences and the theme toggle. Glyphs and icons are inline SVG so they take the token colours.
+// search, credits, preferences and the theme toggle. Glyphs and icons are inline SVG so they take the token colours.
 import { browserCvm, config } from '../../config/index.ts'
 import Lockup from '../../ui/Lockup.svelte'
 import Glyph from '../../ui/Glyph.astro'
-import Icon from '../../ui/Icon.astro'
+import PixelIcon from '../../ui/PixelIcon.astro'
 import { sectionGrid, type Section } from '../../ui/glyphs.ts'
 interface Props {
   section?: Section | null
@@ -26,7 +26,7 @@ const items: { id: Section; href: string; label: string }[] = [
     data-astro-reload
     aria-label="Watch mode"
     title="Watch mode"
-    aria-current={Astro.url.pathname === '/live/' ? 'page' : undefined}><Icon name="tv" /></a
+    aria-current={Astro.url.pathname === '/live/' ? 'page' : undefined}><PixelIcon name="tv" /></a
   >
   <nav class="nav" aria-label="primary" data-persist>
     {
@@ -40,12 +40,20 @@ const items: { id: Section; href: string; label: string }[] = [
   </nav>
   <div class="hdr-right">
     <form class="search" role="search" action="/relays/" method="get" title="search (/)" data-palette-open>
-      <Icon name="search" />
+      <PixelIcon name="search" />
       <input type="search" name="q" placeholder="search relays, operators, software…" aria-label="search" />
       <kbd>⌘K</kbd>
     </form>
+    <button
+      type="button"
+      class="iconbtn credits-open"
+      data-credits-open
+      aria-haspopup="dialog"
+      aria-label="about nostr.watch"
+      title="about nostr.watch"><PixelIcon name="heart" /></button
+    >
     <a class="iconbtn" href="/preferences/" aria-label="preferences" title="preferences (,)"
-      ><Icon name="gear" /></a
+      ><PixelIcon name="wrench" /></a
     >
     <button
       type="button"
@@ -54,7 +62,7 @@ const items: { id: Section; href: string; label: string }[] = [
       aria-label="toggle theme"
       title="theme (t)"
     >
-      <Icon name="sun" class="if-dark" /><Icon name="moon" class="if-light" />
+      <PixelIcon name="sun" class="if-dark" /><PixelIcon name="moon" class="if-light" />
     </button>
     <div
       data-account-slot
@@ -63,8 +71,13 @@ const items: { id: Section; href: string; label: string }[] = [
       data-cvm={browserCvm}
       data-rest={config.sources.enabled.includes('rest') ? config.sources.rest.base : undefined}
     >
-      <button class="btn sm" type="button" aria-haspopup="dialog" popovertarget="account-loading"
-        >sign in</button
+      <button
+        class="iconbtn"
+        type="button"
+        aria-haspopup="dialog"
+        aria-label="sign in"
+        title="sign in"
+        popovertarget="account-loading"><PixelIcon name="user" /></button
       >
       <div id="account-loading" popover="auto" class="panel" role="status">opening sign-in…</div>
     </div>

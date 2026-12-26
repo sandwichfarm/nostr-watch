@@ -1,0 +1,20 @@
+---
+// A header icon on the 7-pixel grid (pixel-icons.ts). PixelIcon.svelte is the twin for islands.
+import { pixelIcon, type PixelIconName } from './pixel-icons.ts'
+interface Props {
+  name: PixelIconName
+  class?: string
+}
+const { name, class: cls = '' } = Astro.props
+const { rows, cells } = pixelIcon(name)
+---
+
+<svg
+  viewBox={`0 0 7 ${rows}`}
+  class:list={['px-icon', cls]}
+  style={`--px-rows:${rows}`}
+  aria-hidden="true"
+  fill="currentColor"
+  shape-rendering="crispEdges"
+  >{cells.map(([x, y]) => <rect x={x} y={y} width="1" height="1" style={`--d:${x + y}`} />)}</svg
+>

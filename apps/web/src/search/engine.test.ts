@@ -135,6 +135,43 @@ describe('site search', () => {
     expect(shape('nostr-rs')[0]![3]).toEqual(['nostr-rs-relay'])
   })
 
+  it('among names that start alike, the one with more relays leads; the exact name always wins', () => {
+    const many = createSearch({
+      ...data,
+      software: [...data.software, ['nostrfy', 'nostrfy'], ['nostr', 'nostr']],
+      relays: [
+        ...data.relays,
+        ['wss://x.example/', null, 2, -1, null, 0, []],
+        ['wss://y.example/', null, 3, -1, null, 0, []],
+        ['wss://z.example/', null, 4, -1, null, 0, []],
+      ],
+    })
+    expect(many('nost').groups[0]!.hits.map((h) => h.title)).toEqual(['nostr-rs-relay', 'nostrfy', 'nostr'])
+    expect(many('nostr').groups[0]!.hits.map((h) => h.title)).toEqual(['nostr', 'nostr-rs-relay', 'nostrfy'])
+    expect(many('nostrfy').groups[0]!.hits[0]!.title).toBe('nostrfy')
+  })
+
+  it('one operator brings every relay they operate', () => {
+    const big = createSearch({
+      ...data,
+      relays: Array.from({ length: 14 }, (_, i): SearchData['relays'][number] => [
+        `wss://r${i}.example/`,
+        null,
+        0,
+        0,
+        null,
+        0,
+        [],
+      ]),
+    })
+    for (const q of [np('a'), 'alice']) {
+      const g = big(q).groups[1]!
+      expect(g).toMatchObject({ label: 'relays operated by alice', total: 14 })
+      expect(g.hits).toHaveLength(14)
+      expect(g.more).toBeUndefined()
+    }
+  })
+
   it('operators: software lists the operators that run it, most relays first', () => {
     for (const q of ['operators: strfry', 'operator:strfry', 'ops: strfry', 'op:strfry', 'o: strfry']) {
       const r = search(q)
@@ -201,6 +238,11 @@ describe('site search', () => {
       meta: `${top.relays} relays`,
     })
     expect(r.groups[1]!.total).toBe(top.relays)
+    // the busiest family leads the names that start the same way
+    const start = top.family.slice(0, 3)
+    const alike = snap.software.filter((x) => x.family.toLowerCase().startsWith(start))
+    expect(s(start).groups[0]!.hits[0]!.title).toBe(alike.sort((x, y) => y.relays - x.relays)[0]!.family)
+    expect(s('nost').groups[0]!.hits[0]!.title).toBe('nostr-rs-relay')
     const op = snap.operators[0]!
     const o = s(op.pubkey)
     expect(o.groups[0]!.hits).toHaveLength(1)

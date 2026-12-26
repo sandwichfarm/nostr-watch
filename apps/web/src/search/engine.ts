@@ -181,6 +181,27 @@ export function createSearch(data: SearchData): Search {
           else if (kind === 'operator') operators.push(h.id - R)
           else software.push(h.id - R - O)
         }
+        // Software and operators: the one named exactly, then names that start with what was typed, the one
+        // with the most relays first, then the rest as scored. (Array.sort is stable.)
+        const tier = (name: string) => {
+          const n = fold(name)
+          return n === exact ? 0 : n.startsWith(exact) ? 1 : 2
+        }
+        const byTier =
+          (name: (x: number) => string, count: (x: number) => number) => (x: number, y: number) =>
+            tier(name(x)) - tier(name(y)) || (tier(name(x)) === 1 ? count(y) - count(x) : 0)
+        software.sort(
+          byTier(
+            (k) => data.software[k]![0],
+            (k) => relaysOfSw[k]!.length,
+          ),
+        )
+        operators.sort(
+          byTier(
+            (j) => data.operators[j]![2] ?? '',
+            (j) => relaysOfOp[j]!.length,
+          ),
+        )
         // A software family or an operator leads unless a relay is clearly the better match: there are many
         // relays, and one that merely mentions the name would otherwise outrank the thing itself.
         const top = (kind: Kind) => scored.find((h) => kindOf(h.id) === kind)?.score ?? 0
@@ -243,15 +264,10 @@ export function createSearch(data: SearchData): Search {
             ),
           )
           const j = operators[0]!
-          const list = related(opRelays(j), relatedCap(operators.length))
+          const cap = operators.length === 1 ? SCOPED : relatedCap(operators.length) // the one operator: all of theirs
+          const list = related(opRelays(j), cap)
           if (!list.length) return
-          const g = group(
-            'relay',
-            `relays operated by ${opName(j)}`,
-            list,
-            relatedCap(operators.length),
-            relayHit,
-          )
+          const g = group('relay', `relays operated by ${opName(j)}`, list, cap, relayHit)
           if (g.hits.length < g.total && !filtered)
             g.more = {
               id: `more-o${j}`,
@@ -265,7 +281,7 @@ export function createSearch(data: SearchData): Search {
           if (list.length) {
             const g = group('relay', 'relays', list, filtered ? SCOPED : DIRECT, relayHit)
             if (g.hits.length < g.total && !filtered)
-              g.more = { id: 'more-r', label: `all ${plural(g.total, 'matching relay')}`, href: all }
+              g.more = { id: 'more-r', label: 'more in the relays table', href: all }
             groups.push(g)
           } else if (lookup)
             groups.push({

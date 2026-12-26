@@ -12,6 +12,7 @@ import type {
 } from '../types/events.js'
 import { normalizeRelayUrl } from '../../utils/url.js'
 import { getLogger } from '../../utils/logger.js'
+import { normalizeNetwork } from '../../utils/network.js'
 
 const logger = getLogger().child({ module: 'normalization' })
 
@@ -90,10 +91,9 @@ export function parseRelayObservation(event: NostrEvent): RelayObservation | nul
 
     // Network
     if (parsed.network) {
-      const network = parsed.network.toLowerCase()
-      if (['clearnet', 'tor', 'i2p', 'fips', 'hybrid'].includes(network)) {
-        observation.network = network as any
-      }
+      // Any network name is kept: new networks must not need a redeploy to show up
+      const network = normalizeNetwork(parsed.network)
+      if (network) observation.network = network
     }
 
     // Software: prefer raw s tag as family, will merge NIP-11 data below

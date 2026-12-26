@@ -13,6 +13,7 @@
 
 import type { RelayState } from '../core/types/aggregation.js'
 import type { StateCore } from '../core/index.js'
+import { normalizeNetwork } from './network.js'
 
 /**
  * Generate mock relay state for testing
@@ -266,7 +267,7 @@ export function validateStateIntegrity(core: StateCore): { valid: boolean; error
 
     // Network validation (now wrapped in AggregatedValue)
     const networkValue = relay.network?.value
-    if (networkValue && !['clearnet', 'tor', 'i2p', 'fips', 'hybrid'].includes(networkValue)) {
+    if (networkValue && !normalizeNetwork(networkValue)) {
       errors.push(`Relay ${i} (${relay.relayUrl}): Invalid network: ${networkValue}`)
     }
 

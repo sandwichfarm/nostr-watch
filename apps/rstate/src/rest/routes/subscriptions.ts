@@ -11,6 +11,7 @@ import type { RestContext } from '../server.js'
 import type { SubscriptionFilter } from '../../types/subscription.js'
 import { getLogger } from '../../utils/logger.js'
 import { schemas } from '../schemas.js'
+import { networkSchema } from '../../utils/network.js'
 
 const logger = getLogger().child({ module: 'rest-subscriptions' })
 
@@ -50,11 +51,7 @@ export function registerSubscriptionRoutes(app: FastifyInstance, context: RestCo
                 items: { type: 'string' },
                 description: 'Filter by specific relay URLs',
               },
-              network: {
-                type: 'string',
-                enum: ['clearnet', 'tor', 'i2p', 'fips', 'hybrid'],
-                description: 'Filter by network type',
-              },
+              network: networkSchema('Filter by network'),
               nips: {
                 type: 'array',
                 items: { type: 'number' },

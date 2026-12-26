@@ -13,6 +13,7 @@ import type { QueryCache } from '../cache/cache.js'
 import type { MonitorScoringService } from '../score/monitor-scoring.js'
 import { normalizeCountryCode } from '../agg/country.js'
 import { getLogger } from '../../utils/logger.js'
+import { normalizeNetwork } from '../../utils/network.js'
 
 const logger = getLogger().child({ module: 'relay-state-manager' })
 
@@ -318,7 +319,8 @@ export class RelayStateManager {
     let results = this.getAllRelayStates()
     if (!filters) return results
     if (filters.network) {
-      results = results.filter(r => r.network?.value === filters.network)
+      const network = normalizeNetwork(filters.network) ?? filters.network
+      results = results.filter(r => r.network?.value === network)
     }
     if (filters.labels && filters.labels.length > 0) {
       results = results.filter(r => {
@@ -348,7 +350,8 @@ export class RelayStateManager {
 
     // Filter by network
     if (filters.network) {
-      results = results.filter((r) => r.network?.value === filters.network)
+      const network = normalizeNetwork(filters.network) ?? filters.network
+      results = results.filter((r) => r.network?.value === network)
     }
 
     // Filter by NIPs (must support ALL)

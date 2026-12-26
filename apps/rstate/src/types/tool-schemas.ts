@@ -9,6 +9,7 @@ import type { RelayState, AggregationPolicy } from './aggregation.js'
 import type { TrustedRelayAssertion, TrustAssertionStatus } from '../core/trust/trusted-relay-assertions.js'
 import type { MonitorAnnouncement } from './events.js'
 import type { MonitorAnalytics } from './monitor-scoring.js'
+import type { Network } from '../utils/network.js'
 
 /**
  * Health tool
@@ -98,7 +99,7 @@ export interface RelaysTrustListOutput {
  * Search relays tool
  */
 export interface RelaysSearchInput {
-  network?: 'clearnet' | 'tor' | 'i2p' | 'fips' | 'hybrid'
+  network?: Network
   nips?: number[]  // must support ALL of these NIPs
   software?: {
     family?: string
@@ -227,7 +228,7 @@ export interface RelaysByNetworkInput {
 
 export interface RelaysByNetworkOutput {
   groups: Array<{
-    network: 'clearnet' | 'tor' | 'i2p' | 'fips' | 'hybrid'
+    network: Network
     count: number
     relays?: string[]
   }>
@@ -252,7 +253,7 @@ export interface RelaysByNipOutput {
 
 /** Availability tools **/
 export interface RelaysAvailabilityFilters {
-  network?: 'clearnet' | 'tor' | 'i2p' | 'fips' | 'hybrid'
+  network?: Network
   labels?: { namespace: string; value: string }[]
 }
 
@@ -379,7 +380,7 @@ export interface RelaysCompareOutput {
 export interface RelaysSubscribeStateInput {
   // Filter criteria (all optional)
   relayUrls?: string[]
-  network?: 'clearnet' | 'tor' | 'i2p' | 'fips' | 'hybrid'
+  network?: Network
   nips?: number[]
   software?: {
     family?: string

@@ -44,7 +44,7 @@ Returns `{ "relays": [urls], "total", "limit", "offset" }`. Body fields, all opt
 
 | Field | Type | Default |
 |---|---|---|
-| `network` | `clearnet`, `tor`, `i2p`, ... | all networks |
+| `network` | any network name: `clearnet`, `tor`, `i2p`, `fips`, ... | all networks |
 | `labels` | `[{ "namespace", "value" }]` | none |
 | `onlineWindowSeconds` | number, at least 60 | the longest monitor `frequency` the server knows |
 

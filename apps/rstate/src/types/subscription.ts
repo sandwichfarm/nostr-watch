@@ -14,7 +14,7 @@ export interface SubscriptionFilter {
   relayUrls?: string[]
 
   // Filter by network
-  network?: 'clearnet' | 'tor' | 'i2p' | 'fips' | 'hybrid'
+  network?: string // open set: clearnet, tor, i2p, fips, ... (see utils/network.ts)
 
   // Filter by NIPs
   nips?: number[]

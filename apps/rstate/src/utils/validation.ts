@@ -6,6 +6,8 @@
 
 // Validation utilities - no logging needed for pure functions
 
+import { normalizeNetwork, type Network } from './network.js'
+
 /**
  * Validate and normalize relay URL
  */
@@ -177,14 +179,15 @@ export function validateNIP(nip: number): number {
 /**
  * Validate network type
  */
-export function validateNetwork(network: string): 'clearnet' | 'tor' | 'i2p' | 'fips' | 'hybrid' {
-  const valid = ['clearnet', 'tor', 'i2p', 'fips', 'hybrid']
+export function validateNetwork(network: string): Network {
+  // Networks are an open set (new ones appear over time), so only the shape is checked
+  const normalized = normalizeNetwork(network)
 
-  if (!valid.includes(network)) {
-    throw new Error(`Network must be one of: ${valid.join(', ')}`)
+  if (!normalized) {
+    throw new Error('Network must be a short name of letters, digits, dots or hyphens')
   }
 
-  return network as any
+  return normalized
 }
 
 /**

@@ -64,7 +64,7 @@ When `REST_ENABLED=true`, the server exposes the following endpoint groups:
 | `POST` | `/relays/search` | Filter relays by network, NIPs, software, labels, latency |
 | `GET` | `/relays/nearby` | Find relays near coordinates (lat/lon/radius) |
 | `GET` | `/relays/by/software` | Group relays by software family |
-| `GET` | `/relays/by/network` | Group relays by network type (clearnet, Tor, I2P) |
+| `GET` | `/relays/by/network` | Group relays by network (clearnet, Tor, I2P, FIPS and any other network monitors report) |
 | `GET` | `/relays/by/nip` | Group relays by NIP support |
 | `GET` | `/relays/by/country` | Group relays by country |
 | `POST` | `/relays/compare` | Side-by-side comparison of multiple relays |

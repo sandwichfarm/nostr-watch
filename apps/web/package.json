@@ -60,6 +60,7 @@
     "dompurify": "3.5.1",
     "gsap": "3.15.1",
     "light-bolt11-decoder": "3.2.0",
+    "minisearch": "7.1.2",
     "nostr-idb": "6.2.0",
     "nostr-tools": "2.26.1",
     "svelte": "5.61.1",

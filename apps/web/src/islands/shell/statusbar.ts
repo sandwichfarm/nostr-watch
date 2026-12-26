@@ -5,6 +5,7 @@
 import { relativeAge } from './statusbar-logic.ts'
 import { whenIdle } from '../../layouts/idle.ts'
 import { installCopy } from '../../layouts/copy.ts'
+import { openSearch } from './search-open.ts'
 
 type PrefsMod = typeof import('./statusbar-prefs.ts')
 let mod: Promise<PrefsMod> | null = null
@@ -114,17 +115,32 @@ export function installStatusBar(doc: Document = document): () => void {
   doc.addEventListener('click', onTheme)
   offs.push(() => doc.removeEventListener('click', onTheme))
 
-  // ⌘K / Ctrl+K (the header's kbd hint, the 404 page's "press ⌘K"): focus the header search until the command
-  // palette is wired. Where the header collapses search to its icon, the key opens the relays search instead.
+  // ⌘K / Ctrl+K (the header's kbd hint, the 404 page's "press ⌘K"): the header search, or the search dialog where
+  // the header folds the field to its icon. That icon opens the dialog too.
   const onSearchKey = (e: KeyboardEvent) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return
-    const input = doc.querySelector<HTMLInputElement>('.shell-header .search input')
     e.preventDefault()
-    if (input && input.getClientRects().length) input.focus()
-    else doc.location.assign('/relays/')
+    openSearch(doc)
   }
   doc.addEventListener('keydown', onSearchKey)
   offs.push(() => doc.removeEventListener('keydown', onSearchKey))
+  const onSearchIcon = (e: MouseEvent) => {
+    const form = (e.target as Element | null)?.closest?.('.shell-header form.search')
+    if (form && !form.querySelector('input')?.getClientRects().length) openSearch(doc)
+  }
+  doc.addEventListener('click', onSearchIcon)
+  offs.push(() => doc.removeEventListener('click', onSearchIcon))
+  // the results (MiniSearch and the list) load when a search field is first used; until then it is a plain form
+  const fields = [...doc.querySelectorAll<HTMLInputElement>('form [data-search-results]')].flatMap(
+    (host) => host.closest('form')?.querySelector<HTMLInputElement>('input[type="search"]') ?? [],
+  )
+  const wake = () => {
+    for (const f of fields) f.removeEventListener('focus', wake)
+    void import('../search/install.ts').then((m) => m.installSearch(doc)).catch(quiet)
+  }
+  for (const f of fields) f.addEventListener('focus', wake)
+  if (fields.includes(doc.activeElement as HTMLInputElement)) wake()
+  offs.push(() => fields.forEach((f) => f.removeEventListener('focus', wake)))
 
   let disposed = false
   // the visitor's number and time styles over the build's text (prefs/display.ts), every page, at idle

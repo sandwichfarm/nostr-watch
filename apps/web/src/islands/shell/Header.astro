@@ -39,10 +39,19 @@ const items: { id: Section; href: string; label: string }[] = [
     }
   </nav>
   <div class="hdr-right">
-    <form class="search" role="search" action="/relays/" method="get" title="search (/)" data-palette-open>
+    <form class="search" role="search" action="/relays/" method="get" data-palette-open>
       <PixelIcon name="search" />
-      <input type="search" name="q" placeholder="search relays, operators, software…" aria-label="search" />
+      <input
+        type="search"
+        name="q"
+        placeholder="search relays, operators, software…"
+        aria-label="search"
+        title="search (/)"
+        autocomplete="off"
+        spellcheck="false"
+      />
       <kbd>⌘K</kbd>
+      <div class="search-pop" data-search-results></div>
     </form>
     <button
       type="button"

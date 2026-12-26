@@ -267,6 +267,9 @@ importers:
       light-bolt11-decoder:
         specifier: 3.2.0
         version: 3.2.0
+      minisearch:
+        specifier: 7.1.2
+        version: 7.1.2
       nostr-idb:
         specifier: 6.2.0
         version: 6.2.0

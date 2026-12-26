@@ -2,6 +2,8 @@
 // `/` search, `,` preferences, `t` theme, `g` then r/m/o/s to go. ⌘K/Ctrl+K is statusbar.ts's and works with the
 // pref off. Loaded at idle by statusbar.ts, so no page's initial module graph carries it.
 
+import { openSearch } from './search-open.ts'
+
 export type ShortcutDeps = {
   /** the `a11y.shortcuts` pref */
   enabled: () => boolean
@@ -70,12 +72,8 @@ export function goTo(doc: Document, path: string): void {
   else doc.location.assign(path)
 }
 
-/** The header search, as ⌘K: focus it where it's shown, else the relays page (its search). */
-export function focusSearch(doc: Document): void {
-  const input = doc.querySelector<HTMLInputElement>('.shell-header .search input')
-  if (input && input.getClientRects().length) input.focus()
-  else doc.location.assign('/relays/')
-}
+/** The search, as ⌘K: the header's field where it's shown, else the search dialog. */
+export const focusSearch = openSearch
 
 /** The app's wiring: the prefs store for the switch and the theme, the status bar's drawer for `,`. */
 export async function installAppShortcuts(doc: Document = document): Promise<() => void> {

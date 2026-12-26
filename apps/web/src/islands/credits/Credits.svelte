@@ -588,7 +588,7 @@
       --c: 2;
     }
   }
-  @container credits-projects (min-width: 900px) {
+  @container credits-projects (min-width: 800px) {
     .grid {
       --c: 4;
     }
@@ -658,8 +658,8 @@
       display: none;
     }
   }
-  /* one row per person where the cards are stacked and room is short: a phone, upright or on its side */
-  @media (max-width: 559px), (max-height: 540px) {
+  /* one row per person where the cards are stacked and room is short: a small phone, or any phone on its side */
+  @media (max-width: 559px) and (max-height: 759px), (max-height: 540px) {
     @container credits-support (max-width: 419.98px) {
       .person {
         grid-template-columns: auto minmax(0, 1fr) auto;

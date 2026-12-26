@@ -156,7 +156,7 @@ test.describe('header search', () => {
     await expect(row).toHaveAttribute('data-kind', 'relay')
     await expect(row.locator('.sr-title')).toHaveText(host)
     await row.click()
-    await expect(page).toHaveURL(new RegExp(`/relays/wss?/${host.replace(/\./g, '\\.')}/$`))
+    await expect(page).toHaveURL((u) => [`/relays/wss/${host}/`, `/relays/ws/${host}/`].includes(u.pathname))
   })
 
   test('no script: the field still searches the relays table', async ({ browser }) => {

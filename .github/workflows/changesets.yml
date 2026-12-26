@@ -7,8 +7,8 @@ on:
       - '**/package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
-      - 'scripts/ci/check-changesets.sh'
-      - '.github/workflows/changesets.yml'
+      - 'scripts/**'
+      - '.github/workflows/**'
   push:
     branches: [main]
     paths:
@@ -16,13 +16,25 @@ on:
       - '**/package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
-      - 'scripts/ci/check-changesets.sh'
-      - '.github/workflows/changesets.yml'
+      - 'scripts/**'
+      - '.github/workflows/**'
 
 permissions:
   contents: read
 
 jobs:
+  release-format:
+    name: Release format
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.15.0
+      - name: Tags and releases come only from changesets, as @nostrwatch/<package>@<version>
+        run: node scripts/ci/check-release-format.mjs
+
   validate:
     name: Validate release plan
     runs-on: ubuntu-latest

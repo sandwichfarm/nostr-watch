@@ -14,8 +14,5 @@ else
   echo "No changes to commit."
 fi
 
-if [[ "$1" == "--publish" ]]; then
-  echo "Publishing packages..."
-  pnpm exec changeset publish
-  git push --follow-tags
-fi
+# Publishing, tags and GitHub releases happen only in the Release workflow
+# (.github/workflows/publish-package.yml). See AGENTS.md.

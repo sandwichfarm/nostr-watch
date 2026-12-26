@@ -10,9 +10,15 @@ This project uses [Changesets](https://github.com/changesets/changesets) to mana
    ```
    Select affected packages and bump level (patch/minor/major).
 
-2. **Push to `next`** — the CI workflow detects pending changesets and opens a "Version Packages" PR that bumps versions and updates CHANGELOGs.
+2. **Merge to `main`** — the Release workflow detects pending changesets and opens a "chore: version packages" PR that bumps versions and updates CHANGELOGs.
 
-3. **Merge the Version Packages PR** — CI publishes updated packages to npm and creates GitHub releases.
+3. **Merge the version packages PR** — the Release workflow publishes the updated packages to npm and JSR, and Changesets creates one git tag and one GitHub release per package.
+
+## Tags and releases
+
+Every tag and GitHub release is named `@nostrwatch/<package>@<version>`, for example `@nostrwatch/auditor@0.1.1`. The release notes are that version's entry in the package's `CHANGELOG.md`.
+
+Changesets is the only thing that creates tags and releases. Do not create them by hand, with `gh release create`, from another workflow step, or by publishing from a local machine. `scripts/ci/check-release-format.mjs` checks this on pull requests and after each publish.
 
 ## Bump levels
 
@@ -54,7 +60,6 @@ These packages are published to npm:
 pnpm changeset              # Add a changeset
 pnpm version-packages       # Apply version bumps locally
 pnpm release                # Version bump + commit + push
-pnpm release:publish        # Version bump + commit + push + publish to npm
 ```
 
 ## Website
@@ -65,4 +70,4 @@ The previous GUI (`apps/gui`) is kept on the `archive/gui` branch.
 
 ## Docker images
 
-Docker images for `relaymon` and `trawler` are built separately via docker compose and are independent of the npm release process.
+Images for `rstate`, `trawler` and `relaymon` are built by `.github/workflows/docker-images.yml`: rolling `:dev` images on every push to `main`, and a versioned image when the workflow is run manually in `tagged` mode. Image releases have no git tag and no GitHub release.

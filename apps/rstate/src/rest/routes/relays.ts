@@ -13,6 +13,7 @@ import { getLogger } from '../../utils/logger.js'
 import { applyShapeList, applyShapeSingle } from '../../types/response-formats.js'
 import { schemas } from '../schemas.js'
 import { normalizeRelayUrl } from '../../utils/url.js'
+import { networkSchema } from '../../utils/network.js'
 
 const logger = getLogger().child({ module: 'rest-relays' })
 
@@ -207,7 +208,7 @@ export async function registerRelayRoutes(app: FastifyInstance, context: RestCon
   // ═══════════════════════════════════════════════════════════════════
 
   const searchBodyProps = {
-    network: { type: 'string' as const },
+    network: networkSchema('Filter by network'),
     nips: { type: 'array' as const, items: { type: 'number' as const } },
     software: {
       type: 'object' as const,
@@ -774,7 +775,7 @@ export async function registerRelayRoutes(app: FastifyInstance, context: RestCon
         type: 'object',
         properties: {
           onlineWindowSeconds: { type: 'number', minimum: 60 },
-          network: { type: 'string' },
+          network: networkSchema('Filter by network'),
           labels: {
             type: 'array',
             items: { type: 'object', properties: { namespace: { type: 'string' }, value: { type: 'string' } }, required: ['namespace', 'value'] },
@@ -802,7 +803,7 @@ export async function registerRelayRoutes(app: FastifyInstance, context: RestCon
         properties: {
           offlineThresholdSeconds: { type: 'number', minimum: 60 },
           deadThresholdSeconds: { type: 'number', minimum: 3600 },
-          network: { type: 'string' },
+          network: networkSchema('Filter by network'),
           labels: {
             type: 'array',
             items: { type: 'object', properties: { namespace: { type: 'string' }, value: { type: 'string' } }, required: ['namespace', 'value'] },
@@ -829,7 +830,7 @@ export async function registerRelayRoutes(app: FastifyInstance, context: RestCon
         type: 'object',
         properties: {
           deadThresholdSeconds: { type: 'number', minimum: 3600 },
-          network: { type: 'string' },
+          network: networkSchema('Filter by network'),
           labels: {
             type: 'array',
             items: { type: 'object', properties: { namespace: { type: 'string' }, value: { type: 'string' } }, required: ['namespace', 'value'] },

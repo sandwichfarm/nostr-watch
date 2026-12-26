@@ -7,7 +7,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "network": { "type": "string", "enum": ["clearnet", "tor", "i2p", "fips", "hybrid"] },
+          "network": { "type": "string", "description": "Network name as reported by monitors. An open set: clearnet, tor, i2p, fips and any network that appears later" },
           "count": { "type": "number" },
           "relays": { "type": "array", "items": { "type": "string" } }
         },

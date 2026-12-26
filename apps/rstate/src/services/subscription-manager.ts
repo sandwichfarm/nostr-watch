@@ -15,6 +15,7 @@ import type {
 import { ChangeType } from '../types/subscription.js'
 import type { RelayState } from '../types/aggregation.js'
 import { getLogger } from '../utils/logger.js'
+import { normalizeNetwork } from '../utils/network.js'
 import { haversineDistance } from '../utils/haversine.js'
 
 const logger = getLogger().child({ module: 'subscription-manager' })
@@ -118,7 +119,7 @@ export class SubscriptionManager {
     }
 
     // Filter by network
-    if (filter.network && state.network?.value !== filter.network) {
+    if (filter.network && state.network?.value !== (normalizeNetwork(filter.network) ?? filter.network)) {
       return false
     }
 

@@ -58,7 +58,7 @@ export interface RelayObservation {
   relayUrl: string      // from d tag (normalized)
 
   // Network tags
-  network?: 'clearnet' | 'tor' | 'i2p' | 'fips' | 'hybrid'
+  network?: string // open set: clearnet, tor, i2p, fips, ... (see utils/network.ts)
 
   // Software identification
   software?: {

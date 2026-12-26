@@ -41,6 +41,7 @@ import { getLogger } from '../utils/logger.js'
 import { type ResponseShape, applyShapeList, applyShapeSingle } from '../types/response-formats.js'
 import { loadSchema } from '../utils/schema-loader.js'
 import { normalizeRelayUrl } from '../utils/url.js'
+import { networkSchema } from '../utils/network.js'
 
 const logger = getLogger().child({ module: 'tools-relays' })
 
@@ -75,7 +76,7 @@ const paginationInputProps = {
 }
 
 const searchInputProps = {
-  network: { type: 'string', enum: ['clearnet', 'tor', 'i2p', 'fips', 'hybrid'] },
+  network: networkSchema('Filter by network'),
   nips: { type: 'array', items: { type: 'number' } },
   software: {
     type: 'object',
@@ -794,7 +795,7 @@ export function createRelaysOnlineTool(ctx: RelayToolsContext): CVMTool {
         filters: {
           type: 'object',
           properties: {
-            network: { type: 'string' },
+            network: networkSchema('Filter by network'),
             labels: {
               type: 'array',
               items: { type: 'object', properties: { namespace: { type: 'string' }, value: { type: 'string' } }, required: ['namespace', 'value'] },
@@ -829,7 +830,7 @@ export function createRelaysOfflineTool(ctx: RelayToolsContext): CVMTool {
         filters: {
           type: 'object',
           properties: {
-            network: { type: 'string' },
+            network: networkSchema('Filter by network'),
             labels: {
               type: 'array',
               items: { type: 'object', properties: { namespace: { type: 'string' }, value: { type: 'string' } }, required: ['namespace', 'value'] },
@@ -867,7 +868,7 @@ export function createRelaysDeadTool(ctx: RelayToolsContext): CVMTool {
         filters: {
           type: 'object',
           properties: {
-            network: { type: 'string' },
+            network: networkSchema('Filter by network'),
             labels: {
               type: 'array',
               items: { type: 'object', properties: { namespace: { type: 'string' }, value: { type: 'string' } }, required: ['namespace', 'value'] },

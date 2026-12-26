@@ -385,7 +385,8 @@ export function initStateCore(config: CoreConfig): StateCore {
     },
 
     byNetwork(): Record<string, string[]> {
-      const result: Record<string, string[]> = {}
+      // Network names are open strings from monitors: no prototype, so none can collide with one
+      const result: Record<string, string[]> = Object.create(null)
       for (const state of stateManager.getAllRelayStates()) {
         const network = state.network?.value
         if (network) {

@@ -120,7 +120,7 @@ export interface CompactRelayState {
   obs: number                      // observationCount
 
   // Network (single field, no support metadata)
-  net?: string                     // 'clearnet' | 'tor' | 'i2p' | 'hybrid'
+  net?: string                     // any network name: 'clearnet', 'tor', 'i2p', 'fips', ...
 
   // Software (flattened)
   sw?: {

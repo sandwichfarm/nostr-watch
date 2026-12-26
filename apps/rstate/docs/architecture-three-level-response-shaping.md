@@ -49,7 +49,7 @@ export interface DetailedRelayState {
   lastSeenAt?: number
   lastOpenAt?: number
 
-  network?: CompactAggregatedValue<'clearnet' | 'tor' | 'i2p' | 'hybrid'>
+  network?: CompactAggregatedValue<string> // open set: clearnet, tor, i2p, fips, ...
   software?: {
     family?: CompactAggregatedValue<string>
     version?: CompactAggregatedValue<string>
@@ -814,7 +814,7 @@ export interface DetailedRelayState {
   observationCount: number
   lastSeenAt?: number
   lastOpenAt?: number
-  network?: CompactAggregatedValue<'clearnet' | 'tor' | 'i2p' | 'hybrid'>
+  network?: CompactAggregatedValue<string> // open set: clearnet, tor, i2p, fips, ...
   software?: {
     family?: CompactAggregatedValue<string>
     version?: CompactAggregatedValue<string>

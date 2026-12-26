@@ -14,6 +14,7 @@ import type {
 import type { SubscriptionManager } from '../services/subscription-manager.js'
 import { getLogger } from '../utils/logger.js'
 import { loadSchema } from '../utils/schema-loader.js'
+import { networkSchema } from '../utils/network.js'
 
 const logger = getLogger().child({ module: 'tools-subscriptions' })
 
@@ -40,11 +41,7 @@ export function createRelaysSubscribeStateTool(ctx: SubscriptionToolsContext): C
           items: { type: 'string' },
           description: 'Filter by specific relay URLs (optional)',
         },
-        network: {
-          type: 'string',
-          enum: ['clearnet', 'tor', 'i2p', 'fips', 'hybrid'],
-          description: 'Filter by network type (optional)',
-        },
+        network: networkSchema('Filter by network (optional)'),
         nips: {
           type: 'array',
           items: { type: 'number' },

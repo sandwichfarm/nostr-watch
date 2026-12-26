@@ -18,7 +18,7 @@ This project uses [Changesets](https://github.com/changesets/changesets) to mana
 
 Every tag and GitHub release is named `@nostrwatch/<package>@<version>`, for example `@nostrwatch/auditor@0.1.1`. The release notes are that version's entry in the package's `CHANGELOG.md`.
 
-Changesets is the only thing that creates tags and releases. Do not create them by hand, with `gh release create`, or from another workflow step. `scripts/ci/check-release-format.mjs` checks this on pull requests and after each publish.
+Changesets is the only thing that creates tags and releases. Do not create them by hand, with `gh release create`, from another workflow step, or by publishing from a local machine. `scripts/ci/check-release-format.mjs` checks this on pull requests and after each publish.
 
 ## Bump levels
 
@@ -60,7 +60,6 @@ These packages are published to npm:
 pnpm changeset              # Add a changeset
 pnpm version-packages       # Apply version bumps locally
 pnpm release                # Version bump + commit + push
-pnpm release:publish        # Version bump + commit + push + publish to npm
 ```
 
 ## Website
@@ -71,4 +70,4 @@ The previous GUI (`apps/gui`) is kept on the `archive/gui` branch.
 
 ## Docker images
 
-Images for `rstate`, `trawler` and `relaymon` are built by `.github/workflows/docker-images.yml`: rolling `:dev` images on every push to `main`, and a versioned image when the workflow is run manually in `tagged` mode or a `@nostrwatch/<app>@<version>` tag is pushed.
+Images for `rstate`, `trawler` and `relaymon` are built by `.github/workflows/docker-images.yml`: rolling `:dev` images on every push to `main`, and a versioned image when the workflow is run manually in `tagged` mode. Image releases have no git tag and no GitHub release.

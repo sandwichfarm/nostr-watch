@@ -75,9 +75,10 @@ function readVersion(versionFile) {
   return m[1];
 }
 
-// Parse a release tag like `@nostrwatch/relaymon@0.2.0`, the only tag format
-// this repository uses. Returns { name, version } where name is the package
-// basename, or null.
+// Parse a tag like `@nostrwatch/relaymon@0.2.0`, the only tag format this
+// repository uses. Image releases are not tagged today (see AGENTS.md), so this
+// only matters if these apps become Changesets packages.
+// Returns { name, version } where name is the package basename, or null.
 function parseTag(tag) {
   const m = String(tag).match(/^@nostrwatch\/([a-z0-9][a-z0-9-]*)@(\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z-.]+)?)$/);
   if (!m) return null;

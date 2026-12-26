@@ -9,8 +9,7 @@ Every git tag and GitHub release in this repository is named:
 ```
 
 For example `@nostrwatch/auditor@0.1.1`. There is no `v` before the version and
-the `@nostrwatch/` scope is never dropped. Docker image releases use the same
-form (`@nostrwatch/relaymon@0.2.0`).
+the `@nostrwatch/` scope is never dropped.
 
 Rules:
 
@@ -29,6 +28,11 @@ Rules:
   GitHub's generated notes: those list every pull request merged in the
   repository since the previous tag of any package.
 - A released package is named `@nostrwatch/<package>`.
+- Never publish from a local machine. `pnpm release` only commits and pushes the
+  version bump.
+- Docker images (`rstate`, `trawler`, `relaymon`) have no tag and no GitHub
+  release. A versioned image is published by running the Docker Images workflow
+  manually in `tagged` mode.
 
 `scripts/ci/check-release-format.mjs` enforces this. It runs on every pull
 request that touches a workflow or a script, and again in the Release workflow

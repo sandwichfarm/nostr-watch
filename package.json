@@ -16,7 +16,6 @@
     "version-packages": "changeset version && node scripts/jsr/publish.mjs --sync",
     "jsr:dry-run": "node scripts/jsr/publish.mjs --dry-run",
     "release": "./scripts/release.sh",
-    "release:publish": "./scripts/release.sh --publish",
     "dev:setup": "node ./scripts/dev-link-deps.js",
     "packages:update": "node ./scripts/upkg.js",
     "deno:compile@relaymon": "deno compile --unstable-sloppy-imports  --no-check --allow-ffi --allow-net --allow-env --allow-read --allow-write --allow-run --output dist/relaymon apps/relaymon/index.ts",

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { UniversalWebSocket } from '@nostrwatch/websocket';
+import { UniversalWebSocket } from '@nostrwatch/websocket';
 import { Emitter } from './Emitter.js';
 import { Suite } from './Suite.js';
 import { SuiteTest } from './SuiteTest.js';
@@ -7,6 +7,7 @@ import { FilterMulti } from '../nips/Nip01/tests/FilterMulti.js';
 import { FilterRange } from '../nips/Nip01/tests/FilterRange.js';
 import { InvertedCaseSearch } from '../nips/Nip50/tests/InvertedCaseSearch.js';
 import { SameCaseSearch } from '../nips/Nip50/tests/SameCaseSearch.js';
+import { createRelayFixture } from '../testing/relayFixture.js';
 
 /** Answers each REQ with `reply(subscription id, filters)`. */
 class Relay {
@@ -34,7 +35,7 @@ class Relay {
 
 class TestSuite extends Suite {
   get slug() { return 'TestSuite'; }
-  constructor(relay: Relay) { super(relay as unknown as UniversalWebSocket, import.meta.url); }
+  constructor(relay: Relay | UniversalWebSocket) { super(relay as UniversalWebSocket, import.meta.url); }
   async setup() { await super.setup(); }
   add(test: SuiteTest) { this.testers = { [test.slug]: test }; return test; }
 }
@@ -71,6 +72,29 @@ describe('a test that throws in a message handler', () => {
     }
     const { result } = await run(Throws, undefined);
     expect(result.failed.map(r => r.message)).toEqual(['Test failed: broken assertion']);
+  });
+});
+
+describe('a test that starts while the socket is still connecting', () => {
+  it('waits for the connection to open', async () => {
+    class Query extends SuiteTest {
+      readonly slug = 'Query';
+      get filters() { return [{ limit: 1 }]; }
+      test({ behavior }: any) { behavior.toBeOk(true, 'relay answered'); }
+    }
+    const relay = await createRelayFixture();
+    try {
+      const socket = new UniversalWebSocket(relay.url, [], { autoConnect: false, connectTimeout: 1000 });
+      const suite = new TestSuite(socket);
+      await suite.ready();
+      const test = suite.add(new Query(suite));
+      void socket.connect();
+      await test.run();
+      expect(test.resulter.result.failed).toEqual([]);
+      expect(test.resulter.result.pass).toBe(true);
+    } finally {
+      await relay.close();
+    }
   });
 });
 

@@ -256,7 +256,7 @@ export abstract class Suite implements ISuite {
   }
 
   setupHandlers(): void {
-    this.socket.off()
+    this.socket.off('message')
     this.socket.on('message', this.handleMessage.bind(this));
   }
 
